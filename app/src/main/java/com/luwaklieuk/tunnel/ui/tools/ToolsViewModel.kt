@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
-import java.net.HttpsURLConnection
+import javax.net.ssl.HttpsURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
