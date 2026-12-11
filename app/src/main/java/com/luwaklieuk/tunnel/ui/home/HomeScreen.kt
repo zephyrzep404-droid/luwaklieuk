@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.ui.home.components.ActiveConfigCard
-import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeOptions
 import com.luwaklieuk.tunnel.ui.home.components.LogPanel
@@ -19,23 +18,20 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
  * HomeScreen — STATELESS, hanya menyusun komponen.
- *
- * Pondasi menu awal, urutan tampil (sesuai referensi):
- *   1. HomeHeader
+ * Urutan tampil, sesuai gambar referensi:
+ *   1. HomeHeader (logo, judul, DISCONNECTED, 3 ikon)
  *   2. ActiveConfigCard
- *   3. TunnelModeCard
- *   4. LogPanel
- *   5. ConnectButton
- *   6. HomeOptions
- *
- * Jangan tambah logika di sini. State datang dari HomeUiState,
- * perubahan state lewat callback ke HomeViewModel.
+ *   3. TunnelModeCard (Custom IP + chip mode yang bisa diklik)
+ *   4. LogPanel — SUDAH termasuk tombol CONNECT di dalam kartu yang sama
+ *   5. HomeOptions (DNS / Log Overlay + pill Current Tunnel Mode)
+ * Jangan tambah logika di sini.
  */
 @Composable
 fun HomeScreen(
     state: HomeUiState,
     onToggleConnection: () -> Unit,
     onModeSelected: (TunnelMode) -> Unit,
+    onToggleCustomIp: () -> Unit,
     onToggleCustomDns: () -> Unit,
     onToggleLogOverlay: () -> Unit,
     onEditImportClick: () -> Unit,
@@ -57,16 +53,17 @@ fun HomeScreen(
 
         TunnelModeCard(
             customIp = state.config.customIp,
+            customIpEnabled = state.customIpEnabled,
             selectedMode = state.selectedMode,
-            onModeSelected = onModeSelected
+            onModeSelected = onModeSelected,
+            onToggleCustomIp = onToggleCustomIp
         )
 
-        LogPanel(logs = state.logs)
-
-        ConnectButton(
+        LogPanel(
+            logs = state.logs,
             buttonText = state.connectButtonText,
             isConnected = state.isConnected,
-            onClick = onToggleConnection
+            onConnectClick = onToggleConnection
         )
 
         HomeOptions(

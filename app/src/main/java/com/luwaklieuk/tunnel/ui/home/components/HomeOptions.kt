@@ -1,18 +1,28 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
-/** Bagian bawah Home: opsi DNS / log + info mode saat ini. */
+/**
+ * Bagian bawah Home, sesuai referensi:
+ * dua opsi di tengah dengan tanda X (belum aktif),
+ * lalu pill "Current Tunnel Mode: SSH Over Websocket • Port: 443" di tengah.
+ */
 @Composable
 fun HomeOptions(
     state: HomeUiState,
@@ -20,25 +30,34 @@ fun HomeOptions(
     onToggleLogOverlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-                checked = state.customDnsEnabled,
-                onCheckedChange = { onToggleCustomDns() }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Di referensi opsi ini tampil sebagai kotak X, bukan checkbox tercentang.
+            // Klik mengubah state; tampilan X = false, centang = true.
+            Text(
+                if (state.customDnsEnabled) "☑ Custom DNS (Cloudflare)" else "☒ Custom DNS (Cloudflare)",
+                color = LuwakTokens.White, fontSize = 13.sp,
+                modifier = Modifier.clickable { onToggleCustomDns() }
             )
-            Text("Custom DNS (Cloudflare)", color = LuwakTokens.White, fontSize = 13.sp)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-                checked = state.logOverlayEnabled,
-                onCheckedChange = { onToggleLogOverlay() }
+            Text(
+                if (state.logOverlayEnabled) "☑ Log Panel Overlay" else "☒ Log Panel Overlay",
+                color = LuwakTokens.White, fontSize = 13.sp,
+                modifier = Modifier.clickable { onToggleLogOverlay() }
             )
-            Text("Log Panel Overlay", color = LuwakTokens.White, fontSize = 13.sp)
         }
-        Text(
-            state.config.currentTunnelModeText,
-            color = LuwakTokens.Muted,
-            fontSize = 13.sp
-        )
+        Box(
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Text(state.config.currentTunnelModeText, color = LuwakTokens.Muted, fontSize = 13.sp)
+        }
     }
 }

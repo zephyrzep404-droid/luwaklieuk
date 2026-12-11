@@ -10,14 +10,9 @@ import kotlinx.coroutines.flow.update
 
 /**
  * Pondasi logika Home — pemilik HomeUiState.
- *
- * Alur yang jelas:
- *   MainActivity -> HomeScreen(state, onEvent) -> HomeViewModel -> HomeUiState
- *
+ * Alur: MainActivity -> HomeScreen(state, onEvent) -> HomeViewModel -> HomeUiState
  * ViewModel ini HANYA mengubah UI state untuk skeleton.
- * toggleConnection() di sini belum menghubungkan VPN apa pun —
- * nanti di tahap berikutnya fungsi ini yang memanggil service,
- * bukan UI-nya.
+ * toggleConnection() belum menghubungkan VPN apa pun.
  */
 class HomeViewModel : ViewModel() {
 
@@ -32,6 +27,10 @@ class HomeViewModel : ViewModel() {
 
     fun selectMode(mode: TunnelMode) {
         _uiState.update { it.copy(selectedMode = mode) }
+    }
+
+    fun toggleCustomIp() {
+        _uiState.update { it.copy(customIpEnabled = !it.customIpEnabled) }
     }
 
     fun toggleCustomDns() {

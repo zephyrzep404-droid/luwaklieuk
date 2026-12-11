@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.core
 /**
  * Konfigurasi aktif yang ditampilkan di Home.
  * Ini hanya data contoh untuk UI — bukan kredensial asli.
+ * Teks di bawah disalin persis dari gambar referensi awal.
  */
 data class TunnelConfig(
     val fileName: String = "SG-VIP-LUWAK.lwk",
@@ -16,13 +17,25 @@ data class TunnelConfig(
         get() = "Current Tunnel Mode: SSH Over Websocket • Port: $port"
 }
 
+enum class LogKind { NORMAL, CYAN, PINK }
+
+data class LogLine(val text: String, val kind: LogKind = LogKind.CYAN)
+
+/**
+ * Log persis dari gambar referensi, termasuk urutannya yang
+ * tidak kronologis di bagian bawah (TLS/Route muncul setelah
+ * latency, lalu Status Idle pink di baris terakhir).
+ * Baris 1-2 putih (NORMAL), sisanya cyan, terakhir pink.
+ */
 val sampleLogs = listOf(
-    "[02:24:01] Luwaklieuk v8.1.5-AIO Tunnel",
-    "[02:24:02] Core initialized • Mode: SSH Over Websocket",
-    "[02:24:03] Payload loaded: Custom HTTP Header (m.tiktok.com)",
-    "[02:24:04] Ready to connect to Singapore 01 (32 ms)",
-    "[02:24:04] Handshake initialized... waiting for server response",
-    "[02:24:05] Status: Idle • Waiting for user action...",
-    "[02:24:06] TLS handshake completed • Cipher: AES-256-GCM",
-    "[02:24:07] Route established • latency: 28ms"
+    LogLine("[02:24:01] Luwaklieuk v8.1.5-AIO Tunnel", LogKind.NORMAL),
+    LogLine("[02:24:02] Core initialized • Mode: SSH Over Websocket", LogKind.NORMAL),
+    LogLine("[02:24:03] Payload loaded: Custom HTTP Header (m.tiktok.com)", LogKind.CYAN),
+    LogLine("[02:24:04] Ready to connect to Singapore 01 (32 ms)", LogKind.CYAN),
+    LogLine("[02:24:04] Handshake initialized... waiting for server response", LogKind.CYAN),
+    LogLine("[02:24:05] Status: Idle • Waiting for user action...", LogKind.CYAN),
+    LogLine("[02:24:07] latency 28ms", LogKind.CYAN),
+    LogLine("[02:24:06] TLS handshake completed • Cipher: AES-256-GCM", LogKind.CYAN),
+    LogLine("[02:24:07] Route established • latency: 28ms", LogKind.CYAN),
+    LogLine("[02:24:05] Status: Idle • Waiting for user action...", LogKind.PINK)
 )

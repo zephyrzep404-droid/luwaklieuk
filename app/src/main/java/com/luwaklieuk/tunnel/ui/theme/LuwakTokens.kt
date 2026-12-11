@@ -7,23 +7,23 @@ import androidx.compose.ui.unit.dp
 /**
  * Design token Home — semua angka & warna menu awal ada di sini.
  * Komponen TIDAK BOLEH hardcode warna/ukuran sendiri.
- * Kalau mau ganti tampilan, ubah di sini saja.
+ * Warna diambil dari gambar referensi: navy gelap, cyan, pink.
  */
 object LuwakTokens {
-    // Warna
     val Background = Color(0xFF0A1628)
     val Card = Color(0xFF12233D)
+    val InnerCard = Color(0xFF1A2F4D)
     val CardBorder = Color(0xFF2A4A6B)
     val Cyan = Color(0xFF00E5FF)
     val Pink = Color(0xFFFF2D78)
+    val PinkBorder = Color(0xFF8A2A5A)
     val Danger = Color(0xFFFF6B6B)
     val Muted = Color(0xFF8FA8C0)
     val White = Color.White
+    val LogBackground = Color(0xFF0B1A2E)
 
-    // Gradient tombol CONNECT — cyan -> pink, sesuai referensi
     val ConnectGradient = Brush.horizontalGradient(listOf(Cyan, Pink))
 
-    // Ukuran
     val ScreenPadding = 16.dp
     val CardPadding = 16.dp
     val CardRadius = 16.dp

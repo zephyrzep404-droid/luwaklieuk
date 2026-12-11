@@ -8,7 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,11 +30,11 @@ import com.luwaklieuk.tunnel.ui.logs.LogsScreen
 import com.luwaklieuk.tunnel.ui.theme.LuwaklieukTheme
 import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
 
-enum class BottomTab(val label: String) {
-    HOME("Home"),
-    CONFIG("Config"),
-    LOGS("Logs"),
-    TOOLS("Tools")
+enum class BottomTab(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Filled.Home),
+    CONFIG("Config", Icons.Filled.Description),
+    LOGS("Logs", Icons.Filled.List),
+    TOOLS("Tools", Icons.Filled.Build)
 }
 
 /**
@@ -53,7 +60,7 @@ class MainActivity : ComponentActivity() {
                                     selected = tab == item,
                                     onClick = { tab = item },
                                     label = { Text(item.label) },
-                                    icon = { Text("•") }
+                                    icon = { Icon(item.icon, contentDescription = item.label) }
                                 )
                             }
                         }
@@ -65,6 +72,7 @@ class MainActivity : ComponentActivity() {
                             state = homeState,
                             onToggleConnection = homeViewModel::toggleConnection,
                             onModeSelected = homeViewModel::selectMode,
+                            onToggleCustomIp = homeViewModel::toggleCustomIp,
                             onToggleCustomDns = homeViewModel::toggleCustomDns,
                             onToggleLogOverlay = homeViewModel::toggleLogOverlay,
                             onEditImportClick = homeViewModel::onEditImportClick,
