@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -27,7 +29,7 @@ android {
     if (!debugKeystoreFile.exists()) {
         debugKeystoreFile.parentFile.mkdirs()
         val b64 = file("debug.keystore.b64").readText().trim()
-        debugKeystoreFile.writeBytes(java.util.Base64.getDecoder().decode(b64))
+        debugKeystoreFile.writeBytes(Base64.getDecoder().decode(b64))
     }
 
     signingConfigs {
