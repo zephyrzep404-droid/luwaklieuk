@@ -1,0 +1,30 @@
+# Android / Gradle
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+app/build/
+app/release/
+
+# Keystore & signing
+*.jks
+*.keystore
+
+# Config & kredensial — JANGAN commit
+*.lwk
+*.json
+!**/example*.json
+*.pem
+*.key
+secrets.properties
+config.properties
+
+# OS
+.DS_Store
+Thumbs.db
