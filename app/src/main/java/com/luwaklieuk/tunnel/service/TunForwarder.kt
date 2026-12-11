@@ -16,9 +16,10 @@ interface TunForwarder {
 }
 
 /**
- * Implementasi bawaan: TIDAK meneruskan paket — jujur di log.
- * TUN sudah dibuka dan SOCKS sudah jalan, tapi routing paket
- * sistem butuh tun2socks native yang belum terpasang. Jangan
+ * Fallback: TIDAK meneruskan paket — jujur di log.
+ * Dipakai TunForwarderFactory kalau library native hev belum
+ * ter-build / tidak ada di APK. TUN sudah dibuka dan SOCKS
+ * sudah jalan, tapi traffic sistem belum dialihkan. Jangan
  * mengira traffic aplikasi sudah lewat tunnel hanya karena
  * status CONNECTED.
  */

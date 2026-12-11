@@ -29,10 +29,11 @@ import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
  *      (SSH + Websocket: JSch di atas WebSocket, SOCKS 127.0.0.1:1080)
  *   -> log + status dikirim ke UI lewat TunnelLogBus
  *
- * Yang BELUM: routing paket TUN -> SOCKS butuh tun2socks native
- * (lihat TunForwarder / NoOpTunForwarder). TUN dibuka, SOCKS
- * jalan, tapi traffic sistem belum dialihkan sampai forwarder
- * native dipasang.
+ * Routing paket TUN -> SOCKS: hev-socks5-tunnel (native C)
+ * lewat TunForwarderFactory. Kalau library native belum
+ * ter-build, factory jatuh ke NoOpTunForwarder dan menulis
+ * itu jelas di log — SOCKS tetap jalan, traffic sistem belum
+ * dialihkan. Lihat docs/TUN2SOCKS.md.
  */
 class LuwakVpnService : VpnService() {
 
@@ -80,7 +81,7 @@ class LuwakVpnService : VpnService() {
 
     private var tunFd: ParcelFileDescriptor? = null
     private var currentMode: TunnelMode = TunnelMode.SSH_WEBSOCKET
-    private var forwarder: TunForwarder = NoOpTunForwarder()
+    private var forwarder: TunForwarder? = null
     @Volatile private var running = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -107,7 +108,9 @@ class LuwakVpnService : VpnService() {
                 return@Thread
             }
             tunFd = fd
-            forwarder.start(fd, config.socksPort) { line -> TunnelLogBus.emit(line) }
+            val fwd = TunForwarderFactory.create(this@LuwakVpnService) { line -> TunnelLogBus.emit(line) }
+            forwarder = fwd
+            fwd.start(fd, config.socksPort) { line -> TunnelLogBus.emit(line) }
             when (val result = TunnelEngineManager.start(config) { line -> TunnelLogBus.emit(line) }) {
                 is EngineResult.Started -> {
                     TunnelLogBus.setConnected(true)
@@ -167,7 +170,8 @@ class LuwakVpnService : VpnService() {
     fun stopTunnel() {
         running = false
         try { TunnelEngineManager.stop(currentMode) } catch (_: Exception) { }
-        try { forwarder.stop() } catch (_: Exception) { }
+        try { forwarder?.stop() } catch (_: Exception) { }
+        forwarder = null
         try { tunFd?.close() } catch (_: Exception) { }
         tunFd = null
         TunnelLogBus.setConnected(false)

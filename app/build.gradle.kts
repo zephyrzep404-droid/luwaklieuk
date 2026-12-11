@@ -38,6 +38,14 @@ android {
     buildFeatures {
         compose = true
     }
+
+    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/jni/Android.mk")
+        }
+    }
+
+    ndkVersion = "27.2.12479018
 }
 
 dependencies {

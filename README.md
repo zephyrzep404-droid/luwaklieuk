@@ -6,6 +6,12 @@ Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 > Halaman Config, Logs, dan Tools masih placeholder.
 > **Belum ada implementasi koneksi VPN.**
 
+## Core & tunnel
+
+- SSH + Websocket beneran (JSch di atas WebSocket): `docs/SSH_WEBSOCKET_CORE.md`.
+- tun2socks native (hev-socks5-tunnel) — traffic semua aplikasi
+  lewat SOCKS: `docs/TUN2SOCKS.md`.
+
 ## Cara kerja mode & impor file
 
 Gaya Luwaklieuk, cara kerja ala HTTP Custom. Detail lengkap:
