@@ -44,6 +44,34 @@ class HomeViewModel : ViewModel() {
     private val _disconnectRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val disconnectRequest: SharedFlow<Unit> = _disconnectRequest.asSharedFlow()
 
+    /** Config hasil impor (.lwk/.hc/.dtunnel) atau isi manual dari
+     * Config. Kalau ada, CONNECT memakai ini — bukan contoh bawaan.
+     * Diisi MainActivity dari ConfigViewModel.activeConfig. */
+    private var activeConfig: LuwakConfig? = null
+
+    fun setActiveConfig(config: LuwakConfig?) {
+        activeConfig = config
+        if (config != null) {
+            _uiState.update { state ->
+                state.copy(
+                    selectedMode = config.mode,
+                    config = state.config.copy(
+                        fileName = config.sourceFileName,
+                        protocol = config.mode.label,
+                        expiredInDays = config.expiredInDays ?: state.config.expiredInDays,
+                        mode = config.mode,
+                        port = config.serverPort,
+                        serverHost = config.serverHost,
+                        serverPort = config.serverPort,
+                        payload = config.payload.ifBlank { state.config.payload },
+                        sni = config.sni.ifBlank { state.config.sni }
+                    ),
+                    notice = "Config aktif: ${config.sourceFileName}"
+                )
+            }
+        }
+    }
+
     init {
         viewModelScope.launch {
             TunnelLogBus.logs.collect { line -> appendLog(line) }
@@ -75,11 +103,14 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    /** Config yang dikirim ke LuwakVpnService. Username/password
-     * SSH diisi dari config impor (ConfigViewModel) — untuk contoh
-     * bawaan SG-VIP-LUWAK, akun masih kosong dan engine akan
-     * menolak dengan pesan jelas (lihat SshWebsocketEngine). */
+    /** Config yang dikirim ke LuwakVpnService. Kalau ada config
+     * impor (activeConfig), pakai itu — termasuk username/password
+     * SSH, payload, dan SNI aslinya. Kalau belum ada, pakai contoh
+     * bawaan SG-VIP-LUWAK (akun kosong, engine menolak dengan
+     * pesan jelas — lihat SshWebsocketEngine). Mode selalu ikut
+     * chip yang dipilih di Home saat ini. */
     fun buildLuwakConfig(state: HomeUiState = _uiState.value): LuwakConfig {
+        activeConfig?.let { return it.copy(mode = state.selectedMode) }
         return LuwakConfig(
             name = state.config.fileName.substringBeforeLast('.'),
             mode = state.selectedMode,

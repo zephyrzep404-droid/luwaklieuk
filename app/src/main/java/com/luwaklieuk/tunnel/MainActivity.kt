@@ -76,6 +76,13 @@ class MainActivity : ComponentActivity() {
                 val homeViewModel: HomeViewModel = viewModel()
                 val configViewModel: ConfigViewModel = viewModel()
                 val homeState by homeViewModel.uiState.collectAsState()
+                val configState by configViewModel.uiState.collectAsState()
+
+                // Config impor (.lwk/.hc/.dtunnel) / manual diteruskan
+                // ke HomeViewModel supaya CONNECT memakai akun asli.
+                LaunchedEffect(configState.activeConfig) {
+                    homeViewModel.setActiveConfig(configState.activeConfig)
+                }
                 val snackbarHostState = remember { SnackbarHostState() }
                 val context = LocalContext.current
 
