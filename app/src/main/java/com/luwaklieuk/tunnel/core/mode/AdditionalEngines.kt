@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.mode
 
+import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /** Engine tambahan dari HTTP Custom — alur log sama seperti engine lain.
