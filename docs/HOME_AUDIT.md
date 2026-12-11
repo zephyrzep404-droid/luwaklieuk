@@ -60,3 +60,41 @@ semua mode HTTP Custom masuk, bukan regresi audit.
 - **Status bar HP (9:16, sinyal, baterai):** bukan bagian app.
 - **Koneksi VPN:** engine masih skeleton log, belum ada
   socket / TUN / routing paket.
+
+## Logo luwak asli — dipasang 2026-12-11
+
+User mengirim logo LUWAKLIEUK (`IMG-20261205-WA3859.jpg`,
+1600x1600, kepala luwak geometris cyan/pink + tulisan
+"LUWAKLIEUK / GAMING • CREATOR • DIGITAL").
+
+- Emblem dilokalisasi (bbox 268-732, 188-668) lalu dipotong
+  persegi 260-740 / 180-660, jadi `drawable/luwak_logo.png`
+  (512x512) — kepala luwak utuh, tanpa tulisan.
+- Logo utuh disimpan sebagai `drawable/luwak_logo_full.png`
+  (1024x1024) untuk splash / About di kemudian hari.
+- `HomeHeader` sekarang pakai logo asli (emblem kepala luwak).
+  Placeholder huruf L sudah dihapus.
+- Launcher icon: `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/
+  ic_launcher.png` + `ic_launcher_round.png` dari emblem,
+  plus adaptive icon `mipmap-anydpi-v26/ic_launcher.xml`
+  (foreground emblem, background navy `#0A1628`).
+  Manifest sudah menunjuk `@mipmap/ic_launcher`.
+
+## Logo di GitHub — kenapa Base64 + vektor
+
+Push GitHub di Muse hanya bisa mengirim file teks (UTF-8);
+file biner seperti PNG ditolak snapshot push. Supaya logo
+tetap sampai ke GitHub:
+
+- Header: logo asli (emblem 512x512) disimpan sebagai Base64
+  di `core/logo/LuwakLogoData.kt` dan di-decode saat aplikasi
+  jalan. Sudah diverifikasi: decode Base64 = byte-identik
+  dengan `luwak_logo.png`.
+- Launcher: `drawable/ic_luwak_launcher.xml` (vektor, teks)
+  sebagai foreground adaptive icon.
+- PNG asli tetap di repo lokal (`res/drawable/luwak_logo.png`,
+  `luwak_logo_full.png`, `res/mipmap/*/ic_launcher*.png`)
+  sebagai aset kanonis — file-file PNG ini TIDAK ikut snapshot
+  push ke GitHub karena batasan connector, bukan karena lupa.
+  Kalau suatu saat push dilakukan lewat git biasa, PNG itu
+  ikut ter-push seperti file lain.

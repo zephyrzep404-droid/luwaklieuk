@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -20,17 +22,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
  * Header Home, sesuai gambar referensi:
- * logo (kotak, placeholder huruf L — aset gambar luwak belum ada),
- * judul + subtitle dalam pill, status DISCONNECTED, dan 3 ikon
+ * logo luwak asli (drawable luwak_logo.png, dipotong dari logo
+ * LUWAKLIEUK yang dikirim user — emblem kepala luwak geometris
+ * cyan/pink), judul + subtitle dalam pill, status DISCONNECTED,
+ * dan 3 ikon
  * kanan: Share, Notifications, Tune. Ketiganya BEKERJA —
  * Share = notice + log, Notifications = notice, Tune = notice
  * (navigasi ke Tools dilakukan MainActivity).
@@ -49,17 +56,19 @@ fun HomeHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Logo placeholder: kotak rounded cyan gelap + huruf L.
-            // TODO: ganti dengan aset logo luwak (drawable) saat aset tersedia.
-            Box(
+            // Logo luwak asli dari user: emblem kepala luwak geometris.
+            // Diambil dari LuwakLogoData (Base64) supaya logo yang sama
+            // tampil di build lokal maupun di GitHub (lihat file itu).
+            val logoBitmap = remember { LuwakLogoData.imageBitmap() }
+            Image(
+                bitmap = logoBitmap,
+                contentDescription = "Logo Luwaklieuk",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(48.dp)
-                    .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
-                    .border(1.dp, Brush.linearGradient(listOf(LuwakTokens.Cyan, LuwakTokens.Pink)), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("L", color = LuwakTokens.Cyan, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-            }
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, Brush.linearGradient(listOf(LuwakTokens.Cyan, LuwakTokens.Pink)), RoundedCornerShape(12.dp))
+            )
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text("Luwaklieuk", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
                 Text(
