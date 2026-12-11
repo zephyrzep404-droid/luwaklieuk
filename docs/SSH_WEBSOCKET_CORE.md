@@ -18,7 +18,9 @@ Home CONNECT
               -> tunggu "101 Switching Protocols"
               -> framing WebSocket RFC 6455 (atau mentah)
            -> JSch session + password auth
-           -> setPortForwardingD("127.0.0.1", 1080) = SOCKS5
+           -> SocksProxyServer: SOCKS5 127.0.0.1:1080 via channel
+              "direct-tcpip" (JSch tidak punya setPortForwardingD —
+              dicek via javap di jsch 0.2.18/0.2.21/2.28.9/0.1.55)
      -> log + status -> TunnelLogBus -> HomeViewModel -> Home/Logs
 ```
 
@@ -29,7 +31,8 @@ Home CONNECT
 | `core/ssh/PayloadExpander.kt` | `[crlf]/[lf]/[cr]/[host]/[port]/[sni]` + request default |
 | `core/ssh/WebSocketStreams.kt` | `WsInputStream` / `WsOutputStream` — framing RFC 6455 (mask client, ping→pong, close, len 126/127) |
 | `core/ssh/WebSocketSocketFactory.kt` | SocketFactory JSch: handshake WS + pasang framing |
-| `core/ssh/SshWebsocketEngine.kt` | JSch connect, auth password, dynamic forwarding, latensi asli |
+| `core/ssh/SshWebsocketEngine.kt` | JSch connect, auth password, SOCKS via SocksProxyServer, latensi asli |
+| `core/ssh/SocksProxyServer.kt` | SOCKS5 lokal (CONNECT, IPv4/domain/IPv6) via channel direct-tcpip; UDP associate belum didukung |
 | `core/mode/TunnelLogBus.kt` | Bus log + status service → UI |
 | `service/LuwakVpnService.kt` | Foreground + TUN + engine di thread + stop |
 | `service/TunForwarder.kt` | Interface penerus paket + `NoOpTunForwarder` |
