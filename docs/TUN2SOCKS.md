@@ -1,0 +1,85 @@
+# tun2socks — hev-socks5-tunnel (native)
+
+TUN dibuka, SOCKS jalan — tun2socks yang menyambung keduanya,
+supaya traffic SEMUA aplikasi lewat tunnel, bukan cuma aplikasi
+yang mendukung SOCKS.
+
+## Cara kerja
+
+```
+Aplikasi (Chrome, TikTok, ...)
+  -> paket IP -> TUN fd (10.8.0.2, dibuka VpnService)
+  -> hev-socks5-tunnel (native C, libhev-socks5-tunnel.so)
+       - stack TCP/IP userspace (lwIP): baca paket IP dari TUN,
+         jalankan TCP state machine, DNS, ICMP di userspace
+       - tiap koneksi TCP/UDP diteruskan lewat SOCKS5
+         127.0.0.1:1080 (dibuat SshWebsocketEngine / JSch)
+       - balasan dari SOCKS dibungkus lagi jadi paket IP,
+         ditulis balik ke TUN fd
+  -> SOCKS 127.0.0.1:1080 -> SSH server -> internet
+```
+
+## File
+
+| File | Isi |
+|---|---|
+| `service/TunForwarder.kt` | Interface + `NoOpTunForwarder` (fallback) |
+| `service/TProxyService.kt` | JNI bridge: `TProxyStartService(config, fd)`, `TProxyStopService()`, `TProxyIsRunning()`, `TProxyGetStats()` — nama class/method HARUS sama dengan yang didaftarkan `hev-jni.c` |
+| `service/HevConfigBuilder.kt` | Config YAML hev (tunnel mtu/ipv4, socks5 address/port/udp, misc timeout/log) — semua key diverifikasi dari `hev-config.c` upstream |
+| `service/HevTunForwarder.kt` | Tulis config ke `filesDir/hev-socks5-tunnel.yaml`, panggil JNI, tangkap `UnsatisfiedLinkError` |
+| `service/TunForwarderFactory.kt` | Coba hev dulu; kalau library native tidak ada, jatuh ke NoOp + log jelas |
+| `service/LuwakVpnService.kt` | Pakai factory (bukan NoOp langsung) |
+| `app/src/main/jni/Android.mk` | Include `hev-socks5-tunnel/Android.mk` |
+| `app/src/main/jni/Application.mk` | ABI arm64-v8a/armeabi-v7a/x86_64, platform android-24, `PKGNAME=com/luwaklieuk/tunnel/service`, `CLSNAME=TProxyService` |
+| `app/src/main/jni/hev-socks5-tunnel/` | Source C hev 2.21.0 di-vendor (MIT, heiher) + yaml/lwIP/hev-task-system — lihat `app/src/main/jni/README.md` |
+| `app/build.gradle.kts` | `externalNativeBuild { ndkBuild { ... } }`, `ndkVersion = "27.2.12479018"` |
+
+## Kenapa di-vendor, bukan submodule
+
+Snapshot push GitHub di project ini hanya membawa file teks
+(UTF-8) — submodule tidak ikut terkirim. Source C hev
+di-vendor sebagai file biasa supaya clone repo ini + NDK
+langsung bisa build, dan snapshot tetap lengkap. Semua file
+vendored sudah dicek UTF-8, tidak ada binary (.dll Windows
+di `third-part/wintun/` sengaja tidak ikut — tidak dipakai
+di Android).
+
+## Build (Android Studio)
+
+1. Pasang Android NDK `27.2.12479018` (SDK Manager > SDK Tools >
+   NDK, atau `sdkmanager "ndk;27.2.12479018"`).
+2. Sync Gradle — `externalNativeBuild` akan menjalankan
+   ndk-build dan menghasilkan `libhev-socks5-tunnel.so` per ABI.
+3. Tanpa NDK, build Gradle GAGAL di tahap native. Itu sengaja:
+   jangan hapus folder `jni/` tanpa mengganti Gradle.
+
+## Fallback (kalau native tidak ada)
+
+`TunForwarderFactory` memuat library dulu; kalau
+`UnsatisfiedLinkError`, service tetap jalan dengan
+`NoOpTunForwarder` dan log menulis jelas:
+`tun2socks: native belum ter-build — pakai NoOp`.
+SOCKS tetap jalan, tapi traffic sistem belum dialihkan.
+App tidak crash.
+
+## Cara uji
+
+1. Isi akun SSH + Websocket valid, CONNECT, izinkan VPN.
+2. Log harus ada: `tun2socks (hev) started • SOCKS 127.0.0.1:1080`
+   (bukan pesan NoOp).
+3. Cek IP berubah: buka browser di HP, cek IP — harus IP
+   server SSH, bukan IP operator.
+4. Statistik tunnel tersedia lewat `TProxyService.TProxyGetStats()`
+   = `[txPackets, txBytes, rxPackets, rxBytes]` — belum
+   ditampilkan di UI (TODO: tampilkan di Tools/Logs).
+
+## Batasan
+
+- `tunnel.ipv4` di config hev HARUS sama dengan alamat
+  `VpnService.Builder.addAddress()` (10.8.0.2) — kalau diubah
+  di satu tempat, ubah di keduanya (`LuwakVpnService`
+  dan `HevConfigBuilder`).
+- MTU 1500 (sama dengan TUN). Upstream default 8500; kami
+  pakai 1500 supaya cocok dengan TUN Android.
+- ICMP mode `off` (ping dari aplikasi tidak dibalas tunnel).
+- IPv6 belum di-route (config tidak mengisi `ipv6`).
