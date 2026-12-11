@@ -35,7 +35,7 @@ Home CONNECT
 | `service/TunForwarder.kt` | Interface penerus paket + `NoOpTunForwarder` |
 | `ui/home/HomeViewModel.kt` | CONNECT emit request, kumpulkan TunnelLogBus |
 | `MainActivity.kt` | `VpnService.prepare` launcher, start/stop service |
-| `app/build.gradle.kts` | `com.jcraft:jsch:0.2.18`, `lifecycle-viewmodel-ktx:2.8.5` |
+| `app/build.gradle.kts` | `com.github.mwiede:jsch:0.2.18`, `lifecycle-viewmodel-ktx:2.8.5` |
 
 ## Framing WebSocket — sudah diverifikasi spesifikasinya
 
