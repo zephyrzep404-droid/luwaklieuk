@@ -23,7 +23,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
         onLog(LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} Tunnel", LogKind.NORMAL))
         onLog(LogLine("Core initialized • Mode: $modeName", LogKind.NORMAL))
         if (config.payload.isNotBlank()) {
-            onLog(LogLine("Payload loaded: Custom HTTP Header (${config.sni.ifBlank { "m.tiktok.com" }})", LogKind.CYAN))
+            onLog(LogLine("Payload loaded: Custom HTTP Header (${config.sni.ifBlank { "—" }})", LogKind.CYAN))
         }
         onLog(LogLine("Ready to connect to ${config.serverHost} (${config.serverPort})", LogKind.CYAN))
     }

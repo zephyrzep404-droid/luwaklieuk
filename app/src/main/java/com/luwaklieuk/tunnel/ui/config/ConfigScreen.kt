@@ -53,10 +53,10 @@ fun ConfigScreen(
             Text("Import File Config")
         }
         Button(
-            onClick = { viewModel.importManualSample() },
+            onClick = { viewModel.importManualBlank() },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Isi Manual (Contoh SG-VIP-LUWAK)")
+            Text("Isi Manual")
         }
         Text(state.lastMessage, color = LuwakTokens.Muted, fontSize = 13.sp)
         state.activeConfig?.let { config ->

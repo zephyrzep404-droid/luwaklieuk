@@ -18,7 +18,10 @@ data class HomeUiState(
     val v2rayTransport: V2RayTransport = V2RayTransport.WEBSOCKET,
     val tlsEnabled: Boolean = true,
     val realityEnabled: Boolean = false,
-    val config: TunnelConfig = TunnelConfig(),
+    /** Config impor — NULL sampai user mengimpor config beneran.
+     * Dulu default-nya config contoh SG-VIP-LUWAK dari gambar
+     * referensi; sekarang Home mulai kosong (lihat ActiveConfigCard). */
+    val config: TunnelConfig? = null,
     val logs: List<LogLine> = emptyList(),
     val customIpEnabled: Boolean = true,
     val autoScrollEnabled: Boolean = true,
@@ -32,4 +35,9 @@ data class HomeUiState(
         get() = if (isConnected) "DISCONNECT" else "CONNECT"
     val liveText: String
         get() = if (autoScrollEnabled) "● LIVE • AUTO-SCROLL" else "○ PAUSED"
+
+    /** Port yang ditampilkan: port config impor kalau ada,
+     * kalau belum ada — port default mode yang dipilih. */
+    val displayPort: Int
+        get() = config?.serverPort ?: selectedMode.defaultPort
 }

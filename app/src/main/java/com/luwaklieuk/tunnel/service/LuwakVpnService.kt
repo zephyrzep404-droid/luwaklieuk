@@ -74,7 +74,7 @@ class LuwakVpnService : VpnService() {
                 wsUseFraming = intent.getBooleanExtra("wsUseFraming", true),
                 socksPort = intent.getIntExtra("socksPort", 1080),
                 sourceFormat = ConfigFormat.LUWAK,
-                sourceFileName = intent.getStringExtra("sourceFileName") ?: "SG-VIP-LUWAK.lwk"
+                sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
         }
     }

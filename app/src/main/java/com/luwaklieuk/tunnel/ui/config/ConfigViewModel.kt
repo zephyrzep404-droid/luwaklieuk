@@ -41,23 +41,27 @@ class ConfigViewModel : ViewModel() {
         }
     }
 
-    /** Isi manual — untuk .ehi terenkripsi: user salin datanya, lalu simpan sebagai .lwk. */
-    fun importManualSample() {
-        val sample = LuwakConfig(
-            name = "SG-VIP-LUWAK",
+    /** Isi manual — untuk .ehi terenkripsi: user salin datanya, lalu simpan sebagai .lwk.
+     * Config KOSONG: dulu fungsi ini membuat config contoh
+     * SG-VIP-LUWAK (sg-01.luwaklieuk.id / m.tiktok.com) dari
+     * gambar referensi. Sekarang semua kolom kosong — user isi
+     * server, username, dan password aslinya sendiri. */
+    fun importManualBlank() {
+        val blank = LuwakConfig(
+            name = "Config Manual",
             mode = com.luwaklieuk.tunnel.core.TunnelMode.SSH_WEBSOCKET,
-            serverHost = "sg-01.luwaklieuk.id",
+            serverHost = "",
             serverPort = 443,
-            sshUsername = "user",
+            sshUsername = "",
             sshPassword = "",
-            payload = "GET / HTTP/1.1[crlf]Host: m.tiktok.com[crlf][crlf]",
-            sni = "m.tiktok.com",
-            expiredInDays = 12,
+            payload = "",
+            sni = "",
+            expiredInDays = null,
             sourceFormat = ConfigFormat.LUWAK,
-            sourceFileName = "SG-VIP-LUWAK.lwk"
+            sourceFileName = "config-manual.lwk"
         )
         _uiState.update {
-            it.copy(activeConfig = sample, lastMessage = "Config manual SG-VIP-LUWAK.lwk dibuat. Isi server/user/password asli di sini sebelum connect.")
+            it.copy(activeConfig = blank, lastMessage = "Config manual kosong dibuat — isi server, username, dan password asli sebelum connect.")
         }
     }
 

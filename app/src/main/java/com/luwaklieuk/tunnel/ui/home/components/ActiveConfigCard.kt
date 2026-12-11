@@ -36,10 +36,14 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Sekarang kolom teks memakai weight(1f) + maxLines=1 dengan
  * ellipsis, tombol selalu muat, dan tinggi kartu mengikuti isi
  * (tidak ada tinggi tetap / scroll di dalam kartu).
+ *
+ * Config KOSONG: kalau belum ada config impor, kartu menampilkan
+ * "Belum ada config" — dulu di sini tampil config contoh
+ * SG-VIP-LUWAK dari gambar referensi seolah-olah itu config asli.
  */
 @Composable
 fun ActiveConfigCard(
-    config: TunnelConfig,
+    config: TunnelConfig?,
     onEditImportClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -65,21 +69,40 @@ fun ActiveConfigCard(
                     Icon(Icons.Filled.Description, contentDescription = "Config file", tint = LuwakTokens.Muted)
                 }
                 Column(modifier = Modifier.padding(start = 12.dp)) {
-                    Text(
-                        config.fileName,
-                        fontWeight = FontWeight.Bold,
-                        color = LuwakTokens.White,
-                        fontSize = 16.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "${config.protocol} • Expired: ${config.expiredInDays}d",
-                        color = LuwakTokens.Muted,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (config == null) {
+                        Text(
+                            "Belum ada config",
+                            fontWeight = FontWeight.Bold,
+                            color = LuwakTokens.White,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "Import file .lwk / .hc / .dtunnel atau isi manual",
+                            color = LuwakTokens.Muted,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Text(
+                            config.fileName,
+                            fontWeight = FontWeight.Bold,
+                            color = LuwakTokens.White,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val expired = config.expiredInDays?.let { " • Expired: ${it}d" } ?: ""
+                        Text(
+                            "${config.protocol}$expired",
+                            color = LuwakTokens.Muted,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             OutlinedButton(
@@ -87,7 +110,7 @@ fun ActiveConfigCard(
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
                 modifier = Modifier.padding(start = 8.dp)
             ) {
-                Text("Edit/Import", fontSize = 13.sp, maxLines = 1)
+                Text(if (config == null) "Import" else "Edit/Import", fontSize = 13.sp, maxLines = 1)
             }
         }
     }

@@ -32,7 +32,7 @@ data class LuwakConfig(
     val sourceFormat: ConfigFormat,
     val sourceFileName: String
 ) {
-    /** Nama file tampilan di Home, misal SG-VIP-LUWAK.lwk */
+    /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String
         get() = sourceFileName
 

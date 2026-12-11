@@ -64,10 +64,12 @@ fun TunnelModeCard(
         ) {
             Column {
                 // Mode aktif + port — pilih mode lain lewat drawer.
+                // Port: port config impor kalau ada, kalau belum —
+                // port default mode yang dipilih.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Mode aktif:", color = LuwakTokens.Muted, fontSize = 13.sp)
                     Text(
-                        "${state.selectedMode.label} • Port ${state.config.serverPort}",
+                        "${state.selectedMode.label} • Port ${state.displayPort}",
                         color = LuwakTokens.Cyan,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -77,12 +79,15 @@ fun TunnelModeCard(
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = state.customIpEnabled, onCheckedChange = { onToggleCustomIp() })
-                    Text("Custom IP: ${state.config.customIp}", color = LuwakTokens.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    // Tanpa config impor tidak ada IP contoh — dulu di
+                    // sini tampil "14.25.88 (Tunnel) (Telkomsel, ID)"
+                    // dari gambar referensi.
+                    Text("Custom IP: ${state.config?.customIp?.ifBlank { null } ?: "—"}", color = LuwakTokens.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Server: ${state.config.serverHost}:${state.config.serverPort}", color = LuwakTokens.White, fontSize = 13.sp)
-                Text("SNI: ${state.config.sni}", color = LuwakTokens.White, fontSize = 13.sp)
-                Text("Payload: ${state.config.payload}", color = LuwakTokens.Muted, fontSize = 12.sp)
+                Text("Server: ${state.config?.serverHost?.ifBlank { null }?.let { "$it:${state.displayPort}" } ?: "—"}", color = LuwakTokens.White, fontSize = 13.sp)
+                Text("SNI: ${state.config?.sni?.ifBlank { null } ?: "—"}", color = LuwakTokens.White, fontSize = 13.sp)
+                Text("Payload: ${state.config?.payload?.ifBlank { null } ?: "—"}", color = LuwakTokens.Muted, fontSize = 12.sp)
                 if (state.selectedMode == TunnelMode.V2RAY) {
                     Spacer(Modifier.height(8.dp))
                     Text("V2Ray Protocol:", color = LuwakTokens.White, fontSize = 13.sp)

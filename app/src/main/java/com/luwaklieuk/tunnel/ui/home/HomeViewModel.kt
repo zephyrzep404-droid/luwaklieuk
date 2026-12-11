@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -46,7 +47,8 @@ class HomeViewModel : ViewModel() {
 
     /** Config hasil impor (.lwk/.hc/.dtunnel) atau isi manual dari
      * Config. Kalau ada, CONNECT memakai ini — bukan contoh bawaan.
-     * Diisi MainActivity dari ConfigViewModel.activeConfig. */
+     * Diisi MainActivity dari ConfigViewModel.activeConfig.
+     * Kalau null (belum ada config), Home kembali kosong. */
     private var activeConfig: LuwakConfig? = null
 
     fun setActiveConfig(config: LuwakConfig?) {
@@ -55,20 +57,23 @@ class HomeViewModel : ViewModel() {
             _uiState.update { state ->
                 state.copy(
                     selectedMode = config.mode,
-                    config = state.config.copy(
+                    config = TunnelConfig(
                         fileName = config.sourceFileName,
                         protocol = config.mode.label,
-                        expiredInDays = config.expiredInDays ?: state.config.expiredInDays,
+                        expiredInDays = config.expiredInDays,
                         mode = config.mode,
                         port = config.serverPort,
                         serverHost = config.serverHost,
                         serverPort = config.serverPort,
-                        payload = config.payload.ifBlank { state.config.payload },
-                        sni = config.sni.ifBlank { state.config.sni }
+                        payload = config.payload,
+                        sni = config.sni,
+                        customIp = config.customIp
                     ),
                     notice = "Config aktif: ${config.sourceFileName}"
                 )
             }
+        } else {
+            _uiState.update { it.copy(config = null) }
         }
     }
 
@@ -97,30 +102,37 @@ class HomeViewModel : ViewModel() {
             _uiState.update { it.copy(notice = "Disconnecting...") }
             _disconnectRequest.tryEmit(Unit)
         } else {
-            val config = buildLuwakConfig(current)
+            // Tanpa config impor yang valid, CONNECT tidak boleh
+            // jalan — dulu tombol ini memakai config contoh
+            // SG-VIP-LUWAK dan service jalan tanpa tujuan.
+            val config = activeConfig
+            if (config == null || !config.isValid) {
+                _uiState.update { it.copy(notice = "Belum ada config — import config dulu") }
+                appendLog(LogLine("CONNECT dibatalkan: belum ada config yang valid", LogKind.PINK))
+                return
+            }
             _uiState.update { it.copy(notice = "Menghubungkan ${config.mode.label}...") }
-            _connectRequest.tryEmit(config)
+            _connectRequest.tryEmit(config.copy(mode = current.selectedMode))
         }
     }
 
-    /** Config yang dikirim ke LuwakVpnService. Kalau ada config
-     * impor (activeConfig), pakai itu — termasuk username/password
-     * SSH, payload, dan SNI aslinya. Kalau belum ada, pakai contoh
-     * bawaan SG-VIP-LUWAK (akun kosong, engine menolak dengan
-     * pesan jelas — lihat SshWebsocketEngine). Mode selalu ikut
-     * chip yang dipilih di Home saat ini. */
+    /** Config yang dikirim ke LuwakVpnService. Dipakai hanya
+     * setelah guard di toggleConnection lolos (activeConfig
+     * ada dan valid). Kalau belum ada config impor, kembalikan
+     * config kosong — service akan menolaknya dengan jelas. */
     fun buildLuwakConfig(state: HomeUiState = _uiState.value): LuwakConfig {
         activeConfig?.let { return it.copy(mode = state.selectedMode) }
+        val c = state.config
         return LuwakConfig(
-            name = state.config.fileName.substringBeforeLast('.'),
+            name = c?.fileName?.substringBeforeLast('.') ?: "",
             mode = state.selectedMode,
-            serverHost = state.config.serverHost,
-            serverPort = state.config.serverPort,
-            payload = state.config.payload,
-            sni = state.config.sni,
-            customIp = state.config.customIp,
+            serverHost = c?.serverHost ?: "",
+            serverPort = c?.serverPort ?: state.selectedMode.defaultPort,
+            payload = c?.payload ?: "",
+            sni = c?.sni ?: "",
+            customIp = c?.customIp ?: "",
             sourceFormat = ConfigFormat.LUWAK,
-            sourceFileName = state.config.fileName
+            sourceFileName = c?.fileName ?: ""
         )
     }
 
@@ -143,7 +155,12 @@ class HomeViewModel : ViewModel() {
 
     fun onShareClick() {
         val c = _uiState.value.config
-        notice("Config dibagikan: ${c.fileName} • ${c.protocol} • Expired ${c.expiredInDays}d (contoh, tanpa kredensial)")
+        if (c == null) {
+            notice("Belum ada config untuk dibagikan — import dulu")
+            return
+        }
+        val expired = c.expiredInDays?.let { " • Expired ${it}d" } ?: ""
+        notice("Config dibagikan: ${c.fileName} • ${c.protocol}$expired (tanpa kredensial)")
         appendLog(LogLine("Share config: ${c.fileName}", LogKind.NORMAL))
     }
     fun onNotificationsClick() { notice("Tidak ada notifikasi baru") }
