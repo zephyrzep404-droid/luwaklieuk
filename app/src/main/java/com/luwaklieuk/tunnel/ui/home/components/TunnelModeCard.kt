@@ -2,7 +2,6 @@ package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -30,19 +30,24 @@ import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Kartu Mode Tunneling — SEMUA mode HTTP Custom (12 chip).
- * Gear "⚙" BISA DIKLIK: membuka/menutup panel Custom IP
- * (server, port, payload, SNI). Kalau mode V2Ray dipilih,
- * muncul sub-pilihan protokol (VMess/VLESS/Trojan/dll),
- * transport (RAW/WebSocket/gRPC/dll), dan toggle TLS/REALITY.
+ * Kartu Mode Tunneling.
+ *
+ * Mode dipilih lewat navigation drawer (ikon garis 3 di header),
+ * bukan lagi 12 chip di kartu ini — chip-chip itu membuat kartu
+ * sangat panjang dan Home jadi penuh. Kartu ini sekarang hanya
+ * menampilkan: mode aktif + port, baris Custom IP, dan ringkasan
+ * config (Server, SNI, Payload) yang selalu terlihat — dulu
+ * ketiganya tersembunyi di balik gear "⚙", dan gear itu sekarang
+ * dihapus (tidak ada lagi tombol tanpa fungsi).
+ * Kalau mode V2Ray dipilih, muncul sub-pilihan protokol
+ * (VMess/VLESS/Trojan/dll), transport (RAW/WebSocket/gRPC/dll),
+ * dan toggle TLS/REALITY.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TunnelModeCard(
     state: HomeUiState,
-    onModeSelected: (TunnelMode) -> Unit,
     onToggleCustomIp: () -> Unit,
-    onToggleCustomIpSettings: () -> Unit,
     onSelectV2RayProtocol: (V2RayProtocol) -> Unit,
     onSelectV2RayTransport: (V2RayTransport) -> Unit,
     onToggleTls: () -> Unit,
@@ -55,45 +60,29 @@ fun TunnelModeCard(
                 .fillMaxWidth()
                 .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
                 .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(12.dp))
-                .padding(8.dp)
+                .padding(12.dp)
         ) {
             Column {
+                // Mode aktif + port — pilih mode lain lewat drawer.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mode aktif:", color = LuwakTokens.Muted, fontSize = 13.sp)
+                    Text(
+                        "${state.selectedMode.label} • Port ${state.config.serverPort}",
+                        color = LuwakTokens.Cyan,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = state.customIpEnabled, onCheckedChange = { onToggleCustomIp() })
                     Text("Custom IP: ${state.config.customIp}", color = LuwakTokens.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text(
-                        text = if (state.showCustomIpSettings) "⚙ ▲" else "⚙ ⌄",
-                        color = LuwakTokens.Cyan, fontSize = 16.sp,
-                        modifier = Modifier.clickable { onToggleCustomIpSettings() }.padding(8.dp)
-                    )
-                }
-                if (state.showCustomIpSettings) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("Server: ${state.config.serverHost}:${state.config.serverPort}", color = LuwakTokens.White, fontSize = 13.sp)
-                    Text("SNI: ${state.config.sni}", color = LuwakTokens.White, fontSize = 13.sp)
-                    Text("Payload: ${state.config.payload}", color = LuwakTokens.Muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TunnelMode.entries.forEach { mode ->
-                        val selected = mode == state.selectedMode
-                        OutlinedButton(
-                            onClick = { onModeSelected(mode) },
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                if (selected) LuwakTokens.Cyan else LuwakTokens.PinkBorder
-                            ),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = if (selected) LuwakTokens.Cyan else LuwakTokens.White
-                            )
-                        ) {
-                            Text(mode.label, fontSize = 13.sp)
-                        }
-                    }
-                }
+                Text("Server: ${state.config.serverHost}:${state.config.serverPort}", color = LuwakTokens.White, fontSize = 13.sp)
+                Text("SNI: ${state.config.sni}", color = LuwakTokens.White, fontSize = 13.sp)
+                Text("Payload: ${state.config.payload}", color = LuwakTokens.Muted, fontSize = 12.sp)
                 if (state.selectedMode == TunnelMode.V2RAY) {
                     Spacer(Modifier.height(8.dp))
                     Text("V2Ray Protocol:", color = LuwakTokens.White, fontSize = 13.sp)

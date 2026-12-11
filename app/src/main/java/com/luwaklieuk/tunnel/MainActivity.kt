@@ -48,6 +48,7 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import com.luwaklieuk.tunnel.ui.home.HomeViewModel
 import com.luwaklieuk.tunnel.ui.logs.LogsScreen
 import com.luwaklieuk.tunnel.ui.theme.LuwaklieukTheme
+import com.luwaklieuk.tunnel.ui.tools.ToolsAction
 import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
 
 enum class BottomTab(val label: String, val icon: ImageVector) {
@@ -85,6 +86,11 @@ class MainActivity : ComponentActivity() {
                 }
                 val snackbarHostState = remember { SnackbarHostState() }
                 val context = LocalContext.current
+
+                // Alat Tools yang dipilih dari drawer Home
+                // (Pencari IP / Auto Ping / Share Net): dijalankan
+                // sekali saat tab Tools dibuka, lalu dibersihkan.
+                var toolsAction by remember { mutableStateOf<ToolsAction?>(null) }
 
                 val importLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.GetContent()
@@ -176,13 +182,16 @@ class MainActivity : ComponentActivity() {
                             onShareClick = homeViewModel::onShareClick,
                             onNotificationsClick = homeViewModel::onNotificationsClick,
                             onTuneClick = { tab = BottomTab.TOOLS },
-                            onToggleCustomIpSettings = homeViewModel::toggleCustomIpSettings,
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
                             onSelectV2RayProtocol = homeViewModel::selectV2RayProtocol,
                             onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
                             onToggleTls = homeViewModel::toggleTls,
                             onToggleReality = homeViewModel::toggleReality,
-                            onClearNotice = homeViewModel::clearNotice,
+                            onNavigateToConfig = { tab = BottomTab.CONFIG },
+                            onNavigateToTools = { action ->
+                                toolsAction = action
+                                tab = BottomTab.TOOLS
+                            },
                             modifier = modifier
                         )
                         BottomTab.CONFIG -> ConfigScreen(
@@ -198,7 +207,11 @@ class MainActivity : ComponentActivity() {
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
                             modifier = modifier
                         )
-                        BottomTab.TOOLS -> ToolsScreen(modifier = modifier)
+                        BottomTab.TOOLS -> ToolsScreen(
+                            modifier = modifier,
+                            initialAction = toolsAction,
+                            onActionConsumed = { toolsAction = null }
+                        )
                     }
                 }
                 }

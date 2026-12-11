@@ -15,6 +15,9 @@ data class ToolsUiState(
     val notice: String? = null
 )
 
+/** Alat Tools yang bisa dibuka langsung dari drawer Home. */
+enum class ToolsAction { CHECK_IP, PING, HOTSPOT }
+
 /**
  * Tools — semua tombol bekerja dan mengubah state.
  * Ping / Check IP / DNS di sini adalah pemeriksaan UI
@@ -26,6 +29,17 @@ class ToolsViewModel : ViewModel() {
 
     fun togglePerAppVpn() { _uiState.update { it.copy(perAppVpnEnabled = !it.perAppVpnEnabled, notice = "Per-app VPN: ${if (!it.perAppVpnEnabled) "ON" else "OFF"}") } }
     fun toggleHotspot() { _uiState.update { it.copy(hotspotEnabled = !it.hotspotEnabled, notice = "Hotspot sharing: ${if (!it.hotspotEnabled) "ON" else "OFF"}") } }
+    fun setHotspot(enabled: Boolean) { _uiState.update { it.copy(hotspotEnabled = enabled, notice = "Hotspot sharing: ${if (enabled) "ON" else "OFF"}") } }
+
+    /** Dipanggil saat drawer Home membuka Tools dengan satu alat
+     * yang dipilih (Pencari IP / Auto Ping / Share Net). */
+    fun runAction(action: ToolsAction) {
+        when (action) {
+            ToolsAction.CHECK_IP -> checkIp()
+            ToolsAction.PING -> runPing()
+            ToolsAction.HOTSPOT -> setHotspot(true)
+        }
+    }
     fun runPing() { _uiState.update { it.copy(lastPingMs = 28, notice = "Ping sg-01.luwaklieuk.id: 28ms (contoh dari log)") } }
     fun checkIp() { _uiState.update { it.copy(lastIp = "14.25.88 (Tunnel) (Telkomsel, ID)", notice = "IP saat ini: 14.25.88 (contoh)") } }
     fun testDns() { _uiState.update { it.copy(lastDns = "1.1.1.1 Cloudflare — OK", notice = "DNS 1.1.1.1 OK (contoh)") } }

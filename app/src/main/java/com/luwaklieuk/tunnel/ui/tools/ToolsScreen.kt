@@ -9,6 +9,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -22,13 +23,24 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Halaman Tools — BUKAN placeholder lagi. Semua tombol bekerja
  * lewat ToolsViewModel: Per-app VPN, Hotspot, Ping, Check IP,
  * Test DNS, Clear Cache.
+ * initialAction: kalau halaman dibuka dari drawer Home dengan
+ * satu alat dipilih (Pencari IP / Auto Ping / Share Net), alat
+ * itu langsung dijalankan sekali saat halaman muncul.
  */
 @Composable
 fun ToolsScreen(
     modifier: Modifier = Modifier,
-    viewModel: ToolsViewModel = viewModel()
+    viewModel: ToolsViewModel = viewModel(),
+    initialAction: ToolsAction? = null,
+    onActionConsumed: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(initialAction) {
+        if (initialAction != null) {
+            viewModel.runAction(initialAction)
+            onActionConsumed()
+        }
+    }
     Column(modifier = modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Tools", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
         state.notice?.let { Text(it, color = LuwakTokens.Cyan, fontSize = 13.sp) }

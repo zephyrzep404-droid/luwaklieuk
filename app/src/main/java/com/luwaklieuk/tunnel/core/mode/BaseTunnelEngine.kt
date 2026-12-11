@@ -1,28 +1,40 @@
 package com.luwaklieuk.tunnel.core.mode
 
+import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
- * Langkah umum ala HTTP Custom. Tiap engine cukup memanggil
- * logInit() lalu logHandshake(), lalu TODO core-nya sendiri.
+ * Langkah umum ala HTTP Custom. Engine BENERAN (SSH + Websocket)
+ * memanggil logInit() lalu menghubungkan socket sungguhan.
+ *
+ * Engine SKELETON (11 mode lain) TIDAK BOLEH mengklaim sukses:
+ * dulu logHandshake() menulis "TLS handshake completed" dan
+ * "Route established • latency: 28ms" padahal tidak ada koneksi,
+ * lalu start() mengembalikan Started sehingga VpnService menulis
+ * "Status: Connected". Sekarang skeleton memanggil
+ * notImplemented() dan mengembalikan Failed — log + status
+ * berkata jujur bahwa mode itu belum bisa konek.
  */
 abstract class BaseTunnelEngine : TunnelEngine {
 
     protected fun logInit(config: LuwakConfig, onLog: (LogLine) -> Unit) {
-        onLog(LogLine("Luwaklieuk v8.1.5-AIO Tunnel", LogKind.NORMAL))
+        onLog(LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} Tunnel", LogKind.NORMAL))
         onLog(LogLine("Core initialized • Mode: $modeName", LogKind.NORMAL))
         if (config.payload.isNotBlank()) {
             onLog(LogLine("Payload loaded: Custom HTTP Header (${config.sni.ifBlank { "m.tiktok.com" }})", LogKind.CYAN))
         }
         onLog(LogLine("Ready to connect to ${config.serverHost} (${config.serverPort})", LogKind.CYAN))
-        onLog(LogLine("Handshake initialized... waiting for server response", LogKind.CYAN))
     }
 
-    protected fun logHandshake(onLog: (LogLine) -> Unit) {
-        onLog(LogLine("TLS handshake completed • Cipher: AES-256-GCM", LogKind.CYAN))
-        onLog(LogLine("Route established • latency: 28ms", LogKind.CYAN))
+    /** Dipakai engine skeleton: jujur bilang mode ini belum
+     * diimplementasikan, dan kembalikan Failed supaya VpnService
+     * menulis "Status: Idle" (bukan "Connected") lalu berhenti. */
+    protected fun notImplemented(onLog: (LogLine) -> Unit): EngineResult {
+        val reason = "$modeName engine not implemented yet — mode ini belum bisa konek"
+        onLog(LogLine(reason, LogKind.PINK))
+        return EngineResult.Failed(reason)
     }
 
     override fun stop() {

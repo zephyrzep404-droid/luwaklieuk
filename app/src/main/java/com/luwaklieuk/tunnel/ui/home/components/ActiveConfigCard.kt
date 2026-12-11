@@ -2,7 +2,6 @@ package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,12 +19,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
-/** Kartu 1 — Active Configuration, sesuai referensi: inner card + tombol Edit/Import. */
+/**
+ * Kartu 1 — Active Configuration, sesuai referensi: inner card + tombol Edit/Import.
+ *
+ * Perbaikan dari tes APK di HP user: kartu ini tampil JAUH lebih
+ * tinggi dari isinya (ruang kosong besar, tombol Edit/Import
+ * terdesak keluar layar). Penyebabnya: baris dalam memakai
+ * Arrangement.SpaceBetween tanpa weight — teks nama file +
+ * tombol lebih lebar dari layar, tombol terdorong keluar.
+ * Sekarang kolom teks memakai weight(1f) + maxLines=1 dengan
+ * ellipsis, tombol selalu muat, dan tinggi kartu mengikuti isi
+ * (tidak ada tinggi tetap / scroll di dalam kartu).
+ */
 @Composable
 fun ActiveConfigCard(
     config: TunnelConfig,
@@ -39,10 +50,12 @@ fun ActiveConfigCard(
                 .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
                 .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(12.dp))
                 .padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f, fill = false)
+            ) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -52,15 +65,29 @@ fun ActiveConfigCard(
                     Icon(Icons.Filled.Description, contentDescription = "Config file", tint = LuwakTokens.Muted)
                 }
                 Column(modifier = Modifier.padding(start = 12.dp)) {
-                    Text(config.fileName, fontWeight = FontWeight.Bold, color = LuwakTokens.White, fontSize = 16.sp)
-                    Text("${config.protocol} • Expired: ${config.expiredInDays}d", color = LuwakTokens.Muted, fontSize = 13.sp)
+                    Text(
+                        config.fileName,
+                        fontWeight = FontWeight.Bold,
+                        color = LuwakTokens.White,
+                        fontSize = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${config.protocol} • Expired: ${config.expiredInDays}d",
+                        color = LuwakTokens.Muted,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             OutlinedButton(
                 onClick = onEditImportClick,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White)
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                modifier = Modifier.padding(start = 8.dp)
             ) {
-                Text("Edit/Import", fontSize = 13.sp)
+                Text("Edit/Import", fontSize = 13.sp, maxLines = 1)
             }
         }
     }

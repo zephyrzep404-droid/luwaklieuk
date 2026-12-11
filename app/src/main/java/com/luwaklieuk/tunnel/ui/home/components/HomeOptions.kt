@@ -35,19 +35,23 @@ fun HomeOptions(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Di referensi opsi ini tampil sebagai kotak X, bukan checkbox tercentang.
             // Klik mengubah state; tampilan X = false, centang = true.
+            // maxLines=1 + 12sp: di layar 360dp kedua opsi harus muat
+            // sebaris — dulu "Log Panel Overlay" terpotong dua baris.
             Text(
                 if (state.customDnsEnabled) "☑ Custom DNS (Cloudflare)" else "☒ Custom DNS (Cloudflare)",
-                color = LuwakTokens.White, fontSize = 13.sp,
+                color = LuwakTokens.White, fontSize = 12.sp,
+                maxLines = 1,
                 modifier = Modifier.clickable { onToggleCustomDns() }
             )
             Text(
                 if (state.logOverlayEnabled) "☑ Log Panel Overlay" else "☒ Log Panel Overlay",
-                color = LuwakTokens.White, fontSize = 13.sp,
+                color = LuwakTokens.White, fontSize = 12.sp,
+                maxLines = 1,
                 modifier = Modifier.clickable { onToggleLogOverlay() }
             )
         }

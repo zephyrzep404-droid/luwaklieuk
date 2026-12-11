@@ -12,11 +12,37 @@ android {
         applicationId = "com.luwaklieuk.tunnel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-skeleton"
+        versionCode = 2
+        versionName = "0.1.1"
+    }
+
+    // Fixed debug keystore (Base64 text in app/debug.keystore.b64,
+    // standard debug credentials android/android): every debug APK
+    // is signed with the SAME key, so a new debug APK installs
+    // over the previous one instead of failing with a signature
+    // mismatch. GitHub Actions signs each run with a fresh
+    // throwaway keystore otherwise. DEBUG ONLY — never use this
+    // approach for release signing.
+    val debugKeystoreFile = project.layout.buildDirectory.file("debug.keystore").get().asFile
+    if (!debugKeystoreFile.exists()) {
+        debugKeystoreFile.parentFile.mkdirs()
+        val b64 = file("debug.keystore.b64").readText().trim()
+        debugKeystoreFile.writeBytes(java.util.Base64.getDecoder().decode(b64))
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = debugKeystoreFile
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -36,6 +62,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

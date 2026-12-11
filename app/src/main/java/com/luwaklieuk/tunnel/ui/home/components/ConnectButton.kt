@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +30,11 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Ikon power di kiri teks, "Tap to Tunnel" di bawah CONNECT.
  * onClick membalik koneksi lewat HomeViewModel: engine mode yang
  * dipilih jalan (skeleton log) — belum ada socket/VPN beneran.
+ *
+ * Perbaikan dari tes APK di HP user: ikon power dulu ditulis
+ * sebagai karakter Unicode "⏻" (U+23FB) — font Android tidak
+ * punya glif itu, jadi tampil sebagai kotak kosong. Sekarang
+ * memakai ikon Material PowerSettingsNew yang selalu ter-render.
  */
 @Composable
 fun ConnectButton(
@@ -49,7 +58,12 @@ fun ConnectButton(
             contentAlignment = Alignment.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("⏻", color = LuwakTokens.Cyan, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Icon(
+                    Icons.Filled.PowerSettingsNew,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(start = 12.dp)

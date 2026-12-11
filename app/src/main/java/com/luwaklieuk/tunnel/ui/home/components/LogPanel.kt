@@ -53,13 +53,14 @@ fun LogPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
                 Text(">_", color = LuwakTokens.Cyan, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text(
                     "LOG AKTIVITAS VPN",
                     color = LuwakTokens.White,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
@@ -68,10 +69,12 @@ fun LogPanel(
                 color = LuwakTokens.Cyan,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .clickable { onToggleAutoScroll() }
                     .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
         Spacer(Modifier.height(12.dp))

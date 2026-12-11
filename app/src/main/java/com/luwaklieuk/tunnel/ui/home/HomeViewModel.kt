@@ -137,7 +137,6 @@ class HomeViewModel : ViewModel() {
     fun toggleTls() { _uiState.update { it.copy(tlsEnabled = !it.tlsEnabled, notice = "TLS: ${if (!it.tlsEnabled) "ON" else "OFF"}") } }
     fun toggleReality() { _uiState.update { it.copy(realityEnabled = !it.realityEnabled, notice = "REALITY: ${if (!it.realityEnabled) "ON" else "OFF"}") } }
     fun toggleCustomIp() { _uiState.update { it.copy(customIpEnabled = !it.customIpEnabled) } }
-    fun toggleCustomIpSettings() { _uiState.update { it.copy(showCustomIpSettings = !it.showCustomIpSettings) } }
     fun toggleAutoScroll() { _uiState.update { it.copy(autoScrollEnabled = !it.autoScrollEnabled, notice = if (!it.autoScrollEnabled) "Auto-scroll ON" else "Auto-scroll OFF") } }
     fun toggleCustomDns() { _uiState.update { it.copy(customDnsEnabled = !it.customDnsEnabled, notice = "Custom DNS (Cloudflare): ${if (!it.customDnsEnabled) "ON" else "OFF"}") } }
     fun toggleLogOverlay() { _uiState.update { it.copy(logOverlayEnabled = !it.logOverlayEnabled, notice = "Log Panel Overlay: ${if (!it.logOverlayEnabled) "ON" else "OFF"}") } }

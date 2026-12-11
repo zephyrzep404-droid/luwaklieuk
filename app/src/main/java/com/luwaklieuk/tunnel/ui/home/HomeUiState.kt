@@ -21,7 +21,6 @@ data class HomeUiState(
     val config: TunnelConfig = TunnelConfig(),
     val logs: List<LogLine> = emptyList(),
     val customIpEnabled: Boolean = true,
-    val showCustomIpSettings: Boolean = false,
     val autoScrollEnabled: Boolean = true,
     val customDnsEnabled: Boolean = false,
     val logOverlayEnabled: Boolean = false,
@@ -32,5 +31,5 @@ data class HomeUiState(
     val connectButtonText: String
         get() = if (isConnected) "DISCONNECT" else "CONNECT"
     val liveText: String
-        get() = if (autoScrollEnabled) "● LIVE • AUTO-SCROLL" else "○ PAUSED • AUTO-SCROLL OFF"
+        get() = if (autoScrollEnabled) "● LIVE • AUTO-SCROLL" else "○ PAUSED"
 }

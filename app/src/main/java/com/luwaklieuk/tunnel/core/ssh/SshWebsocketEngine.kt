@@ -45,6 +45,7 @@ class SshWebsocketEngine : BaseTunnelEngine() {
             return EngineResult.Failed(reason)
         }
         logInit(config, onLog)
+        onLog(LogLine("Handshake initialized... waiting for server response", LogKind.CYAN))
         val t0 = System.currentTimeMillis()
         return try {
             val jsch = JSch()
