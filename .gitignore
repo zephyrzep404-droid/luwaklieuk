@@ -18,6 +18,10 @@ app/release/
 
 # Config & kredensial — JANGAN commit
 *.lwk
+*.dtunnel
+*.dt
+*.ehi
+*.hc
 *.json
 !**/example*.json
 *.pem

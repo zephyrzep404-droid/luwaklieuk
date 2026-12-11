@@ -6,6 +6,21 @@ Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 > Halaman Config, Logs, dan Tools masih placeholder.
 > **Belum ada implementasi koneksi VPN.**
 
+## Cara kerja mode & impor file
+
+Gaya Luwaklieuk, cara kerja ala HTTP Custom. Detail lengkap:
+`docs/MODES_AND_IMPORT.md`.
+
+- Semua mode (SSH + Websocket, V2Ray, UDP Custom, SlowDNS, OpenVPN, Psiphon)
+  lewat alur log yang sama: Core initialized -> Payload loaded ->
+  Handshake -> TLS -> Route established.
+- Impor config: `.lwk` (asli), `.hc` (HTTP Custom, JSON / Base64-JSON),
+  `.dtunnel` / `.dt` (DarkTunnel, JSON), `.ehi` (HTTP Injector —
+  terenkripsi/proprietary, **tidak bisa dibaca langsung**, isi manual
+  lalu simpan sebagai `.lwk`).
+- Satu model internal: `LuwakConfig`. Semua importer harus
+  menghasilkan model ini sebelum connect.
+
 ## Fitur yang direncanakan
 
 - SSH + Websocket, V2Ray, UDP Custom, SlowDNS, OpenVPN, Psiphon
