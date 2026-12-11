@@ -46,8 +46,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 /**
  * Navigation drawer Luwaklieuk, meniru menu samping HTTP Custom
  * (contoh yang dikirim user):
- * - Header: logo luwak + "Luwaklieuk" + "2026 © Luwaklieuk Dev
- *   Team" + versi "v0.1.1 (2)".
+ * - Header: logo luwak + "Luwaklieuk" + "2026 © bhod team"
+ *   + versi "v0.1.1 (2)".
  * - Baris "Luwak Cloud" (untuk sekarang membuka Config/Import).
  * - Judul teal "Koneksi": SSH (bisa dibuka-tutup, isinya 4
  *   sub-mode SSH) lalu V2Ray, Psiphon, OpenVPN, UDP Custom,
@@ -93,7 +93,7 @@ fun LuwakDrawerContent(
             )
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text("Luwaklieuk", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
-                Text("2026 © Luwaklieuk Dev Team", fontSize = 12.sp, color = LuwakTokens.Muted)
+                Text("2026 © bhod team", fontSize = 12.sp, color = LuwakTokens.Muted)
                 Text("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontSize = 12.sp, color = LuwakTokens.Muted)
             }
         }

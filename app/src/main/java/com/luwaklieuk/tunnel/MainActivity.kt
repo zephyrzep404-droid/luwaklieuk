@@ -44,6 +44,8 @@ import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.config.ConfigViewModel
 import com.luwaklieuk.tunnel.ui.home.HomeScreen
 import com.luwaklieuk.tunnel.ui.home.components.NebulaBackground
+import com.luwaklieuk.tunnel.ui.home.components.SplashScreen
+import kotlinx.coroutines.delay
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import com.luwaklieuk.tunnel.ui.home.HomeViewModel
 import com.luwaklieuk.tunnel.ui.logs.LogsScreen
@@ -142,6 +144,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Splash screen (seperti HTTP Custom): tampil
+                // ~1.5 detik saat aplikasi pertama dibuka, lalu
+                // masuk ke menu Home.
+                var showSplash by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) {
+                    delay(1500)
+                    showSplash = false
+                }
+                if (showSplash) {
+                    SplashScreen()
+                } else {
                 NebulaBackground {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -213,6 +226,7 @@ class MainActivity : ComponentActivity() {
                             onActionConsumed = { toolsAction = null }
                         )
                     }
+                }
                 }
                 }
             }
