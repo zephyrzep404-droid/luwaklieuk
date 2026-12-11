@@ -57,7 +57,7 @@ fun HomeOptions(
                 .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(16.dp))
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Text(state.config.currentTunnelModeText, color = LuwakTokens.Muted, fontSize = 13.sp)
+            Text("Current Tunnel Mode: ${state.selectedMode.engineName} • Port: ${state.config.serverPort}", color = LuwakTokens.Muted, fontSize = 13.sp)
         }
     }
 }

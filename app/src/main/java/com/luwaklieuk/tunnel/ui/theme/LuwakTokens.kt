@@ -21,6 +21,8 @@ object LuwakTokens {
     val Muted = Color(0xFF8FA8C0)
     val White = Color.White
     val LogBackground = Color(0xFF0B1A2E)
+    val NebulaCyan = Color(0xFF00E5FF).copy(alpha = 0.35f)
+    val NebulaPink = Color(0xFFFF2D78).copy(alpha = 0.30f)
 
     val ConnectGradient = Brush.horizontalGradient(listOf(Cyan, Pink))
 

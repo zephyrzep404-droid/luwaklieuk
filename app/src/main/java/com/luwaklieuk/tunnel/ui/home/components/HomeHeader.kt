@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,7 +55,7 @@ fun HomeHeader(
                 modifier = Modifier
                     .size(48.dp)
                     .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
-                    .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(12.dp)),
+                    .border(1.dp, Brush.linearGradient(listOf(LuwakTokens.Cyan, LuwakTokens.Pink)), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text("L", color = LuwakTokens.Cyan, fontWeight = FontWeight.Bold, fontSize = 24.sp)

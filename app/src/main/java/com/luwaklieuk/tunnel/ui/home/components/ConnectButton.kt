@@ -24,7 +24,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 /**
  * Tombol CONNECT — gradient cyan -> pink, sesuai referensi.
  * Ikon power di kiri teks, "Tap to Tunnel" di bawah CONNECT.
- * onClick hanya membalik UI state; belum memanggil VPN.
+ * onClick membalik koneksi lewat HomeViewModel: engine mode yang
+ * dipilih jalan (skeleton log) — belum ada socket/VPN beneran.
  */
 @Composable
 fun ConnectButton(

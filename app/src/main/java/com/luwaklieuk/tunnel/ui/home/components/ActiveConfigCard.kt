@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +49,7 @@ fun ActiveConfigCard(
                         .background(LuwakTokens.Card, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("🗎", color = LuwakTokens.Muted, fontSize = 20.sp)
+                    Icon(Icons.Filled.Description, contentDescription = "Config file", tint = LuwakTokens.Muted)
                 }
                 Column(modifier = Modifier.padding(start = 12.dp)) {
                     Text(config.fileName, fontWeight = FontWeight.Bold, color = LuwakTokens.White, fontSize = 16.sp)

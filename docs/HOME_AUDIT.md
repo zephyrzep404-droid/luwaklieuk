@@ -33,3 +33,30 @@ bottom nav Home / Config / Logs / Tools.
 2. `HomeScreen.kt` harus stateless, tanpa `mutableStateOf`.
 3. Semua warna/ukuran harus dari `LuwakTokens.kt`, bukan hardcode di komponen.
 4. `sampleLogs` di `core/TunnelConfig.kt` harus 10 baris, sesuai referensi.
+
+## Audit ulang 2026-12-11 (cek lagi, lanjut)
+
+Dibandingkan lagi satu-satu dengan gambar referensi, setelah
+12 mode + semua tombol bekerja. Temuan baru & perbaikan:
+
+| # | Temuan | Perbaikan |
+|---|---|---|
+| 11 | Nebula cyan/pink bawah masih navy polos | `NebulaBackground` baru: glow cyan kiri bawah + pink kanan bawah (radial gradient) di belakang Scaffold di `MainActivity`, jadi glow tetap di tempat saat Home di-scroll. Token di `LuwakTokens.NebulaCyan/NebulaPink` |
+| 12 | Pill "Current Tunnel Mode" selalu "SSH Over Websocket • Port: 443" meski mode diganti | `HomeOptions` sekarang pakai `selectedMode.engineName` + `config.serverPort`; `TunnelConfig.currentTunnelModeText` juga dinamis dari `mode`/`serverPort` |
+| 13 | Bottom nav pakai warna default Material3, bukan cyan aktif / muted non-aktif seperti referensi | `NavigationBar` container navy, `NavigationBarItemDefaults.colors`: aktif cyan, non-aktif muted, indicator `InnerCard` |
+| 14 | Ikon file di Active Config pakai emoji 🗎 | Diganti `Icons.Filled.Description` |
+| 15 | Logo masih placeholder L, tapi tanpa aksen | Border logo jadi gradient cyan→pink (tetap placeholder, aset luwak belum ada) |
+| 16 | Komentar `ConnectButton` bilang "hanya membalik UI state" | Diperbarui: CONNECT menjalankan engine mode yang dipilih (skeleton log) |
+
+Catatan soal chip mode: referensi menampilkan 6 chip dalam
+satu baris, Luwaklieuk sekarang 12 chip (FlowRow, membungkus
+ke baris berikut). Itu sengaja, sesuai permintaan user:
+semua mode HTTP Custom masuk, bukan regresi audit.
+
+## Yang masih belum persis (diketahui)
+
+- **Logo luwak:** masih kotak placeholder huruf L. Perlu aset
+  gambar luwak dari user untuk jadi drawable.
+- **Status bar HP (9:16, sinyal, baterai):** bukan bagian app.
+- **Koneksi VPN:** engine masih skeleton log, belum ada
+  socket / TUN / routing paket.

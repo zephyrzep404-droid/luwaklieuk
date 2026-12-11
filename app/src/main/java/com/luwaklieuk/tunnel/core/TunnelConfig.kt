@@ -18,7 +18,7 @@ data class TunnelConfig(
     val sni: String = "m.tiktok.com"
 ) {
     val currentTunnelModeText: String
-        get() = "Current Tunnel Mode: SSH Over Websocket • Port: $port"
+        get() = "Current Tunnel Mode: ${mode.engineName} • Port: $serverPort"
 }
 
 enum class LogKind { NORMAL, CYAN, PINK }
