@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -17,12 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
+import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlin.math.PI
 
 /**
@@ -44,6 +47,12 @@ import kotlin.math.PI
  *   kiri-ke-kanan (bukan terbalik).
  * Teks dipusatkan di tengah busur (Align.CENTER + hOffset
  * setengah panjang busur).
+ *
+ * Revisi warna 2026-12-12: merah + cyan dibaur ke splash juga —
+ * glow radial lembut cyan dari kiri dan pink/merah dari kanan di
+ * belakang logo, plus cincin gradien samar (cyan <-> pink)
+ * melingkari logo di antara logo dan teks. Logo + teks melingkar
+ * tetap jelas: glow/cincin di belakang, alpha rendah.
  */
 @Composable
 fun SplashScreen(modifier: Modifier = Modifier) {
@@ -54,6 +63,27 @@ fun SplashScreen(modifier: Modifier = Modifier) {
             .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
+        // Glow radial di belakang logo: cyan dari kiri, pink dari kanan.
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(300.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(LuwakTokens.SplashGlowCyan, Color.Transparent)
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(300.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(LuwakTokens.SplashGlowPink, Color.Transparent)
+                    )
+                )
+        )
         Canvas(modifier = Modifier.size(340.dp)) {
             val radius = size.minDimension / 2f - 44.dp.toPx()
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -77,6 +107,13 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 nativeCanvas.drawTextOnPath("LIEUK", bottomPath, arcLen / 2f, 0f, paint)
             }
         }
+        // Cincin gradien samar (cyan <-> pink) melingkari logo,
+        // di antara logo (160dp) dan teks melingkar (252dp).
+        Box(
+            modifier = Modifier
+                .size(196.dp)
+                .border(2.dp, LuwakTokens.SplashRingGradient, CircleShape)
+        )
         Image(
             bitmap = logoBitmap,
             contentDescription = "Logo Luwaklieuk",

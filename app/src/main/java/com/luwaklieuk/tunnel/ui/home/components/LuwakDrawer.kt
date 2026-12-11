@@ -103,7 +103,13 @@ fun LuwakDrawerContent(
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(12.dp))
 
-        // Koneksi — semua mode tunneling.
+        // Koneksi — semua mode tunneling (panel tint cyan samar).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(LuwakTokens.CardTintCyan, RoundedCornerShape(12.dp))
+        ) {
+            Column {
         Text("Koneksi", color = LuwakTokens.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         // SSH: baris utama yang bisa dibuka-tutup.
@@ -140,18 +146,28 @@ fun LuwakDrawerContent(
                 onClick = { onModeSelected(mode) }
             )
         }
+            }
+        }
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(12.dp))
 
-        // Utilitas — membuka layar Tools.
+        // Utilitas — membuka layar Tools (panel tint pink samar).
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(LuwakTokens.CardTintPink, RoundedCornerShape(12.dp))
+        ) {
+            Column {
         Text("Utilitas", color = LuwakTokens.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         DrawerRow(icon = Icons.Filled.Cloud, label = "Luwak Cloud", onClick = onLuwakCloudClick)
         DrawerRow(icon = Icons.Filled.MyLocation, label = "Pencari IP", onClick = onCheckIpClick)
         DrawerRow(icon = Icons.Filled.ShowChart, label = "Auto Ping", onClick = onAutoPingClick)
         DrawerRow(icon = Icons.Filled.Wifi, label = "Share Net", onClick = onShareNetClick)
+            }
+        }
     }
 }
 

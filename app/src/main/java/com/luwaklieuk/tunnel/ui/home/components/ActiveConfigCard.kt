@@ -47,12 +47,18 @@ fun ActiveConfigCard(
     onEditImportClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    SectionCard(title = "ACTIVE CONFIGURATION", modifier = modifier) {
+    SectionCard(
+        title = "ACTIVE CONFIGURATION",
+        modifier = modifier,
+        background = LuwakTokens.CardTintCyan,
+        border = LuwakTokens.CardBorderTintCyan,
+        backgroundBrush = LuwakTokens.CardGradientCyanToPink
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
-                .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(12.dp))
+                .background(LuwakTokens.InnerGradientCyanToPink, RoundedCornerShape(12.dp))
+                .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(12.dp))
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

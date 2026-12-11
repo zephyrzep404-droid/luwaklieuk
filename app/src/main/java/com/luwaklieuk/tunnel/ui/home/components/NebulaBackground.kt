@@ -17,6 +17,11 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * glow pink di kanan bawah, di atas background navy gelap.
  * Dipakai di MainActivity, di belakang Scaffold, supaya
  * glow-nya tetap di tempat saat konten Home di-scroll.
+ *
+ * Revisi 2026-12-12: glow pojok DIKURANGI dominasinya (alpha
+ * token diturunkan + ukuran diperkecil) — warna merah + cyan
+ * sekarang membaur ke DALAM kartu-kartu menu lewat gradien
+ * (lihat LuwakTokens.CardGradient*), bukan cuma di pojok.
  */
 @Composable
 fun NebulaBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -28,7 +33,7 @@ fun NebulaBackground(modifier: Modifier = Modifier, content: @Composable () -> U
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .size(320.dp)
+                .size(260.dp)
                 .background(
                     Brush.radialGradient(
                         listOf(LuwakTokens.NebulaCyan, Color.Transparent)
@@ -38,7 +43,7 @@ fun NebulaBackground(modifier: Modifier = Modifier, content: @Composable () -> U
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .size(320.dp)
+                .size(260.dp)
                 .background(
                     Brush.radialGradient(
                         listOf(LuwakTokens.NebulaPink, Color.Transparent)

@@ -11,6 +11,7 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -79,11 +80,37 @@ class HomeViewModel : ViewModel() {
 
     init {
         viewModelScope.launch {
-            TunnelLogBus.logs.collect { line -> appendLog(line) }
+            TunnelLogBus.logs.collect { line ->
+                appendLog(line)
+                // Engine gagal: baris log PINK yang mengandung kata
+                // gagal — direkam sebagai notifikasi supaya user
+                // melihatnya di daftar Bell, bukan cuma di log.
+                if (line.kind == LogKind.PINK) {
+                    val lower = line.text.lowercase()
+                    if (lower.contains("failed") || lower.contains("gagal")) {
+                        NotificationStore.add("Koneksi gagal", line.text)
+                    }
+                }
+            }
         }
         viewModelScope.launch {
+            var wasConnected = false
             TunnelLogBus.connected.collect { connected ->
+                if (connected && !wasConnected) {
+                    NotificationStore.add(
+                        "Terhubung",
+                        "${_uiState.value.selectedMode.label} terhubung"
+                    )
+                } else if (!connected && wasConnected) {
+                    NotificationStore.add("Terputus", "Koneksi tunnel terputus")
+                }
+                wasConnected = connected
                 _uiState.update { it.copy(isConnected = connected) }
+            }
+        }
+        viewModelScope.launch {
+            NotificationStore.unreadCount.collect { count ->
+                _uiState.update { it.copy(unreadNotifications = count) }
             }
         }
     }
@@ -112,7 +139,19 @@ class HomeViewModel : ViewModel() {
                 return
             }
             _uiState.update { it.copy(notice = "Menghubungkan ${config.mode.label}...") }
-            _connectRequest.tryEmit(config.copy(mode = current.selectedMode))
+            NotificationStore.add(
+                "Menghubungkan",
+                "${config.mode.label} • ${config.serverHost}:${config.serverPort}"
+            )
+            // Custom DNS BENARAN: toggle ON = VPN pakai 1.1.1.1
+            // (Cloudflare), toggle OFF = pakai DNS dari config impor;
+            // kalau config tidak membawa DNS, fallback 1.1.1.1.
+            val dns = if (current.customDnsEnabled) {
+                "1.1.1.1"
+            } else {
+                config.dnsServer.ifBlank { "1.1.1.1" }
+            }
+            _connectRequest.tryEmit(config.copy(mode = current.selectedMode, dnsServer = dns))
         }
     }
 
@@ -121,7 +160,11 @@ class HomeViewModel : ViewModel() {
      * ada dan valid). Kalau belum ada config impor, kembalikan
      * config kosong — service akan menolaknya dengan jelas. */
     fun buildLuwakConfig(state: HomeUiState = _uiState.value): LuwakConfig {
-        activeConfig?.let { return it.copy(mode = state.selectedMode) }
+        // Aturan DNS sama seperti toggleConnection: toggle Custom DNS
+        // ON = 1.1.1.1, OFF = DNS dari config (blank -> 1.1.1.1).
+        val dns = if (state.customDnsEnabled) "1.1.1.1"
+            else activeConfig?.dnsServer?.ifBlank { "1.1.1.1" } ?: "1.1.1.1"
+        activeConfig?.let { return it.copy(mode = state.selectedMode, dnsServer = dns) }
         val c = state.config
         return LuwakConfig(
             name = c?.fileName?.substringBeforeLast('.') ?: "",
@@ -150,24 +193,47 @@ class HomeViewModel : ViewModel() {
     fun toggleReality() { _uiState.update { it.copy(realityEnabled = !it.realityEnabled, notice = "REALITY: ${if (!it.realityEnabled) "ON" else "OFF"}") } }
     fun toggleCustomIp() { _uiState.update { it.copy(customIpEnabled = !it.customIpEnabled) } }
     fun toggleAutoScroll() { _uiState.update { it.copy(autoScrollEnabled = !it.autoScrollEnabled, notice = if (!it.autoScrollEnabled) "Auto-scroll ON" else "Auto-scroll OFF") } }
-    fun toggleCustomDns() { _uiState.update { it.copy(customDnsEnabled = !it.customDnsEnabled, notice = "Custom DNS (Cloudflare): ${if (!it.customDnsEnabled) "ON" else "OFF"}") } }
+    fun toggleCustomDns() {
+        val on = !_uiState.value.customDnsEnabled
+        _uiState.update {
+            it.copy(
+                customDnsEnabled = on,
+                // Perilaku nyata saat CONNECT: ON = VPN pakai
+                // 1.1.1.1 (Cloudflare), OFF = pakai DNS dari config.
+                notice = if (on) "Custom DNS ON — VPN pakai 1.1.1.1 (Cloudflare)"
+                else "Custom DNS OFF — VPN pakai DNS dari config"
+            )
+        }
+    }
     fun toggleLogOverlay() { _uiState.update { it.copy(logOverlayEnabled = !it.logOverlayEnabled, notice = "Log Panel Overlay: ${if (!it.logOverlayEnabled) "ON" else "OFF"}") } }
 
-    fun onShareClick() {
-        val c = _uiState.value.config
-        if (c == null) {
-            notice("Belum ada config untuk dibagikan — import dulu")
-            return
+    /**
+     * Teks untuk lembar share Android (Intent.ACTION_SEND).
+     * Isi: nama config + mode + server host:port — TANPA username
+     * dan password, jangan pernah sertakan kredensial.
+     * Kembalikan null kalau belum ada config impor; MainActivity
+     * yang meluncurkan chooser (butuh Context Activity).
+     */
+    fun shareText(): String? {
+        val config = activeConfig
+        if (config == null) {
+            notice("Belum ada config")
+            return null
         }
-        val expired = c.expiredInDays?.let { " • Expired ${it}d" } ?: ""
-        notice("Config dibagikan: ${c.fileName} • ${c.protocol}$expired (tanpa kredensial)")
-        appendLog(LogLine("Share config: ${c.fileName}", LogKind.NORMAL))
+        val text = "Luwaklieuk config: ${config.displayName}\n" +
+            "Mode: ${config.mode.label}\n" +
+            "Server: ${config.serverHost}:${config.serverPort}"
+        appendLog(LogLine("Share config: ${config.displayName}", LogKind.NORMAL))
+        return text
     }
-    fun onNotificationsClick() { notice("Tidak ada notifikasi baru") }
+
     fun onTuneClick() { notice("Pengaturan dibuka di Tools") }
 
     fun clearLogs() { _uiState.update { it.copy(logs = emptyList(), notice = "Log dibersihkan") } }
-    fun copyLogs() { notice("Log disalin (${_uiState.value.logs.size} baris) — contoh, tanpa clipboard di skeleton") }
+
+    /** Dipanggil MainActivity setelah ClipboardManager berhasil
+     * menyalin log — notice menampilkan jumlah baris yang nyata. */
+    fun onLogsCopied(count: Int) { notice("Log disalin ($count baris)") }
 
     fun onEditImportClick() { notice("Buka Config untuk Edit/Import") }
 }

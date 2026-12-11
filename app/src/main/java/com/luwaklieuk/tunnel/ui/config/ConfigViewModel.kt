@@ -5,6 +5,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,15 +29,27 @@ class ConfigViewModel : ViewModel() {
 
     fun importFile(fileName: String, bytes: ByteArray) {
         when (val result = ConfigDetector.import(fileName, bytes)) {
-            is ImportResult.Success -> _uiState.update {
-                it.copy(
-                    activeConfig = result.config,
-                    lastMessage = "Berhasil impor ${result.config.sourceFileName} " +
-                        "(${result.config.sourceFormat.label}) -> mode ${result.config.mode.label}"
+            is ImportResult.Success -> {
+                _uiState.update {
+                    it.copy(
+                        activeConfig = result.config,
+                        lastMessage = "Berhasil impor ${result.config.sourceFileName} " +
+                            "(${result.config.sourceFormat.label}) -> mode ${result.config.mode.label}"
+                    )
+                }
+                NotificationStore.add(
+                    "Config diimpor",
+                    "${result.config.sourceFileName} (${result.config.sourceFormat.label}) • mode ${result.config.mode.label}"
                 )
             }
-            is ImportResult.Failure -> _uiState.update {
-                it.copy(lastMessage = "Gagal impor ${result.fileName}: ${result.reason}")
+            is ImportResult.Failure -> {
+                _uiState.update {
+                    it.copy(lastMessage = "Gagal impor ${result.fileName}: ${result.reason}")
+                }
+                NotificationStore.add(
+                    "Gagal impor config",
+                    "${result.fileName}: ${result.reason}"
+                )
             }
         }
     }

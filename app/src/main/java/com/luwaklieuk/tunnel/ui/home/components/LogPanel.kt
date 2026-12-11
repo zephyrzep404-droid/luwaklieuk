@@ -44,8 +44,8 @@ fun LogPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(LuwakTokens.Card, RoundedCornerShape(LuwakTokens.CardRadius))
-            .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(LuwakTokens.CardRadius))
+            .background(LuwakTokens.CardGradientCyanToPink, RoundedCornerShape(LuwakTokens.CardRadius))
+            .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(LuwakTokens.CardRadius))
             .padding(LuwakTokens.CardPadding)
     ) {
         Row(
@@ -73,7 +73,7 @@ fun LogPanel(
                 softWrap = false,
                 modifier = Modifier
                     .clickable { onToggleAutoScroll() }
-                    .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
+                    .background(LuwakTokens.InnerCardTintCyan, RoundedCornerShape(12.dp))
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
@@ -81,8 +81,8 @@ fun LogPanel(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(LuwakTokens.LogBackground, RoundedCornerShape(12.dp))
-                .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(12.dp))
+                .background(LuwakTokens.LogGradientCyanToPink, RoundedCornerShape(12.dp))
+                .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(12.dp))
                 .padding(12.dp)
         ) {
             Column {

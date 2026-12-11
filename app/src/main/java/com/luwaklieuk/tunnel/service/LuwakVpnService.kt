@@ -100,7 +100,8 @@ class LuwakVpnService : VpnService() {
         currentMode = config.mode
         startForegroundWithNotification(config)
         Thread {
-            val fd = establishTun(config)
+            val allowedApps = intent.getStringArrayListExtra("allowedApps") ?: emptyList<String>()
+            val fd = establishTun(config, allowedApps)
             if (fd == null) {
                 TunnelLogBus.emit(LogLine("Connection failed: TUN tidak bisa dibuka (izin VPN dicabut?)", LogKind.PINK))
                 TunnelLogBus.setConnected(false)
@@ -126,15 +127,37 @@ class LuwakVpnService : VpnService() {
         return Service.START_STICKY
     }
 
-    private fun establishTun(config: LuwakConfig): ParcelFileDescriptor? {
+    /**
+     * Per-app VPN: kalau [allowedApps] tidak kosong, hanya aplikasi
+     * itu yang lewat VPN (addAllowedApplication per package).
+     * Daftar kosong = semua aplikasi lewat VPN (perilaku lama).
+     * DNS tidak pernah kosong: blank -> 1.1.1.1 (addDnsServer
+     * dengan string kosong akan melempar dan menggagalkan TUN).
+     */
+    private fun establishTun(
+        config: LuwakConfig,
+        allowedApps: List<String> = emptyList()
+    ): ParcelFileDescriptor? {
         return try {
-            Builder()
+            val dns = config.dnsServer.ifBlank { "1.1.1.1" }
+            val builder = Builder()
                 .setSession("Luwaklieuk")
                 .addAddress("10.8.0.2", 32)
                 .addRoute("0.0.0.0", 0)
-                .addDnsServer(config.dnsServer)
+                .addDnsServer(dns)
                 .setMtu(1500)
-                .establish()
+            for (pkg in allowedApps) {
+                try {
+                    builder.addAllowedApplication(pkg)
+                } catch (e: Exception) {
+                    // Satu package gagal (mis. sudah di-uninstall)
+                    // dilewati saja, jangan gagalkan seluruh TUN.
+                    TunnelLogBus.emit(
+                        LogLine("Per-app VPN: lewati $pkg (${e.message})", LogKind.PINK)
+                    )
+                }
+            }
+            builder.establish()
         } catch (e: Exception) {
             TunnelLogBus.emit(LogLine("Connection failed: TUN error ${e.message}", LogKind.PINK))
             null

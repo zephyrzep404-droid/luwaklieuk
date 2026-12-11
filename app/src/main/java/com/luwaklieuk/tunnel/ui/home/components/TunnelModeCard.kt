@@ -54,12 +54,18 @@ fun TunnelModeCard(
     onToggleReality: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    SectionCard(title = "MODE TUNNELING", modifier = modifier) {
+    SectionCard(
+        title = "MODE TUNNELING",
+        modifier = modifier,
+        background = LuwakTokens.CardTintPink,
+        border = LuwakTokens.CardBorderTintPink,
+        backgroundBrush = LuwakTokens.CardGradientPinkToCyan
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
-                .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(12.dp))
+                .background(LuwakTokens.InnerGradientPinkToCyan, RoundedCornerShape(12.dp))
+                .border(1.dp, LuwakTokens.CardBorderTintPink, RoundedCornerShape(12.dp))
                 .padding(12.dp)
         ) {
             Column {

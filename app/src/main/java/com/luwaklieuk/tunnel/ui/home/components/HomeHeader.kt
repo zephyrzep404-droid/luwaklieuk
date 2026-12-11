@@ -42,8 +42,9 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * LUWAKLIEUK yang dikirim user — emblem kepala luwak geometris
  * cyan/pink), judul + subtitle dalam pill, status DISCONNECTED,
  * dan 3 ikon kanan: Share, Notifications, Tune. Ketiganya BEKERJA —
- * Share = notice + log, Notifications = notice, Tune = notice
- * (navigasi ke Tools dilakukan MainActivity).
+ * Share = lembar share Android (MainActivity), Notifications =
+ * daftar notifikasi di dalam aplikasi + badge belum dibaca,
+ * Tune = pindah ke tab Tools (MainActivity).
  *
  * Perbaikan dari tes APK di HP user:
  * - Ikon garis 3 (hamburger) di kiri membuka navigation drawer
@@ -108,7 +109,12 @@ fun HomeHeader(
                 )
             }
             HeaderIconButton(Icons.Filled.Share, "Share", onShareClick)
-            HeaderIconButton(Icons.Filled.Notifications, "Notifications", onNotificationsClick)
+            HeaderIconButton(
+                Icons.Filled.Notifications,
+                "Notifications",
+                onNotificationsClick,
+                badgeCount = state.unreadNotifications
+            )
             HeaderIconButton(Icons.Filled.Tune, "Settings", onTuneClick)
         }
         Row(
@@ -133,13 +139,16 @@ fun HomeHeader(
 }
 
 /** Ikon header 36dp — IconButton bawaan Material3 memaksa 48dp
- * dan membuat baris header meluber di layar 360dp. */
+ * dan membuat baris header meluber di layar 360dp.
+ * badgeCount > 0: lingkaran pink kecil dengan angka di pojok
+ * kanan atas ikon (mis. notifikasi belum dibaca di Bell). */
 @Composable
 private fun HeaderIconButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    badgeCount: Int = 0
 ) {
     Box(
         modifier = modifier
@@ -149,5 +158,24 @@ private fun HeaderIconButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = description, tint = LuwakTokens.White, modifier = Modifier.size(22.dp))
+        if (badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(LuwakTokens.Pink),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                    color = LuwakTokens.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
     }
 }

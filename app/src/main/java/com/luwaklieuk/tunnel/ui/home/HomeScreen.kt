@@ -1,11 +1,18 @@
 package com.luwaklieuk.tunnel.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
@@ -16,8 +23,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.LogKind
+import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -123,6 +135,13 @@ fun HomeScreen(
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
+            // Panel log mini BENARAN (hanya di dalam aplikasi, tanpa
+            // izin system overlay / SYSTEM_ALERT_WINDOW). Muncul hanya
+            // saat state.logOverlayEnabled == true; membaca state.logs
+            // langsung, jadi ikut update otomatis setiap log berubah.
+            if (state.logOverlayEnabled) {
+                LogOverlayPanel(logs = state.logs)
+            }
             ActiveConfigCard(
                 config = state.config,
                 onEditImportClick = onEditImportClick
@@ -148,6 +167,71 @@ fun HomeScreen(
                 onToggleCustomDns = onToggleCustomDns,
                 onToggleLogOverlay = onToggleLogOverlay
             )
+        }
+    }
+}
+
+/**
+ * LogOverlayPanel — panel log mini yang menempel di Home, BUKAN
+ * overlay sistem: ini kartu biasa di dalam Column Home (scroll
+ * bersama konten), jadi tidak butuh izin SYSTEM_ALERT_WINDOW dan
+ * tidak pernah menutupi tombol CONNECT (posisinya di atas
+ * ActiveConfigCard/LogPanel). Menampilkan 5 baris log TERAKHIR
+ * dari state.logs; warna teks mengikuti LogKind persis seperti
+ * LogPanel (NORMAL putih, CYAN cyan, PINK pink). Saat log kosong,
+ * menampilkan satu baris "Belum ada log".
+ */
+@Composable
+private fun LogOverlayPanel(
+    logs: List<LogLine>,
+    modifier: Modifier = Modifier
+) {
+    val lastLogs = logs.takeLast(5)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(LuwakTokens.CardTintPink, RoundedCornerShape(LuwakTokens.CardRadius))
+            .border(1.dp, LuwakTokens.CardBorderTintPink, RoundedCornerShape(LuwakTokens.CardRadius))
+            .padding(LuwakTokens.CardPadding)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LOG OVERLAY",
+                color = LuwakTokens.Cyan,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = "5 TERAKHIR",
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        if (lastLogs.isEmpty()) {
+            Text(
+                text = "Belum ada log",
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        } else {
+            lastLogs.forEach { line ->
+                val color = when (line.kind) {
+                    LogKind.NORMAL -> LuwakTokens.White
+                    LogKind.CYAN -> LuwakTokens.Cyan
+                    LogKind.PINK -> LuwakTokens.Pink
+                }
+                Text(line.text, color = color, fontSize = 12.sp)
+            }
         }
     }
 }
