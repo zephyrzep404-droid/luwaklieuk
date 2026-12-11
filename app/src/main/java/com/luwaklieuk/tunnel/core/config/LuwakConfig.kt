@@ -26,6 +26,8 @@ data class LuwakConfig(
     val proxyPort: Int = 0,
     val customIp: String = "",
     val dnsServer: String = "1.1.1.1",
+    val wsUseFraming: Boolean = true,
+    val socksPort: Int = 1080,
     val expiredInDays: Int? = null,
     val sourceFormat: ConfigFormat,
     val sourceFileName: String

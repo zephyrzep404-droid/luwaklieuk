@@ -1,5 +1,9 @@
 package com.luwaklieuk.tunnel
 
+import android.app.Activity
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +36,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.ui.config.ConfigScreen
+import com.luwaklieuk.tunnel.core.LogKind
+import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.config.ConfigViewModel
 import com.luwaklieuk.tunnel.ui.home.HomeScreen
 import com.luwaklieuk.tunnel.ui.home.components.NebulaBackground
@@ -78,6 +87,38 @@ class MainActivity : ComponentActivity() {
                         val name = uri.lastPathSegment?.substringAfterLast('/') ?: "imported.hc"
                         configViewModel.importFile(name, bytes)
                         tab = BottomTab.CONFIG
+                    }
+                }
+
+                // CONNECT -> minta izin VpnService.prepare, lalu jalankan LuwakVpnService.
+                var pendingConfig by remember { mutableStateOf<LuwakConfig?>(null) }
+                val prepareLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.StartActivityForResult()
+                ) { result ->
+                    val config = pendingConfig
+                    pendingConfig = null
+                    if (result.resultCode == Activity.RESULT_OK && config != null) {
+                        startVpnService(config)
+                    } else {
+                        TunnelLogBus.emit(LogLine("Connection failed: izin VPN ditolak", LogKind.PINK))
+                        TunnelLogBus.setConnected(false)
+                    }
+                }
+                LaunchedEffect(Unit) {
+                    homeViewModel.connectRequest.collect { config ->
+                        val prepareIntent = VpnService.prepare(context)
+                        if (prepareIntent == null) {
+                            startVpnService(config)
+                        } else {
+                            pendingConfig = config
+                            prepareLauncher.launch(prepareIntent)
+                        }
+                    }
+                }
+                LaunchedEffect(Unit) {
+                    homeViewModel.disconnectRequest.collect {
+                        context.stopService(Intent(context, LuwakVpnService::class.java))
+                        TunnelLogBus.setConnected(false)
                     }
                 }
 
@@ -155,6 +196,16 @@ class MainActivity : ComponentActivity() {
                 }
                 }
             }
+        }
+    }
+
+    private fun startVpnService(config: LuwakConfig) {
+        val intent = LuwakVpnService.intent(this, config)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            @Suppress("DEPRECATION")
+            startService(intent)
         }
     }
 }

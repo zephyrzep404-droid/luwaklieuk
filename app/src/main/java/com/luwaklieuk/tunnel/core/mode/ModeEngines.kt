@@ -10,17 +10,6 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  * langkah awal/akhirnya sama lewat BaseTunnelEngine.
  */
 
-class SshWebsocketEngine : BaseTunnelEngine() {
-    override val modeName = "SSH Over Websocket"
-    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        logInit(config, onLog)
-        // TODO: SSH handshake di atas Websocket port 443, pakai payload + SNI.
-        // Di HTTP Custom ini adalah mode utama: SSH + WS.
-        logHandshake(onLog)
-        return EngineResult.Started
-    }
-}
-
 class V2RayEngine : BaseTunnelEngine() {
     override val modeName = "V2Ray"
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {

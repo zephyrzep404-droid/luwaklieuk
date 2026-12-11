@@ -1,0 +1,31 @@
+package com.luwaklieuk.tunnel.service
+
+import android.os.ParcelFileDescriptor
+import com.luwaklieuk.tunnel.core.LogKind
+import com.luwaklieuk.tunnel.core.LogLine
+
+/**
+ * Penerus paket TUN -> SOCKS. Interface ini titik colok
+ * tun2socks native (misal hev-socks5-tunnel): implementasi
+ * native membaca paket IP dari ParcelFileDescriptor TUN dan
+ * meneruskannya ke SOCKS 127.0.0.1:{socksPort}.
+ */
+interface TunForwarder {
+    fun start(tunFd: ParcelFileDescriptor, socksPort: Int, onLog: (LogLine) -> Unit)
+    fun stop()
+}
+
+/**
+ * Implementasi bawaan: TIDAK meneruskan paket — jujur di log.
+ * TUN sudah dibuka dan SOCKS sudah jalan, tapi routing paket
+ * sistem butuh tun2socks native yang belum terpasang. Jangan
+ * mengira traffic aplikasi sudah lewat tunnel hanya karena
+ * status CONNECTED.
+ */
+class NoOpTunForwarder : TunForwarder {
+    override fun start(tunFd: ParcelFileDescriptor, socksPort: Int, onLog: (LogLine) -> Unit) {
+        onLog(LogLine("TUN opened, SOCKS 127.0.0.1:$socksPort ready", LogKind.CYAN))
+        onLog(LogLine("Packet routing needs tun2socks native (not installed yet)", LogKind.PINK))
+    }
+    override fun stop() { }
+}

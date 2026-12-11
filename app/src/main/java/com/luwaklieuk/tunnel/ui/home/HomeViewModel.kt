@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -8,7 +9,11 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
-import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
+import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import com.luwaklieuk.tunnel.core.sampleLogs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,11 +26,34 @@ import kotlinx.coroutines.flow.update
  *   dan mengisi notice supaya user melihat hasilnya.
  * Navigasi (ke Config / Tools) dilakukan MainActivity lewat
  * callback, bukan dari ViewModel.
+ *
+ * CONNECT / DISCONNECT tidak lagi menjalankan engine langsung:
+ * ViewModel hanya emit connect/disconnect request, MainActivity
+ * yang meminta izin VpnService.prepare lalu menjalankan
+ * LuwakVpnService. Log + status koneksi kembali lewat
+ * TunnelLogBus dan dikumpulkan di init.
  */
 class HomeViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState(logs = sampleLogs))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    private val _connectRequest = MutableSharedFlow<LuwakConfig>(extraBufferCapacity = 1)
+    val connectRequest: SharedFlow<LuwakConfig> = _connectRequest.asSharedFlow()
+
+    private val _disconnectRequest = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val disconnectRequest: SharedFlow<Unit> = _disconnectRequest.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            TunnelLogBus.logs.collect { line -> appendLog(line) }
+        }
+        viewModelScope.launch {
+            TunnelLogBus.connected.collect { connected ->
+                _uiState.update { it.copy(isConnected = connected) }
+            }
+        }
+    }
 
     private fun appendLog(line: LogLine) {
         _uiState.update { it.copy(logs = it.logs + line) }
@@ -38,27 +66,31 @@ class HomeViewModel : ViewModel() {
     fun toggleConnection() {
         val current = _uiState.value
         if (current.isConnected) {
-            TunnelEngineManager.stop(current.selectedMode)
-            _uiState.update {
-                it.copy(isConnected = false, notice = "Disconnected dari ${it.config.serverHost}")
-            }
-            appendLog(LogLine("Status: Idle • Waiting for user action...", LogKind.PINK))
+            _uiState.update { it.copy(notice = "Disconnecting...") }
+            _disconnectRequest.tryEmit(Unit)
         } else {
-            val config = LuwakConfig(
-                name = current.config.fileName.substringBeforeLast('.'),
-                mode = current.selectedMode,
-                serverHost = current.config.serverHost,
-                serverPort = current.config.serverPort,
-                payload = current.config.payload,
-                sni = current.config.sni,
-                customIp = current.config.customIp,
-                sourceFormat = ConfigFormat.LUWAK,
-                sourceFileName = current.config.fileName
-            )
-            _uiState.update { it.copy(isConnected = true, notice = "Menghubungkan ${config.mode.label}...") }
-            TunnelEngineManager.start(config) { line -> appendLog(line) }
-            appendLog(LogLine("Status: Connected • ${config.mode.engineName}", LogKind.CYAN))
+            val config = buildLuwakConfig(current)
+            _uiState.update { it.copy(notice = "Menghubungkan ${config.mode.label}...") }
+            _connectRequest.tryEmit(config)
         }
+    }
+
+    /** Config yang dikirim ke LuwakVpnService. Username/password
+     * SSH diisi dari config impor (ConfigViewModel) — untuk contoh
+     * bawaan SG-VIP-LUWAK, akun masih kosong dan engine akan
+     * menolak dengan pesan jelas (lihat SshWebsocketEngine). */
+    fun buildLuwakConfig(state: HomeUiState = _uiState.value): LuwakConfig {
+        return LuwakConfig(
+            name = state.config.fileName.substringBeforeLast('.'),
+            mode = state.selectedMode,
+            serverHost = state.config.serverHost,
+            serverPort = state.config.serverPort,
+            payload = state.config.payload,
+            sni = state.config.sni,
+            customIp = state.config.customIp,
+            sourceFormat = ConfigFormat.LUWAK,
+            sourceFileName = state.config.fileName
+        )
     }
 
     fun selectMode(mode: TunnelMode) {
