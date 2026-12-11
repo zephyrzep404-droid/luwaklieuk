@@ -42,6 +42,7 @@ import com.luwaklieuk.tunnel.ui.config.ConfigScreen
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
@@ -86,6 +87,9 @@ class MainActivity : ComponentActivity() {
         // Notifikasi di dalam aplikasi: muat daftar tersimpan
         // (SharedPreferences) sebelum UI pertama tampil.
         NotificationStore.init(applicationContext)
+        // Daftar server (multi-config): muat daftar tersimpan
+        // (SharedPreferences) sebelum UI pertama tampil.
+        ServerListStore.init(applicationContext)
         setContent {
             LuwaklieukTheme {
                 var tab by remember { mutableStateOf(BottomTab.HOME) }

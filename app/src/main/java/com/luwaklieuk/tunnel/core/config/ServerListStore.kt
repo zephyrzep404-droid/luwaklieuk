@@ -1,0 +1,197 @@
+package com.luwaklieuk.tunnel.core.config
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.luwaklieuk.tunnel.core.TunnelMode
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/**
+ * Daftar server (multi-config) — tersimpan lokal di HP,
+ * SharedPreferences "luwaklieuk_server_list".
+ *
+ * - Satu key menyimpan JSONArray string berisi semua entri,
+ *   satu key menyimpan id config yang aktif.
+ * - Key JSON tiap config SAMA seperti LuwakImporter (.lwk):
+ *   "name", "mode", "server_host", "server_port",
+ *   "ssh_username", "ssh_password", "payload", "sni",
+ *   "proxy_host", "proxy_port", "custom_ip", "dns_server",
+ *   "expired_in_days" + key tambahan "id", "favorite",
+ *   "added_at", "source_format", "ws_use_framing",
+ *   "socks_port".
+ * - fromJson toleran: field hilang -> default yang sama
+ *   seperti LuwakConfig / importer; entri rusak -> dilewati,
+ *   jangan crash.
+ *
+ * ATURAN DEDUP (kunci = serverHost lowercase + serverPort +
+ * mode):
+ * - Hanya berlaku kalau serverHost tidak kosong.
+ * - Impor yang kuncinya sama dengan entri yang sudah ada
+ *   MENGGANTIKAN isi config entri itu, MEMPERTAHANKAN id +
+ *   status favorit lama, dan menjadi aktif.
+ * - Config manual kosong (host kosong) tidak pernah
+ *   ter-dedup — selalu jadi entri baru.
+ *
+ * Urutan tampilan: favorit dulu, lalu addedAtMillis
+ * terbaru dulu.
+ *
+ * init(context) dipanggil MainActivity.onCreate di samping
+ * NotificationStore.init. Sebelum init, operasi tetap jalan
+ * di memori supaya ViewModel tidak crash — persistensi
+ * menyusul setelah init.
+ */
+data class StoredServer(
+    val id: String,
+    val config: LuwakConfig,
+    val favorite: Boolean,
+    val addedAtMillis: Long
+)
+
+object ServerListStore {
+
+    private const val PREFS_NAME = "luwaklieuk_server_list"
+    private const val KEY_SERVERS = "servers"
+    private const val KEY_ACTIVE_ID = "active_id"
+
+    private var prefs: SharedPreferences? = null
+
+    private var servers: List<StoredServer> = emptyList()
+    private var activeId: String? = null
+
+    fun init(context: Context) {
+        prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        servers = fromJson(prefs?.getString(KEY_SERVERS, "") ?: "")
+        activeId = prefs?.getString(KEY_ACTIVE_ID, null)
+        // Id aktif yang tidak ada di daftar (misal entri dihapus)
+        // tidak dipakai — pemanggil melihat daftar kosong/null.
+        if (activeId != null && servers.none { it.id == activeId }) {
+            activeId = null
+        }
+    }
+
+    /** Daftar sudah terurut: favorit dulu, lalu terbaru dulu. */
+    fun load(): List<StoredServer> = sortServers(servers)
+
+    fun loadActiveId(): String? = activeId
+
+    fun save(servers: List<StoredServer>, activeId: String?) {
+        this.servers = servers
+        this.activeId = activeId
+        persist()
+    }
+
+    /** Kunci dedup: host lowercase + port + mode. Null kalau host kosong. */
+    fun dedupKey(config: LuwakConfig): String? {
+        if (config.serverHost.isBlank()) return null
+        return "${config.serverHost.lowercase()}|${config.serverPort}|${config.mode.name}"
+    }
+
+    fun sortServers(servers: List<StoredServer>): List<StoredServer> =
+        servers.sortedWith(
+            compareByDescending<StoredServer> { it.favorite }
+                .thenByDescending { it.addedAtMillis }
+        )
+
+    fun newId(): String = UUID.randomUUID().toString()
+
+    private fun persist() {
+        prefs?.edit()
+            ?.putString(KEY_SERVERS, toJson(servers))
+            ?.putString(KEY_ACTIVE_ID, activeId)
+            ?.apply()
+    }
+
+    fun toJson(servers: List<StoredServer>): String {
+        val array = JSONArray()
+        for (entry in servers) {
+            val config = entry.config
+            val obj = JSONObject()
+            obj.put("id", entry.id)
+            obj.put("favorite", entry.favorite)
+            obj.put("added_at", entry.addedAtMillis)
+            obj.put("name", config.name)
+            obj.put("mode", config.mode.name)
+            obj.put("server_host", config.serverHost)
+            obj.put("server_port", config.serverPort)
+            obj.put("ssh_username", config.sshUsername)
+            obj.put("ssh_password", config.sshPassword)
+            obj.put("payload", config.payload)
+            obj.put("sni", config.sni)
+            obj.put("proxy_host", config.proxyHost)
+            obj.put("proxy_port", config.proxyPort)
+            obj.put("custom_ip", config.customIp)
+            obj.put("dns_server", config.dnsServer)
+            obj.put("ws_use_framing", config.wsUseFraming)
+            obj.put("socks_port", config.socksPort)
+            if (config.expiredInDays != null) {
+                obj.put("expired_in_days", config.expiredInDays)
+            }
+            obj.put("source_format", config.sourceFormat.name)
+            obj.put("source_file_name", config.sourceFileName)
+            array.put(obj)
+        }
+        return array.toString()
+    }
+
+    fun fromJson(raw: String): List<StoredServer> {
+        if (raw.isBlank()) return emptyList()
+        val result = mutableListOf<StoredServer>()
+        try {
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val entry = parseEntry(array.optJSONObject(i)) ?: continue
+                result.add(entry)
+            }
+        } catch (_: Exception) {
+            // String rusak total -> daftar kosong, jangan crash.
+            return emptyList()
+        }
+        return result
+    }
+
+    /** Satu entri rusak -> null (dilewati pemanggil). */
+    private fun parseEntry(obj: JSONObject?): StoredServer? {
+        if (obj == null) return null
+        return try {
+            val mode = runCatching {
+                TunnelMode.valueOf(obj.optString("mode", "SSH_WEBSOCKET"))
+            }.getOrDefault(TunnelMode.SSH_WEBSOCKET)
+            val sourceFormat = runCatching {
+                ConfigFormat.valueOf(obj.optString("source_format", "LUWAK"))
+            }.getOrDefault(ConfigFormat.LUWAK)
+            // source_file_name key baru; fallback ke "name" kalau
+            // entri lama belum menyimpannya.
+            val sourceFileName = obj.optString("source_file_name").ifBlank {
+                obj.optString("name", "config.lwk")
+            }
+            val config = LuwakConfig(
+                name = obj.optString("name", sourceFileName.substringBeforeLast('.')),
+                mode = mode,
+                serverHost = obj.optString("server_host"),
+                serverPort = obj.optInt("server_port", 443),
+                sshUsername = obj.optString("ssh_username"),
+                sshPassword = obj.optString("ssh_password"),
+                payload = obj.optString("payload"),
+                sni = obj.optString("sni"),
+                proxyHost = obj.optString("proxy_host"),
+                proxyPort = obj.optInt("proxy_port", 0),
+                customIp = obj.optString("custom_ip"),
+                dnsServer = obj.optString("dns_server", "1.1.1.1"),
+                wsUseFraming = obj.optBoolean("ws_use_framing", true),
+                socksPort = obj.optInt("socks_port", 1080),
+                expiredInDays = obj.optInt("expired_in_days", -1).takeIf { it >= 0 },
+                sourceFormat = sourceFormat,
+                sourceFileName = sourceFileName
+            )
+            StoredServer(
+                id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
+                config = config,
+                favorite = obj.optBoolean("favorite", false),
+                addedAtMillis = obj.optLong("added_at", System.currentTimeMillis())
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+}

@@ -5,6 +5,8 @@ import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.ServerListStore
+import com.luwaklieuk.tunnel.core.config.StoredServer
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,34 +14,82 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class ConfigUiState(
+    /** Daftar server, SUDAH terurut: favorit dulu, lalu terbaru dulu. */
+    val servers: List<StoredServer> = emptyList(),
+    val activeConfigId: String? = null,
+    /** Diturunkan dari daftar + activeConfigId. Null kalau daftar kosong.
+     * MainActivity membaca field ini dan meneruskannya ke
+     * HomeViewModel + ToolsViewModel — HARUS tetap ada. */
     val activeConfig: LuwakConfig? = null,
     val lastMessage: String = "Belum ada config diimpor. Pilih file .lwk, .hc, .ehi, atau .dtunnel/.dt",
     val supportedFormats: List<ConfigFormat> = ConfigFormat.entries
 )
 
 /**
- * Halaman Config: impor file, bukan edit koneksi.
- * ViewModel hanya memanggil ConfigDetector.import(), lalu
- * menyimpan hasilnya sebagai activeConfig.
+ * Halaman Config: daftar server (multi-config).
+ * ViewModel memanggil ConfigDetector.import(), lalu menyimpan
+ * hasilnya ke daftar via ServerListStore (SharedPreferences).
+ * activeConfig selalu diturunkan dari daftar + activeId.
  */
 class ConfigViewModel : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ConfigUiState())
+    private val _uiState = MutableStateFlow(
+        ConfigUiState(
+            servers = ServerListStore.load(),
+            activeConfigId = ServerListStore.loadActiveId()
+        ).let { state ->
+            state.copy(
+                activeConfig = state.servers.firstOrNull { it.id == state.activeConfigId }?.config
+            )
+        }
+    )
     val uiState: StateFlow<ConfigUiState> = _uiState.asStateFlow()
 
     fun importFile(fileName: String, bytes: ByteArray) {
         when (val result = ConfigDetector.import(fileName, bytes)) {
             is ImportResult.Success -> {
+                val config = result.config
+                val current = _uiState.value
+                // Dedup: kunci host lowercase + port + mode (hanya
+                // kalau host tidak kosong). Entri yang sama
+                // MENGGANTIKAN isi config, id + favorit lama
+                // dipertahankan, lalu jadi aktif.
+                val key = ServerListStore.dedupKey(config)
+                val existing = key?.let { k ->
+                    current.servers.firstOrNull { ServerListStore.dedupKey(it.config) == k }
+                }
+                val now = System.currentTimeMillis()
+                val (updated, activeId, verb) = if (existing != null) {
+                    val replaced = current.servers.map {
+                        if (it.id == existing.id) it.copy(config = config) else it
+                    }
+                    Triple(ServerListStore.sortServers(replaced), existing.id, "diperbarui")
+                } else {
+                    val entry = StoredServer(
+                        id = ServerListStore.newId(),
+                        config = config,
+                        favorite = false,
+                        addedAtMillis = now
+                    )
+                    Triple(
+                        ServerListStore.sortServers(current.servers + entry),
+                        entry.id,
+                        "ditambahkan ke daftar server dan jadi aktif"
+                    )
+                }
+                ServerListStore.save(updated, activeId)
                 _uiState.update {
                     it.copy(
-                        activeConfig = result.config,
-                        lastMessage = "Berhasil impor ${result.config.sourceFileName} " +
-                            "(${result.config.sourceFormat.label}) -> mode ${result.config.mode.label}"
+                        servers = updated,
+                        activeConfigId = activeId,
+                        activeConfig = config,
+                        lastMessage = "Berhasil impor ${config.sourceFileName} " +
+                            "(${config.sourceFormat.label}) -> mode ${config.mode.label}, $verb"
                     )
                 }
                 NotificationStore.add(
                     "Config diimpor",
-                    "${result.config.sourceFileName} (${result.config.sourceFormat.label}) • mode ${result.config.mode.label}"
+                    "${config.sourceFileName} (${config.sourceFormat.label}) • mode ${config.mode.label}"
                 )
             }
             is ImportResult.Failure -> {
@@ -58,7 +108,9 @@ class ConfigViewModel : ViewModel() {
      * Config KOSONG: dulu fungsi ini membuat config contoh
      * SG-VIP-LUWAK (sg-01.luwaklieuk.id / m.tiktok.com) dari
      * gambar referensi. Sekarang semua kolom kosong — user isi
-     * server, username, dan password aslinya sendiri. */
+     * server, username, dan password aslinya sendiri.
+     * SELALU entri baru (host kosong tidak pernah ter-dedup),
+     * dan langsung jadi aktif. */
     fun importManualBlank() {
         val blank = LuwakConfig(
             name = "Config Manual",
@@ -73,8 +125,70 @@ class ConfigViewModel : ViewModel() {
             sourceFormat = ConfigFormat.LUWAK,
             sourceFileName = "config-manual.lwk"
         )
+        val entry = StoredServer(
+            id = ServerListStore.newId(),
+            config = blank,
+            favorite = false,
+            addedAtMillis = System.currentTimeMillis()
+        )
+        val updated = ServerListStore.sortServers(_uiState.value.servers + entry)
+        ServerListStore.save(updated, entry.id)
         _uiState.update {
-            it.copy(activeConfig = blank, lastMessage = "Config manual kosong dibuat — isi server, username, dan password asli sebelum connect.")
+            it.copy(
+                servers = updated,
+                activeConfigId = entry.id,
+                activeConfig = blank,
+                lastMessage = "Config manual kosong dibuat — isi server, username, dan password asli sebelum connect."
+            )
+        }
+    }
+
+    /** Jadikan satu entri sebagai config aktif. */
+    fun selectConfig(id: String) {
+        val current = _uiState.value
+        val entry = current.servers.firstOrNull { it.id == id } ?: return
+        ServerListStore.save(current.servers, id)
+        _uiState.update {
+            it.copy(
+                activeConfigId = id,
+                activeConfig = entry.config,
+                lastMessage = "Config aktif: ${entry.config.name}"
+            )
+        }
+    }
+
+    /** Balik status favorit satu entri, lalu urutkan ulang. */
+    fun toggleFavorite(id: String) {
+        val current = _uiState.value
+        val updated = ServerListStore.sortServers(
+            current.servers.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }
+        )
+        ServerListStore.save(updated, current.activeConfigId)
+        _uiState.update { it.copy(servers = updated) }
+    }
+
+    /** Hapus satu entri. Kalau yang dihapus adalah config aktif,
+     * aktif pindah ke entri PERTAMA dalam urutan terurut
+     * (favorit dulu, lalu terbaru); kalau daftar jadi kosong,
+     * aktif = null. */
+    fun deleteConfig(id: String) {
+        val current = _uiState.value
+        val entry = current.servers.firstOrNull { it.id == id } ?: return
+        val remaining = ServerListStore.sortServers(current.servers.filterNot { it.id == id })
+        val newActiveId = if (current.activeConfigId == id) {
+            remaining.firstOrNull()?.id
+        } else {
+            current.activeConfigId
+        }
+        val newActive = remaining.firstOrNull { it.id == newActiveId }?.config
+        ServerListStore.save(remaining, newActiveId)
+        _uiState.update {
+            it.copy(
+                servers = remaining,
+                activeConfigId = newActiveId,
+                activeConfig = newActive,
+                lastMessage = "Config ${entry.config.name} dihapus"
+            )
         }
     }
 

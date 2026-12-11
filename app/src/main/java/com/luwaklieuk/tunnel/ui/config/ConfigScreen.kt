@@ -1,20 +1,36 @@
 package com.luwaklieuk.tunnel.ui.config
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.luwaklieuk.tunnel.core.config.StoredServer
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -25,7 +41,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * - Tombol Import BEKERJA: file picker di MainActivity
  *   (ActivityResultContracts.GetContent), bytes-nya diteruskan
  *   ke ConfigViewModel.importFile.
- * - Ringkasan config aktif setelah impor berhasil
+ * - DAFTAR SERVER (multi-config): tiap baris menampilkan
+ *   nama, mode, server:port, dan sumber. Ketuk baris = jadikan
+ *   aktif; bintang = favorit; tempat sampah = hapus. Baris
+ *   aktif ber-border cyan + label "Aktif".
  * - Pesan gagal yang jelas, termasuk untuk .ehi terenkripsi
  *
  * Halaman ini TIDAK connect. Connect tetap dari Home.
@@ -38,7 +57,8 @@ fun ConfigScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().padding(16.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Config", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
@@ -59,14 +79,119 @@ fun ConfigScreen(
             Text("Isi Manual")
         }
         Text(state.lastMessage, color = LuwakTokens.Muted, fontSize = 13.sp)
-        state.activeConfig?.let { config ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Config aktif:", color = LuwakTokens.Cyan, fontWeight = FontWeight.Bold)
-                Text("Nama: ${config.name}", color = LuwakTokens.White)
-                Text("Mode: ${config.mode.label}", color = LuwakTokens.White)
-                Text("Server: ${config.serverHost}:${config.serverPort}", color = LuwakTokens.White)
-                Text("Sumber: ${config.sourceFormat.label} — ${config.sourceFileName}", color = LuwakTokens.White)
+
+        // Daftar server menggantikan ringkasan "Config aktif"
+        // yang lama — config aktif tetap terlihat (border cyan
+        // + label "Aktif") di dalam daftar ini.
+        if (state.servers.isEmpty()) {
+            Text(
+                "Belum ada config",
+                color = LuwakTokens.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Impor file config di atas, atau pakai Isi Manual untuk membuat config kosong.",
+                color = LuwakTokens.Muted,
+                fontSize = 13.sp
+            )
+        } else {
+            Text(
+                "Daftar Server (${state.servers.size})",
+                color = LuwakTokens.Cyan,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            state.servers.forEach { server ->
+                ServerRow(
+                    server = server,
+                    isActive = server.id == state.activeConfigId,
+                    onSelect = { viewModel.selectConfig(server.id) },
+                    onToggleFavorite = { viewModel.toggleFavorite(server.id) },
+                    onDelete = { viewModel.deleteConfig(server.id) }
+                )
             }
+        }
+    }
+}
+
+/**
+ * Satu baris daftar server.
+ *
+ * Ketuk baris = jadikan aktif. IconButton bintang/hapus di
+ * dalam baris punya clickable sendiri, jadi ketukannya
+ * ditelan tombol itu dan TIDAK ikut mengaktifkan baris
+ * (Compose: clickable dalam menelan klik sebelum clickable
+ * luar).
+ */
+@Composable
+private fun ServerRow(
+    server: StoredServer,
+    isActive: Boolean,
+    onSelect: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val config = server.config
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (isActive) LuwakTokens.InnerCardTintCyan else LuwakTokens.InnerCard
+            )
+            .border(
+                1.dp,
+                if (isActive) LuwakTokens.Cyan else LuwakTokens.CardBorder,
+                RoundedCornerShape(12.dp)
+            )
+            .clickable(onClick = onSelect)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    config.name,
+                    color = LuwakTokens.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (isActive) {
+                    Text("Aktif", color = LuwakTokens.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text("Mode: ${config.mode.label}", color = LuwakTokens.Muted, fontSize = 13.sp)
+            Text(
+                if (config.serverHost.isBlank()) "Server: —" else "Server: ${config.serverHost}:${config.serverPort}",
+                color = LuwakTokens.Muted,
+                fontSize = 13.sp
+            )
+            Text(
+                "Sumber: ${config.sourceFormat.label} — ${config.sourceFileName}",
+                color = LuwakTokens.Muted,
+                fontSize = 13.sp
+            )
+        }
+        IconButton(onClick = onToggleFavorite) {
+            Icon(
+                imageVector = if (server.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                contentDescription = if (server.favorite) "Hapus dari favorit" else "Jadikan favorit",
+                tint = if (server.favorite) LuwakTokens.Cyan else LuwakTokens.Muted
+            )
+        }
+        IconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = "Hapus config ${config.name}",
+                tint = LuwakTokens.Danger
+            )
         }
     }
 }
