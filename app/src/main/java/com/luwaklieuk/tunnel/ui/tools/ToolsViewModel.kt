@@ -132,7 +132,8 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** @return Pair(rata-rata ms atau null, pesan alasan gagal atau null). */
-    private fun pingHost(host: String): Pair<Int?, String?> {
+    // HARUS suspend: memakai withTimeoutOrNull (suspend) di dalamnya.
+    private suspend fun pingHost(host: String): Pair<Int?, String?> {
         val process = try {
             ProcessBuilder("ping", "-c", "3", "-W", "2", host)
                 .redirectErrorStream(true)

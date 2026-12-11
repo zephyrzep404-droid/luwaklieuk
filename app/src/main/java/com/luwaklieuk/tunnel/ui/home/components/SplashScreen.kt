@@ -95,7 +95,10 @@ fun SplashScreen(modifier: Modifier = Modifier) {
             val topPath = Path().apply { addArc(rect, 180f, 180f) }
             val bottomPath = Path().apply { addArc(rect, 180f, -180f) }
             val arcLen = (PI * radius).toFloat()
-            drawIntoCanvas {
+            // drawIntoCanvas memakai lambda BERPARAMETER (Canvas) -> Unit,
+            // BUKAN receiver lambda — jadi canvas harus disebut eksplisit
+            // (bentuk receiver `nativeCanvas` saja tidak resolve).
+            drawIntoCanvas { canvas ->
                 val paint = Paint().apply {
                     color = android.graphics.Color.WHITE
                     textSize = 32.sp.toPx()
@@ -104,8 +107,8 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                     isAntiAlias = true
                     letterSpacing = 0.25f
                 }
-                nativeCanvas.drawTextOnPath("LUWAK", topPath, arcLen / 2f, 0f, paint)
-                nativeCanvas.drawTextOnPath("LIEUK", bottomPath, arcLen / 2f, 0f, paint)
+                canvas.nativeCanvas.drawTextOnPath("LUWAK", topPath, arcLen / 2f, 0f, paint)
+                canvas.nativeCanvas.drawTextOnPath("LIEUK", bottomPath, arcLen / 2f, 0f, paint)
             }
         }
         // Cincin gradien samar (cyan <-> pink) melingkari logo,
