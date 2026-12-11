@@ -41,6 +41,26 @@ class ConfigViewModel : ViewModel() {
         }
     }
 
+    /** Isi manual — untuk .ehi terenkripsi: user salin datanya, lalu simpan sebagai .lwk. */
+    fun importManualSample() {
+        val sample = LuwakConfig(
+            name = "SG-VIP-LUWAK",
+            mode = com.luwaklieuk.tunnel.core.TunnelMode.SSH_WEBSOCKET,
+            serverHost = "sg-01.luwaklieuk.id",
+            serverPort = 443,
+            sshUsername = "user",
+            sshPassword = "",
+            payload = "GET / HTTP/1.1[crlf]Host: m.tiktok.com[crlf][crlf]",
+            sni = "m.tiktok.com",
+            expiredInDays = 12,
+            sourceFormat = ConfigFormat.LUWAK,
+            sourceFileName = "SG-VIP-LUWAK.lwk"
+        )
+        _uiState.update {
+            it.copy(activeConfig = sample, lastMessage = "Config manual SG-VIP-LUWAK.lwk dibuat. Isi server/user/password asli di sini sebelum connect.")
+        }
+    }
+
     fun clearMessage() {
         _uiState.update { it.copy(lastMessage = "") }
     }

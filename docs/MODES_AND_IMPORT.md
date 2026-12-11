@@ -16,69 +16,86 @@ File .lwk / .hc / .ehi / .dtunnel
 ```
 
 Tidak ada mode yang membaca format aslinya langsung saat connect.
-Semua harus jadi `LuwakConfig` dulu. Ini yang bikin cara kerja
-semua mode konsisten seperti HTTP Custom.
+Semua harus jadi `LuwakConfig` dulu.
 
-## 2. Semua mode — alur yang sama
+## 2. SEMUA mode HTTP Custom — 12 mode di Home
 
-Setiap engine di `core/mode/` melewati langkah yang sama:
+Sumber daftar mode: HTTP Custom di Play Store
+(`xyz.easypro.httpcustom`, dicek 2026-12-11):
 
-1. `Core initialized • Mode: <mode>`
-2. `Payload loaded: Custom HTTP Header (<SNI>)`
-3. `Ready to connect to <server> (<port>)`
-4. `Handshake initialized... waiting for server response`
-5. `TLS handshake completed • Cipher: AES-256-GCM`
-6. `Route established • latency: 28ms`
-7. `Status: Connected / Idle`
+- **SSH** — direct, over SSL/TLS, atau dengan custom HTTP payload
+- **V2Ray** — VLESS, Trojan, Shadowsocks, WireGuard, Hysteria2,
+  VMess, SOCKS5, HTTP proxy; transport RAW, WebSocket, gRPC,
+  HTTP Upgrade, XHTTP, mKCP; plus TLS dan REALITY
+- **OpenVPN** — import profil `.ovpn` sendiri
+- **UDP Custom** — high-throughput UDP tunnelling
+- **Psiphon dan SlowDNS**
 
-| Mode di Home | Engine | Cara kerja ala HTTP Custom | Port default |
+Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
+
+| # | Mode di Home | Engine | Port default |
 |---|---|---|---|
-| SSH + Websocket | `SshWebsocketEngine` | SSH di atas Websocket port 443, payload HTTP Header + SNI | 443 |
-| V2Ray | `V2RayEngine` | V2Ray core (VMess/VLESS) | 443 |
-| UDP Custom | `UdpCustomEngine` | Tunnel UDP, pakai Custom IP dari Home | 443 |
-| SlowDNS | `SlowDnsEngine` | DNS tunneling port 53 | 53 |
-| OpenVPN | `OpenVpnEngine` | OpenVPN core | 1194 |
-| Psiphon | `PsiphonEngine` | Psiphon core | 443 |
+| 1 | SSH Direct | `SshDirectEngine` | 22 |
+| 2 | SSH + Websocket | `SshWebsocketEngine` | 443 |
+| 3 | SSH + SSL/TLS | `SshSslEngine` | 443 |
+| 4 | SSH + Payload | `SshPayloadEngine` | 80 |
+| 5 | V2Ray | `V2RayEngine` | 443 |
+| 6 | UDP Custom | `UdpCustomEngine` | 443 |
+| 7 | SlowDNS | `SlowDnsEngine` | 53 |
+| 8 | OpenVPN | `OpenVpnEngine` | 1194 |
+| 9 | Psiphon | `PsiphonEngine` | 443 |
+| 10 | Shadowsocks | `ShadowsocksEngine` | 8388 |
+| 11 | WireGuard | `WireGuardEngine` | 51820 |
+| 12 | Hysteria2 | `Hysteria2Engine` | 443 |
+
+Mode V2Ray punya sub-pilihan di Home (bukan chip terpisah):
+protokol VMess / VLESS / Trojan / Shadowsocks / WireGuard /
+Hysteria2 / SOCKS5 / HTTP, transport RAW / WebSocket / gRPC /
+HTTP Upgrade / XHTTP / mKCP, toggle TLS dan REALITY.
+
+Semua engine lewat alur log yang sama:
+Core initialized → Payload loaded → Ready to connect →
+Handshake → TLS handshake completed → Route established →
+Status Connected / Idle.
 
 **Penting / jujur:** engine di repo ini masih skeleton. Langkah
-log-nya sudah benar, tapi socket / core native-nya (SSH, V2Ray core,
-OpenVPN core, dsb) belum dihubungkan — ditandai `TODO` di tiap
-engine. `LuwakVpnService` juga belum membuat TUN / routing paket.
-Jangan mengira app ini sudah bisa connect ke server.
+log-nya sudah benar, tapi socket / core native-nya (SSH, V2Ray
+core, OpenVPN core, dsb) belum dihubungkan — ditandai `TODO`
+di tiap engine. `LuwakVpnService` juga belum membuat TUN /
+routing paket. Jangan mengira app ini sudah bisa connect.
 
 ## 3. Impor 3 format luar
 
 | Format | Ekstensi | Cara impor | Batasan |
 |---|---|---|---|
-| HTTP Custom | `.hc` | JSON terbuka, atau JSON yang di-Base64. Kunci dibaca lenient: `ssh_server`, `ssh_port`, `username`, `password`, `payload`, `sni`, `mode` | Kalau .hc bukan JSON/Base64-JSON, gagal dengan pesan jelas |
-| HTTP Injector | `.ehi` | **Tidak bisa dibaca langsung** — format proprietary / terenkripsi | Luwaklieuk tidak membobol enkripsinya. Solusi: salin server/user/password/payload dari HTTP Injector, isi manual di Config, simpan sebagai `.lwk` |
+| HTTP Custom | `.hc` | JSON terbuka, atau JSON yang di-Base64 | Kalau bukan JSON/Base64-JSON, gagal dengan pesan jelas |
+| HTTP Injector | `.ehi` | **Tidak bisa dibaca langsung** — proprietary / terenkripsi | Salin server/user/password/payload dari HTTP Injector, isi manual di Config (tombol "Isi Manual"), simpan sebagai `.lwk` |
 | DarkTunnel | `.dtunnel`, `.dt` | JSON terbuka, kunci mirip HTTP Custom | Kalau bukan JSON, gagal dengan pesan jelas |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
 
-Deteksi: `ConfigDetector` cek ekstensi dulu, lalu sniffing isi
-JSON. Kalau tidak dikenali, hasilnya `Failure` dengan alasan,
-bukan config palsu.
+## 4. Semua tombol bekerja — daftar periksa
 
-Contoh `.lwk`:
-```json
-{
-  "name": "SG-VIP-LUWAK", "mode": "SSH_WEBSOCKET",
-  "server_host": "sg-01.luwaklieuk.id", "server_port": 443,
-  "ssh_username": "user", "ssh_password": "***",
-  "payload": "GET / HTTP/1.1[crlf]Host: m.tiktok.com[crlf][crlf]",
-  "sni": "m.tiktok.com", "expired_in_days": 12
-}
-```
+Setiap tombol harus mengubah state yang terlihat, menambah log,
+atau menampilkan notice (Snackbar). Tidak ada lagi `onClick = {}`.
 
-## 4. Halaman Config
-
-`ui/config/ConfigScreen.kt` + `ConfigViewModel.kt`:
-- Tampilkan 4 format yang didukung
-- Tombol Import File Config (file picker — TODO di MainActivity,
-  pakai `ActivityResultContracts.GetContent`, teruskan bytes ke
-  `ConfigViewModel.importFile`)
-- Tampilkan ringkasan config aktif / pesan gagal
-- Config tidak connect dari sini — connect tetap dari Home
+| Tombol | Hasil yang terlihat |
+|---|---|
+| Header Share | Notice + log "Share config: ..." |
+| Header Bell | Notice "Tidak ada notifikasi baru" |
+| Header Tune | Pindah ke tab Tools |
+| Edit/Import | Pindah ke tab Config |
+| Gear Custom IP ⚙ | Buka/tutup panel server/port/payload/SNI |
+| Chip mode (12) | Mode aktif berubah, log "Mode changed" |
+| Sub-pilihan V2Ray | Protokol/transport/TLS/REALITY berubah |
+| Pill LIVE | Auto-scroll ON/OFF, teks pill berubah |
+| CONNECT / DISCONNECT | Status berubah, engine jalan, log bertambah |
+| Custom DNS / Log Overlay | Checkbox berubah + notice |
+| Config: Import File | File picker (GetContent) → import → pindah ke Config, tampilkan hasil |
+| Config: Isi Manual | Config contoh SG-VIP-LUWAK dibuat |
+| Logs: Copy / Clear / Auto-scroll | Log disalin/dibersihkan, auto-scroll berubah |
+| Tools: Per-app VPN, Hotspot | Toggle ON/OFF + notice |
+| Tools: Ping / Check IP / Test DNS / Clear Cache | Hasil + notice |
+| Bottom nav Home/Config/Logs/Tools | Pindah tab |
 
 ## 5. Yang tidak boleh dilakukan
 
@@ -87,4 +104,4 @@ Contoh `.lwk`:
 - Jangan menampilkan "berhasil impor" untuk `.ehi` terenkripsi
   yang tidak bisa dibaca.
 - Jangan menambah mode baru tanpa engine + tanpa log langkah
-  yang sama di atas.
+  yang sama di atas, dan tanpa tombol yang bekerja.

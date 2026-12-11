@@ -22,9 +22,9 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *
  * Isinya:
  * - Daftar format yang bisa masuk: .lwk, .hc, .ehi, .dtunnel/.dt
- * - Tombol Import (file picker di Activity — TODO: pasang
- *   ActivityResultContracts.GetContent di MainActivity, lalu
- *   teruskan bytes-nya ke ConfigViewModel.importFile)
+ * - Tombol Import BEKERJA: file picker di MainActivity
+ *   (ActivityResultContracts.GetContent), bytes-nya diteruskan
+ *   ke ConfigViewModel.importFile.
  * - Ringkasan config aktif setelah impor berhasil
  * - Pesan gagal yang jelas, termasuk untuk .ehi terenkripsi
  *
@@ -32,6 +32,7 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  */
 @Composable
 fun ConfigScreen(
+    onImportClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ConfigViewModel = viewModel()
 ) {
@@ -46,10 +47,16 @@ fun ConfigScreen(
             Text("• ${format.label}", color = LuwakTokens.White, fontSize = 14.sp)
         }
         Button(
-            onClick = { /* TODO: buka file picker, lalu viewModel.importFile(nama, bytes) */ },
+            onClick = onImportClick,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Import File Config")
+        }
+        Button(
+            onClick = { viewModel.importManualSample() },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Isi Manual (Contoh SG-VIP-LUWAK)")
         }
         Text(state.lastMessage, color = LuwakTokens.Muted, fontSize = 13.sp)
         state.activeConfig?.let { config ->

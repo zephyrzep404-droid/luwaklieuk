@@ -1,8 +1,16 @@
 package com.luwaklieuk.tunnel.core
 
 /**
- * Mode tunneling di menu Home — gaya Luwaklieuk, cara kerja ala HTTP Custom.
- * Setiap mode punya engine sendiri di core/mode/, tapi alur log-nya sama.
+ * SEMUA mode tunneling HTTP Custom, dimasukkan ke Luwaklieuk.
+ * Sumber: HTTP Custom Play Store — SSH direct / SSL-TLS / custom
+ * HTTP payload; V2Ray (VLESS, Trojan, Shadowsocks, WireGuard,
+ * Hysteria2, VMess, SOCKS5, HTTP proxy; transport RAW, WebSocket,
+ * gRPC, HTTP Upgrade, XHTTP, mKCP; TLS, REALITY); OpenVPN (.ovpn);
+ * UDP Custom; Psiphon; SlowDNS.
+ *
+ * Mode V2Ray di Home punya sub-pilihan protokol & transport
+ * (lihat V2RayProtocol / V2RayTransport), bukan 8 chip terpisah,
+ * supaya chip Home tetap bisa dibaca.
  */
 enum class TunnelMode(
     val label: String,
@@ -10,10 +18,27 @@ enum class TunnelMode(
     val defaultPort: Int,
     val needsPayload: Boolean
 ) {
+    SSH_DIRECT("SSH Direct", "SSH Direct", 22, false),
     SSH_WEBSOCKET("SSH + Websocket", "SSH Over Websocket", 443, true),
+    SSH_SSL_TLS("SSH + SSL/TLS", "SSH Over SSL/TLS", 443, true),
+    SSH_PAYLOAD("SSH + Payload", "SSH Custom Payload", 80, true),
     V2RAY("V2Ray", "V2Ray", 443, false),
     UDP_CUSTOM("UDP Custom", "UDP Custom", 443, false),
     SLOW_DNS("SlowDNS", "SlowDNS", 53, false),
     OPEN_VPN("OpenVPN", "OpenVPN", 1194, false),
-    PSIPHON("Psiphon", "Psiphon", 443, false)
+    PSIPHON("Psiphon", "Psiphon", 443, false),
+    SHADOWSOCKS("Shadowsocks", "Shadowsocks", 8388, false),
+    WIREGUARD("WireGuard", "WireGuard", 51820, false),
+    HYSTERIA2("Hysteria2", "Hysteria2", 443, false)
+}
+
+enum class V2RayProtocol(val label: String) {
+    VMESS("VMess"), VLESS("VLESS"), TROJAN("Trojan"),
+    SHADOWSOCKS("Shadowsocks"), WIREGUARD("WireGuard"),
+    HYSTERIA2("Hysteria2"), SOCKS5("SOCKS5"), HTTP("HTTP")
+}
+
+enum class V2RayTransport(val label: String) {
+    RAW("RAW"), WEBSOCKET("WebSocket"), GRPC("gRPC"),
+    HTTP_UPGRADE("HTTP Upgrade"), XHTTP("XHTTP"), MKCP("mKCP")
 }

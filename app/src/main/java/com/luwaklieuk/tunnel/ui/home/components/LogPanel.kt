@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +36,9 @@ fun LogPanel(
     logs: List<LogLine>,
     buttonText: String,
     isConnected: Boolean,
+    liveText: String,
     onConnectClick: () -> Unit,
+    onToggleAutoScroll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -61,11 +64,12 @@ fun LogPanel(
                 )
             }
             Text(
-                "● LIVE • AUTO-SCROLL",
+                liveText,
                 color = LuwakTokens.Cyan,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
+                    .clickable { onToggleAutoScroll() }
                     .background(LuwakTokens.InnerCard, RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             )

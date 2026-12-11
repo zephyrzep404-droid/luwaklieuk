@@ -11,7 +11,11 @@ data class TunnelConfig(
     val expiredInDays: Int = 12,
     val mode: TunnelMode = TunnelMode.SSH_WEBSOCKET,
     val port: Int = 443,
-    val customIp: String = "14.25.88 (Tunnel) (Telkomsel, ID)"
+    val customIp: String = "14.25.88 (Tunnel) (Telkomsel, ID)",
+    val serverHost: String = "sg-01.luwaklieuk.id",
+    val serverPort: Int = 443,
+    val payload: String = "GET / HTTP/1.1[crlf]Host: m.tiktok.com[crlf][crlf]",
+    val sni: String = "m.tiktok.com"
 ) {
     val currentTunnelModeText: String
         get() = "Current Tunnel Mode: SSH Over Websocket • Port: $port"

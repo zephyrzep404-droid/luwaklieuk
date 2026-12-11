@@ -30,10 +30,18 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Header Home, sesuai gambar referensi:
  * logo (kotak, placeholder huruf L — aset gambar luwak belum ada),
  * judul + subtitle dalam pill, status DISCONNECTED, dan 3 ikon
- * kanan: Share, Notifications, Tune. Ikon belum punya aksi.
+ * kanan: Share, Notifications, Tune. Ketiganya BEKERJA —
+ * Share = notice + log, Notifications = notice, Tune = notice
+ * (navigasi ke Tools dilakukan MainActivity).
  */
 @Composable
-fun HomeHeader(state: HomeUiState, modifier: Modifier = Modifier) {
+fun HomeHeader(
+    state: HomeUiState,
+    onShareClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
+    onTuneClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -73,9 +81,9 @@ fun HomeHeader(state: HomeUiState, modifier: Modifier = Modifier) {
                     .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             )
-            IconButton(onClick = {}) { Icon(Icons.Filled.Share, contentDescription = "Share", tint = LuwakTokens.White) }
-            IconButton(onClick = {}) { Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = LuwakTokens.White) }
-            IconButton(onClick = {}) { Icon(Icons.Filled.Tune, contentDescription = "Settings", tint = LuwakTokens.White) }
+            IconButton(onClick = onShareClick) { Icon(Icons.Filled.Share, contentDescription = "Share", tint = LuwakTokens.White) }
+            IconButton(onClick = onNotificationsClick) { Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = LuwakTokens.White) }
+            IconButton(onClick = onTuneClick) { Icon(Icons.Filled.Tune, contentDescription = "Settings", tint = LuwakTokens.White) }
         }
     }
 }

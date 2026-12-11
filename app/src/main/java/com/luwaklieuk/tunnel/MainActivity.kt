@@ -2,12 +2,16 @@ package com.luwaklieuk.tunnel
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
@@ -16,14 +20,17 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.ui.config.ConfigScreen
+import com.luwaklieuk.tunnel.ui.config.ConfigViewModel
 import com.luwaklieuk.tunnel.ui.home.HomeScreen
 import com.luwaklieuk.tunnel.ui.home.HomeViewModel
 import com.luwaklieuk.tunnel.ui.logs.LogsScreen
@@ -38,9 +45,14 @@ enum class BottomTab(val label: String, val icon: ImageVector) {
 }
 
 /**
- * MainActivity — hanya wiring navigasi bawah + HomeViewModel.
- * Fokus tahap ini: tab Home. Tab lain masih placeholder,
- * sengaja tidak disentuh.
+ * MainActivity — wiring SEMUA tombol.
+ * - Bottom nav: pindah tab (semua tab sekarang berisi layar nyata).
+ * - Header Share/Bell/Tune: lewat HomeViewModel (notice + log).
+ * - Edit/Import: pindah ke tab Config.
+ * - Tune: pindah ke tab Tools.
+ * - Import File: file picker (GetContent) -> baca bytes ->
+ *   ConfigViewModel.importFile(nama, bytes) -> pindah ke Config.
+ * - Notice dari Home tampil sebagai Snackbar, lalu dibersihkan.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,10 +61,32 @@ class MainActivity : ComponentActivity() {
             LuwaklieukTheme {
                 var tab by remember { mutableStateOf(BottomTab.HOME) }
                 val homeViewModel: HomeViewModel = viewModel()
+                val configViewModel: ConfigViewModel = viewModel()
                 val homeState by homeViewModel.uiState.collectAsState()
+                val snackbarHostState = remember { SnackbarHostState() }
+                val context = LocalContext.current
+
+                val importLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.GetContent()
+                ) { uri ->
+                    if (uri != null) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.readBytes() ?: ByteArray(0)
+                        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "imported.hc"
+                        configViewModel.importFile(name, bytes)
+                        tab = BottomTab.CONFIG
+                    }
+                }
+
+                homeState.notice?.let { notice ->
+                    LaunchedEffect(notice) {
+                        snackbarHostState.showSnackbar(notice)
+                        homeViewModel.clearNotice()
+                    }
+                }
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
                         NavigationBar {
                             BottomTab.entries.forEach { item ->
@@ -75,11 +109,32 @@ class MainActivity : ComponentActivity() {
                             onToggleCustomIp = homeViewModel::toggleCustomIp,
                             onToggleCustomDns = homeViewModel::toggleCustomDns,
                             onToggleLogOverlay = homeViewModel::toggleLogOverlay,
-                            onEditImportClick = homeViewModel::onEditImportClick,
+                            onEditImportClick = { tab = BottomTab.CONFIG },
+                            onShareClick = homeViewModel::onShareClick,
+                            onNotificationsClick = homeViewModel::onNotificationsClick,
+                            onTuneClick = { tab = BottomTab.TOOLS },
+                            onToggleCustomIpSettings = homeViewModel::toggleCustomIpSettings,
+                            onToggleAutoScroll = homeViewModel::toggleAutoScroll,
+                            onSelectV2RayProtocol = homeViewModel::selectV2RayProtocol,
+                            onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
+                            onToggleTls = homeViewModel::toggleTls,
+                            onToggleReality = homeViewModel::toggleReality,
+                            onClearNotice = homeViewModel::clearNotice,
                             modifier = modifier
                         )
-                        BottomTab.CONFIG -> ConfigScreen(modifier = modifier)
-                        BottomTab.LOGS -> LogsScreen(modifier = modifier)
+                        BottomTab.CONFIG -> ConfigScreen(
+                            onImportClick = { importLauncher.launch("*/*") },
+                            modifier = modifier,
+                            viewModel = configViewModel
+                        )
+                        BottomTab.LOGS -> LogsScreen(
+                            logs = homeState.logs,
+                            autoScrollEnabled = homeState.autoScrollEnabled,
+                            onClearLogs = homeViewModel::clearLogs,
+                            onCopyLogs = homeViewModel::copyLogs,
+                            onToggleAutoScroll = homeViewModel::toggleAutoScroll,
+                            modifier = modifier
+                        )
                         BottomTab.TOOLS -> ToolsScreen(modifier = modifier)
                     }
                 }
