@@ -28,7 +28,10 @@ android {
         // x86, hapus filter ini (dan terima APK yang jauh lebih
         // besar).
         ndk {
-            abiFilters("armeabi-v7a", "arm64-v8a")
+            // Kotlin DSL: abiFilters itu properti MutableSet<String>,
+            // bukan fungsi — bentuk pemanggilan abiFilters(...) gagal
+            // compile (run #15). Bentuk yang benar:
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
     }
 
