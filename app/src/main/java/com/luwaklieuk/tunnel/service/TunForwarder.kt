@@ -13,6 +13,14 @@ import com.luwaklieuk.tunnel.core.LogLine
 interface TunForwarder {
     fun start(tunFd: ParcelFileDescriptor, socksPort: Int, onLog: (LogLine) -> Unit)
     fun stop()
+
+    /**
+     * Counter traffic native [txPackets, txBytes, rxPackets,
+     * rxBytes], atau null kalau tidak tersedia (fallback NoOp /
+     * native belum jalan). tx = perangkat -> tunnel (upload),
+     * rx = tunnel -> perangkat (download); lihat TunnelStats.
+     */
+    fun stats(): LongArray? = null
 }
 
 /**

@@ -37,6 +37,7 @@ import com.luwaklieuk.tunnel.ui.home.components.ActiveConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeOptions
 import com.luwaklieuk.tunnel.ui.home.components.LogPanel
+import com.luwaklieuk.tunnel.ui.home.components.StatsCard
 import com.luwaklieuk.tunnel.ui.home.components.LuwakDrawerContent
 import com.luwaklieuk.tunnel.ui.home.components.TunnelModeCard
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
@@ -153,6 +154,10 @@ fun HomeScreen(
                 onSelectV2RayTransport = onSelectV2RayTransport,
                 onToggleTls = onToggleTls,
                 onToggleReality = onToggleReality
+            )
+            StatsCard(
+                stats = state.stats,
+                isConnected = state.isConnected
             )
             LogPanel(
                 logs = state.logs,

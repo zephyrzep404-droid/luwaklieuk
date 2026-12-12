@@ -19,6 +19,8 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.EngineResult
 import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import com.luwaklieuk.tunnel.core.mode.TunnelStats
+import java.util.concurrent.atomic.AtomicInteger
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 
 /**
@@ -130,6 +132,14 @@ class LuwakVpnService : VpnService() {
     private var forwarder: TunForwarder? = null
     @Volatile private var running = false
 
+    /**
+     * Generasi polling statistik: tiap start/stop menaikkan
+     * nilai ini, thread polling lama berhenti sendiri saat
+     * generasinya tidak lagi yang terbaru (reconnect cepat
+     * tidak meninggalkan dua thread polling).
+     */
+    private val statsGeneration = AtomicInteger(0)
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopTunnel()
@@ -176,6 +186,7 @@ class LuwakVpnService : VpnService() {
             when (val result = TunnelEngineManager.start(config) { line -> TunnelLogBus.emit(line) }) {
                 is EngineResult.Started -> {
                     TunnelLogBus.setConnected(true)
+                    startStatsPolling(fwd)
                     TunnelLogBus.emit(LogLine("Status: Connected • ${config.mode.engineName}", LogKind.CYAN))
                 }
                 is EngineResult.Failed -> {
@@ -253,6 +264,7 @@ class LuwakVpnService : VpnService() {
 
     fun stopTunnel() {
         running = false
+        stopStatsPolling()
         try { TunnelEngineManager.stop(currentMode) } catch (_: Exception) { }
         try { forwarder?.stop() } catch (_: Exception) { }
         forwarder = null
@@ -260,6 +272,69 @@ class LuwakVpnService : VpnService() {
         tunFd = null
         TunnelLogBus.setConnected(false)
         TunnelLogBus.emit(LogLine("Status: Idle • Waiting for user action...", LogKind.PINK))
+    }
+
+    /**
+     * Polling statistik native tiap 1 detik selama terhubung.
+     * Kecepatan = delta byte / delta waktu antar sampel;
+     * sampel pertama hanya jadi baseline (kecepatan 0), supaya
+     * angka tidak meledak di detik pertama. stats() null
+     * (NoOp / native belum jalan) -> kirim null, UI tampil "—".
+     * tx = upload, rx = download (lihat TunnelStats).
+     */
+    private fun startStatsPolling(fwd: TunForwarder) {
+        val generation = statsGeneration.incrementAndGet()
+        Thread {
+            var prevTx: Long? = null
+            var prevRx: Long? = null
+            var prevAtMs = 0L
+            while (statsGeneration.get() == generation) {
+                val raw = try { fwd.stats() } catch (_: Exception) { null }
+                if (raw != null && raw.size >= 4) {
+                    val txBytes = raw[1]
+                    val rxBytes = raw[3]
+                    val nowMs = System.currentTimeMillis()
+                    val dtMs = nowMs - prevAtMs
+                    val prevTxVal = prevTx
+                    val prevRxVal = prevRx
+                    val uploadPerSec = if (prevTxVal != null && dtMs > 0) {
+                        (txBytes - prevTxVal).coerceAtLeast(0) * 1000 / dtMs
+                    } else 0L
+                    val downloadPerSec = if (prevRxVal != null && dtMs > 0) {
+                        (rxBytes - prevRxVal).coerceAtLeast(0) * 1000 / dtMs
+                    } else 0L
+                    TunnelLogBus.setStats(
+                        TunnelStats(
+                            downloadBytesPerSec = downloadPerSec,
+                            uploadBytesPerSec = uploadPerSec,
+                            totalDownloadBytes = rxBytes,
+                            totalUploadBytes = txBytes
+                        )
+                    )
+                    prevTx = txBytes
+                    prevRx = rxBytes
+                    prevAtMs = nowMs
+                } else {
+                    TunnelLogBus.setStats(null)
+                    prevTx = null
+                    prevRx = null
+                }
+                try {
+                    Thread.sleep(1000)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
+        }.apply {
+            isDaemon = true
+            name = "luwak-stats"
+        }.start()
+    }
+
+    /** Hentikan polling statistik dan bersihkan angka di UI. */
+    private fun stopStatsPolling() {
+        statsGeneration.incrementAndGet()
+        TunnelLogBus.setStats(null)
     }
 
     override fun onDestroy() {

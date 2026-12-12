@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.luwaklieuk.tunnel.core.net.Ping
 import com.luwaklieuk.tunnel.core.tools.DnsClient
 import com.luwaklieuk.tunnel.core.tools.DnsResult
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
@@ -17,13 +18,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import javax.net.ssl.HttpsURLConnection
 import java.net.URL
-import java.util.concurrent.TimeUnit
 
 data class ToolsUiState(
     val perAppVpnEnabled: Boolean = false,
@@ -122,61 +120,12 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     fun runPing() {
         val host = serverHost ?: "1.1.1.1"
         viewModelScope.launch(Dispatchers.IO) {
-            val (avgMs, error) = pingHost(host)
+            val (avgMs, error) = Ping.pingHost(host)
             if (avgMs != null) {
                 _uiState.update { it.copy(lastPingMs = avgMs, notice = "Ping $host: ${avgMs}ms") }
             } else {
                 _uiState.update { it.copy(lastPingMs = null, notice = "Ping gagal: $error") }
             }
-        }
-    }
-
-    /** @return Pair(rata-rata ms atau null, pesan alasan gagal atau null). */
-    // HARUS suspend: memakai withTimeoutOrNull (suspend) di dalamnya.
-    private suspend fun pingHost(host: String): Pair<Int?, String?> {
-        val process = try {
-            ProcessBuilder("ping", "-c", "3", "-W", "2", host)
-                .redirectErrorStream(true)
-                .start()
-        } catch (e: IOException) {
-            // Binary ping tidak ada di perangkat (mis. ROM yang memangkasnya).
-            return null to "binary ping tidak tersedia di perangkat (${e.message})"
-        }
-        return try {
-            val output = StringBuilder()
-            val readerThread = Thread {
-                try {
-                    process.inputStream.bufferedReader().useLines { lines ->
-                        lines.forEach { output.append(it).append('\n') }
-                    }
-                } catch (_: IOException) {
-                    // Output terputus; parse apa yang sempat terbaca.
-                }
-            }.also { it.start() }
-            // Batas 15 detik: ping -c 3 -W 2 normalnya selesai < 10 detik.
-            val finished = withTimeoutOrNull(TimeUnit.SECONDS.toMillis(15)) {
-                withContext(Dispatchers.IO) { process.waitFor() }
-                true
-            } ?: false
-            if (!finished) {
-                process.destroy()
-                return null to "timeout — tidak ada respons dari $host dalam 15 detik"
-            }
-            readerThread.join(1000)
-            val text = output.toString()
-            val match = Regex(
-                """(?:rtt|round-trip) min/avg/max(?:/mdev)? = [\d.]+/([\d.]+)/[\d.]+(?:/[\d.]+)? ms"""
-            ).find(text)
-            val avg = match?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.toInt()
-            if (avg != null) {
-                avg to null
-            } else {
-                null to "tidak ada respons dari $host"
-            }
-        } catch (e: Exception) {
-            null to (e.message ?: "kesalahan tidak diketahui")
-        } finally {
-            process.destroy()
         }
     }
 

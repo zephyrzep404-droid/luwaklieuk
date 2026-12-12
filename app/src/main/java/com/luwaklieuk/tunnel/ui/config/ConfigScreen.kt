@@ -102,10 +102,36 @@ fun ConfigScreen(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
+            // Auto Ping: ping host semua server, tandai tercepat.
+            // JUJUR: ping ICMP ke host, bukan kecepatan tunnel.
+            Button(
+                onClick = { viewModel.autoPing() },
+                enabled = !state.autoPingRunning,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (state.autoPingRunning) "Auto Ping berjalan..." else "Auto Ping Semua Server")
+            }
+            Text(
+                "Ping host (ICMP) ke tiap server — bukan kecepatan tunnel.",
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+            // Tawaran memakai yang tercepat — hanya kalau tercepat
+            // belum jadi config aktif. Tidak pindah diam-diam.
+            val fastest = state.servers.firstOrNull { it.id == state.fastestServerId }
+            if (fastest != null && fastest.id != state.activeConfigId) {
+                Button(
+                    onClick = { viewModel.selectConfig(fastest.id) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Pakai yang tercepat: ${fastest.config.name} (${fastest.lastPingMs}ms)")
+                }
+            }
             state.servers.forEach { server ->
                 ServerRow(
                     server = server,
                     isActive = server.id == state.activeConfigId,
+                    isFastest = server.id == state.fastestServerId,
                     onSelect = { viewModel.selectConfig(server.id) },
                     onToggleFavorite = { viewModel.toggleFavorite(server.id) },
                     onDelete = { viewModel.deleteConfig(server.id) }
@@ -128,6 +154,7 @@ fun ConfigScreen(
 private fun ServerRow(
     server: StoredServer,
     isActive: Boolean,
+    isFastest: Boolean,
     onSelect: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit
@@ -166,6 +193,9 @@ private fun ServerRow(
                 if (isActive) {
                     Text("Aktif", color = LuwakTokens.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
+                if (isFastest) {
+                    Text("Tercepat", color = LuwakTokens.Pink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
             }
             Text("Mode: ${config.mode.label}", color = LuwakTokens.Muted, fontSize = 13.sp)
             Text(
@@ -176,6 +206,19 @@ private fun ServerRow(
             Text(
                 "Sumber: ${config.sourceFormat.label} — ${config.sourceFileName}",
                 color = LuwakTokens.Muted,
+                fontSize = 13.sp
+            )
+            // Hasil Auto Ping terakhir untuk baris ini. Host
+            // kosong dilewati dengan label jelas; belum pernah
+            // dicek dibedakan dari timeout.
+            Text(
+                text = when {
+                    config.serverHost.isBlank() -> "Ping host: dilewati (host kosong)"
+                    server.lastPingMs != null -> "Ping host: ${server.lastPingMs}ms"
+                    server.lastPingAtMillis != null -> "Ping host: timeout"
+                    else -> "Ping host: belum dicek"
+                },
+                color = if (isFastest) LuwakTokens.Pink else LuwakTokens.Muted,
                 fontSize = 13.sp
             )
         }

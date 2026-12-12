@@ -1,13 +1,22 @@
 package com.luwaklieuk.tunnel.ui.config
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.config.StoredServer
+import com.luwaklieuk.tunnel.core.net.Ping
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +31,14 @@ data class ConfigUiState(
      * HomeViewModel + ToolsViewModel — HARUS tetap ada. */
     val activeConfig: LuwakConfig? = null,
     val lastMessage: String = "Belum ada config diimpor. Pilih file .lwk, .hc, .ehi, atau .dtunnel/.dt",
+    /** True selama Auto Ping berjalan (tombol dinonaktifkan). */
+    val autoPingRunning: Boolean = false,
+    /**
+     * Id server tercepat hasil Auto Ping terakhir; null kalau
+     * belum ada hasil / tidak ada yang merespons. UI MENAWARKAN
+     * menjadikannya aktif — tidak pindah diam-diam.
+     */
+    val fastestServerId: String? = null,
     val supportedFormats: List<ConfigFormat> = ConfigFormat.entries
 )
 
@@ -61,7 +78,11 @@ class ConfigViewModel : ViewModel() {
                 val now = System.currentTimeMillis()
                 val (updated, activeId, verb) = if (existing != null) {
                     val replaced = current.servers.map {
-                        if (it.id == existing.id) it.copy(config = config) else it
+                        // Config diganti -> hasil ping lama tidak
+                        // berlaku lagi untuk isi yang baru.
+                        if (it.id == existing.id) {
+                            it.copy(config = config, lastPingMs = null, lastPingAtMillis = null)
+                        } else it
                     }
                     Triple(ServerListStore.sortServers(replaced), existing.id, "diperbarui")
                 } else {
@@ -187,8 +208,85 @@ class ConfigViewModel : ViewModel() {
                 servers = remaining,
                 activeConfigId = newActiveId,
                 activeConfig = newActive,
+                fastestServerId = if (it.fastestServerId == id) null else it.fastestServerId,
                 lastMessage = "Config ${entry.config.name} dihapus"
             )
+        }
+    }
+
+    /**
+     * Auto Ping: ping host SEMUA server di daftar secara
+     * paralel terbatas (maks 5 bersamaan), simpan hasilnya
+     * per entri (lastPingMs + waktu cek, persisten), tandai
+     * yang tercepat. TIDAK otomatis mengganti config aktif —
+     * UI menawarkan tombol "Pakai yang tercepat".
+     *
+     * JUJUR: ini ping ICMP ke host server, bukan kecepatan
+     * tunnel. Host kosong (config manual belum diisi) dilewati
+     * — tidak diganti ping ke 1.1.1.1.
+     */
+    fun autoPing() {
+        val current = _uiState.value
+        if (current.autoPingRunning) return
+        if (current.servers.isEmpty()) {
+            _uiState.update { it.copy(lastMessage = "Auto Ping: belum ada server di daftar") }
+            return
+        }
+        val targets = current.servers
+        _uiState.update {
+            it.copy(
+                autoPingRunning = true,
+                fastestServerId = null,
+                lastMessage = "Auto Ping: mengecek ${targets.size} server (ping host)..."
+            )
+        }
+        viewModelScope.launch {
+            val semaphore = Semaphore(5)
+            val results: Map<String, Int?> = withContext(Dispatchers.IO) {
+                targets.map { server ->
+                    async {
+                        semaphore.withPermit {
+                            val host = server.config.serverHost
+                            if (host.isBlank()) {
+                                server.id to null
+                            } else {
+                                server.id to Ping.pingHost(host).first
+                            }
+                        }
+                    }
+                }.awaitAll().toMap()
+            }
+            val now = System.currentTimeMillis()
+            // Baca state TERBARU: daftar bisa berubah selama ping
+            // berjalan (impor/hapus). Entri baru tidak disentuh.
+            val latest = _uiState.value
+            val updated = latest.servers.map { server ->
+                if (results.containsKey(server.id)) {
+                    server.copy(
+                        lastPingMs = results[server.id],
+                        lastPingAtMillis = now
+                    )
+                } else {
+                    server
+                }
+            }
+            val fastest = updated
+                .filter { it.lastPingMs != null }
+                .minByOrNull { it.lastPingMs ?: Int.MAX_VALUE }
+            ServerListStore.save(updated, latest.activeConfigId)
+            _uiState.update {
+                it.copy(
+                    servers = updated,
+                    autoPingRunning = false,
+                    fastestServerId = fastest?.id,
+                    lastMessage = if (fastest != null) {
+                        "Auto Ping selesai • tercepat: ${fastest.config.name} " +
+                            "(${fastest.lastPingMs}ms) — ping host, bukan kecepatan tunnel"
+                    } else {
+                        "Auto Ping selesai • tidak ada server yang merespons ping host"
+                    }
+                )
+            }
         }
     }
 

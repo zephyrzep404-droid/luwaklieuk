@@ -5,6 +5,7 @@ import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
+import com.luwaklieuk.tunnel.core.mode.TunnelStats
 
 /**
  * State Home — satu sumber kebenaran. Semua tombol di Home
@@ -29,6 +30,9 @@ data class HomeUiState(
     val logOverlayEnabled: Boolean = false,
     /** Jumlah notifikasi belum dibaca — badge/dot di ikon Bell. */
     val unreadNotifications: Int = 0,
+    /** Statistik traffic live dari LuwakVpnService; null =
+     * tidak terhubung / statistik tidak tersedia -> UI "—". */
+    val stats: TunnelStats? = null,
     val notice: String? = null
 ) {
     val statusText: String

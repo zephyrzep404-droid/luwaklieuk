@@ -56,7 +56,7 @@ class HevTunForwarder(private val context: Context) : TunForwarder {
         started = false
     }
 
-    fun stats(): LongArray? {
+    override fun stats(): LongArray? {
         return try { TProxyService.TProxyGetStats() } catch (_: Exception) { null }
     }
 }

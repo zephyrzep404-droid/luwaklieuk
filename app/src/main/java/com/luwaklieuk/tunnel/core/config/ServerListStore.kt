@@ -47,7 +47,16 @@ data class StoredServer(
     val id: String,
     val config: LuwakConfig,
     val favorite: Boolean,
-    val addedAtMillis: Long
+    val addedAtMillis: Long,
+    /**
+     * Hasil Auto Ping terakhir: rata-rata ping host (ms), atau
+     * null kalau belum pernah dicek / host tidak merespons
+     * (timeout) / host kosong dilewati. Bedakan "belum dicek"
+     * vs "timeout" lewat [lastPingAtMillis].
+     */
+    val lastPingMs: Int? = null,
+    /** Waktu Auto Ping terakhir untuk entri ini; null = belum pernah. */
+    val lastPingAtMillis: Long? = null
 )
 
 object ServerListStore {
@@ -112,6 +121,15 @@ object ServerListStore {
             obj.put("id", entry.id)
             obj.put("favorite", entry.favorite)
             obj.put("added_at", entry.addedAtMillis)
+            // Hasil Auto Ping — hanya ditulis kalau ada, supaya
+            // entri lama tetap ringkas; pembaca menoleransi
+            // key yang hilang (default null).
+            if (entry.lastPingMs != null) {
+                obj.put("last_ping_ms", entry.lastPingMs)
+            }
+            if (entry.lastPingAtMillis != null) {
+                obj.put("last_ping_at", entry.lastPingAtMillis)
+            }
             obj.put("name", config.name)
             obj.put("mode", config.mode.name)
             obj.put("server_host", config.serverHost)
@@ -235,7 +253,11 @@ object ServerListStore {
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
                 config = config,
                 favorite = obj.optBoolean("favorite", false),
-                addedAtMillis = obj.optLong("added_at", System.currentTimeMillis())
+                addedAtMillis = obj.optLong("added_at", System.currentTimeMillis()),
+                // Data lama tanpa key ini -> null (belum pernah
+                // Auto Ping), tetap terbaca.
+                lastPingMs = obj.optInt("last_ping_ms", -1).takeIf { it >= 0 },
+                lastPingAtMillis = obj.optLong("last_ping_at", 0L).takeIf { it > 0 }
             )
         } catch (_: Exception) {
             null
