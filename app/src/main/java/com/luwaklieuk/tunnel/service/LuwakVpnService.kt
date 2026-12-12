@@ -12,11 +12,14 @@ import android.os.ParcelFileDescriptor
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.EngineResult
 import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 
 /**
  * VpnService Luwaklieuk — BENERAN, untuk SSH + Websocket.
@@ -54,6 +57,28 @@ class LuwakVpnService : VpnService() {
                 putExtra("dnsServer", config.dnsServer)
                 putExtra("wsUseFraming", config.wsUseFraming)
                 putExtra("socksPort", config.socksPort)
+                // V2Ray — semua field dibawa lewat Intent, karena
+                // service dimulai lewat Intent dan config tidak
+                // bisa dibagikan lewat objek.
+                putExtra("v2rayProtocol", config.v2rayProtocol.name)
+                putExtra("v2rayTransport", config.v2rayTransport.name)
+                putExtra("v2rayTls", config.v2rayTls)
+                putExtra("v2rayReality", config.v2rayReality)
+                putExtra("v2rayUuid", config.v2rayUuid)
+                putExtra("v2rayAlterId", config.v2rayAlterId)
+                putExtra("v2raySecurity", config.v2raySecurity)
+                putExtra("v2rayFlow", config.v2rayFlow)
+                putExtra("v2rayPassword", config.v2rayPassword)
+                putExtra("v2rayMethod", config.v2rayMethod)
+                putExtra("v2rayPath", config.v2rayPath)
+                putExtra("v2rayHost", config.v2rayHost)
+                putExtra("v2rayServiceName", config.v2rayServiceName)
+                putExtra("v2rayRealityPublicKey", config.v2rayRealityPublicKey)
+                putExtra("v2rayRealityShortId", config.v2rayRealityShortId)
+                putExtra("v2rayRealityFingerprint", config.v2rayRealityFingerprint)
+                putExtra("v2rayWireguardPrivateKey", config.v2rayWireguardPrivateKey)
+                putExtra("v2rayWireguardPublicKey", config.v2rayWireguardPublicKey)
+                putExtra("v2rayWireguardPresharedKey", config.v2rayWireguardPresharedKey)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -73,6 +98,27 @@ class LuwakVpnService : VpnService() {
                 dnsServer = intent.getStringExtra("dnsServer") ?: "1.1.1.1",
                 wsUseFraming = intent.getBooleanExtra("wsUseFraming", true),
                 socksPort = intent.getIntExtra("socksPort", 1080),
+                v2rayProtocol = runCatching { V2RayProtocol.valueOf(intent.getStringExtra("v2rayProtocol") ?: "VMESS") }
+                    .getOrDefault(V2RayProtocol.VMESS),
+                v2rayTransport = runCatching { V2RayTransport.valueOf(intent.getStringExtra("v2rayTransport") ?: "WEBSOCKET") }
+                    .getOrDefault(V2RayTransport.WEBSOCKET),
+                v2rayTls = intent.getBooleanExtra("v2rayTls", true),
+                v2rayReality = intent.getBooleanExtra("v2rayReality", false),
+                v2rayUuid = intent.getStringExtra("v2rayUuid") ?: "",
+                v2rayAlterId = intent.getIntExtra("v2rayAlterId", 0),
+                v2raySecurity = intent.getStringExtra("v2raySecurity") ?: "auto",
+                v2rayFlow = intent.getStringExtra("v2rayFlow") ?: "",
+                v2rayPassword = intent.getStringExtra("v2rayPassword") ?: "",
+                v2rayMethod = intent.getStringExtra("v2rayMethod") ?: "aes-128-gcm",
+                v2rayPath = intent.getStringExtra("v2rayPath") ?: "",
+                v2rayHost = intent.getStringExtra("v2rayHost") ?: "",
+                v2rayServiceName = intent.getStringExtra("v2rayServiceName") ?: "",
+                v2rayRealityPublicKey = intent.getStringExtra("v2rayRealityPublicKey") ?: "",
+                v2rayRealityShortId = intent.getStringExtra("v2rayRealityShortId") ?: "",
+                v2rayRealityFingerprint = intent.getStringExtra("v2rayRealityFingerprint") ?: "chrome",
+                v2rayWireguardPrivateKey = intent.getStringExtra("v2rayWireguardPrivateKey") ?: "",
+                v2rayWireguardPublicKey = intent.getStringExtra("v2rayWireguardPublicKey") ?: "",
+                v2rayWireguardPresharedKey = intent.getStringExtra("v2rayWireguardPresharedKey") ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
@@ -112,6 +158,21 @@ class LuwakVpnService : VpnService() {
             val fwd = TunForwarderFactory.create(this@LuwakVpnService) { line -> TunnelLogBus.emit(line) }
             forwarder = fwd
             fwd.start(fd, config.socksPort) { line -> TunnelLogBus.emit(line) }
+            // V2Ray: inisialisasi core (idempotent — sudah dipanggil
+            // MainActivity juga; ini pengaman kalau service di-restart
+            // sistem tanpa MainActivity). Kalau .so tidak termuat /
+            // init gagal, batalkan dengan jelas sebelum engine jalan.
+            if (config.mode == TunnelMode.V2RAY) {
+                try {
+                    V2RayCore.init(this@LuwakVpnService)
+                } catch (e: Throwable) {
+                    val reason = "V2Ray core gagal di-init: ${e.message ?: e.javaClass.simpleName}"
+                    TunnelLogBus.emit(LogLine("Connection failed: $reason", LogKind.PINK))
+                    TunnelLogBus.setConnected(false)
+                    stopSelf()
+                    return@Thread
+                }
+            }
             when (val result = TunnelEngineManager.start(config) { line -> TunnelLogBus.emit(line) }) {
                 is EngineResult.Started -> {
                     TunnelLogBus.setConnected(true)

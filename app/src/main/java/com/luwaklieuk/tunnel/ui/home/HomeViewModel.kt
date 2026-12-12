@@ -58,6 +58,13 @@ class HomeViewModel : ViewModel() {
             _uiState.update { state ->
                 state.copy(
                     selectedMode = config.mode,
+                    // Pilihan V2Ray UI mengikuti config yang diimpor,
+                    // supaya chip/toggle di Home cocok dengan akun
+                    // yang dipakai engine (bukan pilihan lama).
+                    v2rayProtocol = config.v2rayProtocol,
+                    v2rayTransport = config.v2rayTransport,
+                    tlsEnabled = config.v2rayTls,
+                    realityEnabled = config.v2rayReality,
                     config = TunnelConfig(
                         fileName = config.sourceFileName,
                         protocol = config.mode.label,
@@ -151,7 +158,20 @@ class HomeViewModel : ViewModel() {
             } else {
                 config.dnsServer.ifBlank { "1.1.1.1" }
             }
-            _connectRequest.tryEmit(config.copy(mode = current.selectedMode, dnsServer = dns))
+            // Pilihan V2Ray UI (chip protokol/transport, toggle
+            // TLS/REALITY) disalin ke config yang dikirim ke service
+            // — tanpa ini engine tidak akan pernah melihatnya dan
+            // selalu memakai default VMess/WebSocket/TLS.
+            _connectRequest.tryEmit(
+                config.copy(
+                    mode = current.selectedMode,
+                    dnsServer = dns,
+                    v2rayProtocol = current.v2rayProtocol,
+                    v2rayTransport = current.v2rayTransport,
+                    v2rayTls = current.tlsEnabled,
+                    v2rayReality = current.realityEnabled
+                )
+            )
         }
     }
 
@@ -164,7 +184,16 @@ class HomeViewModel : ViewModel() {
         // ON = 1.1.1.1, OFF = DNS dari config (blank -> 1.1.1.1).
         val dns = if (state.customDnsEnabled) "1.1.1.1"
             else activeConfig?.dnsServer?.ifBlank { "1.1.1.1" } ?: "1.1.1.1"
-        activeConfig?.let { return it.copy(mode = state.selectedMode, dnsServer = dns) }
+        activeConfig?.let {
+            return it.copy(
+                mode = state.selectedMode,
+                dnsServer = dns,
+                v2rayProtocol = state.v2rayProtocol,
+                v2rayTransport = state.v2rayTransport,
+                v2rayTls = state.tlsEnabled,
+                v2rayReality = state.realityEnabled
+            )
+        }
         val c = state.config
         return LuwakConfig(
             name = c?.fileName?.substringBeforeLast('.') ?: "",
@@ -174,6 +203,10 @@ class HomeViewModel : ViewModel() {
             payload = c?.payload ?: "",
             sni = c?.sni ?: "",
             customIp = c?.customIp ?: "",
+            v2rayProtocol = state.v2rayProtocol,
+            v2rayTransport = state.v2rayTransport,
+            v2rayTls = state.tlsEnabled,
+            v2rayReality = state.realityEnabled,
             sourceFormat = ConfigFormat.LUWAK,
             sourceFileName = c?.fileName ?: ""
         )

@@ -1,6 +1,8 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
 import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
@@ -21,8 +23,16 @@ import android.util.Base64
  * Kunci yang dibaca (lenient, semua opsional kecuali server):
  * ssh_server / server, ssh_port / port, username, password,
  * payload / custom_payload, sni / server_name, proxy, mode.
- * Mode .hc dipetakan: ssh+ws -> SSH_WEBSOCKET, v2ray -> V2RAY,
- * udp -> UDP_CUSTOM, slowdns -> SLOW_DNS, openvpn -> OPEN_VPN.
+ * Mode .hc dipetakan: ssh+ws -> SSH_WEBSOCKET, v2ray / vmess /
+ * vless / trojan -> V2RAY, udp -> UDP_CUSTOM,
+ * slowdns -> SLOW_DNS, openvpn -> OPEN_VPN.
+ * Field V2Ray dibaca lewat V2RayImportKeys (uuid, transport,
+ * tls, reality, path, host, pbk, dst — lihat file itu).
+ * JUJUR: skema .hc V2Ray HTTP Custom belum pernah diverifikasi
+ * dari file .hc V2Ray asli — pemetaan di sini lenient/alias.
+ * Kalau key file tidak terpeta, config tetap terimpor tapi
+ * engine gagal jujur (mis. "UUID kosong") dan user bisa
+ * melengkapi lewat isi manual.
  */
 class HttpCustomImporter : ConfigImporter {
     override val format = ConfigFormat.HTTP_CUSTOM
@@ -39,17 +49,26 @@ class HttpCustomImporter : ConfigImporter {
             val json = JSONObject(jsonText)
             val modeRaw = json.optString("mode", json.optString("type", "ssh")).lowercase()
             val mode = when {
-                "v2ray" in modeRaw -> TunnelMode.V2RAY
+                "v2ray" in modeRaw || "vmess" in modeRaw || "vless" in modeRaw || "trojan" in modeRaw -> TunnelMode.V2RAY
                 "udp" in modeRaw -> TunnelMode.UDP_CUSTOM
                 "slowdns" in modeRaw || "slow" in modeRaw -> TunnelMode.SLOW_DNS
                 "openvpn" in modeRaw -> TunnelMode.OPEN_VPN
                 "psiphon" in modeRaw -> TunnelMode.PSIPHON
                 else -> TunnelMode.SSH_WEBSOCKET
             }
+            // Protokol dari string mode — dipakai hanya kalau file
+            // tidak punya key protokol sendiri.
+            val protocolHint = when {
+                "vless" in modeRaw -> V2RayProtocol.VLESS
+                "trojan" in modeRaw -> V2RayProtocol.TROJAN
+                "vmess" in modeRaw -> V2RayProtocol.VMESS
+                else -> null
+            }
+            val v2 = V2RayImportKeys.parse(json, isV2RayMode = mode == TunnelMode.V2RAY, protocolHint = protocolHint)
             val config = LuwakConfig(
                 name = json.optString("name", json.optString("config_name", fileName.substringBeforeLast('.'))),
                 mode = mode,
-                serverHost = json.optString("ssh_server", json.optString("server", json.optString("host"))),
+                serverHost = json.optString("ssh_server", json.optString("server", json.optString("host", json.optString("address")))),
                 serverPort = json.optInt("ssh_port", json.optInt("port", 443)),
                 sshUsername = json.optString("username", json.optString("user")),
                 sshPassword = json.optString("password", json.optString("pass")),
@@ -57,6 +76,25 @@ class HttpCustomImporter : ConfigImporter {
                 sni = json.optString("sni", json.optString("server_name", json.optString("host_header"))),
                 proxyHost = json.optString("proxy_host", json.optString("proxy")),
                 proxyPort = json.optInt("proxy_port", 0),
+                v2rayProtocol = v2?.protocol ?: V2RayProtocol.VMESS,
+                v2rayTransport = v2?.transport ?: V2RayTransport.WEBSOCKET,
+                v2rayTls = v2?.tls ?: true,
+                v2rayReality = v2?.reality ?: false,
+                v2rayUuid = v2?.uuid ?: "",
+                v2rayAlterId = v2?.alterId ?: 0,
+                v2raySecurity = v2?.security ?: "auto",
+                v2rayFlow = v2?.flow ?: "",
+                v2rayPassword = v2?.password ?: "",
+                v2rayMethod = v2?.method ?: "aes-128-gcm",
+                v2rayPath = v2?.path ?: "",
+                v2rayHost = v2?.host ?: "",
+                v2rayServiceName = v2?.serviceName ?: "",
+                v2rayRealityPublicKey = v2?.realityPublicKey ?: "",
+                v2rayRealityShortId = v2?.realityShortId ?: "",
+                v2rayRealityFingerprint = v2?.realityFingerprint ?: "chrome",
+                v2rayWireguardPrivateKey = v2?.wireguardPrivateKey ?: "",
+                v2rayWireguardPublicKey = v2?.wireguardPublicKey ?: "",
+                v2rayWireguardPresharedKey = v2?.wireguardPresharedKey ?: "",
                 sourceFormat = ConfigFormat.HTTP_CUSTOM,
                 sourceFileName = fileName
             )

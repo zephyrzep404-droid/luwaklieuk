@@ -1,0 +1,341 @@
+package com.luwaklieuk.tunnel.core.v2ray
+
+import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.V2RayTransport
+import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Membangun config JSON Xray-core (format yang sama dengan yang
+ * dipakai v2rayNG) dari LuwakConfig + pilihan UI Home
+ * (protokol, transport, TLS, REALITY — semuanya sudah disalin ke
+ * LuwakConfig oleh HomeViewModel sebelum CONNECT).
+ *
+ * Arsitektur (sama seperti SSH + Websocket):
+ *  - Inbound SOCKS di 127.0.0.1:{socksPort} (UDP on) — hev
+ *    meneruskan trafik TUN ke sini.
+ *  - Outbound utama sesuai protokol + transport yang dipilih.
+ *  - Outbound "direct" (freedom) untuk IP privat, "blocked"
+ *    (blackhole) sebagai penampung.
+ *  - DNS core memakai dnsServer dari config (default 1.1.1.1).
+ *
+ * Routing memakai CIDR IP privat literal (10/8, 172.16/12,
+ * 192.168/16, 127/8, 169.254/16) — BUKAN geoip:private — supaya
+ * core tetap jalan walau geoip.dat tidak terbaca. File
+ * geoip.dat/geosite.dat dari AAR tetap bisa dibaca core lewat
+ * fallback APK assets (libv2ray_assets.go) kalau ada rule
+ * geoip di masa depan.
+ *
+ * Validasi JUJUR: validate() mengembalikan pesan alasan kalau
+ * config tidak lengkap untuk protokol yang dipilih — engine
+ * mengembalikan Failed dengan pesan itu, jangan pura-pura connect.
+ *
+ * Yang TIDAK didukung core Xray (jadi Failed yang jelas):
+ *  - Hysteria2: Xray-core tidak punya outbound hysteria2.
+ *  - REALITY tanpa public key.
+ *  - Flow (mis. xtls-rprx-vision) tanpa TLS.
+ */
+object V2RayConfigBuilder {
+
+    /**
+     * Kembalikan null kalau config cukup lengkap untuk dijalankan,
+     * atau pesan alasan yang jelas kalau tidak.
+     */
+    fun validate(config: LuwakConfig): String? {
+        when (config.v2rayProtocol) {
+            V2RayProtocol.VMESS, V2RayProtocol.VLESS -> {
+                if (config.v2rayUuid.isBlank()) {
+                    return "UUID V2Ray kosong — impor config V2Ray yang berisi UUID " +
+                        "(vmess:// / vless:// atau file .lwk/.hc dengan field v2ray_uuid)"
+                }
+            }
+            V2RayProtocol.TROJAN -> {
+                if (config.v2rayPassword.isBlank()) {
+                    return "Password Trojan kosong — impor config Trojan yang berisi password"
+                }
+            }
+            V2RayProtocol.SHADOWSOCKS -> {
+                if (config.v2rayPassword.isBlank()) {
+                    return "Password Shadowsocks kosong — impor config yang berisi password"
+                }
+                if (config.v2rayMethod.isBlank()) {
+                    return "Metode Shadowsocks kosong — impor config yang berisi metode enkripsi"
+                }
+            }
+            // SOCKS5/HTTP: proxy TANPA auth itu valid (noauth) —
+            // jadi tidak ada validasi kredensial di sini. Kalau
+            // server ternyata butuh auth dan tidak ada, koneksi
+            // gagal di runtime (core tetap jalan, trafik tidak
+            // mengalir) — lihat batasan di docs/V2RAY_CORE.md.
+            V2RayProtocol.SOCKS5, V2RayProtocol.HTTP -> {
+            }
+            V2RayProtocol.WIREGUARD -> {
+                if (config.v2rayWireguardPrivateKey.isBlank() ||
+                    config.v2rayWireguardPublicKey.isBlank()
+                ) {
+                    return "WireGuard butuh private key + public key — " +
+                        "impor config yang berisi keduanya"
+                }
+            }
+            V2RayProtocol.HYSTERIA2 -> {
+                return "Hysteria2 tidak didukung core Xray — pilih protokol lain " +
+                    "(VMess/VLESS/Trojan/Shadowsocks), atau pakai mode Hysteria2 " +
+                    "nanti setelah engine-nya ada"
+            }
+        }
+        if (config.v2rayReality && config.v2rayRealityPublicKey.isBlank()) {
+            return "REALITY butuh public key — impor config yang berisi " +
+                "reality_public_key (pbk) + short_id"
+        }
+        if (config.v2rayFlow.isNotBlank() && !config.v2rayTls) {
+            return "Flow ${config.v2rayFlow} butuh TLS — nyalakan TLS di Home"
+        }
+        return null
+    }
+
+    /** Bangun config JSON Xray-core. Panggil hanya setelah validate() == null. */
+    fun build(config: LuwakConfig): String {
+        val root = JSONObject()
+
+        root.put("log", JSONObject().put("loglevel", "warning"))
+
+        root.put(
+            "dns",
+            JSONObject().put(
+                "servers",
+                JSONArray().put(config.dnsServer.ifBlank { "1.1.1.1" })
+            )
+        )
+
+        // Inbound SOCKS — satu-satunya pintu masuk trafik dari hev.
+        val socksInbound = JSONObject()
+        socksInbound.put("port", config.socksPort)
+        socksInbound.put("listen", "127.0.0.1")
+        socksInbound.put("protocol", "socks")
+        socksInbound.put(
+            "settings",
+            JSONObject().put("auth", "noauth").put("udp", true)
+        )
+        root.put("inbounds", JSONArray().put(socksInbound))
+
+        val outbounds = JSONArray()
+        outbounds.put(buildMainOutbound(config))
+        outbounds.put(JSONObject().put("protocol", "freedom").put("tag", "direct"))
+        outbounds.put(JSONObject().put("protocol", "blackhole").put("tag", "blocked"))
+        root.put("outbounds", outbounds)
+
+        // IP privat langsung (direct), sisanya lewat tunnel.
+        val privateRule = JSONObject()
+        privateRule.put("type", "field")
+        privateRule.put(
+            "ip",
+            JSONArray()
+                .put("10.0.0.0/8")
+                .put("172.16.0.0/12")
+                .put("192.168.0.0/16")
+                .put("127.0.0.0/8")
+                .put("169.254.0.0/16")
+        )
+        privateRule.put("outboundTag", "direct")
+        root.put(
+            "routing",
+            JSONObject()
+                .put("domainStrategy", "IPIfNonMatch")
+                .put("rules", JSONArray().put(privateRule))
+        )
+
+        return root.toString()
+    }
+
+    private fun buildMainOutbound(config: LuwakConfig): JSONObject {
+        val outbound = JSONObject()
+        when (config.v2rayProtocol) {
+            V2RayProtocol.VMESS -> {
+                outbound.put("protocol", "vmess")
+                val user = JSONObject()
+                user.put("id", config.v2rayUuid)
+                user.put("alterId", config.v2rayAlterId)
+                user.put("security", config.v2raySecurity.ifBlank { "auto" })
+                val vnext = JSONObject()
+                vnext.put("address", config.serverHost)
+                vnext.put("port", config.serverPort)
+                vnext.put("users", JSONArray().put(user))
+                outbound.put("settings", JSONObject().put("vnext", JSONArray().put(vnext)))
+                outbound.put("streamSettings", buildStreamSettings(config))
+            }
+            V2RayProtocol.VLESS -> {
+                outbound.put("protocol", "vless")
+                val user = JSONObject()
+                user.put("id", config.v2rayUuid)
+                if (config.v2rayFlow.isNotBlank()) {
+                    user.put("flow", config.v2rayFlow)
+                }
+                user.put("encryption", "none")
+                val vnext = JSONObject()
+                vnext.put("address", config.serverHost)
+                vnext.put("port", config.serverPort)
+                vnext.put("users", JSONArray().put(user))
+                outbound.put("settings", JSONObject().put("vnext", JSONArray().put(vnext)))
+                outbound.put("streamSettings", buildStreamSettings(config))
+            }
+            V2RayProtocol.TROJAN -> {
+                outbound.put("protocol", "trojan")
+                val server = JSONObject()
+                server.put("address", config.serverHost)
+                server.put("port", config.serverPort)
+                server.put("password", config.v2rayPassword)
+                outbound.put("settings", JSONObject().put("servers", JSONArray().put(server)))
+                outbound.put("streamSettings", buildStreamSettings(config))
+            }
+            V2RayProtocol.SHADOWSOCKS -> {
+                outbound.put("protocol", "shadowsocks")
+                val server = JSONObject()
+                server.put("address", config.serverHost)
+                server.put("port", config.serverPort)
+                server.put("method", config.v2rayMethod)
+                server.put("password", config.v2rayPassword)
+                // UoT: UDP lewat TCP — perlu karena trafik UDP dari
+                // hev masuk lewat SOCKS, dan SS tanpa UoT tidak bisa
+                // membawa UDP di atas satu koneksi TCP.
+                server.put("uot", true)
+                outbound.put("settings", JSONObject().put("servers", JSONArray().put(server)))
+            }
+            V2RayProtocol.SOCKS5 -> {
+                outbound.put("protocol", "socks")
+                outbound.put("settings", JSONObject().put("servers", JSONArray().put(buildProxyServer(config))))
+            }
+            V2RayProtocol.HTTP -> {
+                outbound.put("protocol", "http")
+                outbound.put("settings", JSONObject().put("servers", JSONArray().put(buildProxyServer(config))))
+            }
+            V2RayProtocol.WIREGUARD -> {
+                outbound.put("protocol", "wireguard")
+                val settings = JSONObject()
+                settings.put("secretKey", config.v2rayWireguardPrivateKey)
+                settings.put("address", JSONArray().put("10.0.0.2/32"))
+                val peer = JSONObject()
+                peer.put("publicKey", config.v2rayWireguardPublicKey)
+                if (config.v2rayWireguardPresharedKey.isNotBlank()) {
+                    peer.put("preSharedKey", config.v2rayWireguardPresharedKey)
+                }
+                peer.put("endpoint", "${config.serverHost}:${config.serverPort}")
+                peer.put("allowedIPs", JSONArray().put("0.0.0.0/0"))
+                peer.put("keepAlive", 25)
+                settings.put("peers", JSONArray().put(peer))
+                settings.put("mtu", 1420)
+                outbound.put("settings", settings)
+            }
+            V2RayProtocol.HYSTERIA2 -> {
+                // validate() sudah menolak protokol ini — tidak boleh
+                // sampai ke sini. Kalau sampai, lempar supaya engine
+                // gagal dengan jelas, bukan config JSON setengah jadi.
+                throw IllegalStateException("Hysteria2 tidak didukung core Xray")
+            }
+        }
+        return outbound
+    }
+
+    /** Server untuk outbound SOCKS5/HTTP (proxy biasa). */
+    private fun buildProxyServer(config: LuwakConfig): JSONObject {
+        val server = JSONObject()
+        server.put("address", config.serverHost)
+        server.put("port", config.serverPort)
+        // Username/password: untuk SOCKS5/HTTP, akun disimpan di
+        // sshUsername/sshPassword (dipakai juga importer .hc/.dtunnel
+        // untuk field user/pass) — fallback ke v2rayPassword kalau
+        // username kosong tapi password ada.
+        val user = config.sshUsername.ifBlank { "" }
+        val pass = config.sshPassword.ifBlank { config.v2rayPassword }
+        if (user.isNotBlank() || pass.isNotBlank()) {
+            val account = JSONObject()
+            account.put("user", user)
+            account.put("pass", pass)
+            server.put("users", JSONArray().put(account))
+        }
+        return server
+    }
+
+    /** streamSettings untuk protokol berbasis stream (VMess/VLESS/Trojan). */
+    private fun buildStreamSettings(config: LuwakConfig): JSONObject {
+        val ss = JSONObject()
+        ss.put("network", networkName(config.v2rayTransport))
+        val security = when {
+            config.v2rayReality -> "reality"
+            config.v2rayTls -> "tls"
+            else -> "none"
+        }
+        ss.put("security", security)
+        if (config.v2rayReality) {
+            val reality = JSONObject()
+            reality.put("serverName", config.sni.ifBlank { config.serverHost })
+            reality.put("publicKey", config.v2rayRealityPublicKey)
+            reality.put("shortId", config.v2rayRealityShortId)
+            reality.put("fingerprint", config.v2rayRealityFingerprint.ifBlank { "chrome" })
+            ss.put("realitySettings", reality)
+        } else if (config.v2rayTls) {
+            val tls = JSONObject()
+            tls.put("serverName", config.sni.ifBlank { config.serverHost })
+            tls.put("allowInsecure", false)
+            tls.put("fingerprint", "chrome")
+            ss.put("tlsSettings", tls)
+        }
+        when (config.v2rayTransport) {
+            V2RayTransport.WEBSOCKET -> {
+                val ws = JSONObject()
+                ws.put("path", config.v2rayPath.ifBlank { "/" })
+                val headers = JSONObject()
+                headers.put("Host", config.v2rayHost.ifBlank { config.serverHost })
+                ws.put("headers", headers)
+                ss.put("wsSettings", ws)
+            }
+            V2RayTransport.GRPC -> {
+                val grpc = JSONObject()
+                if (config.v2rayServiceName.isNotBlank()) {
+                    grpc.put("serviceName", config.v2rayServiceName)
+                }
+                ss.put("grpcSettings", grpc)
+            }
+            V2RayTransport.HTTP_UPGRADE -> {
+                val http = JSONObject()
+                http.put("path", config.v2rayPath.ifBlank { "/" })
+                http.put("host", config.v2rayHost.ifBlank { config.serverHost })
+                ss.put("httpupgradeSettings", http)
+            }
+            V2RayTransport.XHTTP -> {
+                val xhttp = JSONObject()
+                xhttp.put("path", config.v2rayPath.ifBlank { "/" })
+                xhttp.put("host", config.v2rayHost.ifBlank { config.serverHost })
+                xhttp.put("mode", "auto")
+                ss.put("xhttpSettings", xhttp)
+            }
+            V2RayTransport.MKCP -> {
+                val kcp = JSONObject()
+                kcp.put("mtu", 1350)
+                kcp.put("tti", 20)
+                kcp.put("uplinkCapacity", 5)
+                kcp.put("downlinkCapacity", 20)
+                kcp.put("congestion", false)
+                kcp.put("readBufferSize", 2)
+                kcp.put("writeBufferSize", 2)
+                kcp.put("header", JSONObject().put("type", "none"))
+                ss.put("kcpSettings", kcp)
+            }
+            V2RayTransport.RAW -> {
+                ss.put("tcpSettings", JSONObject().put("header", JSONObject().put("type", "none")))
+            }
+        }
+        return ss
+    }
+
+    private fun networkName(transport: V2RayTransport): String {
+        return when (transport) {
+            V2RayTransport.RAW -> "tcp"
+            V2RayTransport.WEBSOCKET -> "ws"
+            V2RayTransport.GRPC -> "grpc"
+            V2RayTransport.HTTP_UPGRADE -> "httpupgrade"
+            V2RayTransport.XHTTP -> "xhttp"
+            V2RayTransport.MKCP -> "kcp"
+        }
+    }
+}

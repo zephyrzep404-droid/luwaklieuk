@@ -47,6 +47,7 @@ import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
+import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.tools.ToolsViewModel
 import com.luwaklieuk.tunnel.ui.config.ConfigViewModel
@@ -90,6 +91,11 @@ class MainActivity : ComponentActivity() {
         // Daftar server (multi-config): muat daftar tersimpan
         // (SharedPreferences) sebelum UI pertama tampil.
         ServerListStore.init(applicationContext)
+        // V2Ray core: init SEKALI (idempotent — LuwakVpnService
+        // juga memanggilnya sebagai pengaman). Kegagalan di sini
+        // TIDAK menghentikan aplikasi: engine akan gagal dengan
+        // jujur saat CONNECT dan menulis alasannya ke log.
+        runCatching { V2RayCore.init(applicationContext) }
         setContent {
             LuwaklieukTheme {
                 var tab by remember { mutableStateOf(BottomTab.HOME) }

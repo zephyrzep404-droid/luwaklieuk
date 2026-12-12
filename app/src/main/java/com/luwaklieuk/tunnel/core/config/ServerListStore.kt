@@ -3,6 +3,8 @@ package com.luwaklieuk.tunnel.core.config
 import android.content.Context
 import android.content.SharedPreferences
 import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.V2RayTransport
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -124,6 +126,28 @@ object ServerListStore {
             obj.put("dns_server", config.dnsServer)
             obj.put("ws_use_framing", config.wsUseFraming)
             obj.put("socks_port", config.socksPort)
+            // V2Ray — kalau tidak disimpan, kredensial V2Ray hilang
+            // saat aplikasi di-restart (dan config yang diaktifkan
+            // kembali dari daftar jadi gagal validasi).
+            obj.put("v2ray_protocol", config.v2rayProtocol.name)
+            obj.put("v2ray_transport", config.v2rayTransport.name)
+            obj.put("v2ray_tls", config.v2rayTls)
+            obj.put("v2ray_reality", config.v2rayReality)
+            obj.put("v2ray_uuid", config.v2rayUuid)
+            obj.put("v2ray_alter_id", config.v2rayAlterId)
+            obj.put("v2ray_security", config.v2raySecurity)
+            obj.put("v2ray_flow", config.v2rayFlow)
+            obj.put("v2ray_password", config.v2rayPassword)
+            obj.put("v2ray_method", config.v2rayMethod)
+            obj.put("v2ray_path", config.v2rayPath)
+            obj.put("v2ray_host", config.v2rayHost)
+            obj.put("v2ray_service_name", config.v2rayServiceName)
+            obj.put("v2ray_reality_public_key", config.v2rayRealityPublicKey)
+            obj.put("v2ray_reality_short_id", config.v2rayRealityShortId)
+            obj.put("v2ray_reality_fingerprint", config.v2rayRealityFingerprint)
+            obj.put("v2ray_wireguard_private_key", config.v2rayWireguardPrivateKey)
+            obj.put("v2ray_wireguard_public_key", config.v2rayWireguardPublicKey)
+            obj.put("v2ray_wireguard_preshared_key", config.v2rayWireguardPresharedKey)
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
@@ -181,6 +205,29 @@ object ServerListStore {
                 wsUseFraming = obj.optBoolean("ws_use_framing", true),
                 socksPort = obj.optInt("socks_port", 1080),
                 expiredInDays = obj.optInt("expired_in_days", -1).takeIf { it >= 0 },
+                v2rayProtocol = runCatching {
+                    V2RayProtocol.valueOf(obj.optString("v2ray_protocol", "VMESS"))
+                }.getOrDefault(V2RayProtocol.VMESS),
+                v2rayTransport = runCatching {
+                    V2RayTransport.valueOf(obj.optString("v2ray_transport", "WEBSOCKET"))
+                }.getOrDefault(V2RayTransport.WEBSOCKET),
+                v2rayTls = obj.optBoolean("v2ray_tls", true),
+                v2rayReality = obj.optBoolean("v2ray_reality", false),
+                v2rayUuid = obj.optString("v2ray_uuid"),
+                v2rayAlterId = obj.optInt("v2ray_alter_id", 0),
+                v2raySecurity = obj.optString("v2ray_security", "auto"),
+                v2rayFlow = obj.optString("v2ray_flow"),
+                v2rayPassword = obj.optString("v2ray_password"),
+                v2rayMethod = obj.optString("v2ray_method", "aes-128-gcm"),
+                v2rayPath = obj.optString("v2ray_path"),
+                v2rayHost = obj.optString("v2ray_host"),
+                v2rayServiceName = obj.optString("v2ray_service_name"),
+                v2rayRealityPublicKey = obj.optString("v2ray_reality_public_key"),
+                v2rayRealityShortId = obj.optString("v2ray_reality_short_id"),
+                v2rayRealityFingerprint = obj.optString("v2ray_reality_fingerprint", "chrome"),
+                v2rayWireguardPrivateKey = obj.optString("v2ray_wireguard_private_key"),
+                v2rayWireguardPublicKey = obj.optString("v2ray_wireguard_public_key"),
+                v2rayWireguardPresharedKey = obj.optString("v2ray_wireguard_preshared_key"),
                 sourceFormat = sourceFormat,
                 sourceFileName = sourceFileName
             )

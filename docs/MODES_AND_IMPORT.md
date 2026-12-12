@@ -39,7 +39,7 @@ Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
 | 2 | SSH + Websocket | `SshWebsocketEngine` | 443 |
 | 3 | SSH + SSL/TLS | `SshSslEngine` | 443 |
 | 4 | SSH + Payload | `SshPayloadEngine` | 80 |
-| 5 | V2Ray | `V2RayEngine` | 443 |
+| 5 | V2Ray | `V2RayEngine` — **REAL** (Xray-core libv2ray, lihat `docs/V2RAY_CORE.md`) | 443 |
 | 6 | UDP Custom | `UdpCustomEngine` | 443 |
 | 7 | SlowDNS | `SlowDnsEngine` | 53 |
 | 8 | OpenVPN | `OpenVpnEngine` | 1194 |
@@ -58,11 +58,13 @@ Core initialized → Payload loaded → Ready to connect →
 Handshake → TLS handshake completed → Route established →
 Status Connected / Idle.
 
-**Penting / jujur:** engine di repo ini masih skeleton. Langkah
-log-nya sudah benar, tapi socket / core native-nya (SSH, V2Ray
-core, OpenVPN core, dsb) belum dihubungkan — ditandai `TODO`
-di tiap engine. `LuwakVpnService` juga belum membuat TUN /
-routing paket. Jangan mengira app ini sudah bisa connect.
+**Penting / jujur:** yang BENERAN jalan sekarang: **SSH +
+Websocket** (JSch + SOCKS) dan **V2Ray** (Xray-core libv2ray —
+lihat `docs/V2RAY_CORE.md`). 10 mode lain masih skeleton dan
+gagal jujur saat CONNECT. `LuwakVpnService` sudah membuat TUN +
+routing paket (hev-socks5-tunnel), tapi belum pernah teruji di
+perangkat nyata — begitu juga V2Ray core-nya. Jangan mengira
+semua mode sudah bisa connect.
 
 ## 3. Impor 3 format luar
 

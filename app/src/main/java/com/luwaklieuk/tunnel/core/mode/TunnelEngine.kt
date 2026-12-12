@@ -16,7 +16,8 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  *   6. Route established • latency: <ms terukur>
  *   7. Status: Connected / Idle
  *
- * Engine SKELETON (11 mode lain) berhenti di langkah 3 lalu
+ * Engine SKELETON (10 mode lain — V2Ray sudah beneran, lihat
+ * V2RayEngine) berhenti di langkah 3 lalu
  * mengembalikan Failed dengan pesan jelas — TIDAK BOLEH menulis
  * langkah 5-7 palsu (dulu begitu: "TLS handshake completed" +
  * "Route established • 28ms" + "Status: Connected" tanpa koneksi).
