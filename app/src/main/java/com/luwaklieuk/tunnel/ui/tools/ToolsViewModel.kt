@@ -341,12 +341,12 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                wifiManager.startLocalOnlyHotspot(app.mainExecutor, callback)
-            } else {
-                @Suppress("DEPRECATION")
-                wifiManager.startLocalOnlyHotspot(callback, Handler(Looper.getMainLooper()))
-            }
+            // Overload publik SATU-SATUNYA di SDK (verifikasi javap android.jar 34):
+            // startLocalOnlyHotspot(LocalOnlyHotspotCallback, Handler).
+            // Overload (Executor, LocalOnlyHotspotCallback) tidak ada di API publik.
+            // Handler main thread supaya callback (onStarted/dll) jalan di UI thread.
+            @Suppress("DEPRECATION")
+            wifiManager.startLocalOnlyHotspot(callback, Handler(Looper.getMainLooper()))
         } catch (e: SecurityException) {
             _uiState.update {
                 it.copy(notice = "Izin lokasi dibutuhkan untuk hotspot lokal")
