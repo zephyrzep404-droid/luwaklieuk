@@ -13,11 +13,11 @@ import org.json.JSONObject
  * Format asli Luwaklieuk (.lwk) — JSON terbuka, ini acuannya.
  * Contoh:
  * {
- *   "name": "SG-VIP-LUWAK", "mode": "SSH_WEBSOCKET",
- *   "server_host": "sg-01.luwaklieuk.id", "server_port": 443,
+ *   "name": "Contoh Server", "mode": "SSH_WEBSOCKET",
+ *   "server_host": "server.example.com", "server_port": 443,
  *   "ssh_username": "user", "ssh_password": "***",
- *   "payload": "GET / HTTP/1.1[crlf]Host: m.tiktok.com[crlf][crlf]",
- *   "sni": "m.tiktok.com", "expired_in_days": 12
+ *   "payload": "GET / HTTP/1.1[crlf]Host: bug.example.com[crlf][crlf]",
+ *   "sni": "bug.example.com", "expired_in_days": 12
  * }
  * Field V2Ray (semua opsional, lihat V2RayImportKeys):
  * "v2ray_protocol": "VMESS", "v2ray_transport": "WEBSOCKET",

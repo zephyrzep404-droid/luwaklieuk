@@ -10,7 +10,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.UnknownHostException
 import java.security.SecureRandom
 import java.util.Collections
 import java.util.WeakHashMap

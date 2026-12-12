@@ -1,116 +1,127 @@
 # Luwaklieuk Tunnel VPN
 
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
+Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: skeleton awal.** UI Home sudah dibuat mengikuti desain referensi.
-> Halaman Config, Logs, dan Tools masih placeholder.
-> **Belum ada implementasi koneksi VPN.**
+> **Status: v0.1.2 (3), debug.** APK debug dibangun GitHub Actions dan
+> sudah dites di HP user. Belum rilis Play Store.
+> Android 7 (API 24) sampai terbaru; APK hanya ARM
+> (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
+> emulator x86 tidak).
 
-## Core & tunnel
+## Mode tunneling (12)
 
-- SSH + Websocket beneran (JSch di atas WebSocket): `docs/SSH_WEBSOCKET_CORE.md`.
-- tun2socks native (hev-socks5-tunnel) — traffic semua aplikasi
-  lewat SOCKS: `docs/TUN2SOCKS.md`.
+Yang mesinnya **beneran**:
 
-## Cara kerja mode & impor file
+- **SSH + Websocket** — JSch di atas WebSocket (payload/SNI dari
+  config impor), SOCKS5 lokal, latensi terukur asli.
+  Detail: `docs/SSH_WEBSOCKET_CORE.md`.
+- **V2Ray** — Xray-core (libv2ray AAR diunduh saat build):
+  VMess/VLESS/Trojan/Shadowsocks/WireGuard/SOCKS5/HTTP,
+  transport RAW/WebSocket/gRPC/HTTP Upgrade/XHTTP/mKCP,
+  TLS/REALITY. Hysteria2 tidak didukung Xray-core.
+  Detail: `docs/V2RAY_CORE.md`.
 
-Gaya Luwaklieuk, cara kerja ala HTTP Custom. Detail lengkap:
-`docs/MODES_AND_IMPORT.md`.
+Yang masih **kerangka** (10 mode): SSH Direct, SSH + SSL/TLS,
+SSH + Payload, UDP Custom, SlowDNS, OpenVPN, Psiphon,
+Shadowsocks, WireGuard, Hysteria2. CONNECT di mode ini gagal
+dengan pesan jelas — tidak pura-pura terhubung. Urutan
+pengerjaan berikutnya: keluarga SSH dulu.
 
-- Semua mode (SSH + Websocket, V2Ray, UDP Custom, SlowDNS, OpenVPN, Psiphon)
-  lewat alur log yang sama: Core initialized -> Payload loaded ->
-  Handshake -> TLS -> Route established.
-- Impor config: `.lwk` (asli), `.hc` (HTTP Custom, JSON / Base64-JSON),
-  `.dtunnel` / `.dt` (DarkTunnel, JSON), `.ehi` (HTTP Injector —
-  terenkripsi/proprietary, **tidak bisa dibaca langsung**, isi manual
-  lalu simpan sebagai `.lwk`).
-- Satu model internal: `LuwakConfig`. Semua importer harus
-  menghasilkan model ini sebelum connect.
+Traffic semua aplikasi lewat TUN → tun2socks native
+(hev-socks5-tunnel) → SOCKS engine. Detail: `docs/TUN2SOCKS.md`.
+Catatan jujur: jalur SOCKS SSH saat ini TCP saja (UDP belum
+terowongi); host key SSH belum diverifikasi.
 
-## Fitur yang direncanakan
+## Impor config
 
-- SSH + Websocket, V2Ray, UDP Custom, SlowDNS, OpenVPN, Psiphon
-- Import / edit config `.lwk` (contoh: `SG-VIP-LUWAK.lwk`)
-- Log aktivitas VPN live (auto-scroll)
-- Custom DNS (Cloudflare), Log Panel Overlay
-- Bottom navigation: Home, Config, Logs, Tools
+Satu model internal `LuwakConfig`; semua importer menghasilkan
+model ini sebelum connect. Format yang diterima:
 
-## Pondasi menu awal — Home saja
+- `.lwk` — format asli Luwaklieuk (JSON terbuka).
+- `.hc` — HTTP Custom (JSON / Base64-JSON, kunci lenient).
+- `.dark` / `.dtunnel` / `.dt` — DarkTunnel
+  (`darktunnel://` + Base64 JSON). Config yang **terkunci**
+  pembuatnya (`encryptedLockedConfig`) tidak bisa dibaca di
+  luar DarkTunnel — import gagal dengan pesan itu, minta versi
+  unlock atau isi manual. Config tidak terkunci di-parse
+  lenient (termasuk akun gabungan `server:port@username:password`).
+- `.ehi` — HTTP Injector: terenkripsi/proprietary, **tidak bisa
+  dibaca langsung**. Isi manual server/username/password/payload
+  di Config.
 
-Tahap ini fokus **menu awal saja**, pondasinya dibuat sejelas mungkin.
-Detail lengkap ada di `app/src/main/java/com/luwaklieuk/tunnel/ui/home/README.md`.
+Config tersimpan di Daftar Server (lokal di HP): tap untuk
+mengaktifkan, bintang favorit, hapus, Auto Ping semua server
+(ping host ICMP — bukan kecepatan tunnel).
 
-Alur: `MainActivity -> HomeViewModel -> HomeUiState -> HomeScreen (stateless) -> komponen`
+Detail mode + impor: `docs/MODES_AND_IMPORT.md`.
 
-- `HomeUiState.kt` — satu-satunya sumber kebenaran state Home
-- `HomeViewModel.kt` — satu-satunya yang boleh mengubah state
-- `HomeScreen.kt` — hanya menyusun komponen, tanpa logika
-- `ui/home/components/` — `HomeHeader`, `ActiveConfigCard`, `TunnelModeCard`,
-  `LogPanel`, `ConnectButton`, `HomeOptions`, `SectionCard`
-- `ui/theme/LuwakTokens.kt` — semua warna, gradient, dan ukuran Home
+## Fitur lain yang sudah jalan
 
-Halaman Config / Logs / Tools sengaja tidak disentuh di tahap ini.
+- Splash screen, drawer menu samping (12 mode + utilitas),
+  statistik data live di Home (kecepatan + total sesi; "—"
+  kalau belum terhubung, tanpa angka contoh).
+- Share config (tanpa kredensial), daftar notifikasi in-app,
+  Custom DNS (Cloudflare 1.1.1.1 / DNS config), Log Panel
+  Overlay, log live auto-scroll + Copy/Clear.
+- Tools beneran: Per-app VPN, Hotspot Lokal (tidak membagikan
+  internet), Ping, Check IP, Test DNS, Clear Cache.
+- Bottom navigation: Home, Config, Logs, Tools.
 
-## Home screen
-
-Sesuai desain referensi:
-
-- Header: **Luwaklieuk — Luwaklieuk Tunnel VPN**, status **DISCONNECTED**
-- **Active Configuration:** `SG-VIP-LUWAK.lwk` — SSH + WS • Expired: 12d — tombol `Edit/Import`
-- **Mode Tunneling:** SSH + Websocket (aktif), V2Ray, UDP Custom, SlowDNS, OpenVPN, Psiphon
-- **Log Aktivitas VPN:** LIVE • AUTO-SCROLL
-- Tombol **CONNECT** gradient cyan → pink, `Tap to Tunnel`
-- Opsi: Custom DNS (Cloudflare), Log Panel Overlay
-- Info: `Current Tunnel Mode: SSH Over Websocket • Port: 443`
+Belum ada: UI edit kredensial config, Quick Tile/widget,
+auto-reconnect, riwayat koneksi.
 
 ## Struktur project
 
 ```
 LuwaklieukTunnelVPN/
 ├── README.md
-├── LICENSE
-├── .gitignore
-├── settings.gradle.kts
-├── build.gradle.kts
-├── gradle.properties
+├── BUILD_STATUS.md
+├── docs/                  # MODES_AND_IMPORT, SSH_WEBSOCKET_CORE,
+│                          # V2RAY_CORE, TUN2SOCKS, HOME_AUDIT
 └── app/
-    ├── build.gradle.kts
+    ├── build.gradle.kts   # minSdk 24, targetSdk 34, ARM-only,
+    │                      # libv2ray AAR diunduh saat build
     └── src/main/
         ├── AndroidManifest.xml
         ├── java/com/luwaklieuk/tunnel/
         │   ├── MainActivity.kt
-        │   ├── core/
-        │   │   ├── TunnelConfig.kt
-        │   │   └── TunnelMode.kt
-        │   ├── service/
-        │   │   └── LuwakVpnService.kt   # placeholder, belum ada koneksi VPN
-        │   └── ui/
-        │       ├── home/HomeScreen.kt
-        │       ├── config/ConfigScreen.kt  # placeholder
-        │       ├── logs/LogsScreen.kt      # placeholder
-        │       ├── tools/ToolsScreen.kt    # placeholder
-        │       └── theme/
-        └── res/values/
+        │   ├── core/      # config + importer, mode/engine,
+        │   │              # ssh, v2ray, net, notifications, tools
+        │   ├── service/   # LuwakVpnService + tun2socks (hev)
+        │   └── ui/        # home, config, logs, tools,
+        │                  # notifications, theme
+        ├── jni/           # hev-socks5-tunnel (vendored, MIT)
+        └── res/
 ```
+
+Pondasi Home: `MainActivity -> HomeViewModel -> HomeUiState ->
+HomeScreen (stateless) -> komponen`. Detail:
+`app/src/main/java/com/luwaklieuk/tunnel/ui/home/README.md`.
 
 ## Build
 
-Membutuhkan Android Studio + Android SDK 34 + JDK 17.
+Jalur yang terbukti: **GitHub Actions**
+(`.github/workflows/build-apk.yml`, JDK 17, SDK 34,
+NDK 27.2.12479018, Gradle 8.7) — artifact `luwaklieuk-debug-apk`.
+Repo tidak membawa Gradle wrapper (file biner tidak bisa lewat
+push snapshot teks), jadi build lokal butuh Gradle 8.7 terpasang
+atau Android Studio (Sync + Run). Status build terakhir:
+`BUILD_STATUS.md`.
 
-```bash
-# Gradle wrapper belum disertakan di skeleton ini.
-# Di Android Studio: jalankan Sync + Run, atau:
-./gradlew assembleDebug
-```
-
-> Catatan: build Android belum dapat dijalankan di environment ini
-> karena Gradle / Android SDK tidak tersedia.
+APK debug ditandatangani keystore debug tetap
+(`app/debug.keystore.b64`, kredensial debug standar
+android/android) supaya APK baru bisa menimpa yang lama.
+Hanya untuk debug — bukan untuk rilis.
 
 ## Keamanan
 
-Jangan commit config asli, password server, kunci SSH, atau file `.lwk`
-berisi kredensial. Gunakan config contoh saja di repo ini.
+Jangan commit config asli, password server, kunci SSH, atau file
+config berisi kredensial (`.lwk/.hc/.ehi/.dark/.dtunnel` sudah
+di `.gitignore`). Config impor tersimpan lokal dan tidak ikut
+cloud backup (`allowBackup=false`).
 
 ## Lisensi
 
-MIT — lihat `LICENSE`.
+MIT — lihat `LICENSE`. Komponen pihak ketiga: hev-socks5-tunnel
+(MIT), Xray-core/libv2ray, JSch (mwiede fork).

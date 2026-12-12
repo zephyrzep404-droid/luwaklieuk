@@ -6,7 +6,7 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  * Payload HTTP Custom: template dengan placeholder.
  * [crlf] -> \r\n, [lf] -> \n, [cr] -> \r,
  * [host] -> server, [port] -> port, [sni] -> SNI.
- * Contoh dari config: "GET / HTTP/1.1[crlf]Host: m.tiktok.com[crlf][crlf]"
+ * Contoh dari config: "GET / HTTP/1.1[crlf]Host: bug.example.com[crlf][crlf]"
  */
 object PayloadExpander {
     fun expand(template: String, config: LuwakConfig): String {

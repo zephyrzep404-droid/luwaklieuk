@@ -335,11 +335,6 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Toggle lama: ON = mulai hotspot (izin diminta dari layar), OFF = matikan. */
-    fun toggleHotspot() {
-        if (_uiState.value.hotspotEnabled) stopHotspot() else startHotspot()
-    }
-
     /** Dipanggil layar saat pengguna menolak izin lokasi runtime. */
     fun onHotspotPermissionDenied() {
         _uiState.update { it.copy(notice = "Izin lokasi dibutuhkan untuk hotspot lokal") }

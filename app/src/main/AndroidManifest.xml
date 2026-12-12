@@ -21,8 +21,10 @@
         </intent>
     </queries>
 
+    <!-- allowBackup=false: config impor (termasuk kredensial) tersimpan
+         di SharedPreferences dan tidak boleh ikut cloud backup. -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -39,7 +41,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Placeholder: belum ada implementasi koneksi VPN -->
+        <!-- Service VPN beneran: TUN + engine mode terpilih + tun2socks. -->
         <service
             android:name=".service.LuwakVpnService"
             android:exported="false"

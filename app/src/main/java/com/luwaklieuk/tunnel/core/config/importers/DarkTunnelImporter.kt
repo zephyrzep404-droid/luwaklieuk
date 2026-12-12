@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
+import android.util.Base64
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -10,8 +11,7 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import org.json.JSONObject
 
 /**
- * DarkTunnel (.dark / .dtunnel / .dt) — JSON terbuka, mirip
- * HTTP Custom. Ekstensi .dark adalah yang benar-benar dipakai
+ * DarkTunnel (.dark / .dtunnel / .dt). Ekstensi .dark adalah yang benar-benar dipakai
  * file DarkTunnel di HP user (tes 2026-12-12).
  *
  * Pencarian kunci LENIENT: tiap field dicari lewat daftar
@@ -26,11 +26,25 @@ import org.json.JSONObject
  * string JSON (utama + bersarang) dan dipakai mengisi field
  * yang masih kosong.
  *
- * JUJUR: skema .dark asli belum pernah diverifikasi dari file
- * user — pemetaan ini lenient/alias dan mungkin masih ada
- * varian kunci yang terlewat. Kalau JSON terbaca tapi field
- * server tetap tidak ditemukan, Failure menyebut itu dengan
- * jelas (bukan "format tidak dikenali").
+ * Format .dark ASLI (terverifikasi dari file user
+ * 2026-12-13, struktur saja): teks "darktunnel://" + Base64
+ * (JSON). JSON lapisan luar: { "type": "SSH", "name": ...,
+ * "sshTunnelConfig": { "injectConfig": { "enabled": ...,
+ * "mode": ... } }, "encryptedLockedConfig": "..." }.
+ * Kalau ada encryptedLockedConfig, config itu TERKUNCI oleh
+ * pembuatnya: server/username/password/payload terenkripsi
+ * di dalamnya dan tidak bisa dibaca aplikasi lain (posisi
+ * sama seperti .ehi — jangan coba membobolnya). Import
+ * config terkunci gagal dengan pesan spesifik itu.
+ * Varian SEBAGIAN terbaca (terverifikasi dari file kedua
+ * user): sshTunnelConfig.sshConfig { host, port, username,
+ * password } terbaca, injectConfig.mode "DIRECT_SNI"
+ * (= SSH + SSL/TLS), encryptedLockedConfig tetap ada
+ * (payload/SNI terkunci). Import config seperti ini
+ * BERHASIL dengan data sshConfig; payload/SNI dikosongkan.
+ * Body Base64 bisa tanpa padding — decoder menambahkannya.
+ * Hanya "DIRECT_SNI" yang terverifikasi; pemetaan inject
+ * mode lain lenient berdasarkan kata kunci.
  *
  * Mode mapping TIDAK diubah: "trojan" tetap -> SSH_WEBSOCKET
  * (kebiasaan lama — jangan diubah di sini supaya perilaku
@@ -42,25 +56,40 @@ class DarkTunnelImporter : ConfigImporter {
     override val format = ConfigFormat.DARK_TUNNEL
 
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
-        val json = try {
-            JSONObject(bytes.decodeToString())
-        } catch (e: Exception) {
-            return ImportResult.Failure(
-                fileName,
-                "File DarkTunnel bukan JSON yang valid: ${e.message}"
-            )
-        }
-        // Kandidat object: utama dulu, lalu bersarang satu tingkat.
-        val objects = listOf(json) + nestedObjects(json)
+        val json = decodeOuterJson(bytes) ?: return ImportResult.Failure(
+            fileName,
+            "File DarkTunnel tidak terbaca: bukan format darktunnel:// " +
+                "(Base64 JSON) dan bukan JSON yang valid."
+        )
+        // Kandidat object: utama, bersarang satu tingkat, lalu
+        // dua tingkat (sshTunnelConfig.injectConfig ada di
+        // tingkat kedua; field unlock bisa di mana saja).
+        val level1 = nestedObjects(json)
+        val objects = listOf(json) + level1 + level1.flatMap { nestedObjects(it) }
 
-        val modeRaw = firstString(objects, "mode", "type", "tunnel_mode", "tunnelMode")
-            .ifBlank { "ssh" }.lowercase()
+        // Lapisan luar .dark asli: type + name +
+        // sshTunnelConfig.injectConfig.mode. Nilai persis
+        // inject mode belum diketahui — petakan hanya kata
+        // kunci yang jelas, sisanya default SSH_WEBSOCKET.
+        val injectMode = json.optJSONObject("sshTunnelConfig")
+            ?.optJSONObject("injectConfig")?.optString("mode", "") ?: ""
+        val modeRaw = (firstString(objects, "type", "mode", "tunnel_mode", "tunnelMode") +
+            " " + injectMode).ifBlank { "ssh" }.lowercase()
+        // Urutan penting: "DIRECT_SNI" (terverifikasi dari file
+        // asli user) adalah SSH+SSL/TLS, BUKAN SSH Direct —
+        // kata kunci ssl/tls/sni dicek sebelum direct.
+        val inject = injectMode.lowercase()
         val mode = when {
             "v2ray" in modeRaw -> TunnelMode.V2RAY
             "udp" in modeRaw -> TunnelMode.UDP_CUSTOM
             "slowdns" in modeRaw || "slow" in modeRaw -> TunnelMode.SLOW_DNS
             "openvpn" in modeRaw -> TunnelMode.OPEN_VPN
-            "trojan" in modeRaw -> TunnelMode.SSH_WEBSOCKET
+            "websocket" in modeRaw || "ws" in inject -> TunnelMode.SSH_WEBSOCKET
+            "ssl" in modeRaw || "tls" in modeRaw || "sni" in modeRaw ->
+                TunnelMode.SSH_SSL_TLS
+            "payload" in modeRaw || "inject" in inject -> TunnelMode.SSH_PAYLOAD
+            "direct" in modeRaw -> TunnelMode.SSH_DIRECT
+            // "trojan" -> SSH_WEBSOCKET: kebiasaan lama, jangan diubah.
             else -> TunnelMode.SSH_WEBSOCKET
         }
         val v2 = objects.firstNotNullOfOrNull { obj ->
@@ -134,7 +163,17 @@ class DarkTunnelImporter : ConfigImporter {
             sourceFormat = ConfigFormat.DARK_TUNNEL,
             sourceFileName = fileName
         )
+        // Config TERKUNCI: ada encryptedLockedConfig tapi tidak
+        // ada field server terbaca -> server/akun terenkripsi
+        // di dalamnya. Gagal jujur + spesifik, jangan dibobol.
+        val locked = json.optString("encryptedLockedConfig", "").isNotBlank()
         return when {
+            config.serverHost.isBlank() && locked -> ImportResult.Failure(
+                fileName,
+                "Config DarkTunnel '${config.name}' terkunci oleh pembuatnya — " +
+                    "server/akun di dalamnya tidak bisa dibaca di luar DarkTunnel. " +
+                    "Minta versi unlock ke pembuatnya, atau isi manual di Config."
+            )
             config.serverHost.isBlank() -> ImportResult.Failure(
                 fileName,
                 "File terbaca sebagai JSON, tapi field server tidak ditemukan " +
@@ -145,6 +184,34 @@ class DarkTunnelImporter : ConfigImporter {
                 "File DarkTunnel tidak valid: port ${config.serverPort} di luar 1-65535"
             )
             else -> ImportResult.Success(config)
+        }
+    }
+
+    /**
+     * JSON lapisan luar dari isi file .dark:
+     * - "darktunnel://" + Base64(JSON) — format asli terverifikasi.
+     * - JSON polos (varian .dtunnel/.dt lama).
+     * - Base64(JSON) tanpa awalan — diterima lenient.
+     * Null kalau ketiganya gagal.
+     */
+    private fun decodeOuterJson(bytes: ByteArray): JSONObject? {
+        val text = bytes.decodeToString().trim()
+        if (text.startsWith("{")) {
+            return try { JSONObject(text) } catch (e: Exception) { null }
+        }
+        val base64 = if (text.startsWith("darktunnel://", ignoreCase = true)) {
+            text.substring("darktunnel://".length).trim()
+        } else {
+            text
+        }
+        // Terima alfabet standar maupun URL-safe.
+        val normalized = base64.replace('-', '+').replace('_', '/')
+            .filter { !it.isWhitespace() }
+        val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+        return try {
+            JSONObject(String(Base64.decode(padded, Base64.DEFAULT), Charsets.UTF_8))
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -196,7 +263,11 @@ class DarkTunnelImporter : ConfigImporter {
         for (obj in objects) {
             val keys = obj.keys()
             while (keys.hasNext()) {
-                val value = obj.opt(keys.next())
+                val key = keys.next()
+                // String terenkripsi config terkunci bukan akun
+                // gabungan — jangan pernah di-parse sebagai akun.
+                if (key == "encryptedLockedConfig") continue
+                val value = obj.opt(key)
                 if (value !is String) continue
                 val match = pattern.matchEntire(value.trim()) ?: continue
                 val (host, portText, username, password) = match.destructured

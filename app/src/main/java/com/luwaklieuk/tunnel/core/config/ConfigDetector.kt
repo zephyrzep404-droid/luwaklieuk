@@ -38,13 +38,24 @@ object ConfigDetector {
                 return importer.import(fileName, bytes)
             }
         }
-        // 2. Sniffing isi: JSON object -> coba importer lenient.
         val text = bytes.decodeToString().trimStart()
+        // 2a. Awalan darktunnel:// = DarkTunnel, apa pun
+        //     ekstensinya (format .dark asli terverifikasi).
+        if (text.startsWith("darktunnel://", ignoreCase = true)) {
+            return importers.first { it.format == ConfigFormat.DARK_TUNNEL }
+                .import(fileName, bytes)
+        }
+        // 2b. Sniffing isi: JSON object -> coba importer lenient.
         if (text.startsWith("{") && isJsonObject(text)) {
             val darkTunnel = importers.first { it.format == ConfigFormat.DARK_TUNNEL }
             val httpCustom = importers.first { it.format == ConfigFormat.HTTP_CUSTOM }
             val darkResult = darkTunnel.import(fileName, bytes)
             if (darkResult is ImportResult.Success) return darkResult
+            // Config DarkTunnel terkunci: pesan spesifiknya
+            // diteruskan apa adanya, jangan diganti generik.
+            if (darkResult is ImportResult.Failure &&
+                "terkunci" in darkResult.reason
+            ) return darkResult
             val httpResult = httpCustom.import(fileName, bytes)
             if (httpResult is ImportResult.Success) return httpResult
             // JSON terbaca tapi tidak ada field server yang

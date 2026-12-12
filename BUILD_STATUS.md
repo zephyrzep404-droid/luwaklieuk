@@ -1,53 +1,45 @@
-# Status build APK (2026-12-11)
+# Status build APK (diperbarui 2026-12-13)
 
-**APK BELUM ADA.** Satu blocker tersisa di environment ini (Java TCP, di luar kode aplikasi). User memilih BOTH: build di sini + build di Android Studio (repo lengkap sudah di-push ke GitHub).
+**APK debug ADA dan sudah dites di HP user.** Jalur build yang
+terbukti adalah **GitHub Actions** (`.github/workflows/build-apk.yml`):
+push ke `main` memicu run "Build APK (debug)" (JDK 17 Temurin,
+SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
+`luwaklieuk-debug-apk` (retensi 14 hari).
 
-## Blocker 1 — Java tidak bisa TCP (sandbox)
-Semua proses Java di VM ini tidak bisa membuka koneksi TCP —
-bukan cuma ke internet, tapi juga loopback 127.0.0.1. Buktinya:
+- Run #3 (2026-12-12): build hijau pertama, APK v0.1.0-skeleton
+  dites user.
+- Run #18 (2026-12-12): v0.1.1 gabungan (Daftar Server + V2Ray +
+  Statistik + Auto Ping) hijau, dites user di perangkat.
+- Run #19 (2026-12-12): perbaikan splash/import .dark/UI hijau.
+- Versi sekarang di kode: **0.1.2 (versionCode 3)**.
 
-- Gradle daemon start dan listen di 127.0.0.1:33105, tapi client
-  Gradle membaca byte `m` (109) dan gagal:
-  `Could not receive a message from the daemon` /
-  `Unexpected type tag 109 found`.
-- Tes Java langsung (Socket ke 127.0.0.1) menerima pesan ini
-  sebagai ganti data:
-  `muse: Other TCP connections is turned off for this assistant.
-  To allow it, ask the user to open Muse`
-- Tes Java HTTPS lewat egress proxy gagal sama:
-  `NoSuchElementException at HttpURLConnection.doTunneling`.
-- Tes Python loopback (Socket 127.0.0.1) BERHASIL — blokirnya
-  khusus proses Java, bukan network VM secara umum.
+APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24 (Android 7),
+targetSdk 34. Ukuran ~91 MB (core Xray untuk V2Ray). Debug
+ditandatangani keystore tetap (`app/debug.keystore.b64`) supaya
+bisa menimpa versi debug sebelumnya.
 
-Akibatnya Gradle tidak bisa jalan sama sekali (daemon Gradle
-wajib komunikasi TCP loopback), dan download dependency Maven
-lewat Java juga tidak bisa. Pesan sandbox-nya bilang TCP bisa
-dibuka kalau user membuka Muse — itu yang perlu dicoba dulu.
+## Build lokal di environment ini: masih terblokir
 
-## Blocker 2 — source tun2socks (hev) — SELESAI 2026-12-12 00:08 WIB
-User menyetujui "both" (vendor ulang hev + build di Android Studio).
-Source hev-socks5-tunnel 2.21.0 (commit 74a76b9, MIT, heiher)
-di-vendor ulang ke app/src/main/jni/hev-socks5-tunnel/ (564 file,
-semua UTF-8, tanpa binary) — commit lokal f3768a9, lalu di-push
-ke GitHub bersama seluruh repo (lihat riwayat commit GitHub).
-Satu blocker tersisa: Java TCP (Blocker 1).
+Gradle tidak bisa jalan di sandbox ini: proses Java tidak bisa
+TCP (termasuk loopback), jadi daemon Gradle gagal berkomunikasi
+dengan client-nya. Ini batasan environment, bukan kode aplikasi.
+Konsekuensinya: **GitHub Actions adalah compiler pertama** —
+kode yang di-push belum tentu terkompilasi sampai run-nya hijau.
+Disiplin preflight (cek import, verifikasi API via javap,
+batch satu push) ada untuk meminimalkan siklus gagal.
 
-## Yang sudah selesai dan terverifikasi
-- Toolchain lengkap di /home/hatch/opt (persisten): Temurin JDK 17,
-  Gradle 8.7 (AGP 8.5.2 butuh Gradle 8.7+, bukan 8.5.2 — versi
-  8.5.2 tidak ada sebagai distribusi Gradle), Android SDK
-  (platform-tools, android-34, build-tools 34.0.0, NDK
-  27.2.12479018, cmdline-tools). aapt/aapt2/ndk-build/clang jalan.
-- Repo dipulihkan: 69 file teks dari GitHub + 13 PNG logo
-  diregenerasi dari foto logo asli (luwak_logo.png byte-identik
-  343.709 byte dengan Base64 di LuwakLogoData.kt).
-- 3 perbaikan audit-apk yang hilang ikut dipulihkan:
-  ndkVersion quote, foregroundServiceType="specialUse",
-  activeConfig (impor config -> CONNECT).
+Alternatif lokal: Android Studio (JDK 17, SDK 34, build-tools
+34.0.0, NDK 27.2.12479018) atau Gradle 8.7 terpasang — repo
+tidak membawa Gradle wrapper karena `gradle-wrapper.jar` biner
+tidak bisa lewat push snapshot teks ke GitHub.
 
-## Yang perlu dilakukan untuk lanjut
-1. User membuka Muse (sesuai pesan sandbox) supaya TCP Java
-   dibuka, atau build dijalankan di environment lain
-   (Android Studio di laptop user).
-2. User menyetujui pemrosesan source hev-socks5-tunnel, lalu
-   vendor ulang dan jalankan `gradle assembleDebug`.
+## Catatan riwayat
+
+- Source tun2socks hev-socks5-tunnel 2.21.0 (MIT) di-vendor
+  sebagai source di `app/src/main/jni/hev-socks5-tunnel/`.
+- libv2ray AAR (Xray-core, 2dust/AndroidLibXrayLite v26.12.11)
+  tidak di-commit (biner 62 MB); Gradle mengunduhnya saat build
+  dengan pin ukuran persis. Lihat `docs/V2RAY_CORE.md`.
+- File workflow tidak bisa diubah lewat API GitHub (integrasi
+  tidak punya izin Workflows); perubahan workflow harus lewat
+  web UI GitHub.

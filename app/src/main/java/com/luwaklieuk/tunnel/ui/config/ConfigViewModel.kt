@@ -299,7 +299,4 @@ class ConfigViewModel : ViewModel() {
         }
     }
 
-    fun clearMessage() {
-        _uiState.update { it.copy(lastMessage = "") }
-    }
 }

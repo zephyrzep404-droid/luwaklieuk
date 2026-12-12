@@ -7,7 +7,7 @@ dan **bisa masuk 3 format luar**: HTTP Custom, HTTP Injector, DarkTunnel.
 ## 1. Prinsipnya — satu pintu masuk
 
 ```
-File .lwk / .hc / .ehi / .dtunnel
+File .lwk / .hc / .ehi / .dark / .dtunnel
   -> ConfigDetector.import()
   -> LuwakConfig (satu model internal)
   -> TunnelEngineManager.start(config)
@@ -72,7 +72,7 @@ semua mode sudah bisa connect.
 |---|---|---|---|
 | HTTP Custom | `.hc` | JSON terbuka, atau JSON yang di-Base64 | Kalau bukan JSON/Base64-JSON, gagal dengan pesan jelas |
 | HTTP Injector | `.ehi` | **Tidak bisa dibaca langsung** — proprietary / terenkripsi | Salin server/user/password/payload dari HTTP Injector, isi manual di Config (tombol "Isi Manual"), simpan sebagai `.lwk` |
-| DarkTunnel | `.dtunnel`, `.dt` | JSON terbuka, kunci mirip HTTP Custom | Kalau bukan JSON, gagal dengan pesan jelas |
+| DarkTunnel | `.dark`, `.dtunnel`, `.dt` | `darktunnel://` + Base64 JSON (terverifikasi dari file asli); tidak terkunci: parse lenient + akun gabungan | Config terkunci (`encryptedLockedConfig`) tidak bisa dibaca di luar DarkTunnel — gagal dengan pesan spesifik itu |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
 
 ## 4. Semua tombol bekerja — daftar periksa
@@ -101,7 +101,7 @@ atau menampilkan notice (Snackbar). Tidak ada lagi `onClick = {}`.
 
 ## 5. Yang tidak boleh dilakukan
 
-- Jangan commit file config asli (`.lwk`, `.hc`, `.ehi`, `.dt`,
+- Jangan commit file config asli (`.lwk`, `.hc`, `.ehi`, `.dark`, `.dt`,
   `.dtunnel`) — sudah ada di `.gitignore`.
 - Jangan menampilkan "berhasil impor" untuk `.ehi` terenkripsi
   yang tidak bisa dibaca.

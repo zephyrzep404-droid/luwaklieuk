@@ -65,13 +65,14 @@ setelah handshake), set `wsUseFraming=false` di config impor
 2. **Host key SSH tidak diverifikasi** (`StrictHostKeyChecking=no`).
    Umum di app tunneling impor config, tapi riskan MITM.
    TODO: simpan host key di config dan verifikasi.
-3. **Akun SSH contoh masih kosong.** Config bawaan
-   `SG-VIP-LUWAK.lwk` tidak berisi username/password.
-   Engine menolak dengan pesan jelas kalau akun kosong.
-   Isi akun dari impor `.hc`/`.lwk` atau isi manual di Config.
-4. **Mode lain masih skeleton** (V2Ray, UDP Custom, SlowDNS,
-   OpenVPN, Psiphon, dst) — log-nya jalan lewat service,
-   tapi belum ada core-nya.
+3. **Tidak ada akun bawaan.** Home mulai kosong; CONNECT
+   ditolak dengan pesan jelas sampai ada config impor yang
+   valid. Engine juga menolak kalau username/password kosong.
+   Isi akun dari impor `.hc`/`.lwk`/`.dark` atau isi manual
+   di Config.
+4. **Mode lain:** V2Ray sudah beneran (Xray-core, lihat
+   `docs/V2RAY_CORE.md`). 10 mode sisanya masih kerangka dan
+   CONNECT-nya gagal dengan pesan jelas, bukan log palsu.
 
 ## Cara uji di Android Studio
 

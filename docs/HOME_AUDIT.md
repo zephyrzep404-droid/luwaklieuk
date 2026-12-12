@@ -1,5 +1,12 @@
 # Audit Home vs Gambar Referensi Awal
 
+> **Catatan status (2026-12-13):** dokumen ini catatan audit
+> historis tahap awal. Keadaan sekarang sudah jauh berubah:
+> config contoh sudah dihapus (Home mulai kosong), SSH +
+> Websocket dan V2Ray punya engine beneran, ada drawer, splash,
+> Daftar Server, statistik, dan Auto Ping. Status terkini:
+> `README.md` dan `BUILD_STATUS.md`.
+
 Gambar referensi: `IMG-20261211-WA1549.jpg` — Luwaklieuk, DISCONNECTED,
 `SG-VIP-LUWAK.lwk`, SSH + Websocket, log, CONNECT gradient cyan-pink,
 bottom nav Home / Config / Logs / Tools.

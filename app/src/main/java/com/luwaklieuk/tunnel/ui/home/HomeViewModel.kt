@@ -8,19 +8,18 @@ import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
-import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.launch
 import com.luwaklieuk.tunnel.core.sampleLogs
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * Semua tombol Home bekerja lewat sini. Setiap aksi:
@@ -138,7 +137,7 @@ class HomeViewModel : ViewModel() {
     fun toggleConnection() {
         val current = _uiState.value
         if (current.isConnected) {
-            _uiState.update { it.copy(notice = "Disconnecting...") }
+            _uiState.update { it.copy(notice = "Memutuskan koneksi...") }
             _disconnectRequest.tryEmit(Unit)
         } else {
             // Tanpa config impor yang valid, CONNECT tidak boleh
@@ -178,43 +177,6 @@ class HomeViewModel : ViewModel() {
                 )
             )
         }
-    }
-
-    /** Config yang dikirim ke LuwakVpnService. Dipakai hanya
-     * setelah guard di toggleConnection lolos (activeConfig
-     * ada dan valid). Kalau belum ada config impor, kembalikan
-     * config kosong — service akan menolaknya dengan jelas. */
-    fun buildLuwakConfig(state: HomeUiState = _uiState.value): LuwakConfig {
-        // Aturan DNS sama seperti toggleConnection: toggle Custom DNS
-        // ON = 1.1.1.1, OFF = DNS dari config (blank -> 1.1.1.1).
-        val dns = if (state.customDnsEnabled) "1.1.1.1"
-            else activeConfig?.dnsServer?.ifBlank { "1.1.1.1" } ?: "1.1.1.1"
-        activeConfig?.let {
-            return it.copy(
-                mode = state.selectedMode,
-                dnsServer = dns,
-                v2rayProtocol = state.v2rayProtocol,
-                v2rayTransport = state.v2rayTransport,
-                v2rayTls = state.tlsEnabled,
-                v2rayReality = state.realityEnabled
-            )
-        }
-        val c = state.config
-        return LuwakConfig(
-            name = c?.fileName?.substringBeforeLast('.') ?: "",
-            mode = state.selectedMode,
-            serverHost = c?.serverHost ?: "",
-            serverPort = c?.serverPort ?: state.selectedMode.defaultPort,
-            payload = c?.payload ?: "",
-            sni = c?.sni ?: "",
-            customIp = c?.customIp ?: "",
-            v2rayProtocol = state.v2rayProtocol,
-            v2rayTransport = state.v2rayTransport,
-            v2rayTls = state.tlsEnabled,
-            v2rayReality = state.realityEnabled,
-            sourceFormat = ConfigFormat.LUWAK,
-            sourceFileName = c?.fileName ?: ""
-        )
     }
 
     fun selectMode(mode: TunnelMode) {
@@ -265,13 +227,10 @@ class HomeViewModel : ViewModel() {
         return text
     }
 
-    fun onTuneClick() { notice("Pengaturan dibuka di Tools") }
-
     fun clearLogs() { _uiState.update { it.copy(logs = emptyList(), notice = "Log dibersihkan") } }
 
     /** Dipanggil MainActivity setelah ClipboardManager berhasil
      * menyalin log — notice menampilkan jumlah baris yang nyata. */
     fun onLogsCopied(count: Int) { notice("Log disalin ($count baris)") }
 
-    fun onEditImportClick() { notice("Buka Config untuk Edit/Import") }
 }
