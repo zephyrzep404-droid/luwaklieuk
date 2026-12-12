@@ -208,11 +208,12 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Splash screen (seperti HTTP Custom): tampil
-                // ~1.5 detik saat aplikasi pertama dibuka, lalu
-                // masuk ke menu Home.
+                // sebentar (~0.9 detik, dipersingkat atas
+                // permintaan user) saat aplikasi pertama dibuka,
+                // lalu masuk ke menu Home.
                 var showSplash by remember { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(1500)
+                    delay(900)
                     showSplash = false
                 }
                 if (showSplash) {

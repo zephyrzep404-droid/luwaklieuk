@@ -30,7 +30,7 @@ data class ConfigUiState(
      * MainActivity membaca field ini dan meneruskannya ke
      * HomeViewModel + ToolsViewModel — HARUS tetap ada. */
     val activeConfig: LuwakConfig? = null,
-    val lastMessage: String = "Belum ada config diimpor. Pilih file .lwk, .hc, .ehi, atau .dtunnel/.dt",
+    val lastMessage: String = "",
     /** True selama Auto Ping berjalan (tombol dinonaktifkan). */
     val autoPingRunning: Boolean = false,
     /**
@@ -56,7 +56,16 @@ class ConfigViewModel : ViewModel() {
             activeConfigId = ServerListStore.loadActiveId()
         ).let { state ->
             state.copy(
-                activeConfig = state.servers.firstOrNull { it.id == state.activeConfigId }?.config
+                activeConfig = state.servers.firstOrNull { it.id == state.activeConfigId }?.config,
+                // Pesan awal hanya kalau daftar BENAR-BENAR
+                // kosong. Dulu teks "Belum ada config diimpor"
+                // tampil terus walau Daftar Server sudah ada
+                // isinya (tes perangkat 2026-12-12).
+                lastMessage = if (state.servers.isEmpty()) {
+                    "Belum ada config diimpor. Pilih file .lwk, .hc, .ehi, atau .dark/.dtunnel/.dt"
+                } else {
+                    ""
+                }
             )
         }
     )

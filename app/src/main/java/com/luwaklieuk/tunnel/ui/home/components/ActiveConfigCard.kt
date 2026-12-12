@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -62,61 +63,71 @@ fun ActiveConfigCard(
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f, fill = false)
+            // Kolom teks dapat weight(1f) PENUH (fill=true) dan
+            // tombol padding-nya dikecilkan, supaya nama config
+            // terbaca utuh — dulu terpotong "config-man..." dan
+            // "SSH + Websoc..." di HP user karena baris teks
+            // memakai weight(1f, fill=false).
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(LuwakTokens.Card, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(LuwakTokens.Card, RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.Description, contentDescription = "Config file", tint = LuwakTokens.Muted)
-                }
-                Column(modifier = Modifier.padding(start = 12.dp)) {
-                    if (config == null) {
-                        Text(
-                            "Belum ada config",
-                            fontWeight = FontWeight.Bold,
-                            color = LuwakTokens.White,
-                            fontSize = 16.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            "Import file .lwk / .hc / .dtunnel atau isi manual",
-                            color = LuwakTokens.Muted,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    } else {
-                        Text(
-                            config.fileName,
-                            fontWeight = FontWeight.Bold,
-                            color = LuwakTokens.White,
-                            fontSize = 16.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val expired = config.expiredInDays?.let { " • Expired: ${it}d" } ?: ""
-                        Text(
-                            "${config.protocol}$expired",
-                            color = LuwakTokens.Muted,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                Icon(Icons.Filled.Description, contentDescription = "Config file", tint = LuwakTokens.Muted)
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp)
+            ) {
+                if (config == null) {
+                    Text(
+                        "Belum ada config",
+                        fontWeight = FontWeight.Bold,
+                        color = LuwakTokens.White,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "Import file .lwk / .hc / .dark atau isi manual",
+                        color = LuwakTokens.Muted,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Text(
+                        config.fileName,
+                        fontWeight = FontWeight.Bold,
+                        color = LuwakTokens.White,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val expired = config.expiredInDays?.let { " • Expired: ${it}d" } ?: ""
+                    Text(
+                        "${config.protocol}$expired",
+                        color = LuwakTokens.Muted,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             OutlinedButton(
                 onClick = onEditImportClick,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier.padding(start = 8.dp)
             ) {
-                Text(if (config == null) "Import" else "Edit/Import", fontSize = 13.sp, maxLines = 1)
+                Text(
+                    if (config == null) "Import" else "Edit/Import",
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }

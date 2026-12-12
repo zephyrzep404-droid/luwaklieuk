@@ -11,7 +11,11 @@ enum class ConfigFormat(
     LUWAK("Luwaklieuk (.lwk)", listOf("lwk")),
     HTTP_CUSTOM("HTTP Custom (.hc)", listOf("hc")),
     HTTP_INJECTOR("HTTP Injector (.ehi)", listOf("ehi")),
-    DARK_TUNNEL("DarkTunnel (.dtunnel, .dt)", listOf("dtunnel", "dt"));
+    // .dark adalah ekstensi yang benar-benar dipakai file
+    // DarkTunnel di HP user (tes 2026-12-12: "IFLIX
+    // VIBEACON.dark" ditolak karena ekstensi ini belum
+    // dipetakan) — jadi .dark disebut paling depan.
+    DARK_TUNNEL("DarkTunnel (.dark, .dtunnel, .dt)", listOf("dark", "dtunnel", "dt"));
 
     companion object {
         fun fromFileName(fileName: String): ConfigFormat? {

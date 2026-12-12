@@ -37,7 +37,7 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Halaman Config — gaya Luwaklieuk, cara kerja ala HTTP Custom.
  *
  * Isinya:
- * - Daftar format yang bisa masuk: .lwk, .hc, .ehi, .dtunnel/.dt
+ * - Daftar format yang bisa masuk: .lwk, .hc, .ehi, .dark/.dtunnel/.dt
  * - Tombol Import BEKERJA: file picker di MainActivity
  *   (ActivityResultContracts.GetContent), bytes-nya diteruskan
  *   ke ConfigViewModel.importFile.
@@ -78,7 +78,11 @@ fun ConfigScreen(
         ) {
             Text("Isi Manual")
         }
-        Text(state.lastMessage, color = LuwakTokens.Muted, fontSize = 13.sp)
+        // Pesan terakhir hanya tampil kalau ada isinya —
+        // jangan tampilkan baris kosong / teks basi.
+        if (state.lastMessage.isNotBlank()) {
+            Text(state.lastMessage, color = LuwakTokens.Muted, fontSize = 13.sp)
+        }
 
         // Daftar server menggantikan ringkasan "Config aktif"
         // yang lama — config aktif tetap terlihat (border cyan

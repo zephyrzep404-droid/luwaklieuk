@@ -1,8 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -28,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Splash screen Luwaklieuk — tampil saat aplikasi pertama
@@ -39,15 +39,19 @@ import kotlin.math.PI
  * Logo diambil dari LuwakLogoData (Base64 yang sama dengan
  * header), tanpa file PNG baru.
  *
- * Teks melingkar digambar dengan nativeCanvas.drawTextOnPath
- * di atas busur lingkaran:
- * - Busur atas: dari kiri (180°) searah jarum jam lewat atas
- *   ke kanan — huruf tegak, terbaca kiri-ke-kanan.
- * - Busur bawah: dari kiri (180°) berlawanan jarum jam lewat
- *   bawah ke kanan — supaya huruf tetap tegak dan terbaca
- *   kiri-ke-kanan (bukan terbalik).
- * Teks dipusatkan di tengah busur (Align.CENTER + hOffset
- * setengah panjang busur).
+ * Teks melingkar digambar HURUF SATU PER SATU (bukan
+ * drawTextOnPath): sudut tiap huruf dihitung sendiri, canvas
+ * diputar, lalu huruf digambar terpusat di titik lingkaran.
+ * Cara lama (drawTextOnPath + Align.CENTER + letterSpacing)
+ * rusak di HP user pada tes 2026-12-12: huruf menumpuk dan
+ * tumpang tindih di sisi kanan. Cara per-huruf ini
+ * deterministik di semua versi Android.
+ * - Busur atas "LUWAK": huruf tengah (W) tepat di atas,
+ *   langkah sudut 26° — terbaca kiri-ke-kanan, puncak huruf
+ *   menghadap keluar.
+ * - Busur bawah "LIEUK": huruf tengah (E) tepat di bawah,
+ *   langkah sudut 26° — terbaca kiri-ke-kanan, puncak huruf
+ *   menghadap ke tengah (tegak, tidak terbalik).
  *
  * Revisi warna 2026-12-12: merah + cyan dibaur ke splash juga —
  * glow radial lembut cyan dari kiri dan pink/merah dari kanan di
@@ -88,13 +92,6 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         Canvas(modifier = Modifier.size(340.dp)) {
             val radius = size.minDimension / 2f - 44.dp.toPx()
             val center = Offset(size.width / 2f, size.height / 2f)
-            val rect = RectF(
-                center.x - radius, center.y - radius,
-                center.x + radius, center.y + radius
-            )
-            val topPath = Path().apply { addArc(rect, 180f, 180f) }
-            val bottomPath = Path().apply { addArc(rect, 180f, -180f) }
-            val arcLen = (PI * radius).toFloat()
             // drawIntoCanvas memakai lambda BERPARAMETER (Canvas) -> Unit,
             // BUKAN receiver lambda — jadi canvas harus disebut eksplisit
             // (bentuk receiver `nativeCanvas` saja tidak resolve).
@@ -105,10 +102,41 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                     typeface = Typeface.DEFAULT_BOLD
                     textAlign = Paint.Align.CENTER
                     isAntiAlias = true
-                    letterSpacing = 0.25f
                 }
-                canvas.nativeCanvas.drawTextOnPath("LUWAK", topPath, arcLen / 2f, 0f, paint)
-                canvas.nativeCanvas.drawTextOnPath("LIEUK", bottomPath, arcLen / 2f, 0f, paint)
+                // Baseline digeser supaya huruf terpusat vertikal
+                // tepat di garis lingkaran.
+                val metrics = paint.fontMetrics
+                val baselineShift = -(metrics.ascent + metrics.descent) / 2f
+                val native = canvas.nativeCanvas
+
+                // Gambar satu kata melengkung, huruf per huruf.
+                // topArc=true: kata di busur atas, puncak huruf
+                // menghadap keluar. topArc=false: kata di busur
+                // bawah, puncak huruf menghadap ke tengah supaya
+                // tetap tegak dan terbaca kiri-ke-kanan.
+                fun drawArcWord(word: String, topArc: Boolean) {
+                    val stepDeg = 26f
+                    val mid = (word.length - 1) / 2f
+                    word.forEachIndexed { index, letter ->
+                        // Sudut dari titik tengah busur (atas/bawah),
+                        // positif = searah jarum jam (ke kanan).
+                        val angleDeg = (index - mid) * stepDeg
+                        val angleRad = angleDeg * PI.toFloat() / 180f
+                        val x = center.x + radius * sin(angleRad)
+                        val y = if (topArc) {
+                            center.y - radius * cos(angleRad)
+                        } else {
+                            center.y + radius * cos(angleRad)
+                        }
+                        native.save()
+                        native.translate(x, y)
+                        native.rotate(if (topArc) angleDeg else -angleDeg)
+                        native.drawText(letter.toString(), 0f, baselineShift, paint)
+                        native.restore()
+                    }
+                }
+                drawArcWord("LUWAK", topArc = true)
+                drawArcWord("LIEUK", topArc = false)
             }
         }
         // Cincin gradien samar (cyan <-> pink) melingkari logo,

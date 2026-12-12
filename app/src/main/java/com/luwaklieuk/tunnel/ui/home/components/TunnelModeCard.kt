@@ -20,7 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -72,16 +75,27 @@ fun TunnelModeCard(
                 // Mode aktif + port — pilih mode lain lewat drawer.
                 // Port: port config impor kalau ada, kalau belum —
                 // port default mode yang dipilih.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Mode aktif:", color = LuwakTokens.Muted, fontSize = 13.sp)
-                    Text(
-                        "${state.selectedMode.label} • Port ${state.displayPort}",
-                        color = LuwakTokens.Cyan,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                }
+                // SATU Text beranotasi (bukan dua Text dalam Row):
+                // dulu angka port membungkus sendirian ke baris
+                // kedua di HP user.
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = LuwakTokens.Muted)) {
+                            append("Mode aktif: ")
+                        }
+                        withStyle(
+                            SpanStyle(
+                                color = LuwakTokens.Cyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                        ) {
+                            append("${state.selectedMode.label} • Port ${state.displayPort}")
+                        }
+                    },
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = state.customIpEnabled, onCheckedChange = { onToggleCustomIp() })

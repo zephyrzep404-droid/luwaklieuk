@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.logs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,11 +37,32 @@ fun LogsScreen(
 ) {
     Column(modifier = modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Logs", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
+        // Tiga tombol HARUS muat satu baris: weight membagi
+        // lebar layar (Auto-scroll dapat porsi lebih besar
+        // karena labelnya paling panjang), padding isi
+        // dikecilkan, teks 12sp satu baris. Dulu tanpa weight
+        // tombol Auto-scroll menyempit dan teksnya membungkus
+        // jadi lingkaran tinggi "Auto-s/croll:/ON" di HP user.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onCopyLogs) { Text("Copy Log") }
-            OutlinedButton(onClick = onClearLogs) { Text("Clear Log") }
-            OutlinedButton(onClick = onToggleAutoScroll) {
-                Text(if (autoScrollEnabled) "Auto-scroll: ON" else "Auto-scroll: OFF")
+            Button(
+                onClick = onCopyLogs,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            ) { Text("Copy Log", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = onClearLogs,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            ) { Text("Clear Log", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = onToggleAutoScroll,
+                modifier = Modifier.weight(1.3f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    if (autoScrollEnabled) "Auto-scroll: ON" else "Auto-scroll: OFF",
+                    fontSize = 12.sp, maxLines = 1, softWrap = false
+                )
             }
         }
         Text("${logs.size} baris log", color = LuwakTokens.Muted, fontSize = 13.sp)

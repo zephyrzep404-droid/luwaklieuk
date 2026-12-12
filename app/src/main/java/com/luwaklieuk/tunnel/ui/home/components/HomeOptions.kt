@@ -59,9 +59,17 @@ fun HomeOptions(
             modifier = Modifier
                 .padding(top = 12.dp)
                 .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(16.dp))
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Text("Current Tunnel Mode: ${state.selectedMode.engineName} • Port: ${state.displayPort}", color = LuwakTokens.Muted, fontSize = 13.sp)
+            // Satu baris: 12sp + maxLines=1. Di 13sp teks ini
+            // membungkus dua baris di HP user (360dp).
+            Text(
+                "Current Tunnel Mode: ${state.selectedMode.engineName} • Port: ${state.displayPort}",
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

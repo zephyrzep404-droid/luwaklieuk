@@ -48,7 +48,7 @@ data class LogLine(val text: String, val kind: LogKind = LogKind.CYAN)
 val sampleLogs = listOf(
     LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} ready", LogKind.NORMAL),
     LogLine("Mode: SSH Over Websocket • Port: 443", LogKind.NORMAL),
-    LogLine("Belum ada config — import file .lwk/.hc/.dtunnel atau isi manual di Config", LogKind.CYAN),
+    LogLine("Belum ada config — import file .lwk/.hc/.dark atau isi manual di Config", LogKind.CYAN),
     LogLine("Status: Idle • Waiting for user action...", LogKind.CYAN),
     LogLine("Tap CONNECT to start the tunnel", LogKind.PINK)
 )
