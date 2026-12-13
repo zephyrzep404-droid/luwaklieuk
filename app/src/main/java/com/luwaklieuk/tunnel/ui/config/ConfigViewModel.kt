@@ -114,7 +114,8 @@ class ConfigViewModel : ViewModel() {
                         activeConfigId = activeId,
                         activeConfig = config,
                         lastMessage = "Berhasil impor ${config.sourceFileName} " +
-                            "(${config.sourceFormat.label}) -> mode ${config.mode.label}, $verb"
+                            "(${config.sourceFormat.label}) -> mode ${config.mode.label}, $verb" +
+                            if (result.note.isNotBlank()) "\nCatatan: ${result.note}" else ""
                     )
                 }
                 NotificationStore.add(
@@ -134,43 +135,98 @@ class ConfigViewModel : ViewModel() {
         }
     }
 
-    /** Isi manual — untuk .ehi terenkripsi: user salin datanya, lalu simpan sebagai .lwk.
-     * Config KOSONG: dulu fungsi ini membuat config contoh
-     * SG-VIP-LUWAK (sg-01.luwaklieuk.id / m.tiktok.com) dari
-     * gambar referensi. Sekarang semua kolom kosong — user isi
-     * server, username, dan password aslinya sendiri.
-     * SELALU entri baru (host kosong tidak pernah ter-dedup),
-     * dan langsung jadi aktif. */
-    fun importManualBlank() {
-        val blank = LuwakConfig(
-            name = "Config Manual",
-            mode = com.luwaklieuk.tunnel.core.TunnelMode.SSH_WEBSOCKET,
-            serverHost = "",
-            serverPort = 443,
-            sshUsername = "",
-            sshPassword = "",
-            payload = "",
-            sni = "",
-            expiredInDays = null,
-            sourceFormat = ConfigFormat.LUWAK,
-            sourceFileName = "config-manual.lwk"
-        )
+    /**
+     * Simpan config hasil editor manual sebagai entri BARU.
+     *
+     * Sengaja TANPA dedup host+port+mode seperti impor file:
+     * user yang membuat manual bisa saja punya dua akun
+     * berbeda di server yang sama (username beda) — menggabung
+     * diam-diam akan menghapus salah satunya. Impor file
+     * berikutnya tetap memakai aturan dedup ServerListStore.
+     *
+     * Kalau belum ada config aktif sama sekali, entri baru ini
+     * jadi aktif walau [makeActive] false — daftar tidak boleh
+     * berisi tapi tanpa config aktif.
+     */
+    fun addManualConfig(config: LuwakConfig, makeActive: Boolean): Boolean {
+        val current = _uiState.value
         val entry = StoredServer(
             id = ServerListStore.newId(),
-            config = blank,
+            config = config,
             favorite = false,
             addedAtMillis = System.currentTimeMillis()
         )
-        val updated = ServerListStore.sortServers(_uiState.value.servers + entry)
-        ServerListStore.save(updated, entry.id)
+        val updated = ServerListStore.sortServers(current.servers + entry)
+        val becameActive = makeActive || current.activeConfigId == null
+        val activeId = if (becameActive) entry.id else current.activeConfigId
+        ServerListStore.save(updated, activeId)
         _uiState.update {
             it.copy(
                 servers = updated,
-                activeConfigId = entry.id,
-                activeConfig = blank,
-                lastMessage = "Config manual kosong dibuat — isi server, username, dan password asli sebelum connect."
+                activeConfigId = activeId,
+                activeConfig = if (becameActive) config else it.activeConfig,
+                lastMessage = "Konfig manual \"${config.name}\" " +
+                    "(${config.mode.label}) ditambahkan ke daftar server" +
+                    if (becameActive) " dan jadi aktif" else ""
             )
         }
+        NotificationStore.add(
+            "Config dibuat manual",
+            "${config.name} • mode ${config.mode.label}"
+        )
+        return true
+    }
+
+    /**
+     * Perbarui entri yang sama dari editor manual: id, status
+     * favorit, dan waktu ditambah dipertahankan; hasil Auto
+     * Ping lama dibuang karena isi config berubah. Mengembalikan
+     * false kalau entri sudah tidak ada (mis. dihapus saat
+     * form terbuka) — form menampilkan error, tidak pura-pura
+     * tersimpan.
+     */
+    fun updateConfig(id: String, config: LuwakConfig, makeActive: Boolean): Boolean {
+        val current = _uiState.value
+        if (current.servers.none { it.id == id }) {
+            _uiState.update {
+                it.copy(lastMessage = "Gagal menyimpan: config sudah tidak ada di daftar")
+            }
+            return false
+        }
+        val updated = ServerListStore.sortServers(
+            current.servers.map { entry ->
+                if (entry.id == id) {
+                    entry.copy(
+                        config = config,
+                        lastPingMs = null,
+                        lastPingAtMillis = null
+                    )
+                } else {
+                    entry
+                }
+            }
+        )
+        val activeId = if (makeActive) id else current.activeConfigId
+        ServerListStore.save(updated, activeId)
+        _uiState.update {
+            it.copy(
+                servers = updated,
+                activeConfigId = activeId,
+                activeConfig = if (activeId == id) config else it.activeConfig,
+                fastestServerId = if (it.fastestServerId == id) {
+                    null
+                } else {
+                    it.fastestServerId
+                },
+                lastMessage = "Konfig \"${config.name}\" (${config.mode.label}) diperbarui" +
+                    if (activeId == id) " dan jadi aktif" else ""
+            )
+        }
+        NotificationStore.add(
+            "Config diperbarui",
+            "${config.name} • mode ${config.mode.label}"
+        )
+        return true
     }
 
     /** Jadikan satu entri sebagai config aktif. */

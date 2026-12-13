@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
@@ -23,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,8 +47,12 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *   ke ConfigViewModel.importFile.
  * - DAFTAR SERVER (multi-config): tiap baris menampilkan
  *   nama, mode, server:port, dan sumber. Ketuk baris = jadikan
- *   aktif; bintang = favorit; tempat sampah = hapus. Baris
- *   aktif ber-border cyan + label "Aktif".
+ *   aktif; pensil = edit; bintang = favorit; tempat sampah =
+ *   hapus. Baris aktif ber-border cyan + label "Aktif".
+ * - EDITOR MANUAL (ConfigEditorForm): tombol "Buat Konfig
+ *   Manual" / pensil di baris membuka form adaptif per mode
+ *   sebagai state internal halaman ini — TANPA route navigasi
+ *   baru. Batal/simpan kembali ke daftar.
  * - Pesan gagal yang jelas, termasuk untuk .ehi terenkripsi
  *
  * Halaman ini TIDAK connect. Connect tetap dari Home.
@@ -56,6 +64,44 @@ fun ConfigScreen(
     viewModel: ConfigViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
+    // Editor manual = state internal halaman ini, bukan route
+    // navigasi baru. Snapshot entri diambil saat pensil diketuk
+    // supaya draft form tidak berubah di tengah edit.
+    var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
+    val target = editorTarget
+    if (target != null) {
+        Column(
+            modifier = modifier.fillMaxSize().padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            when (target) {
+                EditorTarget.New -> ConfigEditorForm(
+                    initial = null,
+                    initiallyActive = false,
+                    onCancel = { editorTarget = null },
+                    onSave = { config, makeActive ->
+                        val saved = viewModel.addManualConfig(config, makeActive)
+                        if (saved) editorTarget = null
+                        saved
+                    }
+                )
+                is EditorTarget.Edit -> ConfigEditorForm(
+                    initial = target.server.config,
+                    initiallyActive = target.server.id == state.activeConfigId,
+                    onCancel = { editorTarget = null },
+                    onSave = { config, makeActive ->
+                        val saved = viewModel.updateConfig(
+                            target.server.id, config, makeActive
+                        )
+                        if (saved) editorTarget = null
+                        saved
+                    }
+                )
+            }
+        }
+        return
+    }
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp)
             .verticalScroll(rememberScrollState()),
@@ -73,10 +119,10 @@ fun ConfigScreen(
             Text("Import File Config")
         }
         Button(
-            onClick = { viewModel.importManualBlank() },
+            onClick = { editorTarget = EditorTarget.New },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Isi Manual")
+            Text("Buat Konfig Manual")
         }
         // Pesan terakhir hanya tampil kalau ada isinya —
         // jangan tampilkan baris kosong / teks basi.
@@ -95,7 +141,7 @@ fun ConfigScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Impor file config di atas, atau pakai Isi Manual untuk membuat config kosong.",
+                "Impor file config di atas, atau pakai Buat Konfig Manual untuk mengisi server dan akun sendiri.",
                 color = LuwakTokens.Muted,
                 fontSize = 13.sp
             )
@@ -137,6 +183,7 @@ fun ConfigScreen(
                     isActive = server.id == state.activeConfigId,
                     isFastest = server.id == state.fastestServerId,
                     onSelect = { viewModel.selectConfig(server.id) },
+                    onEdit = { editorTarget = EditorTarget.Edit(server) },
                     onToggleFavorite = { viewModel.toggleFavorite(server.id) },
                     onDelete = { viewModel.deleteConfig(server.id) }
                 )
@@ -145,11 +192,17 @@ fun ConfigScreen(
     }
 }
 
+/** Target editor manual: buat baru, atau edit entri tertentu. */
+private sealed interface EditorTarget {
+    object New : EditorTarget
+    data class Edit(val server: StoredServer) : EditorTarget
+}
+
 /**
  * Satu baris daftar server.
  *
- * Ketuk baris = jadikan aktif. IconButton bintang/hapus di
- * dalam baris punya clickable sendiri, jadi ketukannya
+ * Ketuk baris = jadikan aktif. IconButton edit/bintang/hapus
+ * di dalam baris punya clickable sendiri, jadi ketukannya
  * ditelan tombol itu dan TIDAK ikut mengaktifkan baris
  * (Compose: clickable dalam menelan klik sebelum clickable
  * luar).
@@ -160,6 +213,7 @@ private fun ServerRow(
     isActive: Boolean,
     isFastest: Boolean,
     onSelect: () -> Unit,
+    onEdit: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -224,6 +278,13 @@ private fun ServerRow(
                 },
                 color = if (isFastest) LuwakTokens.Pink else LuwakTokens.Muted,
                 fontSize = 13.sp
+            )
+        }
+        IconButton(onClick = onEdit) {
+            Icon(
+                imageVector = Icons.Filled.Edit,
+                contentDescription = "Edit config ${config.name}",
+                tint = LuwakTokens.Cyan
             )
         }
         IconButton(onClick = onToggleFavorite) {

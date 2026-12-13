@@ -3,23 +3,31 @@ package com.luwaklieuk.tunnel.core.config
 import com.luwaklieuk.tunnel.core.config.importers.DarkTunnelImporter
 import com.luwaklieuk.tunnel.core.config.importers.HttpCustomImporter
 import com.luwaklieuk.tunnel.core.config.importers.HttpInjectorImporter
+import com.luwaklieuk.tunnel.core.config.importers.JsonLenient
 import com.luwaklieuk.tunnel.core.config.importers.LuwakImporter
+import com.luwaklieuk.tunnel.core.config.importers.UriImporter
 import org.json.JSONObject
 
 /**
- * Pilih importer berdasarkan nama file dulu, lalu isi file.
- * Urutan: ekstensi -> isi JSON -> gagal dengan pesan jelas.
+ * Pilih importer: isi yang jelas dulu, lalu ekstensi, lalu
+ * sniffing isi.
  *
- * Sniffing isi (file tanpa ekstensi baku / ekstensi asing):
- * kalau isinya JSON object yang bisa di-parse, coba importer
- * lenient DarkTunnel lalu HTTP Custom, dan terima yang
- * menghasilkan config valid (host tidak kosong). Dulu sniffing
- * hanya mencari kunci literal "darktunnel"/"dtunnel" sehingga
- * file .dark asli user ditolak "Format tidak dikenali"
- * (tes perangkat 2026-12-12).
- *
- * .ehi tetap ditolak jujur oleh HttpInjectorImporter
- * (format terenkripsi, tidak bisa dibaca langsung).
+ * Urutan:
+ * 1. Awalan isi "darktunnel://" -> DarkTunnel, apa pun
+ *    ekstensinya (format .dark asli terverifikasi).
+ * 2. Link URI standar (vmess/vless/trojan/ss/ssh) di teks
+ *    -> UriImporter (file teks / clipboard-like). Ini
+ *    sebelum ekstensi supaya file .txt/.hc berisi link
+ *    tetap terbaca; importer .hc/.ehi juga menangani URI
+ *    sendiri kalau dipanggil langsung.
+ * 3. Ekstensi dikenal -> importer-nya (.lwk, .hc/.oc,
+ *    .ehi/.enc/.bin/.ehil, .dark/.dtunnel/.dt).
+ * 4. Sniffing isi: JSON object (atau Base64-JSON) -> coba
+ *    DarkTunnel lenient lalu HTTP Custom lenient; terima
+ *    yang menghasilkan config valid. Pesan "terkunci"
+ *    spesifik diteruskan apa adanya.
+ * 5. Selain itu -> gagal spesifik: format apa saja yang
+ *    diterima + jalan keluar.
  */
 object ConfigDetector {
 
@@ -27,52 +35,68 @@ object ConfigDetector {
         LuwakImporter(),
         HttpCustomImporter(),
         HttpInjectorImporter(),
-        DarkTunnelImporter()
+        DarkTunnelImporter(),
+        UriImporter()
     )
 
     fun import(fileName: String, bytes: ByteArray): ImportResult {
-        // 1. Ekstensi dikenal -> importer-nya langsung
-        //    (termasuk .dark -> DarkTunnel).
+        val text = bytes.decodeToString()
+        val trimmed = text.trimStart()
+
+        // 1. Awalan darktunnel:// = DarkTunnel.
+        if (trimmed.startsWith("darktunnel://", ignoreCase = true)) {
+            return importerFor(ConfigFormat.DARK_TUNNEL).import(fileName, bytes)
+        }
+        // 2. Link URI standar di teks (clipboard-like).
+        //    Hanya kalau teksnya memang diawali/diisi link —
+        //    findUri mencari per baris, jadi file JSON yang
+        //    kebetulan mengandung string URI di dalamnya
+        //    tidak ikut teralihkan (baris JSON tidak diawali
+        //    skema URI).
+        if (UriImporter.findUri(text) != null && !trimmed.startsWith("{")) {
+            return importerFor(ConfigFormat.URI_LINK).import(fileName, bytes)
+        }
+        // 3. Ekstensi dikenal -> importer-nya langsung.
         ConfigFormat.fromFileName(fileName)?.let { format ->
-            importers.firstOrNull { it.format == format }?.let { importer ->
-                return importer.import(fileName, bytes)
-            }
+            return importerFor(format).import(fileName, bytes)
         }
-        val text = bytes.decodeToString().trimStart()
-        // 2a. Awalan darktunnel:// = DarkTunnel, apa pun
-        //     ekstensinya (format .dark asli terverifikasi).
-        if (text.startsWith("darktunnel://", ignoreCase = true)) {
-            return importers.first { it.format == ConfigFormat.DARK_TUNNEL }
-                .import(fileName, bytes)
+        // 4. Sniffing isi JSON / Base64-JSON.
+        val jsonText = when {
+            trimmed.startsWith("{") -> trimmed
+            else -> JsonLenient.decodeBase64Text(trimmed)
+                ?.trimStart()
+                ?.takeIf { it.startsWith("{") }
         }
-        // 2b. Sniffing isi: JSON object -> coba importer lenient.
-        if (text.startsWith("{") && isJsonObject(text)) {
-            val darkTunnel = importers.first { it.format == ConfigFormat.DARK_TUNNEL }
-            val httpCustom = importers.first { it.format == ConfigFormat.HTTP_CUSTOM }
-            val darkResult = darkTunnel.import(fileName, bytes)
+        if (jsonText != null && isJsonObject(jsonText)) {
+            val jsonBytes = jsonText.encodeToByteArray()
+            val darkResult = importerFor(ConfigFormat.DARK_TUNNEL)
+                .import(fileName, jsonBytes)
             if (darkResult is ImportResult.Success) return darkResult
-            // Config DarkTunnel terkunci: pesan spesifiknya
-            // diteruskan apa adanya, jangan diganti generik.
             if (darkResult is ImportResult.Failure &&
                 "terkunci" in darkResult.reason
             ) return darkResult
-            val httpResult = httpCustom.import(fileName, bytes)
+            val httpResult = importerFor(ConfigFormat.HTTP_CUSTOM)
+                .import(fileName, jsonBytes)
             if (httpResult is ImportResult.Success) return httpResult
-            // JSON terbaca tapi tidak ada field server yang
-            // ditemukan kedua importer — katakan itu, jangan
-            // "format tidak dikenali".
             return ImportResult.Failure(
                 fileName,
                 "File terbaca sebagai JSON, tapi field server tidak ditemukan " +
-                    "di dalamnya. Periksa isi file config-nya, atau isi manual di Config."
+                    "di dalamnya. Periksa isi file config-nya, minta versi " +
+                    "unlock ke pembuatnya, atau isi manual di Config."
             )
         }
-        // 3. Bukan ekstensi dikenal, bukan JSON -> tolak jelas.
+        // 5. Tidak dikenal sama sekali.
         return ImportResult.Failure(
             fileName,
-            "Format tidak dikenali. Luwaklieuk hanya menerima .lwk, .hc, .ehi, .dark/.dtunnel/.dt"
+            "Format tidak dikenali. Luwaklieuk menerima .lwk, .hc/.oc, " +
+                ".dark/.dtunnel/.dt, file .ehi/.enc/.bin/.ehil (terkunci — " +
+                "akan dijelaskan), dan link vmess://, vless://, trojan://, " +
+                "ss://, ssh://. Periksa file-nya atau isi manual di Config."
         )
     }
+
+    private fun importerFor(format: ConfigFormat): ConfigImporter =
+        importers.first { it.format == format }
 
     private fun isJsonObject(text: String): Boolean = try {
         JSONObject(text)

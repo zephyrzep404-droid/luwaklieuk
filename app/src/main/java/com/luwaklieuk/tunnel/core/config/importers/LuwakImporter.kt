@@ -25,6 +25,10 @@ import org.json.JSONObject
  * "v2ray_uuid": "...", "v2ray_path": "/", "v2ray_host": "...",
  * "v2ray_reality_public_key": "...", "v2ray_reality_short_id": "...",
  * "v2ray_wireguard_private_key": "...", "v2ray_wireguard_public_key": "..."
+ * Field 0.1.5 (opsional): "dnstt_server_name", "dnstt_public_key",
+ * "dnstt_udp_dns_host", "dnstt_udp_dns_port", "config_message",
+ * "config_connected_message", "raw_v2ray_json", "udp_gw_port",
+ * "local_http_port", "payload_enhanced", "v2ray_mux", "import_note".
  */
 class LuwakImporter : ConfigImporter {
     override val format = ConfigFormat.LUWAK
@@ -74,12 +78,30 @@ class LuwakImporter : ConfigImporter {
                 v2rayWireguardPublicKey = v2?.wireguardPublicKey ?: "",
                 v2rayWireguardPresharedKey = v2?.wireguardPresharedKey ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
-                sourceFileName = fileName
+                sourceFileName = fileName,
+                // Field 0.1.5 — ditulis ConfigExporter supaya
+                // ekspor->impor utuh.
+                dnsttServerName = json.optString("dnstt_server_name"),
+                dnsttPublicKey = json.optString("dnstt_public_key"),
+                dnsttUdpDnsHost = json.optString("dnstt_udp_dns_host"),
+                dnsttUdpDnsPort = json.optInt("dnstt_udp_dns_port", 0),
+                configMessage = json.optString("config_message"),
+                configConnectedMessage = json.optString("config_connected_message"),
+                rawV2rayJson = json.optString("raw_v2ray_json"),
+                udpGwPort = json.optInt("udp_gw_port", 0),
+                localHttpPort = json.optInt("local_http_port", 0),
+                payloadEnhanced = json.optBoolean("payload_enhanced", false),
+                v2rayMux = json.optBoolean("v2ray_mux", v2?.mux ?: false),
+                importNote = json.optString("import_note")
             )
             if (!config.isValid) {
-                ImportResult.Failure(fileName, "File .lwk tidak valid: server_host / server_port kosong")
+                ImportResult.Failure(
+                    fileName,
+                    "File .lwk tidak valid: server_host kosong (dan tidak ada " +
+                        "raw_v2ray_json) atau server_port di luar 1-65535"
+                )
             } else {
-                ImportResult.Success(config)
+                ImportResult.Success(config, config.importNote)
             }
         } catch (e: Exception) {
             ImportResult.Failure(fileName, "File .lwk bukan JSON yang valid: ${e.message}")

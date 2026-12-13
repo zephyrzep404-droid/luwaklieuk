@@ -14,16 +14,20 @@ import org.json.JSONObject
  * kalau field wajib kosong, lihat V2RayConfigBuilder.validate):
  *  v2ray_protocol / protocol: vmess/vless/trojan/shadowsocks/
  *    wireguard/socks5/http/hysteria2
- *  v2ray_transport / transport / network / net: ws/websocket/
- *    grpc/httpupgrade/xhttp/kcp/tcp/raw
+ *  v2ray_transport / transport / network / net /
+ *    transportNetwork (DarkTunnel): ws/websocket/grpc/
+ *    httpupgrade/xhttp/kcp/tcp/raw
  *  v2ray_tls / tls, v2ray_reality / reality
- *  v2ray_uuid / uuid / id, v2ray_alter_id / alter_id
- *  v2ray_security / security / encryption (VMess)
+ *  v2ray_uuid / uuid / id, v2ray_alter_id / alter_id /
+ *    alterId / aid (DarkTunnel), v2ray_security / security /
+ *    encryption / scy (VMess; "tls"/"reality" di security
+ *    dibaca sebagai flag TLS/REALITY ala Xray)
  *  v2ray_flow / flow
  *  v2ray_password / password (Trojan/Shadowsocks/SOCKS5/HTTP)
  *  v2ray_method / method / cipher (Shadowsocks)
- *  v2ray_path / path, v2ray_host / host,
- *  v2ray_service_name / service_name (gRPC)
+ *  v2ray_path / path / wsPath, v2ray_host / wsHeaderHost /
+ *    host, v2ray_service_name / service_name /
+ *    grpcServiceName (gRPC), mux (DarkTunnel)
  *  v2ray_reality_public_key / reality_public_key / pbk
  *  v2ray_reality_short_id / reality_short_id / short_id / sid
  *  v2ray_reality_fingerprint / reality_fingerprint / fingerprint / fp
@@ -64,7 +68,8 @@ data class V2RayImportFields(
     val realityFingerprint: String = "chrome",
     val wireguardPrivateKey: String = "",
     val wireguardPublicKey: String = "",
-    val wireguardPresharedKey: String = ""
+    val wireguardPresharedKey: String = "",
+    val mux: Boolean = false
 )
 
 object V2RayImportKeys {
@@ -106,7 +111,9 @@ object V2RayImportKeys {
             protocolRaw == "http" -> V2RayProtocol.HTTP
             else -> V2RayProtocol.VMESS
         }
-        val transportRaw = firstString(json, "v2ray_transport", "transport", "network", "net").lowercase()
+        val transportRaw = firstString(
+            json, "v2ray_transport", "transport", "network", "net", "transportNetwork"
+        ).lowercase()
         val transport = when {
             transportRaw == "ws" || "websocket" in transportRaw -> V2RayTransport.WEBSOCKET
             "grpc" in transportRaw -> V2RayTransport.GRPC
@@ -114,28 +121,52 @@ object V2RayImportKeys {
             "xhttp" in transportRaw -> V2RayTransport.XHTTP
             transportRaw == "kcp" || "mkcp" in transportRaw -> V2RayTransport.MKCP
             transportRaw == "tcp" || transportRaw == "raw" -> V2RayTransport.RAW
+            // h2/http (transport HTTP/2 Xray) tidak punya chip
+            // sendiri; HTTP Upgrade yang paling dekat.
+            transportRaw == "h2" || transportRaw == "http" -> V2RayTransport.HTTP_UPGRADE
             else -> V2RayTransport.WEBSOCKET
+        }
+        // "security": "tls"/"reality"/"none" ala Xray adalah
+        // flag transport security, BUKAN cipher VMess (scy).
+        val securityRaw = firstString(json, "v2ray_security", "security", "encryption", "scy")
+        val securityLower = securityRaw.lowercase()
+        val reality = firstBoolean(json, "v2ray_reality", "reality", default = false) ||
+            securityLower == "reality"
+        // tls bisa boolean, atau string "tls"/"reality" (link
+        // vmess / DarkTunnel). firstBoolean menangani boolean;
+        // string non-boolean dicek manual di sini.
+        val tlsText = firstString(json, "v2ray_tls", "tls").lowercase()
+        val tls = when {
+            reality || securityLower == "tls" -> true
+            tlsText == "tls" || tlsText == "reality" -> true
+            tlsText == "none" || tlsText == "false" || tlsText == "0" -> false
+            else -> firstBoolean(json, "v2ray_tls", "tls", default = true)
         }
         return V2RayImportFields(
             protocol = protocol,
             transport = transport,
-            tls = firstBoolean(json, "v2ray_tls", "tls", default = true),
-            reality = firstBoolean(json, "v2ray_reality", "reality", default = false),
+            tls = tls,
+            reality = reality,
             uuid = firstString(json, "v2ray_uuid", "uuid", "id"),
-            alterId = json.optInt("v2ray_alter_id", json.optInt("alter_id", 0)),
-            security = firstString(json, "v2ray_security", "security", "encryption").ifBlank { "auto" },
+            alterId = firstInt(json, "v2ray_alter_id", "alter_id", "alterId", "aid"),
+            security = if (securityLower in setOf("tls", "reality", "none", "")) {
+                "auto"
+            } else {
+                securityRaw
+            },
             flow = firstString(json, "v2ray_flow", "flow"),
             password = firstString(json, "v2ray_password", "password"),
             method = firstString(json, "v2ray_method", "method", "cipher").ifBlank { "aes-128-gcm" },
-            path = firstString(json, "v2ray_path", "path"),
-            host = firstString(json, "v2ray_host", "host"),
-            serviceName = firstString(json, "v2ray_service_name", "service_name"),
+            path = firstString(json, "v2ray_path", "path", "wsPath"),
+            host = firstString(json, "v2ray_host", "wsHeaderHost", "host"),
+            serviceName = firstString(json, "v2ray_service_name", "service_name", "grpcServiceName"),
             realityPublicKey = firstString(json, "v2ray_reality_public_key", "reality_public_key", "pbk"),
             realityShortId = firstString(json, "v2ray_reality_short_id", "reality_short_id", "short_id", "sid"),
             realityFingerprint = firstString(json, "v2ray_reality_fingerprint", "reality_fingerprint", "fingerprint", "fp").ifBlank { "chrome" },
             wireguardPrivateKey = firstString(json, "v2ray_wireguard_private_key", "wg_private_key", "private_key"),
             wireguardPublicKey = firstString(json, "v2ray_wireguard_public_key", "wg_public_key", "public_key"),
-            wireguardPresharedKey = firstString(json, "v2ray_wireguard_preshared_key", "wg_preshared_key", "preshared_key")
+            wireguardPresharedKey = firstString(json, "v2ray_wireguard_preshared_key", "wg_preshared_key", "preshared_key"),
+            mux = firstBoolean(json, "v2ray_mux", "mux", default = false)
         )
     }
 
@@ -147,9 +178,34 @@ object V2RayImportKeys {
         return ""
     }
 
+    /** Angka dari Number atau string angka (aid DarkTunnel bisa string). */
+    private fun firstInt(json: JSONObject, vararg keys: String): Int {
+        for (key in keys) {
+            val value = json.opt(key) ?: continue
+            val parsed = when (value) {
+                is Number -> value.toInt()
+                is String -> value.trim().toIntOrNull()
+                else -> null
+            }
+            if (parsed != null) return parsed
+        }
+        return 0
+    }
+
     private fun firstBoolean(json: JSONObject, vararg keys: String, default: Boolean): Boolean {
         for (key in keys) {
-            if (json.has(key)) return json.optBoolean(key, default)
+            if (!json.has(key)) continue
+            val value = json.opt(key)
+            return when (value) {
+                is Boolean -> value
+                is Number -> value.toInt() != 0
+                is String -> when (value.trim().lowercase()) {
+                    "true", "1", "yes", "on" -> true
+                    "false", "0", "no", "off", "" -> false
+                    else -> default
+                }
+                else -> default
+            }
         }
         return default
     }

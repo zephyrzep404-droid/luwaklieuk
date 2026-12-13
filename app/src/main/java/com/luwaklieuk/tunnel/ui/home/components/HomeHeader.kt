@@ -49,7 +49,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Notifikasi (daftar Bell + jumlah belum dibaca) dan Tools
  * (dulu ikon Tune). Semua tombol bekerja — Share = lembar
  * share Android, Notifikasi = layar daftar notifikasi,
- * Tools = pindah tab Tools (semua di MainActivity).
+ * Tools = buka layar Tools (semua di MainActivity;
+ * navigasi bawah sudah dihapus di 0.1.5).
  * Baris kedua: pill status CONNECTED/DISCONNECTED rata kanan.
  */
 @Composable

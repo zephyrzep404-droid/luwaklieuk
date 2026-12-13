@@ -169,6 +169,20 @@ object ServerListStore {
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
+            // Field 0.1.5 (DNSTT/pesan/raw JSON/port lokal) —
+            // kalau tidak disimpan, hilang saat restart.
+            obj.put("dnstt_server_name", config.dnsttServerName)
+            obj.put("dnstt_public_key", config.dnsttPublicKey)
+            obj.put("dnstt_udp_dns_host", config.dnsttUdpDnsHost)
+            obj.put("dnstt_udp_dns_port", config.dnsttUdpDnsPort)
+            obj.put("config_message", config.configMessage)
+            obj.put("config_connected_message", config.configConnectedMessage)
+            obj.put("raw_v2ray_json", config.rawV2rayJson)
+            obj.put("udp_gw_port", config.udpGwPort)
+            obj.put("local_http_port", config.localHttpPort)
+            obj.put("payload_enhanced", config.payloadEnhanced)
+            obj.put("v2ray_mux", config.v2rayMux)
+            obj.put("import_note", config.importNote)
             obj.put("source_format", config.sourceFormat.name)
             obj.put("source_file_name", config.sourceFileName)
             array.put(obj)
@@ -247,7 +261,20 @@ object ServerListStore {
                 v2rayWireguardPublicKey = obj.optString("v2ray_wireguard_public_key"),
                 v2rayWireguardPresharedKey = obj.optString("v2ray_wireguard_preshared_key"),
                 sourceFormat = sourceFormat,
-                sourceFileName = sourceFileName
+                sourceFileName = sourceFileName,
+                // Entri lama tanpa key ini -> default kosong.
+                dnsttServerName = obj.optString("dnstt_server_name"),
+                dnsttPublicKey = obj.optString("dnstt_public_key"),
+                dnsttUdpDnsHost = obj.optString("dnstt_udp_dns_host"),
+                dnsttUdpDnsPort = obj.optInt("dnstt_udp_dns_port", 0),
+                configMessage = obj.optString("config_message"),
+                configConnectedMessage = obj.optString("config_connected_message"),
+                rawV2rayJson = obj.optString("raw_v2ray_json"),
+                udpGwPort = obj.optInt("udp_gw_port", 0),
+                localHttpPort = obj.optInt("local_http_port", 0),
+                payloadEnhanced = obj.optBoolean("payload_enhanced", false),
+                v2rayMux = obj.optBoolean("v2ray_mux", false),
+                importNote = obj.optString("import_note")
             )
             StoredServer(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },

@@ -3,12 +3,15 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.4 (5), debug.** APK debug dibangun GitHub Actions.
-> v0.1.3 sudah dites di HP user (impor .dark jalan; tes CONNECT
-> SSH+SSL/TLS belum dilaporkan). v0.1.4 = redesign Home
-> (semua 12 mode chip di depan, tab SSH|LOG, drawer
-> pengaturan/utilitas, ekspor config .lwk) — belum dites di
-> perangkat. Belum rilis Play Store.
+> **Status: v0.1.5 (6), debug.** APK debug dibangun GitHub Actions.
+> v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
+> Websocket + teks CONNECT sempat terpotong — diperbaiki di
+> 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
+> v0.1.5 = Home tanpa kartu KONFIG AKTIF, tanpa navigasi bawah,
+> impor .dark 8 tipe/.hc/.oc/.ehi (terkunci tetap jujur tidak
+> terbaca)/URI vmess-vless-trojan-ss-ssh, ketuk file .dark dari
+> file manager, editor manual config adaptif per mode — belum
+> dites di perangkat. Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
 > emulator x86 tidak).

@@ -74,6 +74,20 @@ object ConfigExporter {
         json.put("v2ray_wireguard_public_key", config.v2rayWireguardPublicKey)
         json.put("v2ray_wireguard_preshared_key", config.v2rayWireguardPresharedKey)
 
+        // Field 0.1.5 — key sama dengan yang dibaca LuwakImporter.
+        json.put("dnstt_server_name", config.dnsttServerName)
+        json.put("dnstt_public_key", config.dnsttPublicKey)
+        json.put("dnstt_udp_dns_host", config.dnsttUdpDnsHost)
+        json.put("dnstt_udp_dns_port", config.dnsttUdpDnsPort)
+        json.put("config_message", config.configMessage)
+        json.put("config_connected_message", config.configConnectedMessage)
+        json.put("raw_v2ray_json", config.rawV2rayJson)
+        json.put("udp_gw_port", config.udpGwPort)
+        json.put("local_http_port", config.localHttpPort)
+        json.put("payload_enhanced", config.payloadEnhanced)
+        json.put("v2ray_mux", config.v2rayMux)
+        json.put("import_note", config.importNote)
+
         return json.toString(2)
     }
 

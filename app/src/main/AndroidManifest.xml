@@ -34,10 +34,37 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Luwaklieuk">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Tap file config di file manager -> impor.
+                 pathPattern Android adalah glob sederhana
+                 (.* = apa saja) dan hanya dipertimbangkan
+                 bila scheme + host ada, jadi host="*".
+                 Keterbatasan jujur: path content:// sering
+                 ter-encode (mis. %3A) atau tidak berakhiran
+                 ekstensi, jadi filter ini tidak menangkap
+                 semua file manager; impor lewat file picker
+                 di dalam app tetap jalur utama. UI membaca
+                 Uri lewat ImportIntent.uriFrom. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.dark" />
+                <data android:pathPattern=".*\\..*\\.dark" />
+                <data android:pathPattern=".*\\.hc" />
+                <data android:pathPattern=".*\\..*\\.hc" />
+                <data android:pathPattern=".*\\.lwk" />
+                <data android:pathPattern=".*\\..*\\.lwk" />
             </intent-filter>
         </activity>
 

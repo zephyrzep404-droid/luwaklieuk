@@ -5,43 +5,87 @@ import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 
 /**
- * HTTP Injector (.ehi) — JUJUR soal batasannya.
+ * HTTP Injector (.ehi / .enc / .bin / .ehil) — JUJUR soal
+ * batasnya.
  *
- * File .ehi adalah format proprietary / terenkripsi milik
- * HTTP Injector. Tidak ada spesifikasi terbuka yang bisa
- * dipakai untuk mendekripsinya dengan aman di Luwaklieuk,
- * dan Luwaklieuk TIDAK mencoba membobol / menebak enkripsinya.
+ * Format ini proprietary/terkunci milik HTTP Injector
+ * (bedah 6.5.0 §6: dex ter-pack, penanganan .ehi diduga
+ * native, lock granular per bagian + HWID/expiry). Isinya
+ * tidak bisa dibaca di luar app aslinya, dan Luwaklieuk
+ * TIDAK membobol / menebak enkripsinya / mengekstrak kunci.
  *
  * Yang dilakukan importer ini:
- * 1. Deteksi file .ehi.
- * 2. Kalau ternyata isinya JSON terbuka (ekspor lama / manual),
- *    serahkan ke pemetaan dasar — ini jarang terjadi.
- * 3. Kalau tidak, kembalikan Failure yang jelas + arahkan user
- *    ke cara yang benar: ekspor ulang dari HTTP Injector,
- *    atau isi manual (server, user, password, payload) di
- *    halaman Config Luwaklieuk, lalu simpan sebagai .lwk.
+ * 1. Kalau isi file ternyata link URI standar (hasil export
+ *    URI HTTP Injector) -> parse lenient via UriImporter.
+ * 2. Kalau isi file ternyata JSON/Base64-JSON/YAML terbuka
+ *    dengan field server (hasil export JSON) -> parse
+ *    lenient via pemetaan HttpCustomImporter.
+ * 3. Selain itu -> gagal spesifik per ekstensi + jalan
+ *    keluar resmi: export JSON/URI dari HTTP Injector,
+ *    minta versi unlock ke pembuat config, atau isi manual.
  *
- * Jangan pernah menampilkan pesan "berhasil" palsu untuk .ehi
- * yang tidak bisa dibaca.
+ * Jangan pernah menampilkan "berhasil" palsu untuk file
+ * terkunci yang tidak terbaca.
  */
 class HttpInjectorImporter : ConfigImporter {
     override val format = ConfigFormat.HTTP_INJECTOR
 
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
-        val text = bytes.decodeToString().trimStart()
-        // Satu-satunya kasus yang didukung: JSON terbuka (bukan .ehi terenkripsi).
-        if (text.startsWith("{") && "\"ssh_server\"" in text) {
-            return ImportResult.Failure(
-                fileName,
-                "File ini terlihat seperti JSON, tapi berekstensi .ehi. " +
-                    "Ganti ekstensi ke .hc / .lwk atau impor lewat pemetaan manual di Config."
-            )
+        val ext = fileName.substringAfterLast('.', "ehi").lowercase()
+            .ifBlank { "ehi" }
+        val text = bytes.decodeToString().trim()
+
+        // Export URI resmi: link standar di dalam file.
+        UriImporter.findUri(text)?.let { uri ->
+            return when (val result = UriImporter.parseUri(fileName, uri)) {
+                is ImportResult.Success -> ImportResult.Success(
+                    result.config.copy(sourceFormat = ConfigFormat.HTTP_INJECTOR),
+                    result.note
+                )
+                is ImportResult.Failure -> result
+            }
+        }
+
+        // Export JSON terbuka: hanya diterima kalau pemetaan
+        // lenient benar-benar menemukan server. Kalau gagal,
+        // pesan .ehi spesifik di bawah yang dipakai, bukan
+        // pesan .hc dari importer sebelah.
+        val looksOpen = text.startsWith("{") ||
+            JsonLenient.decodeBase64Text(text)?.trimStart()?.startsWith("{") == true
+        if (looksOpen) {
+            val result = HttpCustomImporter().import(fileName, bytes)
+            if (result is ImportResult.Success) {
+                val note = listOf(
+                    "Isi file .$ext ternyata JSON terbuka (export), jadi bisa diimpor.",
+                    result.note
+                ).filter { it.isNotBlank() }.joinToString(" ")
+                return ImportResult.Success(
+                    result.config.copy(
+                        sourceFormat = ConfigFormat.HTTP_INJECTOR,
+                        importNote = note
+                    ),
+                    note
+                )
+            }
+        }
+
+        val specific = when (ext) {
+            "ehil" -> "File .ehil adalah config HTTP Injector Lite yang " +
+                "proprietary/terkunci — isinya tidak bisa dibaca di luar " +
+                "HTTP Injector Lite."
+            "enc", "bin" -> "File .$ext dari HTTP Injector adalah config " +
+                "proprietary/terkunci — isinya tidak bisa dibaca di luar " +
+                "HTTP Injector."
+            else -> "File .ehi adalah config HTTP Injector yang " +
+                "proprietary/terkunci — server, akun, payload, dan SNI " +
+                "di dalamnya tidak bisa dibaca di luar HTTP Injector."
         }
         return ImportResult.Failure(
             fileName,
-            "File .ehi terenkripsi / proprietary HTTP Injector, tidak bisa dibaca langsung oleh Luwaklieuk. " +
-                "Solusi: buka config di HTTP Injector, salin server / username / password / payload-nya, " +
-                "lalu isi manual di Config Luwaklieuk dan simpan sebagai .lwk."
+            "$specific Jalan keluar: buka config-nya di HTTP Injector lalu " +
+                "export sebagai JSON/URI (vmess/vless/trojan/ss/ssh) bila " +
+                "tersedia, minta versi unlock ke pembuat config, atau salin " +
+                "server/username/password/payload-nya dan isi manual di Config Luwaklieuk."
         )
     }
 }

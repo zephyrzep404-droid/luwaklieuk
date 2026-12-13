@@ -59,12 +59,50 @@ data class LuwakConfig(
     val v2rayWireguardPublicKey: String = "",
     val v2rayWireguardPresharedKey: String = "",
     val sourceFormat: ConfigFormat,
-    val sourceFileName: String
+    val sourceFileName: String,
+    // --- Field tambahan 0.1.5 (semua ber-default di EKOR supaya
+    // konstruksi lama di UI/service tetap kompatibel) ---
+    // DNSTT/SlowDNS (DarkTunnel SSH_DNSTT): nama server DNSTT,
+    // public key, dan resolver UDP DNS. Engine SlowDNS belum
+    // jalan — field disimpan apa adanya, jangan pura-pura bisa.
+    val dnsttServerName: String = "",
+    val dnsttPublicKey: String = "",
+    val dnsttUdpDnsHost: String = "",
+    val dnsttUdpDnsPort: Int = 0,
+    // Pesan dari pembuat config (DarkTunnel configMessage /
+    // configConnectedMessage) — ditampilkan apa adanya.
+    val configMessage: String = "",
+    val configConnectedMessage: String = "",
+    // JSON Xray mentah (DarkTunnel V2Ray Custom Config).
+    // Engine V2Ray saat ini membangun JSON dari field, BELUM
+    // membaca raw ini — disimpan supaya tidak hilang.
+    val rawV2rayJson: String = "",
+    // Port lokal tambahan dari config impor: UDPGW (UDP lewat
+    // SSH) dan HTTP proxy lokal. 0 = tidak diatur config.
+    // (socks5Port DarkTunnel dipetakan ke socksPort di atas.)
+    val udpGwPort: Int = 0,
+    val localHttpPort: Int = 0,
+    // Payload "enhanced" DarkTunnel (toggle) + mux V2Ray.
+    val payloadEnhanced: Boolean = false,
+    val v2rayMux: Boolean = false,
+    /**
+     * Catatan jujur hasil import (mis. "proxy tersimpan tapi
+     * engine proxy belum ada", "sebagian config terkunci").
+     * Ikut tersimpan di daftar server; UI menampilkannya.
+     */
+    val importNote: String = ""
 ) {
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String
         get() = sourceFileName
 
+    /**
+     * Valid untuk disimpan/dipakai. Config V2Ray Custom JSON
+     * boleh tanpa host terbaca asal JSON mentahnya ada —
+     * engine akan gagal jujur saat CONNECT kalau raw JSON
+     * belum didukung, tapi config-nya tidak hilang.
+     */
     val isValid: Boolean
-        get() = name.isNotBlank() && serverHost.isNotBlank() && serverPort in 1..65535
+        get() = name.isNotBlank() && serverPort in 1..65535 &&
+            (serverHost.isNotBlank() || rawV2rayJson.isNotBlank())
 }

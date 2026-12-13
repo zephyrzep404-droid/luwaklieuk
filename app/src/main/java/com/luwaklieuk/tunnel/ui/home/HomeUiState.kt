@@ -21,7 +21,8 @@ data class HomeUiState(
     val realityEnabled: Boolean = false,
     /** Config impor — NULL sampai user mengimpor config beneran.
      * Dulu default-nya config contoh SG-VIP-LUWAK dari gambar
-     * referensi; sekarang Home mulai kosong (lihat ActiveConfigCard). */
+     * referensi; sekarang Home mulai kosong sampai impor/isi
+     * manual (ringkasan config tampil "—"). */
     val config: TunnelConfig? = null,
     val logs: List<LogLine> = emptyList(),
     val customIpEnabled: Boolean = true,

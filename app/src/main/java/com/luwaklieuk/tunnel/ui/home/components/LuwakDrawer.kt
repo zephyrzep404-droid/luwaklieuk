@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Language
@@ -57,8 +58,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Isi drawer:
  * - Header: logo + LUWAKLIEUK + VPN Tunneling +
  *   "2026 © bhod team" + versi BuildConfig.
- * - MENU: Luwak Cloud, Daftar Server, Impor Konfig,
- *   Ekspor Konfig.
+ * - MENU: Luwak Cloud, Daftar Server, Buat/Edit Konfig,
+ *   Impor Konfig, Ekspor Konfig.
  * - PENGATURAN: Custom DNS (toggle), Log Panel Overlay
  *   (toggle), Per-app VPN, Hotspot.
  * - UTILITAS: Pencari IP, Auto Ping, Share Net, Ping,
@@ -75,6 +76,7 @@ fun LuwakDrawerContent(
     onToggleLogOverlay: () -> Unit,
     onLuwakCloudClick: () -> Unit,
     onServerListClick: () -> Unit,
+    onCreateEditConfigClick: () -> Unit,
     onImportClick: () -> Unit,
     onExportClick: () -> Unit,
     onPerAppVpnClick: () -> Unit,
@@ -121,6 +123,9 @@ fun LuwakDrawerContent(
         DrawerSectionTitle("MENU")
         DrawerRow(Icons.Filled.Cloud, "Luwak Cloud", onLuwakCloudClick)
         DrawerRow(Icons.Filled.List, "Daftar Server", onServerListClick)
+        // Editor config manual ada di layar Config (0.1.5);
+        // item ini jalan masuknya sejak navigasi bawah dihapus.
+        DrawerRow(Icons.Filled.Edit, "Buat/Edit Konfig", onCreateEditConfigClick)
         DrawerRow(Icons.Filled.FileDownload, "Impor Konfig", onImportClick)
         DrawerRow(Icons.Filled.FileUpload, "Ekspor Konfig", onExportClick)
 

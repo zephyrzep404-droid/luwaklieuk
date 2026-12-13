@@ -8,113 +8,269 @@ import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import org.json.JSONObject
-import android.util.Base64
 
 /**
- * HTTP Custom (.hc) — cara kerja HTTP Custom yang dipakai sebagai acuan.
+ * HTTP Custom (.hc / .oc) — lenient, jujur soal batasnya.
  *
- * File .hc yang beredar ada yang berupa JSON terbuka, ada yang
- * berupa JSON yang di-Base64. Importer ini menangani keduanya:
- * 1. Coba baca sebagai JSON langsung.
- * 2. Kalau gagal, coba decode Base64 lalu baca sebagai JSON.
- * 3. Kalau masih gagal, kembalikan Failure yang jelas — jangan
- *    menebak-nebak isi config.
+ * Skema byte .hc/.oc TIDAK diketahui (bedah HTTP Custom
+ * 8.1.15 §9: format config utama, skema internal tidak
+ * disimpulkan; ada lapisan codec/proteksi native). Yang
+ * ditangani importer ini hanya bentuk TERBUKA yang beredar:
+ * 1. JSON polos (field dicari lewat alias, termasuk object
+ *    bersarang).
+ * 2. Base64(JSON) — padding boleh hilang, URL-safe boleh.
+ * 3. YAML sederhana datar (key: value).
+ * 4. Link URI (vmess:// dst) di dalam file teks.
+ * Di luar itu (biner/terkunci/format baru) -> gagal dengan
+ * pesan spesifik + jalan keluar, jangan menebak isi.
  *
- * Kunci yang dibaca (lenient, semua opsional kecuali server):
- * ssh_server / server, ssh_port / port, username, password,
- * payload / custom_payload, sni / server_name, proxy, mode.
- * Mode .hc dipetakan: ssh+ws -> SSH_WEBSOCKET, v2ray / vmess /
- * vless / trojan -> V2RAY, udp -> UDP_CUSTOM,
- * slowdns -> SLOW_DNS, openvpn -> OPEN_VPN.
- * Field V2Ray dibaca lewat V2RayImportKeys (uuid, transport,
- * tls, reality, path, host, pbk, dst — lihat file itu).
- * JUJUR: skema .hc V2Ray HTTP Custom belum pernah diverifikasi
- * dari file .hc V2Ray asli — pemetaan di sini lenient/alias.
- * Kalau key file tidak terpeta, config tetap terimpor tapi
- * engine gagal jujur (mis. "UUID kosong") dan user bisa
- * melengkapi lewat isi manual.
+ * Kunci umum yang dibaca: mode/type, host/server/address,
+ * port, username/user, password/pass, payload, sni/
+ * servername, proxy/proxy_host/proxy_port, uuid, dan field
+ * V2Ray lewat V2RayImportKeys. Mode vmess/vless/trojan/
+ * shadowsocks/wireguard/socks5/http -> V2Ray + protokol;
+ * hysteria2 -> mode Hysteria2; ssh direct/ssl/tls/sni/
+ * payload/websocket -> mode SSH yang sesuai.
+ *
+ * JUJUR: skema .hc asli belum pernah diverifikasi dari file
+ * .hc asli user — pemetaan ini alias/lenient. Field yang
+ * tidak terpeta membuat engine gagal jujur (mis. "UUID
+ * kosong"), bukan pura-pura connect.
  */
 class HttpCustomImporter : ConfigImporter {
     override val format = ConfigFormat.HTTP_CUSTOM
 
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
+        val ext = fileName.substringAfterLast('.', "hc").lowercase()
+            .ifBlank { "hc" }
         val text = bytes.decodeToString().trim()
-        val jsonText = tryParseJsonText(text)
-            ?: return ImportResult.Failure(
-                fileName,
-                "File .hc tidak bisa dibaca sebagai JSON / Base64-JSON. " +
-                    "Ekspor ulang dari HTTP Custom dalam format terbuka, atau isi manual di Luwaklieuk."
-            )
-        return try {
-            val json = JSONObject(jsonText)
-            val modeRaw = json.optString("mode", json.optString("type", "ssh")).lowercase()
-            val mode = when {
-                "v2ray" in modeRaw || "vmess" in modeRaw || "vless" in modeRaw || "trojan" in modeRaw -> TunnelMode.V2RAY
-                "udp" in modeRaw -> TunnelMode.UDP_CUSTOM
-                "slowdns" in modeRaw || "slow" in modeRaw -> TunnelMode.SLOW_DNS
-                "openvpn" in modeRaw -> TunnelMode.OPEN_VPN
-                "psiphon" in modeRaw -> TunnelMode.PSIPHON
-                else -> TunnelMode.SSH_WEBSOCKET
+
+        // Link URI di dalam file .hc/.oc teks.
+        UriImporter.findUri(text)?.let { uri ->
+            return when (val result = UriImporter.parseUri(fileName, uri)) {
+                is ImportResult.Success -> ImportResult.Success(
+                    result.config.copy(sourceFormat = ConfigFormat.HTTP_CUSTOM),
+                    result.note
+                )
+                is ImportResult.Failure -> result
             }
-            // Protokol dari string mode — dipakai hanya kalau file
-            // tidak punya key protokol sendiri.
-            val protocolHint = when {
-                "vless" in modeRaw -> V2RayProtocol.VLESS
-                "trojan" in modeRaw -> V2RayProtocol.TROJAN
-                "vmess" in modeRaw -> V2RayProtocol.VMESS
-                else -> null
-            }
-            val v2 = V2RayImportKeys.parse(json, isV2RayMode = mode == TunnelMode.V2RAY, protocolHint = protocolHint)
-            val config = LuwakConfig(
-                name = json.optString("name", json.optString("config_name", fileName.substringBeforeLast('.'))),
-                mode = mode,
-                serverHost = json.optString("ssh_server", json.optString("server", json.optString("host", json.optString("address")))),
-                serverPort = json.optInt("ssh_port", json.optInt("port", 443)),
-                sshUsername = json.optString("username", json.optString("user")),
-                sshPassword = json.optString("password", json.optString("pass")),
-                payload = json.optString("payload", json.optString("custom_payload")),
-                sni = json.optString("sni", json.optString("server_name", json.optString("host_header"))),
-                proxyHost = json.optString("proxy_host", json.optString("proxy")),
-                proxyPort = json.optInt("proxy_port", 0),
-                v2rayProtocol = v2?.protocol ?: V2RayProtocol.VMESS,
-                v2rayTransport = v2?.transport ?: V2RayTransport.WEBSOCKET,
-                v2rayTls = v2?.tls ?: true,
-                v2rayReality = v2?.reality ?: false,
-                v2rayUuid = v2?.uuid ?: "",
-                v2rayAlterId = v2?.alterId ?: 0,
-                v2raySecurity = v2?.security ?: "auto",
-                v2rayFlow = v2?.flow ?: "",
-                v2rayPassword = v2?.password ?: "",
-                v2rayMethod = v2?.method ?: "aes-128-gcm",
-                v2rayPath = v2?.path ?: "",
-                v2rayHost = v2?.host ?: "",
-                v2rayServiceName = v2?.serviceName ?: "",
-                v2rayRealityPublicKey = v2?.realityPublicKey ?: "",
-                v2rayRealityShortId = v2?.realityShortId ?: "",
-                v2rayRealityFingerprint = v2?.realityFingerprint ?: "chrome",
-                v2rayWireguardPrivateKey = v2?.wireguardPrivateKey ?: "",
-                v2rayWireguardPublicKey = v2?.wireguardPublicKey ?: "",
-                v2rayWireguardPresharedKey = v2?.wireguardPresharedKey ?: "",
-                sourceFormat = ConfigFormat.HTTP_CUSTOM,
-                sourceFileName = fileName
-            )
-            if (!config.isValid) {
-                ImportResult.Failure(fileName, "File .hc tidak valid: server / port kosong setelah dipetakan")
-            } else {
-                ImportResult.Success(config)
-            }
-        } catch (e: Exception) {
-            ImportResult.Failure(fileName, "File .hc gagal dipetakan: ${e.message}")
         }
+
+        val json = parseOpenConfig(text) ?: return ImportResult.Failure(
+            fileName,
+            "File .$ext tidak terbaca sebagai JSON, Base64-JSON, atau YAML " +
+                "sederhana — kemungkinan config terkunci atau format baru " +
+                "HTTP Custom yang tidak terbuka. Minta versi unlock/ekspor " +
+                "terbuka ke pembuatnya, atau isi manual di Config."
+        )
+        return mapJson(fileName, ext, json)
     }
 
-    private fun tryParseJsonText(text: String): String? {
-        if (text.startsWith("{")) return text
-        return try {
-            val decoded = Base64.decode(text, Base64.DEFAULT).decodeToString()
-            decoded.takeIf { it.trimStart().startsWith("{") }
-        } catch (e: Exception) {
-            null
+    /**
+     * JSON dari bentuk terbuka: JSON polos, Base64(JSON),
+     * atau YAML sederhana. Null kalau ketiganya gagal.
+     */
+    private fun parseOpenConfig(text: String): JSONObject? {
+        if (text.startsWith("{")) {
+            try {
+                return JSONObject(text)
+            } catch (e: Exception) {
+                // Lanjut coba bentuk lain di bawah.
+            }
+        }
+        JsonLenient.decodeBase64Text(text)?.let { decoded ->
+            val trimmed = decoded.trim()
+            if (trimmed.startsWith("{")) {
+                try {
+                    return JSONObject(trimmed)
+                } catch (e: Exception) {
+                    // Bukan JSON — coba YAML.
+                }
+            }
+        }
+        // YAML hanya kalau terlihat seperti YAML config
+        // (ada baris key: value), bukan teks bebas.
+        if (text.lineSequence().any { it.contains(':') }) {
+            JsonLenient.parseSimpleYaml(text)?.let { return it }
+        }
+        return null
+    }
+
+    private fun mapJson(fileName: String, ext: String, json: JSONObject): ImportResult {
+        val objects = JsonLenient.flatten(json)
+        val merged = JsonLenient.merge(objects)
+        val modeRaw = JsonLenient.firstString(objects, "mode", "type", "tunnel_mode", "tunnelMode")
+            .lowercase()
+
+        var protocolHint: V2RayProtocol? = null
+        val notes = mutableListOf<String>()
+        val mode: TunnelMode = when {
+            "hysteria" in modeRaw -> TunnelMode.HYSTERIA2
+            "vmess" in modeRaw -> {
+                protocolHint = V2RayProtocol.VMESS
+                TunnelMode.V2RAY
+            }
+            "vless" in modeRaw -> {
+                protocolHint = V2RayProtocol.VLESS
+                TunnelMode.V2RAY
+            }
+            "trojan" in modeRaw -> {
+                protocolHint = V2RayProtocol.TROJAN
+                TunnelMode.V2RAY
+            }
+            "shadowsocks" in modeRaw || modeRaw == "ss" -> {
+                protocolHint = V2RayProtocol.SHADOWSOCKS
+                TunnelMode.V2RAY
+            }
+            "wireguard" in modeRaw -> {
+                protocolHint = V2RayProtocol.WIREGUARD
+                TunnelMode.V2RAY
+            }
+            "socks" in modeRaw -> {
+                protocolHint = V2RayProtocol.SOCKS5
+                TunnelMode.V2RAY
+            }
+            "v2ray" in modeRaw || "xray" in modeRaw -> TunnelMode.V2RAY
+            "slowdns" in modeRaw || "dnstt" in modeRaw || "slow" in modeRaw ->
+                TunnelMode.SLOW_DNS
+            "openvpn" in modeRaw -> TunnelMode.OPEN_VPN
+            "psiphon" in modeRaw -> TunnelMode.PSIPHON
+            "udp" in modeRaw -> TunnelMode.UDP_CUSTOM
+            "websocket" in modeRaw || modeRaw == "ws" || "ssh+ws" in modeRaw ||
+                "ssh ws" in modeRaw -> TunnelMode.SSH_WEBSOCKET
+            "ssl" in modeRaw || "tls" in modeRaw || "sni" in modeRaw ->
+                TunnelMode.SSH_SSL_TLS
+            "payload" in modeRaw -> TunnelMode.SSH_PAYLOAD
+            "direct" in modeRaw -> TunnelMode.SSH_DIRECT
+            // Tanpa mode terbaca: perilaku lama SSH+Websocket.
+            else -> TunnelMode.SSH_WEBSOCKET
+        }
+        if (mode == TunnelMode.OPEN_VPN || mode == TunnelMode.SLOW_DNS ||
+            mode == TunnelMode.HYSTERIA2 || mode == TunnelMode.PSIPHON ||
+            mode == TunnelMode.UDP_CUSTOM
+        ) {
+            notes.add(
+                "Mode ${mode.label} tersimpan, tapi engine-nya di " +
+                    "Luwaklieuk belum jalan — CONNECT akan gagal jujur."
+            )
+        }
+
+        var serverHost = JsonLenient.firstString(
+            objects,
+            "ssh_server", "server", "host", "server_host", "serverHost",
+            "sshHost", "ssh_host", "address", "add", "hostname", "host_name"
+        )
+        var serverPort = JsonLenient.firstInt(
+            objects, 0,
+            "ssh_port", "port", "server_port", "serverPort", "sshPort"
+        )
+        var sshUsername = JsonLenient.firstString(
+            objects, "username", "user", "ssh_username", "sshUsername", "login"
+        )
+        var sshPassword = JsonLenient.firstString(
+            objects, "password", "pass", "ssh_password", "sshPassword"
+        )
+        JsonLenient.findCombinedAccount(objects)?.let { combined ->
+            if (serverHost.isBlank()) {
+                serverHost = combined.host
+                if (serverPort == 0) serverPort = combined.port
+            }
+            if (sshUsername.isBlank()) sshUsername = combined.username
+            if (sshPassword.isBlank()) sshPassword = combined.password
+        }
+        if (serverPort == 0) serverPort = mode.defaultPort
+
+        var proxyHost = JsonLenient.firstString(objects, "proxy_host", "proxyHost")
+        var proxyPort = JsonLenient.firstInt(objects, 0, "proxy_port", "proxyPort")
+        if (proxyHost.isBlank()) {
+            val proxyText = JsonLenient.firstString(objects, "proxy", "remote_proxy")
+            if (proxyText.isNotBlank()) {
+                val split = JsonLenient.splitHostPort(proxyText)
+                proxyHost = split.first
+                if (proxyPort == 0) proxyPort = split.second
+            }
+        }
+        if (proxyHost.isNotBlank() && mode == TunnelMode.SSH_SSL_TLS) {
+            notes.add(
+                "Proxy tersimpan di config, tapi engine SSH lewat " +
+                    "proxy belum ada — CONNECT jalan langsung."
+            )
+        }
+
+        val v2 = V2RayImportKeys.parse(
+            merged,
+            isV2RayMode = mode == TunnelMode.V2RAY,
+            protocolHint = protocolHint
+        )
+        val config = LuwakConfig(
+            name = JsonLenient.firstString(objects, "name", "config_name", "configName", "remark", "ps")
+                .ifBlank { fileName.substringBeforeLast('.') },
+            mode = mode,
+            serverHost = serverHost,
+            serverPort = serverPort,
+            sshUsername = sshUsername,
+            sshPassword = sshPassword,
+            payload = JsonLenient.firstString(objects, "payload", "custom_payload", "customPayload"),
+            sni = JsonLenient.firstString(
+                objects, "sni", "servername", "server_name", "serverName",
+                "host_header", "hostHeader", "bug"
+            ),
+            proxyHost = proxyHost,
+            proxyPort = proxyPort,
+            dnsServer = JsonLenient.firstString(objects, "dns", "dns_server", "dnsServer")
+                .ifBlank { "1.1.1.1" },
+            v2rayProtocol = v2?.protocol ?: protocolHint ?: V2RayProtocol.VMESS,
+            v2rayTransport = v2?.transport ?: V2RayTransport.WEBSOCKET,
+            v2rayTls = v2?.tls ?: true,
+            v2rayReality = v2?.reality ?: false,
+            v2rayUuid = v2?.uuid ?: "",
+            v2rayAlterId = v2?.alterId ?: 0,
+            v2raySecurity = v2?.security ?: "auto",
+            v2rayFlow = v2?.flow ?: "",
+            v2rayPassword = v2?.password ?: "",
+            v2rayMethod = v2?.method ?: "aes-128-gcm",
+            v2rayPath = v2?.path ?: "",
+            v2rayHost = v2?.host ?: "",
+            v2rayServiceName = v2?.serviceName ?: "",
+            v2rayRealityPublicKey = v2?.realityPublicKey ?: "",
+            v2rayRealityShortId = v2?.realityShortId ?: "",
+            v2rayRealityFingerprint = v2?.realityFingerprint ?: "chrome",
+            v2rayWireguardPrivateKey = v2?.wireguardPrivateKey ?: "",
+            v2rayWireguardPublicKey = v2?.wireguardPublicKey ?: "",
+            v2rayWireguardPresharedKey = v2?.wireguardPresharedKey ?: "",
+            sourceFormat = ConfigFormat.HTTP_CUSTOM,
+            sourceFileName = fileName,
+            dnsttServerName = JsonLenient.firstString(
+                objects, "dnsttServerName", "dnstt_server_name", "nameserver"
+            ).takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
+            dnsttPublicKey = JsonLenient.firstString(
+                objects, "dnsttPublicKey", "dnstt_public_key", "public_key"
+            ).takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
+            dnsttUdpDnsHost = JsonLenient.firstString(
+                objects, "dnsttUdpDnsHost", "udpDnsHost", "udp_dns_host"
+            ),
+            dnsttUdpDnsPort = JsonLenient.firstInt(
+                objects, 0, "dnsttUdpDnsPort", "udpDnsPort", "udp_dns_port"
+            ),
+            configMessage = JsonLenient.firstString(objects, "configMessage", "message", "note"),
+            udpGwPort = JsonLenient.firstInt(objects, 0, "udpgwPort", "udpgw_port", "udpGwPort"),
+            localHttpPort = JsonLenient.firstInt(objects, 0, "httpPort", "http_port"),
+            v2rayMux = v2?.mux ?: false,
+            importNote = notes.joinToString(" ")
+        )
+        return when {
+            config.serverHost.isBlank() -> ImportResult.Failure(
+                fileName,
+                "File .$ext terbaca, tapi tidak ada field server di dalamnya — " +
+                    "kemungkinan config terkunci atau format baru HTTP Custom. " +
+                    "Minta versi unlock/ekspor terbuka ke pembuatnya, atau isi manual di Config."
+            )
+            config.serverPort !in 1..65535 -> ImportResult.Failure(
+                fileName,
+                "File .$ext tidak valid: port ${config.serverPort} di luar 1-65535. " +
+                    "Perbaiki port-nya atau isi manual di Config."
+            )
+            else -> ImportResult.Success(config, config.importNote)
         }
     }
 }

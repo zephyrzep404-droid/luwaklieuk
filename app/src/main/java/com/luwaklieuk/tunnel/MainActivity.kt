@@ -5,42 +5,49 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.ui.config.ConfigScreen
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.config.ImportIntent
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
@@ -57,34 +64,70 @@ import com.luwaklieuk.tunnel.ui.home.components.SplashScreen
 import kotlinx.coroutines.delay
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import com.luwaklieuk.tunnel.ui.home.HomeViewModel
-import com.luwaklieuk.tunnel.ui.logs.LogsScreen
 import com.luwaklieuk.tunnel.ui.theme.LuwaklieukTheme
 import com.luwaklieuk.tunnel.ui.tools.ToolsAction
 import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
 
-enum class BottomTab(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Filled.Home),
-    CONFIG("Config", Icons.Filled.Description),
-    LOGS("Logs", Icons.Filled.List),
-    TOOLS("Tools", Icons.Filled.Build)
-}
+/**
+ * Layar yang bisa dibuka dari Home. Navigasi bawah
+ * Home/Config/Logs/Tools DIHAPUS di 0.1.5 (permintaan user,
+ * polos) — tidak ada NavController, cukup state layar ini:
+ * - CONFIG: drawer (Luwak Cloud/Daftar Server/Buat-Edit
+ *   Konfig) + tombol Impor Konfig (setelah file dipilih).
+ * - TOOLS: drawer UTILITAS/PENGATURAN + titik tiga header.
+ * - NOTIFICATIONS: titik tiga header.
+ * - Log: tab LOG di Home (bukan layar terpisah lagi).
+ * Back Android / tombol kembali di layar selain HOME selalu
+ * kembali ke HOME.
+ */
+enum class Screen { HOME, CONFIG, TOOLS, NOTIFICATIONS }
 
 /**
- * MainActivity — wiring SEMUA tombol.
- * - Bottom nav: pindah tab (semua tab sekarang berisi layar nyata).
- * - Header Share: teks dari HomeViewModel.shareText() dibuka lewat
- *   chooser Android (ACTION_SEND). Bell: buka layar daftar
- *   notifikasi (NotificationsScreen). Tune: pindah ke tab Tools.
- * - Edit/Import: pindah ke tab Config.
- * - Import File: file picker (GetContent) -> baca bytes ->
- *   ConfigViewModel.importFile(nama, bytes) -> pindah ke Config.
- * - Copy Log: ClipboardManager + ClipData (MainActivity), notice
- *   jumlah baris lewat HomeViewModel.onLogsCopied.
+ * MainActivity — wiring SEMUA tombol. Tanpa navigasi bawah
+ * (0.1.5): satu state [Screen], Home layar utama.
+ * - Header Share: teks dari HomeViewModel.shareText() dibuka
+ *   lewat chooser Android (ACTION_SEND). Titik tiga:
+ *   Notifikasi (NotificationsScreen) + Tools (ToolsScreen).
+ * - Drawer: Config/Daftar Server/Buat-Edit Konfig ->
+ *   ConfigScreen; UTILITAS -> ToolsScreen + alat langsung
+ *   jalan; Impor/Ekspor sama seperti tombol di Home.
+ * - Import File: file picker (GetContent) ATAU intent buka
+ *   file dari aplikasi lain (ImportIntent.uriFrom di
+ *   onCreate/onNewIntent) -> jalur yang SAMA: baca bytes ->
+ *   ConfigViewModel.importFile(nama, bytes) (deteksi format,
+ *   simpan ke Daftar Server, jadikan aktif, notice jujur di
+ *   layar Config) -> buka layar Config.
+ * - Copy Log: ClipboardManager + ClipData (MainActivity),
+ *   notice jumlah baris lewat HomeViewModel.onLogsCopied.
  * - Notice dari Home tampil sebagai Snackbar, lalu dibersihkan.
+ * - Back Android dari Config/Tools/Notifikasi -> Home.
  */
 class MainActivity : ComponentActivity() {
+
+    /**
+     * URI file config dari intent buka-file (ketuk .hc/.ehi/
+     * .dark/.lwk di file manager / aplikasi chat), menunggu
+     * diproses komposisi lewat jalur import yang sama dengan
+     * file picker. Diisi di onCreate + onNewIntent dari
+     * ImportIntent.uriFrom(intent); null = tidak ada import
+     * tertunda. State di Activity (bukan remember) supaya
+     * intent baru saat aplikasi sudah jalan ikut terproses.
+     */
+    private val pendingImportUri = mutableStateOf<Uri?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // File config diketuk saat aplikasi sudah terbuka:
+        // antrekan untuk jalur import yang sama.
+        ImportIntent.uriFrom(intent)?.let { pendingImportUri.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Aplikasi dibuka dari ketukan file config: antrekan
+        // URI-nya; komposisi memprosesnya begitu ViewModel siap.
+        pendingImportUri.value = ImportIntent.uriFrom(intent)
         // Notifikasi di dalam aplikasi: muat daftar tersimpan
         // (SharedPreferences) sebelum UI pertama tampil.
         NotificationStore.init(applicationContext)
@@ -98,7 +141,7 @@ class MainActivity : ComponentActivity() {
         runCatching { V2RayCore.init(applicationContext) }
         setContent {
             LuwaklieukTheme {
-                var tab by remember { mutableStateOf(BottomTab.HOME) }
+                var screen by remember { mutableStateOf(Screen.HOME) }
                 val homeViewModel: HomeViewModel = viewModel()
                 val configViewModel: ConfigViewModel = viewModel()
                 // Instance Activity yang sama dengan yang dipakai
@@ -123,12 +166,15 @@ class MainActivity : ComponentActivity() {
 
                 // Alat Tools yang dipilih dari drawer Home
                 // (Pencari IP / Auto Ping / Share Net): dijalankan
-                // sekali saat tab Tools dibuka, lalu dibersihkan.
+                // sekali saat layar Tools dibuka, lalu dibersihkan.
                 var toolsAction by remember { mutableStateOf<ToolsAction?>(null) }
 
-                // Layar daftar notifikasi (dari ikon Bell): mengganti
-                // konten Scaffold sampai tombol kembali ditekan.
-                var showNotifications by remember { mutableStateOf(false) }
+                // Back Android dari layar selain Home kembali ke
+                // Home (bukan keluar aplikasi). Di Home sendiri
+                // back berperilaku bawaan (keluar).
+                BackHandler(enabled = screen != Screen.HOME) {
+                    screen = Screen.HOME
+                }
 
                 // Share BENARAN: teks dari HomeViewModel.shareText()
                 // (nama config + mode + host:port, TANPA kredensial)
@@ -157,15 +203,51 @@ class MainActivity : ComponentActivity() {
                     homeViewModel.onLogsCopied(logs.size)
                 }
 
+                // SATU jalur import untuk file picker DAN intent
+                // buka-file: baca bytes lewat contentResolver,
+                // nama file dari DISPLAY_NAME (fallback segmen
+                // terakhir URI), lalu ConfigViewModel.importFile
+                // yang mendeteksi format (ConfigDetector),
+                // menyimpan ke Daftar Server, menjadikan aktif,
+                // dan memberi notice jujur (termasuk config
+                // terkunci .ehi/.dark yang tidak bisa dibaca).
+                // Gagal baca bytes = ByteArray kosong diteruskan
+                // supaya kegagalannya dilaporkan jujur di layar
+                // Config, bukan diam-diam tidak terjadi apa-apa.
+                fun importFromUri(uri: Uri) {
+                    val name = runCatching {
+                        context.contentResolver.query(
+                            uri,
+                            arrayOf(OpenableColumns.DISPLAY_NAME),
+                            null, null, null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }
+                    }.getOrNull()?.takeIf { it.isNotBlank() }
+                        ?: uri.lastPathSegment?.substringAfterLast('/')
+                        ?: "imported.hc"
+                    val bytes = runCatching {
+                        context.contentResolver.openInputStream(uri)?.readBytes()
+                    }.getOrNull() ?: ByteArray(0)
+                    configViewModel.importFile(name, bytes)
+                    screen = Screen.CONFIG
+                }
+
                 val importLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.GetContent()
                 ) { uri ->
-                    if (uri != null) {
-                        val bytes = context.contentResolver.openInputStream(uri)?.readBytes() ?: ByteArray(0)
-                        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "imported.hc"
-                        configViewModel.importFile(name, bytes)
-                        tab = BottomTab.CONFIG
-                    }
+                    if (uri != null) importFromUri(uri)
+                }
+
+                // Import dari intent buka-file (onCreate/
+                // onNewIntent mengisi pendingImportUri): proses
+                // sekali lewat jalur yang sama, lalu kosongkan
+                // supaya rotasi/rekomposisi tidak mengimpor ulang.
+                val pendingUri by pendingImportUri
+                LaunchedEffect(pendingUri) {
+                    val uri = pendingUri ?: return@LaunchedEffect
+                    pendingImportUri.value = null
+                    importFromUri(uri)
                 }
 
                 // Ekspor Konfig: config aktif -> file .lwk lewat
@@ -250,37 +332,11 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
-                    bottomBar = {
-                        NavigationBar(
-                            containerColor = LuwakTokens.Background
-                        ) {
-                            BottomTab.entries.forEach { item ->
-                                NavigationBarItem(
-                                    selected = tab == item,
-                                    onClick = { tab = item },
-                                    label = { Text(item.label) },
-                                    icon = { Icon(item.icon, contentDescription = item.label) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = LuwakTokens.Cyan,
-                                        selectedTextColor = LuwakTokens.Cyan,
-                                        unselectedIconColor = LuwakTokens.Muted,
-                                        unselectedTextColor = LuwakTokens.Muted,
-                                        indicatorColor = LuwakTokens.InnerCard
-                                    )
-                                )
-                            }
-                        }
-                    }
+                    snackbarHost = { SnackbarHost(snackbarHostState) }
                 ) { innerPadding ->
                     val modifier = Modifier.padding(innerPadding)
-                    if (showNotifications) {
-                        NotificationsScreen(
-                            onBackClick = { showNotifications = false },
-                            modifier = modifier
-                        )
-                    } else when (tab) {
-                        BottomTab.HOME -> HomeScreen(
+                    when (screen) {
+                        Screen.HOME -> HomeScreen(
                             state = homeState,
                             onToggleConnection = homeViewModel::toggleConnection,
                             onModeSelected = homeViewModel::selectMode,
@@ -290,12 +346,11 @@ class MainActivity : ComponentActivity() {
                             onImportClick = { importLauncher.launch("*/*") },
                             onExportClick = ::exportConfig,
                             onShareClick = ::shareConfig,
-                            onNotificationsClick = { showNotifications = true },
-                            // Tune SUDAH pindah ke tab Tools (audit
-                            // sebelumnya salah soal ini — lihat
-                            // baris ini: langsung set tab, bukan
-                            // notice dari ViewModel).
-                            onTuneClick = { tab = BottomTab.TOOLS },
+                            onNotificationsClick = { screen = Screen.NOTIFICATIONS },
+                            // Titik tiga > Tools membuka layar
+                            // Tools (dulu tab Tools; navigasi
+                            // bawah dihapus 0.1.5).
+                            onTuneClick = { screen = Screen.TOOLS },
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
                             onCopyLogs = ::copyLogsToClipboard,
                             onClearLogs = homeViewModel::clearLogs,
@@ -303,31 +358,39 @@ class MainActivity : ComponentActivity() {
                             onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
                             onToggleTls = homeViewModel::toggleTls,
                             onToggleReality = homeViewModel::toggleReality,
-                            onNavigateToConfig = { tab = BottomTab.CONFIG },
+                            onNavigateToConfig = { screen = Screen.CONFIG },
                             onNavigateToTools = { action ->
                                 toolsAction = action
-                                tab = BottomTab.TOOLS
+                                screen = Screen.TOOLS
                             },
-                            onOpenTools = { tab = BottomTab.TOOLS },
+                            onOpenTools = { screen = Screen.TOOLS },
                             modifier = modifier
                         )
-                        BottomTab.CONFIG -> ConfigScreen(
-                            onImportClick = { importLauncher.launch("*/*") },
-                            modifier = modifier,
-                            viewModel = configViewModel
-                        )
-                        BottomTab.LOGS -> LogsScreen(
-                            logs = homeState.logs,
-                            autoScrollEnabled = homeState.autoScrollEnabled,
-                            onClearLogs = homeViewModel::clearLogs,
-                            onCopyLogs = ::copyLogsToClipboard,
-                            onToggleAutoScroll = homeViewModel::toggleAutoScroll,
+                        // Config + Tools dibungkus header kembali
+                        // yang terlihat (tanpa navigasi bawah,
+                        // user harus selalu punya jalan pulang ke
+                        // Home selain tombol back Android).
+                        // Notifikasi sudah punya tombol kembali
+                        // sendiri di layarnya.
+                        Screen.CONFIG -> Column(modifier = modifier.fillMaxSize()) {
+                            BackToHomeHeader(onBackClick = { screen = Screen.HOME })
+                            ConfigScreen(
+                                onImportClick = { importLauncher.launch("*/*") },
+                                modifier = Modifier.weight(1f),
+                                viewModel = configViewModel
+                            )
+                        }
+                        Screen.TOOLS -> Column(modifier = modifier.fillMaxSize()) {
+                            BackToHomeHeader(onBackClick = { screen = Screen.HOME })
+                            ToolsScreen(
+                                modifier = Modifier.weight(1f),
+                                initialAction = toolsAction,
+                                onActionConsumed = { toolsAction = null }
+                            )
+                        }
+                        Screen.NOTIFICATIONS -> NotificationsScreen(
+                            onBackClick = { screen = Screen.HOME },
                             modifier = modifier
-                        )
-                        BottomTab.TOOLS -> ToolsScreen(
-                            modifier = modifier,
-                            initialAction = toolsAction,
-                            onActionConsumed = { toolsAction = null }
                         )
                     }
                 }
@@ -354,5 +417,43 @@ class MainActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             startService(intent)
         }
+    }
+}
+
+/**
+ * Header kembali untuk layar Config/Tools: panah + "Home",
+ * seluruh baris bisa diketuk, kembali ke Home. Pengganti
+ * jalan pulang yang dulu disediakan navigasi bawah (dihapus
+ * 0.1.5). Judul layar tidak diulang di sini — ConfigScreen
+ * dan ToolsScreen sudah punya judulnya sendiri. Back Android
+ * juga kembali ke Home (BackHandler di MainActivity).
+ */
+@Composable
+private fun BackToHomeHeader(
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onBackClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Kembali ke Home",
+            tint = LuwakTokens.Cyan,
+            modifier = Modifier.size(24.dp)
+        )
+        Text(
+            "Home",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = LuwakTokens.White,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(start = 12.dp)
+        )
     }
 }

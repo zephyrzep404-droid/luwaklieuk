@@ -1,0 +1,1097 @@
+package com.luwaklieuk.tunnel.ui.config
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.V2RayTransport
+import com.luwaklieuk.tunnel.core.config.ConfigFormat
+import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+
+/**
+ * Editor manual config — buat baru / edit entri Daftar Server.
+ *
+ * State form INTERNAL di Config screen (tanpa route navigasi
+ * baru): ConfigScreen menukar daftar <-> form ini.
+ *
+ * Field adaptif per mode terpilih, hanya field yang BENAR-BENAR
+ * ada di LuwakConfig dan dibaca engine:
+ * - SSH (4 mode): username/password/payload/SNI/proxy.
+ * - V2Ray: protokol/transport/TLS/REALITY + kredensial per
+ *   protokol (persis yang dibaca V2RayConfigBuilder).
+ * - Shadowsocks/WireGuard/Hysteria2 standalone: memakai field
+ *   v2ray* yang sama seperti sub-protokol V2Ray-nya.
+ * - SlowDNS: field DNSTT (server name, public key, resolver
+ *   UDP DNS) dari LuwakConfig 0.1.5.
+ * - Mode yang engine-nya masih skeleton tetap bisa disimpan;
+ *   form menuliskannya apa adanya, tidak pura-pura bisa connect.
+ *
+ * Semua field draft disimpan walau tidak tampil untuk mode
+ * terpilih, jadi pindah mode di tengah edit tidak menghapus
+ * isian mode lain. Yang ditulis ke LuwakConfig selalu semua
+ * field draft (field tak relevan tetap tersimpan seperti
+ * config impor).
+ */
+data class ConfigDraft(
+    val name: String = "",
+    val mode: TunnelMode = TunnelMode.SSH_WEBSOCKET,
+    val serverHost: String = "",
+    val serverPort: String = TunnelMode.SSH_WEBSOCKET.defaultPort.toString(),
+    val dnsServer: String = "1.1.1.1",
+    val customIp: String = "",
+    // SSH + OpenVPN (username/password) + UDP Custom (payload/SNI)
+    val sshUsername: String = "",
+    val sshPassword: String = "",
+    val payload: String = "",
+    val sni: String = "",
+    val proxyHost: String = "",
+    val proxyPort: String = "",
+    // V2Ray
+    val v2rayProtocol: V2RayProtocol = V2RayProtocol.VMESS,
+    val v2rayTransport: V2RayTransport = V2RayTransport.WEBSOCKET,
+    val v2rayTls: Boolean = true,
+    val v2rayReality: Boolean = false,
+    val v2rayUuid: String = "",
+    val v2rayAlterId: String = "0",
+    val v2raySecurity: String = "auto",
+    val v2rayFlow: String = "",
+    val v2rayPassword: String = "",
+    val v2rayMethod: String = "aes-128-gcm",
+    val v2rayPath: String = "",
+    val v2rayHost: String = "",
+    val v2rayServiceName: String = "",
+    val v2rayRealityPublicKey: String = "",
+    val v2rayRealityShortId: String = "",
+    val v2rayRealityFingerprint: String = "chrome",
+    val wireguardPrivateKey: String = "",
+    val wireguardPublicKey: String = "",
+    val wireguardPresharedKey: String = "",
+    /**
+     * Password SOCKS5/HTTP (sub-protokol V2Ray). Engine membaca
+     * sshPassword lebih dulu, fallback v2rayPassword
+     * (V2RayConfigBuilder) — dua sumber itu disatukan di sini
+     * supaya edit password benar-benar berpengaruh: saat simpan
+     * keduanya ditulis nilai yang sama.
+     */
+    val proxyAuthPassword: String = "",
+    // Field 0.1.5 (DNSTT, payload enhanced, mux, raw JSON)
+    val dnsttServerName: String = "",
+    val dnsttPublicKey: String = "",
+    val dnsttUdpDnsHost: String = "",
+    val dnsttUdpDnsPort: String = "",
+    val payloadEnhanced: Boolean = false,
+    val v2rayMux: Boolean = false,
+    val rawV2rayJson: String = ""
+) {
+    companion object {
+        fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
+            name = config.name,
+            mode = config.mode,
+            serverHost = config.serverHost,
+            serverPort = config.serverPort.toString(),
+            dnsServer = config.dnsServer,
+            customIp = config.customIp,
+            sshUsername = config.sshUsername,
+            sshPassword = config.sshPassword,
+            payload = config.payload,
+            sni = config.sni,
+            proxyHost = config.proxyHost,
+            proxyPort = if (config.proxyPort == 0) "" else config.proxyPort.toString(),
+            v2rayProtocol = config.v2rayProtocol,
+            v2rayTransport = config.v2rayTransport,
+            v2rayTls = config.v2rayTls,
+            v2rayReality = config.v2rayReality,
+            v2rayUuid = config.v2rayUuid,
+            v2rayAlterId = config.v2rayAlterId.toString(),
+            v2raySecurity = config.v2raySecurity,
+            v2rayFlow = config.v2rayFlow,
+            v2rayPassword = config.v2rayPassword,
+            v2rayMethod = config.v2rayMethod,
+            v2rayPath = config.v2rayPath,
+            v2rayHost = config.v2rayHost,
+            v2rayServiceName = config.v2rayServiceName,
+            v2rayRealityPublicKey = config.v2rayRealityPublicKey,
+            v2rayRealityShortId = config.v2rayRealityShortId,
+            v2rayRealityFingerprint = config.v2rayRealityFingerprint,
+            wireguardPrivateKey = config.v2rayWireguardPrivateKey,
+            wireguardPublicKey = config.v2rayWireguardPublicKey,
+            wireguardPresharedKey = config.v2rayWireguardPresharedKey,
+            proxyAuthPassword = config.sshPassword.ifBlank { config.v2rayPassword },
+            dnsttServerName = config.dnsttServerName,
+            dnsttPublicKey = config.dnsttPublicKey,
+            dnsttUdpDnsHost = config.dnsttUdpDnsHost,
+            dnsttUdpDnsPort = if (config.dnsttUdpDnsPort == 0) {
+                ""
+            } else {
+                config.dnsttUdpDnsPort.toString()
+            },
+            payloadEnhanced = config.payloadEnhanced,
+            v2rayMux = config.v2rayMux,
+            rawV2rayJson = config.rawV2rayJson
+        )
+    }
+}
+
+/**
+ * Validasi jujur sebelum simpan. Mengembalikan pesan error
+ * pertama, atau null kalau boleh disimpan. Tidak ada simpan
+ * diam-diam untuk isian yang pasti gagal connect.
+ *
+ * Kredensial diwajibkan hanya untuk mode yang engine-nya
+ * nyata (SSH, V2Ray) dan mode standalone yang field-nya
+ * memang inti config (Shadowsocks/WireGuard/Hysteria2).
+ * OpenVPN/UDP Custom/Psiphon/SlowDNS boleh disimpan sebagian
+ * (engine belum aktif) — form memberi catatan itu.
+ */
+fun validateDraft(draft: ConfigDraft): String? {
+    if (draft.name.isBlank()) return "Nama config tidak boleh kosong."
+    if (draft.serverHost.isBlank()) return "Server host tidak boleh kosong."
+    val port = draft.serverPort.trim().toIntOrNull()
+    if (port == null || port !in 1..65535) {
+        return "Port harus angka 1–65535."
+    }
+    if (draft.proxyPort.isNotBlank()) {
+        val proxyPort = draft.proxyPort.trim().toIntOrNull()
+        if (proxyPort == null || proxyPort !in 1..65535) {
+            return "Proxy port harus angka 1–65535, atau kosongkan."
+        }
+    }
+    if (draft.dnsttUdpDnsPort.isNotBlank()) {
+        val udpDnsPort = draft.dnsttUdpDnsPort.trim().toIntOrNull()
+        if (udpDnsPort == null || udpDnsPort !in 1..65535) {
+            return "Port UDP DNS DNSTT harus angka 1–65535, atau kosongkan."
+        }
+    }
+    if (draft.v2rayAlterId.isNotBlank()) {
+        val alterId = draft.v2rayAlterId.trim().toIntOrNull()
+        if (alterId == null || alterId < 0) {
+            return "AlterId harus angka 0 atau lebih, atau kosongkan."
+        }
+    }
+    when (draft.mode) {
+        TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
+        TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD -> {
+            if (draft.sshUsername.isBlank()) return "Username SSH tidak boleh kosong."
+            if (draft.sshPassword.isBlank()) return "Password SSH tidak boleh kosong."
+        }
+        TunnelMode.V2RAY -> {
+            when (draft.v2rayProtocol) {
+                V2RayProtocol.VMESS, V2RayProtocol.VLESS -> {
+                    if (draft.v2rayUuid.isBlank()) {
+                        return "UUID ${draft.v2rayProtocol.label} tidak boleh kosong."
+                    }
+                }
+                V2RayProtocol.TROJAN -> {
+                    if (draft.v2rayPassword.isBlank()) {
+                        return "Password Trojan tidak boleh kosong."
+                    }
+                }
+                V2RayProtocol.SHADOWSOCKS -> {
+                    if (draft.v2rayPassword.isBlank()) {
+                        return "Password Shadowsocks tidak boleh kosong."
+                    }
+                    if (draft.v2rayMethod.isBlank()) {
+                        return "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm)."
+                    }
+                }
+                V2RayProtocol.WIREGUARD -> {
+                    if (draft.wireguardPrivateKey.isBlank() ||
+                        draft.wireguardPublicKey.isBlank()
+                    ) {
+                        return "Private key dan public key WireGuard tidak boleh kosong."
+                    }
+                }
+                // HYSTERIA2: engine V2Ray (Xray-core) tidak
+                // mendukungnya dan gagal jujur saat connect —
+                // config impor lama tetap boleh disimpan apa
+                // adanya, form sudah memberi peringatan.
+                V2RayProtocol.HYSTERIA2, V2RayProtocol.SOCKS5,
+                V2RayProtocol.HTTP -> Unit
+            }
+            if (draft.v2rayReality && draft.v2rayRealityPublicKey.isBlank()) {
+                return "REALITY butuh public key — isi public key atau matikan REALITY."
+            }
+            // Sama persis dengan V2RayConfigBuilder.validate:
+            // flow menuntut flag TLS menyala (walau REALITY on).
+            if (draft.v2rayFlow.isNotBlank() && !draft.v2rayTls) {
+                return "Flow ${draft.v2rayFlow.trim()} butuh TLS — nyalakan toggle TLS."
+            }
+        }
+        TunnelMode.SHADOWSOCKS -> {
+            if (draft.v2rayPassword.isBlank()) {
+                return "Password Shadowsocks tidak boleh kosong."
+            }
+            if (draft.v2rayMethod.isBlank()) {
+                return "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm)."
+            }
+        }
+        TunnelMode.WIREGUARD -> {
+            if (draft.wireguardPrivateKey.isBlank() ||
+                draft.wireguardPublicKey.isBlank()
+            ) {
+                return "Private key dan public key WireGuard tidak boleh kosong."
+            }
+        }
+        TunnelMode.HYSTERIA2 -> {
+            if (draft.v2rayPassword.isBlank()) {
+                return "Password Hysteria2 tidak boleh kosong."
+            }
+        }
+        TunnelMode.UDP_CUSTOM, TunnelMode.SLOW_DNS,
+        TunnelMode.OPEN_VPN, TunnelMode.PSIPHON -> Unit
+    }
+    return null
+}
+
+/**
+ * Draft -> LuwakConfig. Panggil hanya setelah validateDraft
+ * null. [base] = config lama saat edit: field yang tidak
+ * diedit form (expiredInDays, wsUseFraming, socksPort) dan
+ * asal file (sourceFormat/sourceFileName) dipertahankan —
+ * edit manual tidak menulis ulang asal config impor.
+ * Config baru: sumber LUWAK, nama file dari nama config.
+ */
+fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
+    val isProxyAuth = draft.mode == TunnelMode.V2RAY &&
+        (draft.v2rayProtocol == V2RayProtocol.SOCKS5 ||
+            draft.v2rayProtocol == V2RayProtocol.HTTP)
+    val name = draft.name.trim()
+    return LuwakConfig(
+        name = name,
+        mode = draft.mode,
+        serverHost = draft.serverHost.trim(),
+        serverPort = draft.serverPort.trim().toInt(),
+        sshUsername = draft.sshUsername.trim(),
+        sshPassword = if (isProxyAuth) draft.proxyAuthPassword else draft.sshPassword,
+        payload = draft.payload,
+        sni = draft.sni.trim(),
+        proxyHost = draft.proxyHost.trim(),
+        proxyPort = draft.proxyPort.trim().toIntOrNull() ?: 0,
+        customIp = draft.customIp.trim(),
+        dnsServer = draft.dnsServer.trim().ifBlank { "1.1.1.1" },
+        wsUseFraming = base?.wsUseFraming ?: true,
+        socksPort = base?.socksPort ?: 1080,
+        expiredInDays = base?.expiredInDays,
+        v2rayProtocol = draft.v2rayProtocol,
+        v2rayTransport = draft.v2rayTransport,
+        v2rayTls = draft.v2rayTls,
+        v2rayReality = draft.v2rayReality,
+        v2rayUuid = draft.v2rayUuid.trim(),
+        v2rayAlterId = draft.v2rayAlterId.trim().toIntOrNull() ?: 0,
+        v2raySecurity = draft.v2raySecurity.trim().ifBlank { "auto" },
+        v2rayFlow = draft.v2rayFlow.trim(),
+        v2rayPassword = if (isProxyAuth) draft.proxyAuthPassword else draft.v2rayPassword,
+        v2rayMethod = draft.v2rayMethod.trim(),
+        v2rayPath = draft.v2rayPath.trim(),
+        v2rayHost = draft.v2rayHost.trim(),
+        v2rayServiceName = draft.v2rayServiceName.trim(),
+        v2rayRealityPublicKey = draft.v2rayRealityPublicKey.trim(),
+        v2rayRealityShortId = draft.v2rayRealityShortId.trim(),
+        v2rayRealityFingerprint = draft.v2rayRealityFingerprint.trim()
+            .ifBlank { "chrome" },
+        v2rayWireguardPrivateKey = draft.wireguardPrivateKey.trim(),
+        v2rayWireguardPublicKey = draft.wireguardPublicKey.trim(),
+        v2rayWireguardPresharedKey = draft.wireguardPresharedKey.trim(),
+        sourceFormat = base?.sourceFormat ?: ConfigFormat.LUWAK,
+        sourceFileName = base?.sourceFileName ?: (slugify(name) + ".lwk"),
+        dnsttServerName = draft.dnsttServerName.trim(),
+        dnsttPublicKey = draft.dnsttPublicKey.trim(),
+        dnsttUdpDnsHost = draft.dnsttUdpDnsHost.trim(),
+        dnsttUdpDnsPort = draft.dnsttUdpDnsPort.trim().toIntOrNull() ?: 0,
+        // Metadata impor tidak diedit form — dipertahankan apa
+        // adanya supaya edit manual tidak menghapus pesan
+        // pembuat config / catatan impor / port lokal impor.
+        configMessage = base?.configMessage ?: "",
+        configConnectedMessage = base?.configConnectedMessage ?: "",
+        rawV2rayJson = draft.rawV2rayJson,
+        udpGwPort = base?.udpGwPort ?: 0,
+        localHttpPort = base?.localHttpPort ?: 0,
+        payloadEnhanced = draft.payloadEnhanced,
+        v2rayMux = draft.v2rayMux,
+        importNote = base?.importNote ?: ""
+    )
+}
+
+private fun slugify(name: String): String {
+    val slug = name.lowercase()
+        .map { if (it.isLetterOrDigit()) it else '-' }
+        .joinToString("")
+        .replace(Regex("-+"), "-")
+        .trim('-')
+    return slug.ifBlank { "config-manual" }
+}
+
+/**
+ * Form editor. [initial] null = buat baru; non-null = edit
+ * config itu. [initiallyActive] = entri yang diedit sedang
+ * jadi config aktif (toggle aktif dikunci menyala).
+ * [onSave] mengembalikan true kalau tersimpan — form hanya
+ * ditutup pemanggil saat true; false menampilkan error di
+ * form (mis. entri keburu dihapus).
+ */
+@Composable
+fun ConfigEditorForm(
+    initial: LuwakConfig?,
+    initiallyActive: Boolean,
+    onCancel: () -> Unit,
+    onSave: (config: LuwakConfig, makeActive: Boolean) -> Boolean,
+    modifier: Modifier = Modifier
+) {
+    var draft by remember(initial) {
+        mutableStateOf(
+            if (initial != null) ConfigDraft.fromConfig(initial) else ConfigDraft()
+        )
+    }
+    var makeActive by remember(initial) {
+        mutableStateOf(initial == null || initiallyActive)
+    }
+    var error by remember(initial) { mutableStateOf("") }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            if (initial == null) "Buat Konfig Manual" else "Edit Konfig",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = LuwakTokens.White
+        )
+        Text(
+            "Isi sendiri server dan akunnya. Field menyesuaikan mode yang dipilih.",
+            color = LuwakTokens.Muted,
+            fontSize = 13.sp
+        )
+
+        SectionLabel("Mode Tunneling")
+        ChipGrid(
+            labels = TunnelMode.entries.map { it.label },
+            selectedIndex = TunnelMode.entries.indexOf(draft.mode),
+            onSelect = { index ->
+                val newMode = TunnelMode.entries[index]
+                // Port yang masih berisi default mode lama ikut
+                // pindah ke default mode baru; port yang sudah
+                // diubah user tidak disentuh.
+                val port = if (draft.serverPort.trim() ==
+                    draft.mode.defaultPort.toString()
+                ) {
+                    newMode.defaultPort.toString()
+                } else {
+                    draft.serverPort
+                }
+                draft = draft.copy(mode = newMode, serverPort = port)
+            }
+        )
+
+        EditorField(
+            label = "Nama Config",
+            value = draft.name,
+            onValueChange = { draft = draft.copy(name = it) },
+            placeholder = "mis. SG-01 SSH WS"
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EditorField(
+                label = "Server Host",
+                value = draft.serverHost,
+                onValueChange = { draft = draft.copy(serverHost = it) },
+                placeholder = "host / IP server",
+                modifier = Modifier.weight(2f)
+            )
+            EditorField(
+                label = "Port",
+                value = draft.serverPort,
+                onValueChange = { draft = draft.copy(serverPort = it) },
+                keyboardType = KeyboardType.Number,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EditorField(
+                label = "DNS Server",
+                value = draft.dnsServer,
+                onValueChange = { draft = draft.copy(dnsServer = it) },
+                placeholder = "1.1.1.1",
+                modifier = Modifier.weight(1f)
+            )
+            EditorField(
+                label = "Custom IP (opsional)",
+                value = draft.customIp,
+                onValueChange = { draft = draft.copy(customIp = it) },
+                placeholder = "kosong = auto",
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        when (draft.mode) {
+            TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
+            TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD -> {
+                SectionLabel("Akun SSH")
+                EditorField(
+                    label = "Username SSH",
+                    value = draft.sshUsername,
+                    onValueChange = { draft = draft.copy(sshUsername = it) }
+                )
+                PasswordField(
+                    label = "Password SSH",
+                    value = draft.sshPassword,
+                    onValueChange = { draft = draft.copy(sshPassword = it) }
+                )
+                if (draft.mode.needsPayload) {
+                    EditorField(
+                        label = "Payload (opsional)",
+                        value = draft.payload,
+                        onValueChange = { draft = draft.copy(payload = it) },
+                        placeholder = "GET / HTTP/1.1[crlf]Host: [host][crlf]...",
+                        singleLine = false,
+                        minLines = 3
+                    )
+                    ToggleRow(
+                        label = "Payload Enhanced",
+                        checked = draft.payloadEnhanced,
+                        onCheckedChange = {
+                            draft = draft.copy(payloadEnhanced = it)
+                        }
+                    )
+                }
+                EditorField(
+                    label = "SNI / Bug Host (opsional)",
+                    value = draft.sni,
+                    onValueChange = { draft = draft.copy(sni = it) },
+                    placeholder = "kosong = pakai server host"
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EditorField(
+                        label = "Proxy Host (opsional)",
+                        value = draft.proxyHost,
+                        onValueChange = { draft = draft.copy(proxyHost = it) },
+                        modifier = Modifier.weight(2f)
+                    )
+                    EditorField(
+                        label = "Proxy Port",
+                        value = draft.proxyPort,
+                        onValueChange = { draft = draft.copy(proxyPort = it) },
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            TunnelMode.V2RAY -> {
+                V2RayFields(
+                    draft = draft,
+                    onDraftChange = { draft = it }
+                )
+            }
+            TunnelMode.SHADOWSOCKS -> {
+                SectionLabel("Shadowsocks")
+                PasswordField(
+                    label = "Password Shadowsocks",
+                    value = draft.v2rayPassword,
+                    onValueChange = { draft = draft.copy(v2rayPassword = it) }
+                )
+                EditorField(
+                    label = "Method",
+                    value = draft.v2rayMethod,
+                    onValueChange = { draft = draft.copy(v2rayMethod = it) },
+                    placeholder = "aes-128-gcm"
+                )
+                SkeletonNote("Shadowsocks standalone")
+            }
+            TunnelMode.WIREGUARD -> {
+                SectionLabel("WireGuard")
+                WireGuardKeyFields(
+                    draft = draft,
+                    onDraftChange = { draft = it }
+                )
+                SkeletonNote("WireGuard standalone")
+            }
+            TunnelMode.HYSTERIA2 -> {
+                SectionLabel("Hysteria2")
+                PasswordField(
+                    label = "Password Hysteria2",
+                    value = draft.v2rayPassword,
+                    onValueChange = { draft = draft.copy(v2rayPassword = it) }
+                )
+                EditorField(
+                    label = "SNI (opsional)",
+                    value = draft.sni,
+                    onValueChange = { draft = draft.copy(sni = it) },
+                    placeholder = "kosong = pakai server host"
+                )
+                SkeletonNote("Hysteria2")
+            }
+            TunnelMode.OPEN_VPN -> {
+                SectionLabel("OpenVPN")
+                EditorField(
+                    label = "Username (opsional)",
+                    value = draft.sshUsername,
+                    onValueChange = { draft = draft.copy(sshUsername = it) }
+                )
+                PasswordField(
+                    label = "Password (opsional)",
+                    value = draft.sshPassword,
+                    onValueChange = { draft = draft.copy(sshPassword = it) }
+                )
+                SkeletonNote("OpenVPN")
+            }
+            TunnelMode.UDP_CUSTOM -> {
+                SectionLabel("UDP Custom")
+                EditorField(
+                    label = "Payload (opsional)",
+                    value = draft.payload,
+                    onValueChange = { draft = draft.copy(payload = it) },
+                    placeholder = "payload UDP custom",
+                    singleLine = false,
+                    minLines = 3
+                )
+                EditorField(
+                    label = "SNI / Bug Host (opsional)",
+                    value = draft.sni,
+                    onValueChange = { draft = draft.copy(sni = it) }
+                )
+                SkeletonNote("UDP Custom")
+            }
+            TunnelMode.SLOW_DNS -> {
+                SectionLabel("SlowDNS / DNSTT")
+                EditorField(
+                    label = "DNSTT Server Name (nameserver)",
+                    value = draft.dnsttServerName,
+                    onValueChange = { draft = draft.copy(dnsttServerName = it) },
+                    placeholder = "mis. t.example.com"
+                )
+                EditorField(
+                    label = "DNSTT Public Key",
+                    value = draft.dnsttPublicKey,
+                    onValueChange = { draft = draft.copy(dnsttPublicKey = it) }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EditorField(
+                        label = "UDP DNS Host (resolver)",
+                        value = draft.dnsttUdpDnsHost,
+                        onValueChange = { draft = draft.copy(dnsttUdpDnsHost = it) },
+                        placeholder = "mis. 8.8.8.8",
+                        modifier = Modifier.weight(2f)
+                    )
+                    EditorField(
+                        label = "UDP DNS Port",
+                        value = draft.dnsttUdpDnsPort,
+                        onValueChange = { draft = draft.copy(dnsttUdpDnsPort = it) },
+                        placeholder = "53",
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                SkeletonNote("SlowDNS")
+            }
+            TunnelMode.PSIPHON -> {
+                SectionLabel("Psiphon")
+                SkeletonNote("Psiphon")
+            }
+        }
+
+        ToggleRow(
+            label = "Jadikan config aktif",
+            checked = makeActive,
+            enabled = !initiallyActive,
+            onCheckedChange = { makeActive = it }
+        )
+        if (initiallyActive) {
+            Text(
+                "Config ini sedang aktif — tetap aktif setelah disimpan.",
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        }
+
+        if (error.isNotBlank()) {
+            Text(error, color = LuwakTokens.Danger, fontSize = 13.sp)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(
+                onClick = onCancel,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Batal")
+            }
+            Button(
+                onClick = {
+                    val validationError = validateDraft(draft)
+                    if (validationError != null) {
+                        error = validationError
+                    } else if (onSave(draftToConfig(draft, initial), makeActive)) {
+                        error = ""
+                    } else {
+                        error = "Gagal menyimpan — config tidak ditemukan " +
+                            "di daftar (mungkin sudah dihapus). Batal, lalu coba lagi."
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Simpan")
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+/** Field khusus mode V2Ray: protokol, kredensial, transport, TLS/REALITY. */
+@Composable
+private fun V2RayFields(
+    draft: ConfigDraft,
+    onDraftChange: (ConfigDraft) -> Unit
+) {
+    // 7 protokol yang didukung engine. HYSTERIA2 tidak
+    // ditawarkan untuk config baru (Xray-core tidak
+    // mendukungnya); config impor lama berprotokol itu tetap
+    // tampil dengan peringatan dan boleh disimpan apa adanya.
+    val offered = listOf(
+        V2RayProtocol.VMESS, V2RayProtocol.VLESS, V2RayProtocol.TROJAN,
+        V2RayProtocol.SHADOWSOCKS, V2RayProtocol.WIREGUARD,
+        V2RayProtocol.SOCKS5, V2RayProtocol.HTTP
+    )
+    SectionLabel("Protokol V2Ray")
+    ChipGrid(
+        labels = offered.map { it.label },
+        selectedIndex = offered.indexOf(draft.v2rayProtocol),
+        onSelect = { onDraftChange(draft.copy(v2rayProtocol = offered[it])) }
+    )
+    if (draft.v2rayProtocol == V2RayProtocol.HYSTERIA2) {
+        Text(
+            "Config ini berprotokol Hysteria2 dari impor — engine V2Ray " +
+                "(Xray-core) tidak mendukungnya dan akan gagal jujur saat " +
+                "connect. Pilih protokol lain di atas, atau simpan apa adanya.",
+            color = LuwakTokens.Danger,
+            fontSize = 13.sp
+        )
+    }
+
+    when (draft.v2rayProtocol) {
+        V2RayProtocol.VMESS -> {
+            EditorField(
+                label = "UUID",
+                value = draft.v2rayUuid,
+                onValueChange = { onDraftChange(draft.copy(v2rayUuid = it)) }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                EditorField(
+                    label = "AlterId",
+                    value = draft.v2rayAlterId,
+                    onValueChange = { onDraftChange(draft.copy(v2rayAlterId = it)) },
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f)
+                )
+                EditorField(
+                    label = "Security",
+                    value = draft.v2raySecurity,
+                    onValueChange = { onDraftChange(draft.copy(v2raySecurity = it)) },
+                    placeholder = "auto",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        V2RayProtocol.VLESS -> {
+            EditorField(
+                label = "UUID",
+                value = draft.v2rayUuid,
+                onValueChange = { onDraftChange(draft.copy(v2rayUuid = it)) }
+            )
+            EditorField(
+                label = "Flow (opsional)",
+                value = draft.v2rayFlow,
+                onValueChange = { onDraftChange(draft.copy(v2rayFlow = it)) },
+                placeholder = "mis. xtls-rprx-vision"
+            )
+        }
+        V2RayProtocol.TROJAN -> {
+            PasswordField(
+                label = "Password Trojan",
+                value = draft.v2rayPassword,
+                onValueChange = { onDraftChange(draft.copy(v2rayPassword = it)) }
+            )
+        }
+        V2RayProtocol.SHADOWSOCKS -> {
+            PasswordField(
+                label = "Password Shadowsocks",
+                value = draft.v2rayPassword,
+                onValueChange = { onDraftChange(draft.copy(v2rayPassword = it)) }
+            )
+            EditorField(
+                label = "Method",
+                value = draft.v2rayMethod,
+                onValueChange = { onDraftChange(draft.copy(v2rayMethod = it)) },
+                placeholder = "aes-128-gcm"
+            )
+        }
+        V2RayProtocol.WIREGUARD -> {
+            WireGuardKeyFields(draft = draft, onDraftChange = onDraftChange)
+        }
+        V2RayProtocol.SOCKS5, V2RayProtocol.HTTP -> {
+            EditorField(
+                label = "Username (opsional)",
+                value = draft.sshUsername,
+                onValueChange = { onDraftChange(draft.copy(sshUsername = it)) }
+            )
+            PasswordField(
+                label = "Password (opsional)",
+                value = draft.proxyAuthPassword,
+                onValueChange = { onDraftChange(draft.copy(proxyAuthPassword = it)) }
+            )
+        }
+        V2RayProtocol.HYSTERIA2 -> {
+            PasswordField(
+                label = "Password Hysteria2",
+                value = draft.v2rayPassword,
+                onValueChange = { onDraftChange(draft.copy(v2rayPassword = it)) }
+            )
+        }
+    }
+
+    SectionLabel("Transport")
+    ChipGrid(
+        labels = V2RayTransport.entries.map { it.label },
+        selectedIndex = V2RayTransport.entries.indexOf(draft.v2rayTransport),
+        onSelect = {
+            onDraftChange(draft.copy(v2rayTransport = V2RayTransport.entries[it]))
+        }
+    )
+    when (draft.v2rayTransport) {
+        V2RayTransport.WEBSOCKET, V2RayTransport.HTTP_UPGRADE,
+        V2RayTransport.XHTTP -> {
+            EditorField(
+                label = "Path (opsional)",
+                value = draft.v2rayPath,
+                onValueChange = { onDraftChange(draft.copy(v2rayPath = it)) },
+                placeholder = "/"
+            )
+            EditorField(
+                label = "Host Header (opsional)",
+                value = draft.v2rayHost,
+                onValueChange = { onDraftChange(draft.copy(v2rayHost = it)) },
+                placeholder = "kosong = pakai server host"
+            )
+        }
+        V2RayTransport.GRPC -> {
+            EditorField(
+                label = "gRPC Service Name (opsional)",
+                value = draft.v2rayServiceName,
+                onValueChange = { onDraftChange(draft.copy(v2rayServiceName = it)) }
+            )
+        }
+        V2RayTransport.RAW, V2RayTransport.MKCP -> Unit
+    }
+
+    ToggleRow(
+        label = "Mux",
+        checked = draft.v2rayMux,
+        onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) }
+    )
+    ToggleRow(
+        label = "TLS",
+        checked = draft.v2rayTls,
+        onCheckedChange = { onDraftChange(draft.copy(v2rayTls = it)) }
+    )
+    ToggleRow(
+        label = "REALITY",
+        checked = draft.v2rayReality,
+        onCheckedChange = { onDraftChange(draft.copy(v2rayReality = it)) }
+    )
+    if (draft.v2rayTls || draft.v2rayReality) {
+        EditorField(
+            label = "SNI (opsional)",
+            value = draft.sni,
+            onValueChange = { onDraftChange(draft.copy(sni = it)) },
+            placeholder = "kosong = pakai server host"
+        )
+    }
+    if (draft.v2rayReality) {
+        EditorField(
+            label = "REALITY Public Key",
+            value = draft.v2rayRealityPublicKey,
+            onValueChange = { onDraftChange(draft.copy(v2rayRealityPublicKey = it)) }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EditorField(
+                label = "Short ID (opsional)",
+                value = draft.v2rayRealityShortId,
+                onValueChange = { onDraftChange(draft.copy(v2rayRealityShortId = it)) },
+                modifier = Modifier.weight(1f)
+            )
+            EditorField(
+                label = "Fingerprint",
+                value = draft.v2rayRealityFingerprint,
+                onValueChange = {
+                    onDraftChange(draft.copy(v2rayRealityFingerprint = it))
+                },
+                placeholder = "chrome",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+
+    SectionLabel("JSON Xray Mentah (opsional)")
+    EditorField(
+        label = "Raw V2Ray JSON",
+        value = draft.rawV2rayJson,
+        onValueChange = { onDraftChange(draft.copy(rawV2rayJson = it)) },
+        placeholder = "{ \"outbounds\": [ ... ] }",
+        singleLine = false,
+        minLines = 3
+    )
+    Text(
+        "Disimpan apa adanya. Engine V2Ray saat ini membangun JSON " +
+            "dari field di atas dan belum membaca JSON mentah ini.",
+        color = LuwakTokens.Muted,
+        fontSize = 12.sp
+    )
+}
+
+@Composable
+private fun WireGuardKeyFields(
+    draft: ConfigDraft,
+    onDraftChange: (ConfigDraft) -> Unit
+) {
+    PasswordField(
+        label = "Private Key",
+        value = draft.wireguardPrivateKey,
+        onValueChange = { onDraftChange(draft.copy(wireguardPrivateKey = it)) }
+    )
+    EditorField(
+        label = "Public Key (peer)",
+        value = draft.wireguardPublicKey,
+        onValueChange = { onDraftChange(draft.copy(wireguardPublicKey = it)) }
+    )
+    PasswordField(
+        label = "Preshared Key (opsional)",
+        value = draft.wireguardPresharedKey,
+        onValueChange = { onDraftChange(draft.copy(wireguardPresharedKey = it)) }
+    )
+}
+
+@Composable
+private fun SkeletonNote(modeLabel: String) {
+    Text(
+        "Engine $modeLabel belum aktif — config tetap bisa disimpan, " +
+            "tapi CONNECT akan gagal dengan pesan jelas sampai engine-nya jadi.",
+        color = LuwakTokens.Muted,
+        fontSize = 13.sp
+    )
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        color = LuwakTokens.Cyan,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
+/** Grid chip 3 kolom (tanpa FlowRow supaya tidak bergantung API eksperimental). */
+@Composable
+private fun ChipGrid(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.chunked(3).forEachIndexed { rowIndex, rowLabels ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowLabels.forEachIndexed { columnIndex, label ->
+                    val index = rowIndex * 3 + columnIndex
+                    val selected = index == selectedIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (selected) LuwakTokens.InnerCardTintCyan
+                                else LuwakTokens.InnerCard
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) LuwakTokens.Cyan
+                                else LuwakTokens.CardBorder,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { onSelect(index) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label,
+                            color = if (selected) LuwakTokens.Cyan
+                            else LuwakTokens.White,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold
+                            else FontWeight.Normal
+                        )
+                    }
+                }
+                // Baris terakhir yang tidak penuh: pengisi kosong
+                // supaya lebar chip tetap sama dengan baris lain.
+                repeat(3 - rowLabels.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            color = if (enabled) LuwakTokens.White else LuwakTokens.Muted,
+            fontSize = 14.sp,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = LuwakTokens.White,
+                checkedTrackColor = LuwakTokens.Cyan
+            )
+        )
+    }
+}
+
+@Composable
+private fun EditorField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    keyboardType: KeyboardType = KeyboardType.Text,
+    singleLine: Boolean = true,
+    minLines: Int = 1
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = if (placeholder.isNotEmpty()) {
+            { Text(placeholder) }
+        } else {
+            null
+        },
+        singleLine = singleLine,
+        minLines = minLines,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        colors = editorFieldColors(),
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun PasswordField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (visible) {
+            VisualTransformation.None
+        } else {
+            PasswordVisualTransformation()
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    imageVector = if (visible) {
+                        Icons.Filled.VisibilityOff
+                    } else {
+                        Icons.Filled.Visibility
+                    },
+                    contentDescription = if (visible) {
+                        "Sembunyikan $label"
+                    } else {
+                        "Lihat $label"
+                    },
+                    tint = LuwakTokens.Muted
+                )
+            }
+        },
+        colors = editorFieldColors(),
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun editorFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = LuwakTokens.White,
+    unfocusedTextColor = LuwakTokens.White,
+    focusedContainerColor = LuwakTokens.InnerCard,
+    unfocusedContainerColor = LuwakTokens.InnerCard,
+    cursorColor = LuwakTokens.Cyan,
+    focusedBorderColor = LuwakTokens.Cyan,
+    unfocusedBorderColor = LuwakTokens.CardBorder,
+    errorBorderColor = LuwakTokens.Danger,
+    focusedLabelColor = LuwakTokens.Cyan,
+    unfocusedLabelColor = LuwakTokens.Muted,
+    focusedPlaceholderColor = LuwakTokens.Muted,
+    unfocusedPlaceholderColor = LuwakTokens.Muted,
+    focusedTrailingIconColor = LuwakTokens.Muted,
+    unfocusedTrailingIconColor = LuwakTokens.Muted
+)

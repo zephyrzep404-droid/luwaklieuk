@@ -62,7 +62,7 @@ fun ModeChipsGrid(
         TunnelMode.entries.chunked(3).forEach { rowModes ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 rowModes.forEach { mode ->
                     ModeChip(
@@ -100,13 +100,18 @@ private fun ModeChip(
                 RoundedCornerShape(10.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = 2.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             label,
             color = if (selected) Color(0xFF06222B) else LuwakTokens.White,
-            fontSize = 12.sp,
+            // 11sp (dulu 12sp): label terpanjang "SSH Websocket"
+            // terpotong jadi "SSH Websock..." di HP user pada
+            // 0.1.4. 11sp + padding horizontal 2dp + jarak antar
+            // chip 6dp membuat teks utuh muat di layar 360dp
+            // tanpa memendekkan label.
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
             softWrap = false,
@@ -221,4 +226,23 @@ fun V2RayOptions(
             }
         }
     }
+}
+
+/** Label chip mode di Home — versi pendek dari TunnelMode.label
+ * ("SSH + Websocket" -> "SSH Websocket") supaya muat di chip
+ * kecil 3 kolom. Dulu di ActiveConfigCard.kt; kartu itu dihapus
+ * di 0.1.5 (permintaan user), label chip pindah ke sini. */
+fun TunnelMode.chipLabel(): String = when (this) {
+    TunnelMode.SSH_DIRECT -> "SSH Direct"
+    TunnelMode.SSH_WEBSOCKET -> "SSH Websocket"
+    TunnelMode.SSH_SSL_TLS -> "SSH SSL/TLS"
+    TunnelMode.SSH_PAYLOAD -> "SSH Payload"
+    TunnelMode.V2RAY -> "V2Ray"
+    TunnelMode.UDP_CUSTOM -> "UDP Custom"
+    TunnelMode.SLOW_DNS -> "SlowDNS"
+    TunnelMode.OPEN_VPN -> "OpenVPN"
+    TunnelMode.PSIPHON -> "Psiphon"
+    TunnelMode.SHADOWSOCKS -> "Shadowsocks"
+    TunnelMode.WIREGUARD -> "WireGuard"
+    TunnelMode.HYSTERIA2 -> "Hysteria2"
 }

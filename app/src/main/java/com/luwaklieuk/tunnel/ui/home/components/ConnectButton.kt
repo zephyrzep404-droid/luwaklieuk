@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,8 +30,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Ikon power di kiri teks, "Tap to Tunnel" di bawah CONNECT.
  * onClick membalik koneksi lewat HomeViewModel: engine mode yang
  * dipilih jalan beneran (4 mode SSH + V2Ray) lewat VpnService;
- * mode kerangka gagal jujur. Lebar diatur pemanggil (weight di
- * ConnectRow), tinggi tetap dari token.
+ * mode kerangka gagal jujur. Lebar diatur pemanggil
+ * (fillMaxWidth di Home), tinggi 76dp di sini.
  *
  * Perbaikan dari tes APK di HP user: ikon power dulu ditulis
  * sebagai karakter Unicode "⏻" (U+23FB) — font Android tidak
@@ -46,7 +47,12 @@ fun ConnectButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.height(LuwakTokens.ConnectHeight),
+        // 76dp (token lama 64dp) + contentPadding nol: di HP
+        // user teks CONNECT/"Tap to Tunnel" terpotong vertikal
+        // pada 0.1.4 karena padding bawaan Button memakan ruang
+        // dua baris teks di dalam tinggi 64dp.
+        modifier = modifier.height(76.dp),
+        contentPadding = PaddingValues(0.dp),
         shape = RoundedCornerShape(LuwakTokens.ConnectRadius),
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
     ) {
@@ -67,8 +73,23 @@ fun ConnectButton(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(start = 12.dp)
                 ) {
-                    Text(buttonText, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
-                    Text("Tap to Tunnel", fontSize = 12.sp, color = Color.White)
+                    Text(
+                        buttonText,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        lineHeight = 22.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        color = Color.White
+                    )
+                    Text(
+                        "Tap to Tunnel",
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        color = Color.White
+                    )
                 }
             }
         }

@@ -1,21 +1,36 @@
 package com.luwaklieuk.tunnel.core.config
 
 /**
- * 4 format yang bisa masuk ke Luwaklieuk.
- * 3 format luar + 1 format asli Luwaklieuk.
+ * Format yang bisa masuk ke Luwaklieuk: format asli .lwk,
+ * format app lain (.hc/.oc, .ehi dkk, .dark dkk), dan link
+ * URI standar publik (vmess://, vless://, trojan://, ss://,
+ * ssh://) dari file teks / clipboard.
  */
 enum class ConfigFormat(
     val label: String,
     val extensions: List<String>
 ) {
     LUWAK("Luwaklieuk (.lwk)", listOf("lwk")),
-    HTTP_CUSTOM("HTTP Custom (.hc)", listOf("hc")),
-    HTTP_INJECTOR("HTTP Injector (.ehi)", listOf("ehi")),
+    // .oc = format config utama kedua HTTP Custom (bedah
+    // 8.1.15); skema byte-nya tidak diketahui, importer
+    // lenient yang sama dengan .hc.
+    HTTP_CUSTOM("HTTP Custom (.hc, .oc)", listOf("hc", "oc")),
+    // .enc/.bin/.ehil = varian ekosistem HTTP Injector
+    // (bedah 6.5.0 §6). Semuanya proprietary/terkunci —
+    // importer memberi pesan spesifik per ekstensi, kecuali
+    // isinya ternyata JSON/URI terbaca.
+    HTTP_INJECTOR(
+        "HTTP Injector (.ehi, .enc, .bin, .ehil)",
+        listOf("ehi", "enc", "bin", "ehil")
+    ),
     // .dark adalah ekstensi yang benar-benar dipakai file
     // DarkTunnel di HP user (tes 2026-12-12: "IFLIX
     // VIBEACON.dark" ditolak karena ekstensi ini belum
     // dipetakan) — jadi .dark disebut paling depan.
-    DARK_TUNNEL("DarkTunnel (.dark, .dtunnel, .dt)", listOf("dark", "dtunnel", "dt"));
+    DARK_TUNNEL("DarkTunnel (.dark, .dtunnel, .dt)", listOf("dark", "dtunnel", "dt")),
+    // Link URI standar — dikenali dari awalan isi
+    // (vmess:// dst), bukan ekstensi file.
+    URI_LINK("Link URI (vmess/vless/trojan/ss/ssh)", emptyList());
 
     companion object {
         fun fromFileName(fileName: String): ConfigFormat? {
@@ -25,8 +40,17 @@ enum class ConfigFormat(
     }
 }
 
-/** Hasil import: sukses dengan config, atau gagal dengan alasan yang jelas. */
+/**
+ * Hasil import: sukses dengan config, atau gagal dengan
+ * alasan yang jelas (format + sebab + jalan keluar).
+ *
+ * [Success.note] = catatan jujur yang WAJIB ditampilkan UI
+ * bersama pesan berhasil (mis. proxy tersimpan tapi engine
+ * proxy belum ada; sebagian config terkunci; pesan dari
+ * pembuat config). Kosong = tidak ada catatan. Catatan yang
+ * sama juga disimpan di LuwakConfig.importNote.
+ */
 sealed interface ImportResult {
-    data class Success(val config: LuwakConfig) : ImportResult
+    data class Success(val config: LuwakConfig, val note: String = "") : ImportResult
     data class Failure(val fileName: String, val reason: String) : ImportResult
 }

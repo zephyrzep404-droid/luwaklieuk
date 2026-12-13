@@ -34,7 +34,6 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
-import com.luwaklieuk.tunnel.ui.home.components.ActiveConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.ConfigSummary
 import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
@@ -51,21 +50,24 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsAction
 import kotlinx.coroutines.launch
 
 /**
- * HomeScreen redesign 0.1.4 (mockup disetujui user) —
- * STATELESS kecuali state drawer + tab SSH/LOG.
+ * HomeScreen 0.1.5 — STATELESS kecuali state drawer + tab
+ * SSH/LOG. Navigasi bawah Home/Config/Logs/Tools DIHAPUS
+ * (permintaan user, polos): Config/Daftar Server lewat
+ * drawer + Impor, Tools lewat drawer UTILITAS + titik tiga,
+ * Notifikasi lewat titik tiga, log lewat tab LOG.
  *
- * Tab SSH: kartu KONFIG AKTIF ringkas, SEMUA 12 mode sebagai
- * chip kecil 3x4 di depan, ringkasan config, sub-pilihan
- * V2Ray (kalau mode V2Ray), baris Impor/Ekspor Konfig,
- * tombol CONNECT besar, statistik kecil di bawahnya.
- * Panel log di bawah Home DIHAPUS — log layar penuh ada di
- * tab LOG. Bagian bawah tab SSH lega/kosong.
+ * Tab SSH (urutan 0.1.5): baris Impor/Ekspor Konfig (naik ke
+ * bekas posisi kartu KONFIG AKTIF yang dihapus), label MODE
+ * TUNNELING + SEMUA 12 mode chip kecil 3x4, ringkasan config
+ * (Server/SNI/Payload/Custom IP), sub-pilihan V2Ray (kalau
+ * mode V2Ray), tombol CONNECT besar, statistik kecil.
+ * Panel log mini opt-in (toggle drawer) di paling bawah.
  *
  * Drawer garis tiga: MENU (Luwak Cloud, Daftar Server,
- * Impor/Ekspor Konfig), PENGATURAN (Custom DNS + Log Panel
- * Overlay toggle, Per-app VPN, Hotspot), UTILITAS (Pencari
- * IP, Auto Ping, Share Net, Ping, Check IP, Test DNS,
- * Clear Cache). Mode tidak lagi di drawer.
+ * Buat/Edit Konfig, Impor/Ekspor Konfig), PENGATURAN
+ * (Custom DNS + Log Panel Overlay toggle, Per-app VPN,
+ * Hotspot), UTILITAS (Pencari IP, Auto Ping, Share Net,
+ * Ping, Check IP, Test DNS, Clear Cache).
  */
 @Composable
 fun HomeScreen(
@@ -112,6 +114,7 @@ fun HomeScreen(
                 onToggleLogOverlay = onToggleLogOverlay,
                 onLuwakCloudClick = { drawerAction(onNavigateToConfig) },
                 onServerListClick = { drawerAction(onNavigateToConfig) },
+                onCreateEditConfigClick = { drawerAction(onNavigateToConfig) },
                 onImportClick = { drawerAction(onImportClick) },
                 onExportClick = { drawerAction(onExportClick) },
                 onPerAppVpnClick = { drawerAction(onOpenTools) },
@@ -157,15 +160,11 @@ fun HomeScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Panel log mini opt-in (toggle drawer
-                    // PENGATURAN): kartu di dalam Home, BUKAN
-                    // overlay sistem, tanpa izin khusus.
-                    if (state.logOverlayEnabled) {
-                        LogOverlayPanel(logs = state.logs)
-                    }
-                    ActiveConfigCard(
-                        state = state,
-                        onChangeConfigClick = onNavigateToConfig
+                    // Impor/Ekspor naik ke bekas posisi kartu
+                    // KONFIG AKTIF (dihapus 0.1.5, permintaan user).
+                    ImportExportRow(
+                        onImportClick = onImportClick,
+                        onExportClick = onExportClick
                     )
                     ModeChipsGrid(
                         selectedMode = state.selectedMode,
@@ -184,10 +183,6 @@ fun HomeScreen(
                             onToggleReality = onToggleReality
                         )
                     }
-                    ImportExportRow(
-                        onImportClick = onImportClick,
-                        onExportClick = onExportClick
-                    )
                     ConnectButton(
                         buttonText = state.connectButtonText,
                         isConnected = state.isConnected,
@@ -198,6 +193,14 @@ fun HomeScreen(
                         stats = state.stats,
                         isConnected = state.isConnected
                     )
+                    // Panel log mini opt-in (toggle drawer
+                    // PENGATURAN): kartu di dalam Home, BUKAN
+                    // overlay sistem, tanpa izin khusus. Di
+                    // paling bawah supaya tidak menggeser urutan
+                    // utama tab SSH saat dinyalakan.
+                    if (state.logOverlayEnabled) {
+                        LogOverlayPanel(logs = state.logs)
+                    }
                     // Bawah lega/kosong sesuai mockup — panel
                     // log lama di sini sudah pindah ke tab LOG.
                     Spacer(Modifier.height(24.dp))
