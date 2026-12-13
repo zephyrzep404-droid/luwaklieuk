@@ -107,10 +107,42 @@ class ConfigViewModel : ViewModel() {
                         "ditambahkan ke daftar server dan jadi aktif"
                     )
                 }
-                ServerListStore.save(updated, activeId)
+                // Config tambahan dari file yang sama (export
+                // HTTP Custom array): simpan semua dengan
+                // dedup yang sama; yang aktif tetap config
+                // pertama.
+                var allServers = updated
+                for (extra in result.extraConfigs) {
+                    val extraKey = ServerListStore.dedupKey(extra)
+                    val extraExisting = extraKey?.let { k ->
+                        allServers.firstOrNull {
+                            ServerListStore.dedupKey(it.config) == k
+                        }
+                    }
+                    allServers = if (extraExisting != null) {
+                        allServers.map {
+                            if (it.id == extraExisting.id) {
+                                it.copy(
+                                    config = extra,
+                                    lastPingMs = null,
+                                    lastPingAtMillis = null
+                                )
+                            } else it
+                        }
+                    } else {
+                        allServers + StoredServer(
+                            id = ServerListStore.newId(),
+                            config = extra,
+                            favorite = false,
+                            addedAtMillis = now
+                        )
+                    }
+                }
+                val finalServers = ServerListStore.sortServers(allServers)
+                ServerListStore.save(finalServers, activeId)
                 _uiState.update {
                     it.copy(
-                        servers = updated,
+                        servers = finalServers,
                         activeConfigId = activeId,
                         activeConfig = config,
                         lastMessage = "Berhasil impor ${config.sourceFileName} " +

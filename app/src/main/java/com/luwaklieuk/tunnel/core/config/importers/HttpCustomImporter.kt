@@ -97,6 +97,12 @@ class HttpCustomImporter : ConfigImporter {
     }
 
     private fun mapJson(fileName: String, ext: String, json: JSONObject): ImportResult {
+        // Export JSON terbuka (HTTP Custom array config /
+        // HTTP Injector flat / skema Encrypted*) diparse
+        // persis skemanya dulu; lenient alias di bawah untuk
+        // bentuk lain yang belum dikenal.
+        OpenJsonImporter.parse(fileName, json, ConfigFormat.HTTP_CUSTOM)
+            ?.let { return it }
         val objects = JsonLenient.flatten(json)
         val merged = JsonLenient.merge(objects)
         val modeRaw = JsonLenient.firstString(objects, "mode", "type", "tunnel_mode", "tunnelMode")

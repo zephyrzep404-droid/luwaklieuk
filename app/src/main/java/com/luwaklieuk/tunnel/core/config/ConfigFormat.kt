@@ -51,6 +51,15 @@ enum class ConfigFormat(
  * sama juga disimpan di LuwakConfig.importNote.
  */
 sealed interface ImportResult {
-    data class Success(val config: LuwakConfig, val note: String = "") : ImportResult
+    /**
+     * [extraConfigs] = config tambahan dari file yang sama
+     * (export HTTP Custom berisi array config). UI menyimpan
+     * semuanya ke daftar server; [config] yang jadi aktif.
+     */
+    data class Success(
+        val config: LuwakConfig,
+        val note: String = "",
+        val extraConfigs: List<LuwakConfig> = emptyList()
+    ) : ImportResult
     data class Failure(val fileName: String, val reason: String) : ImportResult
 }

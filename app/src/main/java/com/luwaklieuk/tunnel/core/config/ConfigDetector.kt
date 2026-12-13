@@ -5,6 +5,7 @@ import com.luwaklieuk.tunnel.core.config.importers.HttpCustomImporter
 import com.luwaklieuk.tunnel.core.config.importers.HttpInjectorImporter
 import com.luwaklieuk.tunnel.core.config.importers.JsonLenient
 import com.luwaklieuk.tunnel.core.config.importers.LuwakImporter
+import com.luwaklieuk.tunnel.core.config.importers.OpenJsonImporter
 import com.luwaklieuk.tunnel.core.config.importers.UriImporter
 import org.json.JSONObject
 
@@ -68,6 +69,16 @@ object ConfigDetector {
                 ?.takeIf { it.startsWith("{") }
         }
         if (jsonText != null && isJsonObject(jsonText)) {
+            // Export JSON terbuka (HTTP Custom/Injector/
+            // Encrypted*) dikenali dari isi, apa pun
+            // ekstensinya (.json/.txt/tanpa ekstensi).
+            try {
+                OpenJsonImporter.parse(
+                    fileName, JSONObject(jsonText), ConfigFormat.HTTP_CUSTOM
+                )?.let { return it }
+            } catch (e: Exception) {
+                // Lanjut sniffing di bawah.
+            }
             val jsonBytes = jsonText.encodeToByteArray()
             val darkResult = importerFor(ConfigFormat.DARK_TUNNEL)
                 .import(fileName, jsonBytes)

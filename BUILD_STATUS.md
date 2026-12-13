@@ -18,12 +18,18 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   CONNECT di perangkat belum dilaporkan user.
 - Run #23 (2026-12-13): v0.1.4 redesign Home hijau; dites
   user di perangkat (jalan; chip/CONNECT terpotong).
-- Versi sekarang di kode: **0.1.5 (versionCode 6)** —
+- Run #24 (2026-12-14): v0.1.5 gagal compile (komentar
+  bersarang); diperbaiki dan di-push ulang.
+- Versi sekarang di kode: **0.1.6 (versionCode 7)** —
   Home tanpa kartu KONFIG AKTIF + tanpa navigasi bawah,
   impor .dark 8 tipe/.hc/.oc/.ehi-jujur/URI, ketuk file
-  .dark, editor manual config. Belum terverifikasi
-  build/perangkat sampai run CI berikutnya hijau dan
-  user mengetes.
+  .dark, editor manual config, plus importer export JSON
+  terbuka 3 skema asli (HTTP Custom array config multi-
+  entri, HTTP Injector flat, skema Encrypted* bernilai
+  polos) terdeteksi dari isi file. Config tersegel
+  .hc/.ehi/.dark terenkripsi tetap tidak terbaca (bukti
+  dari file asli user). Belum terverifikasi build/
+  perangkat sampai run CI hijau dan user mengetes.
 
 APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24 (Android 7),
 targetSdk 34. Ukuran universal ~96 MB, varian per-chip ~58 MB (core Xray untuk V2Ray). Debug

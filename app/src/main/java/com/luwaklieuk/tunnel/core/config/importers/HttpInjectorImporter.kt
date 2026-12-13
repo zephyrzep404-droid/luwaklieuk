@@ -64,7 +64,10 @@ class HttpInjectorImporter : ConfigImporter {
                         sourceFormat = ConfigFormat.HTTP_INJECTOR,
                         importNote = note
                     ),
-                    note
+                    note,
+                    result.extraConfigs.map {
+                        it.copy(sourceFormat = ConfigFormat.HTTP_INJECTOR)
+                    }
                 )
             }
         }
