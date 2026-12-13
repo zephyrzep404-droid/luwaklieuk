@@ -34,6 +34,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.ui.home.components.ActiveConfigCard
+import com.luwaklieuk.tunnel.ui.home.components.ConnectRow
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeOptions
 import com.luwaklieuk.tunnel.ui.home.components.LogPanel
@@ -155,23 +156,25 @@ fun HomeScreen(
                 onToggleTls = onToggleTls,
                 onToggleReality = onToggleReality
             )
+            // CONNECT di atas, diapit kolom Custom DNS (kiri) dan
+            // Log Panel Overlay (kanan) — layout dari mockup yang
+            // disetujui user.
+            ConnectRow(
+                state = state,
+                onConnectClick = onToggleConnection,
+                onToggleCustomDns = onToggleCustomDns,
+                onToggleLogOverlay = onToggleLogOverlay
+            )
             StatsCard(
                 stats = state.stats,
                 isConnected = state.isConnected
             )
             LogPanel(
                 logs = state.logs,
-                buttonText = state.connectButtonText,
-                isConnected = state.isConnected,
                 liveText = state.liveText,
-                onConnectClick = onToggleConnection,
                 onToggleAutoScroll = onToggleAutoScroll
             )
-            HomeOptions(
-                state = state,
-                onToggleCustomDns = onToggleCustomDns,
-                onToggleLogOverlay = onToggleLogOverlay
-            )
+            HomeOptions(state = state)
         }
     }
 }

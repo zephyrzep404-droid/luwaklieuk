@@ -47,7 +47,7 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Navigation drawer Luwaklieuk, meniru menu samping HTTP Custom
  * (contoh yang dikirim user):
  * - Header: logo luwak + "Luwaklieuk" + "2026 © bhod team"
- *   + versi dari BuildConfig (mis. "v0.1.2 (3)").
+ *   + versi dari BuildConfig (dari BuildConfig).
  * - Baris "Luwak Cloud" (untuk sekarang membuka Config/Import).
  * - Judul teal "Koneksi": SSH (bisa dibuka-tutup, isinya 4
  *   sub-mode SSH) lalu V2Ray, Psiphon, OpenVPN, UDP Custom,

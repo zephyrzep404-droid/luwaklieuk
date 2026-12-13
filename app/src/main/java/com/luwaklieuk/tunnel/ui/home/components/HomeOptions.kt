@@ -1,11 +1,8 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,45 +16,22 @@ import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Bagian bawah Home, sesuai referensi:
- * dua opsi di tengah dengan tanda X (belum aktif),
- * lalu pill "Current Tunnel Mode: SSH Over Websocket • Port: 443" di tengah.
+ * Bagian bawah Home: pill "Current Tunnel Mode: SSH Over
+ * Websocket • Port: 443" di tengah. Dua checkbox opsi (Custom
+ * DNS + Log Panel Overlay) pindah ke ConnectRow mengapit tombol
+ * CONNECT (layout disetujui user dari mockup).
  */
 @Composable
 fun HomeOptions(
     state: HomeUiState,
-    onToggleCustomDns: () -> Unit,
-    onToggleLogOverlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Di referensi opsi ini tampil sebagai kotak X, bukan checkbox tercentang.
-            // Klik mengubah state; tampilan X = false, centang = true.
-            // maxLines=1 + 12sp: di layar 360dp kedua opsi harus muat
-            // sebaris — dulu "Log Panel Overlay" terpotong dua baris.
-            Text(
-                if (state.customDnsEnabled) "☑ Custom DNS (Cloudflare)" else "☒ Custom DNS (Cloudflare)",
-                color = LuwakTokens.White, fontSize = 12.sp,
-                maxLines = 1,
-                modifier = Modifier.clickable { onToggleCustomDns() }
-            )
-            Text(
-                if (state.logOverlayEnabled) "☑ Log Panel Overlay" else "☒ Log Panel Overlay",
-                color = LuwakTokens.White, fontSize = 12.sp,
-                maxLines = 1,
-                modifier = Modifier.clickable { onToggleLogOverlay() }
-            )
-        }
         Box(
             modifier = Modifier
-                .padding(top = 12.dp)
                 .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(16.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {

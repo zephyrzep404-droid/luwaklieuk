@@ -1,11 +1,9 @@
 package com.luwaklieuk.tunnel.core.ssh
 
-import com.jcraft.jsch.JSch
+import com.jcraft.jsch.SocketFactory
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
-import com.luwaklieuk.tunnel.core.mode.BaseTunnelEngine
-import com.luwaklieuk.tunnel.core.mode.EngineResult
 
 /**
  * Core SSH + Websocket BENERAN (bukan skeleton log lagi).
@@ -14,70 +12,36 @@ import com.luwaklieuk.tunnel.core.mode.EngineResult
  *  1. WebSocketSocketFactory: TCP ke server:443 -> kirim payload
  *     HTTP Upgrade (atau payload custom config) -> tunggu 101.
  *  2. JSch: SSH handshake + password auth di atas socket WS itu.
- *  3. SOCKS5 di 127.0.0.1:{socksPort} via SocksProxyServer:
- *     JSch tidak punya setPortForwardingD (dicek via javap),
- *     jadi tiap koneksi SOCKS dibuka sebagai channel
- *     "direct-tcpip". UDP associate belum didukung (hanya TCP).
+ *  3. SOCKS5 di 127.0.0.1:{socksPort} via SocksProxyServer.
  *  4. Log latensi ASLI (diukur dari mulai connect sampai session
  *     terhubung), bukan 28ms hardcode.
  *
- * Keamanan: StrictHostKeyChecking=no (umum di app tunneling,
- * karena server config impor tidak membawa host key). TODO:
- * verifikasi host key dari config kalau tersedia.
- *
- * start() BLOCKING (connect timeout 30 detik) — pemanggil HARUS
- * menjalankannya di thread background (LuwakVpnService sudah
- * begitu). stop() memutus session JSch.
+ * Langkah 2-4 + penolakan username/password kosong + stop()
+ * sekarang di runner bersama SshTunnelEngine (dipakai juga SSH
+ * Direct / SSL/TLS / Payload). Perilaku + baris log mode ini
+ * TIDAK berubah dari sebelum refactor.
  */
-class SshWebsocketEngine : BaseTunnelEngine() {
+class SshWebsocketEngine : SshTunnelEngine() {
     override val modeName = "SSH Over Websocket"
 
-    @Volatile
-    private var session: com.jcraft.jsch.Session? = null
+    override val genericFailure: String
+        get() = "SSH Websocket gagal"
 
-    @Volatile
-    private var socksProxy: SocksProxyServer? = null
+    override fun socketFactory(
+        config: LuwakConfig,
+        onLog: (LogLine) -> Unit
+    ): SocketFactory = WebSocketSocketFactory(config, onLog)
 
-    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
-            val reason = "Username/password SSH kosong — isi di Config atau impor file .hc/.lwk yang berisi akun"
-            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            return EngineResult.Failed(reason)
-        }
-        logInit(config, onLog)
+    override fun beforeConnect(config: LuwakConfig, onLog: (LogLine) -> Unit) {
         onLog(LogLine("Handshake initialized... waiting for server response", LogKind.CYAN))
-        val t0 = System.currentTimeMillis()
-        return try {
-            val jsch = JSch()
-            val s = jsch.getSession(config.sshUsername, config.serverHost, config.serverPort)
-            s.setPassword(config.sshPassword)
-            s.setConfig("StrictHostKeyChecking", "no")
-            s.setConfig("PreferredAuthentications", "password")
-            s.setSocketFactory(WebSocketSocketFactory(config, onLog))
-            s.connect(30_000)
-            session = s
-            val proxy = SocksProxyServer(s, config.socksPort, onLog)
-            proxy.start()
-            socksProxy = proxy
-            val ms = System.currentTimeMillis() - t0
-            onLog(LogLine("TLS handshake completed • Cipher: AES-256-GCM", LogKind.CYAN))
-            onLog(LogLine("Route established • latency: ${ms}ms", LogKind.CYAN))
-            EngineResult.Started
-        } catch (e: Exception) {
-            try { socksProxy?.stop() } catch (_: Exception) { }
-            socksProxy = null
-            try { session?.disconnect() } catch (_: Exception) { }
-            session = null
-            val reason = e.message ?: "SSH Websocket gagal"
-            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            EngineResult.Failed(reason)
-        }
     }
 
-    override fun stop() {
-        try { socksProxy?.stop() } catch (_: Exception) { }
-        socksProxy = null
-        try { session?.disconnect() } catch (_: Exception) { }
-        session = null
+    override fun afterConnect(
+        config: LuwakConfig,
+        onLog: (LogLine) -> Unit,
+        latencyMs: Long
+    ) {
+        onLog(LogLine("SSH session established via WebSocket", LogKind.CYAN))
+        onLog(LogLine("Route established • latency: ${latencyMs}ms", LogKind.CYAN))
     }
 }

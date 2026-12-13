@@ -11,7 +11,7 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
 - Run #18 (2026-12-12): v0.1.1 gabungan (Daftar Server + V2Ray +
   Statistik + Auto Ping) hijau, dites user di perangkat.
 - Run #19 (2026-12-12): perbaikan splash/import .dark/UI hijau.
-- Versi sekarang di kode: **0.1.2 (versionCode 3)**.
+- Versi sekarang di kode: **0.1.3 (versionCode 4)**.
 
 APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24 (Android 7),
 targetSdk 34. Ukuran ~91 MB (core Xray untuk V2Ray). Debug

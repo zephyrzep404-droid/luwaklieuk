@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,19 +24,17 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Kartu 3+4 — Log Aktivitas VPN + tombol CONNECT, dalam SATU kartu
- * luar, persis seperti gambar referensi.
- * Header: ikon terminal + judul + pill LIVE • AUTO-SCROLL.
+ * Kartu Log Aktivitas VPN.
+ * Header: ikon terminal + judul + pill LIVE • AUTO-SCROLL
+ * (klik pill = toggle auto-scroll).
  * Isi log: baris NORMAL putih, CYAN cyan, PINK pink.
- * Di bawah divider: ConnectButton.
+ * Tombol CONNECT pindah ke ConnectRow di atas kartu ini
+ * (layout disetujui user dari mockup).
  */
 @Composable
 fun LogPanel(
     logs: List<LogLine>,
-    buttonText: String,
-    isConnected: Boolean,
     liveText: String,
-    onConnectClick: () -> Unit,
     onToggleAutoScroll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -96,9 +93,5 @@ fun LogPanel(
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider(color = LuwakTokens.CardBorder)
-        Spacer(Modifier.height(12.dp))
-        ConnectButton(buttonText = buttonText, isConnected = isConnected, onClick = onConnectClick)
     }
 }

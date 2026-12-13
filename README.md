@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.2 (3), debug.** APK debug dibangun GitHub Actions dan
+> **Status: v0.1.3 (4), debug.** APK debug dibangun GitHub Actions dan
 > sudah dites di HP user. Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
@@ -13,8 +13,9 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
 Yang mesinnya **beneran**:
 
-- **SSH + Websocket** — JSch di atas WebSocket (payload/SNI dari
-  config impor), SOCKS5 lokal, latensi terukur asli.
+- **SSH Direct / + Websocket / + SSL/TLS / + Payload** — JSch
+  dengan empat cara membuka socket (TCP polos, WebSocket,
+  TLS+SNI, payload HTTP), SOCKS5 lokal, latensi terukur asli.
   Detail: `docs/SSH_WEBSOCKET_CORE.md`.
 - **V2Ray** — Xray-core (libv2ray AAR diunduh saat build):
   VMess/VLESS/Trojan/Shadowsocks/WireGuard/SOCKS5/HTTP,
@@ -22,11 +23,10 @@ Yang mesinnya **beneran**:
   TLS/REALITY. Hysteria2 tidak didukung Xray-core.
   Detail: `docs/V2RAY_CORE.md`.
 
-Yang masih **kerangka** (10 mode): SSH Direct, SSH + SSL/TLS,
-SSH + Payload, UDP Custom, SlowDNS, OpenVPN, Psiphon,
-Shadowsocks, WireGuard, Hysteria2. CONNECT di mode ini gagal
-dengan pesan jelas — tidak pura-pura terhubung. Urutan
-pengerjaan berikutnya: keluarga SSH dulu.
+Yang masih **kerangka** (7 mode): UDP Custom, SlowDNS,
+OpenVPN, Psiphon, Shadowsocks, WireGuard, Hysteria2. CONNECT
+di mode ini gagal dengan pesan jelas — tidak pura-pura
+terhubung.
 
 Traffic semua aplikasi lewat TUN → tun2socks native
 (hev-socks5-tunnel) → SOCKS engine. Detail: `docs/TUN2SOCKS.md`.

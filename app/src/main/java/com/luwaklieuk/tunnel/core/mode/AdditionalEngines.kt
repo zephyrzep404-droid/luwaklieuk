@@ -4,33 +4,10 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /** Engine tambahan dari HTTP Custom — alur log sama seperti engine lain.
- * Semuanya masih SKELETON: start() mengembalikan Failed dengan
- * pesan jelas (lihat BaseTunnelEngine.notImplemented), bukan
- * Started + klaim "Connected" palsu. */
-class SshDirectEngine : BaseTunnelEngine() {
-    override val modeName = "SSH Direct"
-    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        logInit(config, onLog)
-        // TODO: SSH direct ke server:port, tanpa Websocket/SSL.
-        return notImplemented(onLog)
-    }
-}
-class SshSslEngine : BaseTunnelEngine() {
-    override val modeName = "SSH Over SSL/TLS"
-    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        logInit(config, onLog)
-        // TODO: SSH dibungkus TLS (SNI), port 443.
-        return notImplemented(onLog)
-    }
-}
-class SshPayloadEngine : BaseTunnelEngine() {
-    override val modeName = "SSH Custom Payload"
-    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        logInit(config, onLog)
-        // TODO: kirim custom HTTP payload dulu, lalu SSH.
-        return notImplemented(onLog)
-    }
-}
+ * Yang di file ini masih SKELETON: start() mengembalikan Failed
+ * dengan pesan jelas (lihat BaseTunnelEngine.notImplemented),
+ * bukan Started + klaim "Connected" palsu. Engine SSH (Direct,
+ * Websocket, SSL/TLS, Payload) sudah beneran — lihat core/ssh/. */
 class ShadowsocksEngine : BaseTunnelEngine() {
     override val modeName = "Shadowsocks"
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {

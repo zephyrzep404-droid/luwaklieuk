@@ -52,7 +52,7 @@ class WebSocketSocketFactory(
         }
         socket.getOutputStream().write(request.toByteArray(Charsets.UTF_8))
         socket.getOutputStream().flush()
-        val header = readHeader(socket.getInputStream())
+        val header = readHttpHeaderBlock(socket.getInputStream())
         val statusLine = header.lineSequence().firstOrNull() ?: ""
         if (!statusLine.contains("101")) {
             socket.close()
@@ -66,22 +66,6 @@ class WebSocketSocketFactory(
             streams[socket] = wsIn to wsOut
         }
         return socket
-    }
-
-    private fun readHeader(input: InputStream): String {
-        val bytes = mutableListOf<Byte>()
-        val window = ArrayDeque<Byte>()
-        while (bytes.size < 8192) {
-            val b = input.read()
-            if (b == -1) break
-            bytes.add(b.toByte())
-            window.addLast(b.toByte())
-            if (window.size > 4) window.removeFirst()
-            if (window.size == 4 && window.toList() == listOf(13.toByte(), 10.toByte(), 13.toByte(), 10.toByte())) {
-                break
-            }
-        }
-        return String(bytes.toByteArray(), Charsets.UTF_8)
     }
 
     override fun getInputStream(socket: Socket): InputStream =

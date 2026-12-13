@@ -15,8 +15,8 @@ import libv2ray.CoreController
  * Engine di sini masih SKELETON — KECUALI V2Ray: start()
  * mengembalikan Failed dengan pesan jelas (bukan Started +
  * log "Connected" palsu), supaya CONNECT di mode ini berkata
- * jujur: belum bisa konek. Yang punya core beneran: SSH +
- * Websocket (lihat SshWebsocketEngine) dan V2Ray (Xray-core,
+ * jujur: belum bisa konek. Yang punya core beneran: 4 mode SSH
+ * (core/ssh/, runner SshTunnelEngine) dan V2Ray (Xray-core,
  * lihat V2RayEngine di bawah).
  */
 

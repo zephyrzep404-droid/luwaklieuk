@@ -6,7 +6,7 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 /**
  * Cara kerja semua mode di Luwaklieuk — mengikuti pola HTTP Custom.
  *
- * Engine BENERAN (SSH + Websocket) melewati langkah ini:
+ * Engine BENERAN (4 mode SSH + V2Ray) melewati langkah ini:
  *   1. Core initialized • Mode: <mode>
  *   2. Payload loaded: <payload / header>
  *   3. Ready to connect to <server> (port)
@@ -16,8 +16,9 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  *   6. Route established • latency: <ms terukur>
  *   7. Status: Connected / Idle
  *
- * Engine SKELETON (10 mode lain — V2Ray sudah beneran, lihat
- * V2RayEngine) berhenti di langkah 3 lalu
+ * Engine SKELETON (7 mode lain: UDP Custom, SlowDNS, OpenVPN,
+ * Psiphon, Shadowsocks, WireGuard, Hysteria2) berhenti di
+ * langkah 3 lalu
  * mengembalikan Failed dengan pesan jelas — TIDAK BOLEH menulis
  * langkah 5-7 palsu (dulu begitu: "TLS handshake completed" +
  * "Route established • 28ms" + "Status: Connected" tanpa koneksi).

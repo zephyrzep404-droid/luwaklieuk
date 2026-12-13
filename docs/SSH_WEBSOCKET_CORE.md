@@ -1,7 +1,22 @@
-# Core SSH + Websocket — Beneran (Tahap 1)
+# Core SSH — Beneran (Direct / Websocket / SSL/TLS / Payload)
 
-Mode default Luwaklieuk (SSH + Websocket, port 443) sekarang punya
-core beneran, bukan skeleton log lagi. Mode lain masih skeleton.
+Keempat mode SSH Luwaklieuk punya core beneran, bukan skeleton
+log lagi. Runner bersama `SshTunnelEngine` (sesi JSch, auth
+password, SOCKS5 lokal, latensi terukur); yang beda antar mode
+hanya cara socket dibuka:
+
+- **SSH Direct** — TCP polos ke host:port.
+- **SSH + Websocket** (default, 443) — payload HTTP Upgrade,
+  tunggu 101, framing WebSocket (atau mentah).
+- **SSH + SSL/TLS** (443) — SSLSocket + SNI (config.sni, kosong
+  pakai host; log menyebut SNI yang dikirim). Trust manager
+  sistem: sertifikat self-signed gagal handshake dengan pesan
+  jelas. Verifikasi hostname terhadap SNI sengaja OFF (SNI
+  sering bug-host). Config DarkTunnel `DIRECT_SNI` masuk sini.
+- **SSH + Payload** (80) — payload HTTP, respons 101/200
+  diterima (status asli di log), stream mentah sesudahnya.
+
+Mode non-SSH selain V2Ray masih skeleton (7 mode).
 
 ## Arsitektur
 
@@ -71,7 +86,7 @@ setelah handshake), set `wsUseFraming=false` di config impor
    Isi akun dari impor `.hc`/`.lwk`/`.dark` atau isi manual
    di Config.
 4. **Mode lain:** V2Ray sudah beneran (Xray-core, lihat
-   `docs/V2RAY_CORE.md`). 10 mode sisanya masih kerangka dan
+   `docs/V2RAY_CORE.md`). 7 mode sisanya masih kerangka dan
    CONNECT-nya gagal dengan pesan jelas, bukan log palsu.
 
 ## Cara uji di Android Studio

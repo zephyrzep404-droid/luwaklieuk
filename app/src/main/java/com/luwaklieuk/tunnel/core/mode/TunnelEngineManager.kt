@@ -3,6 +3,9 @@ package com.luwaklieuk.tunnel.core.mode
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.ssh.SshDirectEngine
+import com.luwaklieuk.tunnel.core.ssh.SshPayloadEngine
+import com.luwaklieuk.tunnel.core.ssh.SshSslEngine
 import com.luwaklieuk.tunnel.core.ssh.SshWebsocketEngine
 
 /**

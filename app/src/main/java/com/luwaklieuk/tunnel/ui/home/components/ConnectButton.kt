@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +28,9 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Tombol CONNECT — gradient cyan -> pink, sesuai referensi.
  * Ikon power di kiri teks, "Tap to Tunnel" di bawah CONNECT.
  * onClick membalik koneksi lewat HomeViewModel: engine mode yang
- * dipilih jalan (skeleton log) — belum ada socket/VPN beneran.
+ * dipilih jalan beneran (4 mode SSH + V2Ray) lewat VpnService;
+ * mode kerangka gagal jujur. Lebar diatur pemanggil (weight di
+ * ConnectRow), tinggi tetap dari token.
  *
  * Perbaikan dari tes APK di HP user: ikon power dulu ditulis
  * sebagai karakter Unicode "⏻" (U+23FB) — font Android tidak
@@ -45,9 +46,7 @@ fun ConnectButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(LuwakTokens.ConnectHeight),
+        modifier = modifier.height(LuwakTokens.ConnectHeight),
         shape = RoundedCornerShape(LuwakTokens.ConnectRadius),
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
     ) {

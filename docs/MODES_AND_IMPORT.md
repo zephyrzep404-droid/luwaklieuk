@@ -58,9 +58,10 @@ Core initialized → Payload loaded → Ready to connect →
 Handshake → TLS handshake completed → Route established →
 Status Connected / Idle.
 
-**Penting / jujur:** yang BENERAN jalan sekarang: **SSH +
-Websocket** (JSch + SOCKS) dan **V2Ray** (Xray-core libv2ray —
-lihat `docs/V2RAY_CORE.md`). 10 mode lain masih skeleton dan
+**Penting / jujur:** yang BENERAN jalan sekarang: **4 mode SSH**
+(Direct, Websocket, SSL/TLS, Payload — JSch + SOCKS, lihat
+`docs/SSH_WEBSOCKET_CORE.md`) dan **V2Ray** (Xray-core libv2ray —
+lihat `docs/V2RAY_CORE.md`). 7 mode lain masih skeleton dan
 gagal jujur saat CONNECT. `LuwakVpnService` sudah membuat TUN +
 routing paket (hev-socks5-tunnel), tapi belum pernah teruji di
 perangkat nyata — begitu juga V2Ray core-nya. Jangan mengira
