@@ -69,7 +69,9 @@ private class SslSocketFactory(
         // IP literal / nama tidak valid — kalau begitu lanjut
         // tanpa SNI dan bilang terus terang di log.
         try {
-            ssl.serverNames = listOf(SNIHostName(sni))
+            val params = ssl.sslParameters
+            params.serverNames = listOf(SNIHostName(sni))
+            ssl.sslParameters = params
         } catch (e: IllegalArgumentException) {
             onLog(LogLine("SNI '$sni' bukan hostname valid — handshake TLS tanpa SNI", LogKind.PINK))
         }
