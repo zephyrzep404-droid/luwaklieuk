@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
                 // baris lewat HomeViewModel.
                 fun copyLogsToClipboard() {
                     val logs = homeState.logs
-                    val text = logs.joinToString("\n") { it.text }
+                    val text = logs.joinToString("\n") { it.displayText }
                     val clipboard =
                         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(
@@ -166,6 +166,33 @@ class MainActivity : ComponentActivity() {
                         configViewModel.importFile(name, bytes)
                         tab = BottomTab.CONFIG
                     }
+                }
+
+                // Ekspor Konfig: config aktif -> file .lwk lewat
+                // dialog simpan sistem (ACTION_CREATE_DOCUMENT,
+                // tanpa izin storage baru). Isi JSON disiapkan
+                // HomeViewModel.exportConfig (sudah termasuk
+                // peringatan kredensial); di sini hanya menulis
+                // bytes ke URI pilihan user dan melaporkan hasil.
+                var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+                val exportLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.CreateDocument("application/json")
+                ) { uri ->
+                    val pending = pendingExport
+                    pendingExport = null
+                    if (uri != null && pending != null) {
+                        val written = runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                out.write(pending.second.toByteArray(Charsets.UTF_8))
+                            } ?: error("output stream kosong")
+                        }.isSuccess
+                        homeViewModel.onExportResult(written, pending.first)
+                    }
+                }
+                fun exportConfig() {
+                    val pending = homeViewModel.exportConfig() ?: return
+                    pendingExport = pending
+                    exportLauncher.launch(pending.first)
                 }
 
                 // CONNECT -> minta izin VpnService.prepare, lalu jalankan LuwakVpnService.
@@ -260,7 +287,8 @@ class MainActivity : ComponentActivity() {
                             onToggleCustomIp = homeViewModel::toggleCustomIp,
                             onToggleCustomDns = homeViewModel::toggleCustomDns,
                             onToggleLogOverlay = homeViewModel::toggleLogOverlay,
-                            onEditImportClick = { tab = BottomTab.CONFIG },
+                            onImportClick = { importLauncher.launch("*/*") },
+                            onExportClick = ::exportConfig,
                             onShareClick = ::shareConfig,
                             onNotificationsClick = { showNotifications = true },
                             // Tune SUDAH pindah ke tab Tools (audit
@@ -269,6 +297,8 @@ class MainActivity : ComponentActivity() {
                             // notice dari ViewModel).
                             onTuneClick = { tab = BottomTab.TOOLS },
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
+                            onCopyLogs = ::copyLogsToClipboard,
+                            onClearLogs = homeViewModel::clearLogs,
                             onSelectV2RayProtocol = homeViewModel::selectV2RayProtocol,
                             onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
                             onToggleTls = homeViewModel::toggleTls,
@@ -278,6 +308,7 @@ class MainActivity : ComponentActivity() {
                                 toolsAction = action
                                 tab = BottomTab.TOOLS
                             },
+                            onOpenTools = { tab = BottomTab.TOOLS },
                             modifier = modifier
                         )
                         BottomTab.CONFIG -> ConfigScreen(

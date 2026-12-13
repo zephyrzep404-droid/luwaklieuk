@@ -11,7 +11,8 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
-import com.luwaklieuk.tunnel.core.sampleLogs
+import com.luwaklieuk.tunnel.core.config.ConfigExporter
+import com.luwaklieuk.tunnel.core.initialLogs
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -36,7 +37,7 @@ import kotlinx.coroutines.launch
  */
 class HomeViewModel : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeUiState(logs = sampleLogs))
+    private val _uiState = MutableStateFlow(HomeUiState(logs = initialLogs(null)))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private val _connectRequest = MutableSharedFlow<LuwakConfig>(extraBufferCapacity = 1)
@@ -51,9 +52,27 @@ class HomeViewModel : ViewModel() {
      * Kalau null (belum ada config), Home kembali kosong. */
     private var activeConfig: LuwakConfig? = null
 
+    /** True selama log yang tampil masih log awal (belum ada
+     * aktivitas). Log awal dibangun ulang dari config aktif
+     * supaya tidak basi ("Belum ada config" padahal config
+     * sudah dimuat). Log aktivitas pertama mematikannya. */
+    private var showingInitialLogs = true
+
     fun setActiveConfig(config: LuwakConfig?) {
         activeConfig = config
         if (config != null) {
+            val summary = TunnelConfig(
+                fileName = config.sourceFileName,
+                protocol = config.mode.label,
+                expiredInDays = config.expiredInDays,
+                mode = config.mode,
+                port = config.serverPort,
+                serverHost = config.serverHost,
+                serverPort = config.serverPort,
+                payload = config.payload,
+                sni = config.sni,
+                customIp = config.customIp
+            )
             _uiState.update { state ->
                 state.copy(
                     selectedMode = config.mode,
@@ -64,23 +83,21 @@ class HomeViewModel : ViewModel() {
                     v2rayTransport = config.v2rayTransport,
                     tlsEnabled = config.v2rayTls,
                     realityEnabled = config.v2rayReality,
-                    config = TunnelConfig(
-                        fileName = config.sourceFileName,
-                        protocol = config.mode.label,
-                        expiredInDays = config.expiredInDays,
-                        mode = config.mode,
-                        port = config.serverPort,
-                        serverHost = config.serverHost,
-                        serverPort = config.serverPort,
-                        payload = config.payload,
-                        sni = config.sni,
-                        customIp = config.customIp
-                    ),
+                    config = summary,
+                    // Log awal diganti versi yang mencerminkan
+                    // config ini — hanya selama belum ada log
+                    // aktivitas (log koneksi tidak boleh hilang).
+                    logs = if (showingInitialLogs) initialLogs(summary) else state.logs,
                     notice = "Config aktif: ${config.sourceFileName}"
                 )
             }
         } else {
-            _uiState.update { it.copy(config = null) }
+            _uiState.update { state ->
+                state.copy(
+                    config = null,
+                    logs = if (showingInitialLogs) initialLogs(null) else state.logs
+                )
+            }
         }
     }
 
@@ -127,6 +144,7 @@ class HomeViewModel : ViewModel() {
     }
 
     private fun appendLog(line: LogLine) {
+        showingInitialLogs = false
         _uiState.update { it.copy(logs = it.logs + line) }
     }
     private fun notice(text: String) {
@@ -227,7 +245,50 @@ class HomeViewModel : ViewModel() {
         return text
     }
 
-    fun clearLogs() { _uiState.update { it.copy(logs = emptyList(), notice = "Log dibersihkan") } }
+    fun clearLogs() {
+        showingInitialLogs = false
+        _uiState.update { it.copy(logs = emptyList(), notice = "Log dibersihkan") }
+    }
+
+    /**
+     * Ekspor config aktif ke file .lwk (JSON format asli,
+     * bisa diimpor balik). Mengembalikan (nama file usulan,
+     * isi JSON) untuk ditulis MainActivity lewat dialog
+     * simpan sistem (ACTION_CREATE_DOCUMENT), atau null
+     * kalau belum ada config — notice jujur, tidak ada file
+     * kosong yang dibuat.
+     *
+     * File hasil ekspor BERISI KREDENSIAL (username/password/
+     * UUID/private key) karena tujuannya backup/share config.
+     * Peringatan ditampilkan sebagai notice + baris log
+     * sebelum dialog simpan dibuka.
+     */
+    fun exportConfig(): Pair<String, String>? {
+        val config = activeConfig
+        if (config == null || !config.isValid) {
+            notice("Belum ada config aktif — import config dulu sebelum ekspor")
+            return null
+        }
+        appendLog(
+            LogLine(
+                "Ekspor config ${config.displayName}: file .lwk berisi kredensial — simpan & bagikan hati-hati",
+                LogKind.PINK
+            )
+        )
+        notice("File ekspor berisi kredensial — simpan/bagikan hati-hati")
+        return ConfigExporter.suggestedFileName(config) to ConfigExporter.toLwkJson(config)
+    }
+
+    /** Hasil penulisan file ekspor dari MainActivity. */
+    fun onExportResult(success: Boolean, fileName: String) {
+        if (success) {
+            appendLog(LogLine("Config diekspor: $fileName", LogKind.NORMAL))
+            notice("Config diekspor: $fileName")
+        } else {
+            appendLog(LogLine("Ekspor config gagal ditulis: $fileName", LogKind.PINK))
+            notice("Ekspor gagal — file tidak tertulis")
+        }
+    }
 
     /** Dipanggil MainActivity setelah ClipboardManager berhasil
      * menyalin log — notice menampilkan jumlah baris yang nyata. */

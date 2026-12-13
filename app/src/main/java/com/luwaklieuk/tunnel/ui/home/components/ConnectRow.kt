@@ -1,101 +1,82 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Baris CONNECT di atas StatsCard/LogPanel (layout disetujui user
- * dari mockup): kolom kiri checkbox Custom DNS, tengah tombol
- * CONNECT besar, kolom kanan checkbox Log Panel Overlay.
- * Fungsi toggle + CONNECT sama persis seperti sebelumnya —
- * hanya posisinya yang pindah ke atas.
+ * Baris Impor Konfig + Ekspor Konfig berdampingan di tengah
+ * Home (redesign 0.1.4). Dulu file ini berisi ConnectRow
+ * (CONNECT diapit Custom DNS/Log Overlay); kedua toggle itu
+ * sekarang pindah ke drawer PENGATURAN dan CONNECT jadi
+ * tombol besar penuh di bawah baris ini.
+ *
+ * Impor membuka file picker yang sama dengan tab Config.
+ * Ekspor menulis config aktif jadi file .lwk lewat dialog
+ * simpan sistem (MainActivity) — file berisi kredensial,
+ * peringatan ditampilkan sebelum dialog dibuka.
  */
 @Composable
-fun ConnectRow(
-    state: HomeUiState,
-    onConnectClick: () -> Unit,
-    onToggleCustomDns: () -> Unit,
-    onToggleLogOverlay: () -> Unit,
+fun ImportExportRow(
+    onImportClick: () -> Unit,
+    onExportClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        OptionColumn(
-            label = "Custom DNS",
-            subLabel = "(Cloudflare)",
-            checked = state.customDnsEnabled,
-            onClick = onToggleCustomDns,
+        ImportExportButton(
+            icon = Icons.Filled.FileDownload,
+            label = "Impor Konfig",
+            onClick = onImportClick,
             modifier = Modifier.weight(1f)
         )
-        ConnectButton(
-            buttonText = state.connectButtonText,
-            isConnected = state.isConnected,
-            onClick = onConnectClick,
-            modifier = Modifier.weight(2f)
-        )
-        OptionColumn(
-            label = "Log Panel",
-            subLabel = "Overlay",
-            checked = state.logOverlayEnabled,
-            onClick = onToggleLogOverlay,
+        ImportExportButton(
+            icon = Icons.Filled.FileUpload,
+            label = "Ekspor Konfig",
+            onClick = onExportClick,
             modifier = Modifier.weight(1f)
         )
     }
 }
 
-/**
- * Kolom opsi di sisi CONNECT: kotak centang di atas, label di
- * bawahnya. Seluruh kolom bisa diklik. Gaya kotak X/centang sama
- * seperti opsi lama di HomeOptions (referensi desain).
- */
 @Composable
-private fun OptionColumn(
+private fun ImportExportButton(
+    icon: ImageVector,
     label: String,
-    subLabel: String,
-    checked: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier.clickable { onClick() },
-        horizontalAlignment = Alignment.CenterHorizontally
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
     ) {
-        Text(
-            if (checked) "☑" else "☒",
-            color = if (checked) LuwakTokens.Cyan else LuwakTokens.Muted,
-            fontSize = 22.sp,
-            maxLines = 1
-        )
+        Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(18.dp))
         Text(
             label,
-            color = LuwakTokens.White,
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             maxLines = 1,
             softWrap = false,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            subLabel,
-            color = LuwakTokens.Muted,
-            fontSize = 10.sp,
-            maxLines = 1,
-            softWrap = false,
-            textAlign = TextAlign.Center
+            modifier = Modifier.padding(start = 8.dp)
         )
     }
 }

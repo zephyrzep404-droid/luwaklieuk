@@ -1,22 +1,26 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.LogKind
@@ -24,73 +28,88 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Kartu Log Aktivitas VPN.
- * Header: ikon terminal + judul + pill LIVE • AUTO-SCROLL
- * (klik pill = toggle auto-scroll).
- * Isi log: baris NORMAL putih, CYAN cyan, PINK pink.
- * Tombol CONNECT pindah ke ConnectRow di atas kartu ini
- * (layout disetujui user dari mockup).
+ * Log layar penuh (redesign 0.1.4): panel log di bawah Home
+ * DIHAPUS, log pindah ke tab LOG di Home (dan halaman Logs
+ * di navigasi bawah memakai komponen yang sama ini).
+ * Tiap baris tampil dengan timestamp "HH:mm:ss" (LogLine
+ * mengisi otomatis saat dibuat), warna mengikuti LogKind
+ * (NORMAL putih, CYAN cyan, PINK pink).
+ * Tombol Copy / Clear / Auto-scroll semua bekerja;
+ * auto-scroll BENARAN menggulir ke baris terakhir saat
+ * log bertambah (dulu toggle-nya hanya mengubah label).
  */
 @Composable
-fun LogPanel(
+fun LogTabContent(
     logs: List<LogLine>,
-    liveText: String,
+    autoScrollEnabled: Boolean,
+    onCopyLogs: () -> Unit,
+    onClearLogs: () -> Unit,
     onToggleAutoScroll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(LuwakTokens.CardGradientCyanToPink, RoundedCornerShape(LuwakTokens.CardRadius))
-            .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(LuwakTokens.CardRadius))
-            .padding(LuwakTokens.CardPadding)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f, fill = false)) {
-                Text(">_", color = LuwakTokens.Cyan, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(
-                    "LOG AKTIVITAS VPN",
-                    color = LuwakTokens.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-            Text(
-                liveText,
-                color = LuwakTokens.Cyan,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .clickable { onToggleAutoScroll() }
-                    .background(LuwakTokens.InnerCardTintCyan, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
+    val scrollState = rememberScrollState()
+    LaunchedEffect(logs.size, autoScrollEnabled) {
+        if (autoScrollEnabled && logs.isNotEmpty()) {
+            scrollState.animateScrollTo(scrollState.maxValue)
         }
-        Spacer(Modifier.height(12.dp))
-        Box(
+    }
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .background(LuwakTokens.LogGradientCyanToPink, RoundedCornerShape(12.dp))
                 .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(12.dp))
                 .padding(12.dp)
+                .verticalScroll(scrollState)
         ) {
-            Column {
-                logs.forEach { line ->
-                    val color = when (line.kind) {
-                        LogKind.NORMAL -> LuwakTokens.White
-                        LogKind.CYAN -> LuwakTokens.Cyan
-                        LogKind.PINK -> LuwakTokens.Pink
-                    }
-                    Text(line.text, color = color, fontSize = 12.sp)
+            if (logs.isEmpty()) {
+                Text(
+                    "Belum ada log",
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            logs.forEach { line ->
+                val color = when (line.kind) {
+                    LogKind.NORMAL -> LuwakTokens.White
+                    LogKind.CYAN -> LuwakTokens.Cyan
+                    LogKind.PINK -> LuwakTokens.Pink
                 }
+                Text(
+                    line.displayText,
+                    color = color,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("${logs.size} baris log", color = LuwakTokens.Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        // Tiga tombol satu baris: weight membagi lebar layar
+        // (Auto-scroll porsi lebih besar, labelnya terpanjang).
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onCopyLogs,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            ) { Text("Copy", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = onClearLogs,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            ) { Text("Clear", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = onToggleAutoScroll,
+                modifier = Modifier.weight(1.3f),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    if (autoScrollEnabled) "Auto-scroll: ON" else "Auto-scroll: OFF",
+                    fontSize = 12.sp, maxLines = 1, softWrap = false
+                )
             }
         }
     }

@@ -15,13 +15,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +35,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
@@ -37,24 +42,15 @@ import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Header Home, sesuai gambar referensi:
- * logo luwak asli (drawable luwak_logo.png, dipotong dari logo
- * LUWAKLIEUK yang dikirim user — emblem kepala luwak geometris
- * cyan/pink), judul + subtitle dalam pill, status DISCONNECTED,
- * dan 3 ikon kanan: Share, Notifications, Tune. Ketiganya BEKERJA —
- * Share = lembar share Android (MainActivity), Notifications =
- * daftar notifikasi di dalam aplikasi + badge belum dibaca,
- * Tune = pindah ke tab Tools (MainActivity).
- *
- * Perbaikan dari tes APK di HP user:
- * - Ikon garis 3 (hamburger) di kiri membuka navigation drawer
- *   (semua mode pindah ke sana).
- * - Header jadi DUA baris: baris 1 logo + judul + 3 ikon, baris 2
- *   pill status rata kanan. Dulu satu baris: lebar konten melebihi
- *   layar HP (360dp) sehingga pill DISCONNECTED terpotong jadi
- *   "DISCONNECT ED" dan ikon-ikon terdesak keluar layar.
- * - Ikon-ikon 36dp (bukan IconButton 48dp) supaya baris 1 muat.
- * - Pill status maxLines=1 + softWrap=false: dijamin sebaris.
+ * Header Home redesign 0.1.4 (mockup disetujui user):
+ * hamburger kiri; logo luwak + "LUWAKLIEUK" + teks kecil
+ * "VPN Tunneling" di bawahnya; kanan Share + titik tiga.
+ * Menu titik tiga menampung fungsi lama yang tidak hilang:
+ * Notifikasi (daftar Bell + jumlah belum dibaca) dan Tools
+ * (dulu ikon Tune). Semua tombol bekerja — Share = lembar
+ * share Android, Notifikasi = layar daftar notifikasi,
+ * Tools = pindah tab Tools (semua di MainActivity).
+ * Baris kedua: pill status CONNECTED/DISCONNECTED rata kanan.
  */
 @Composable
 fun HomeHeader(
@@ -65,6 +61,7 @@ fun HomeHeader(
     onTuneClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -72,9 +69,9 @@ fun HomeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             HeaderIconButton(Icons.Filled.Menu, "Menu", onMenuClick)
-            // Logo luwak asli dari user: emblem kepala luwak geometris.
-            // Diambil dari LuwakLogoData (Base64) supaya logo yang sama
-            // tampil di build lokal maupun di GitHub (lihat file itu).
+            // Logo luwak asli dari user: emblem kepala luwak
+            // geometris cyan/pink, dari LuwakLogoData (Base64)
+            // supaya sama di build lokal maupun GitHub.
             val logoBitmap = remember { LuwakLogoData.imageBitmap() }
             Image(
                 bitmap = logoBitmap,
@@ -87,35 +84,67 @@ fun HomeHeader(
             )
             Column(
                 modifier = Modifier
-                    .weight(1f, fill = false)
+                    .weight(1f)
                     .padding(start = 8.dp)
             ) {
                 Text(
-                    "Luwaklieuk",
+                    "LUWAKLIEUK",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = LuwakTokens.White,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
-                    "Luwaklieuk Tunnel VPN",
-                    fontSize = 11.sp,
-                    color = LuwakTokens.Muted,
+                    "VPN Tunneling",
+                    fontSize = 12.sp,
+                    color = LuwakTokens.Cyan,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .background(LuwakTokens.InnerCard, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                    softWrap = false
                 )
             }
             HeaderIconButton(Icons.Filled.Share, "Share", onShareClick)
-            HeaderIconButton(
-                Icons.Filled.Notifications,
-                "Notifications",
-                onNotificationsClick,
-                badgeCount = state.unreadNotifications
-            )
-            HeaderIconButton(Icons.Filled.Tune, "Settings", onTuneClick)
+            Box {
+                HeaderIconButton(
+                    Icons.Filled.MoreVert,
+                    "Menu lainnya",
+                    onClick = { menuExpanded = true },
+                    badgeCount = state.unreadNotifications
+                )
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (state.unreadNotifications > 0) {
+                                    "Notifikasi (${state.unreadNotifications} belum dibaca)"
+                                } else {
+                                    "Notifikasi"
+                                }
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Notifications, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onNotificationsClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Tools") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Tune, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onTuneClick()
+                        }
+                    )
+                }
+            }
         }
         Row(
             modifier = Modifier
@@ -141,7 +170,7 @@ fun HomeHeader(
 /** Ikon header 36dp — IconButton bawaan Material3 memaksa 48dp
  * dan membuat baris header meluber di layar 360dp.
  * badgeCount > 0: lingkaran pink kecil dengan angka di pojok
- * kanan atas ikon (mis. notifikasi belum dibaca di Bell). */
+ * kanan atas ikon (notifikasi belum dibaca). */
 @Composable
 private fun HeaderIconButton(
     icon: ImageVector,

@@ -32,23 +32,60 @@ data class TunnelConfig(
 
 enum class LogKind { NORMAL, CYAN, PINK }
 
-data class LogLine(val text: String, val kind: LogKind = LogKind.CYAN)
+/**
+ * Satu baris log. [timestampMillis] terisi otomatis saat baris
+ * dibuat (default parameter), jadi SEMUA pemanggil lama —
+ * engine SSH/V2Ray, service, ViewModel — langsung punya
+ * timestamp tanpa diubah satu-satu. Ditampilkan sebagai
+ * "HH:mm:ss" di tab LOG / halaman Logs dan ikut tersalin
+ * saat log di-copy.
+ */
+data class LogLine(
+    val text: String,
+    val kind: LogKind = LogKind.CYAN,
+    val timestampMillis: Long = System.currentTimeMillis()
+) {
+    /** Jam pembuatan baris ini, format HH:mm:ss (24 jam). */
+    val timeText: String
+        get() = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+            .format(java.util.Date(timestampMillis))
+
+    /** Baris lengkap untuk tampilan + clipboard: "HH:mm:ss teks". */
+    val displayText: String
+        get() = "$timeText $text"
+}
 
 /**
  * Log awal yang JUJUR — hanya keadaan idle, tanpa klaim sukses
- * palsu dan tanpa data contoh dari gambar referensi. Dulu
- * baris-baris ini meniru gambar referensi ("Route
- * established • 28ms", "TLS handshake completed", "Status:
- * Connected") padahal belum ada koneksi sama sekali, lalu
- * ada baris "Sample config: SG-VIP-LUWAK.lwk". Sekarang:
- * tidak ada latensi, TLS, route, "Connected", atau nama
- * config contoh sebelum CONNECT ditekan dan engine
- * benar-benar terhubung.
+ * palsu dan tanpa data contoh dari gambar referensi.
+ *
+ * Perbaikan log basi (redesign 0.1.4): dulu log awal hardcoded
+ * ("Mode: SSH Over Websocket • Port: 443", "Belum ada config")
+ * dan tetap tampil begitu walau config aktif sudah dimuat —
+ * user melihat "Belum ada config" padahal config-nya aktif.
+ * Sekarang log awal dibangun dari config aktif SEBENARNYA:
+ * [config] null = memang belum ada config; [config] terisi =
+ * baris config aktif yang nyata (nama file + mode + server).
+ * HomeViewModel mengganti log awal ini saat config dimuat,
+ * selama belum ada log aktivitas lain.
  */
-val sampleLogs = listOf(
-    LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} ready", LogKind.NORMAL),
-    LogLine("Mode: SSH Over Websocket • Port: 443", LogKind.NORMAL),
-    LogLine("Belum ada config — import file .lwk/.hc/.dark atau isi manual di Config", LogKind.CYAN),
-    LogLine("Status: Idle • Waiting for user action...", LogKind.CYAN),
-    LogLine("Tap CONNECT to start the tunnel", LogKind.PINK)
-)
+fun initialLogs(config: TunnelConfig?): List<LogLine> {
+    val lines = mutableListOf(
+        LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} ready", LogKind.NORMAL)
+    )
+    if (config == null) {
+        lines += LogLine(
+            "Belum ada config — import file .lwk/.hc/.dark atau isi manual di Config",
+            LogKind.CYAN
+        )
+    } else {
+        lines += LogLine(
+            "Config aktif: ${config.fileName} • ${config.mode.label} • " +
+                "${config.serverHost}:${config.serverPort}",
+            LogKind.CYAN
+        )
+    }
+    lines += LogLine("Status: Idle • Waiting for user action...", LogKind.CYAN)
+    lines += LogLine("Tap CONNECT to start the tunnel", LogKind.PINK)
+    return lines
+}

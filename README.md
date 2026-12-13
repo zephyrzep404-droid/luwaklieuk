@@ -3,8 +3,12 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.3 (4), debug.** APK debug dibangun GitHub Actions dan
-> sudah dites di HP user. Belum rilis Play Store.
+> **Status: v0.1.4 (5), debug.** APK debug dibangun GitHub Actions.
+> v0.1.3 sudah dites di HP user (impor .dark jalan; tes CONNECT
+> SSH+SSL/TLS belum dilaporkan). v0.1.4 = redesign Home
+> (semua 12 mode chip di depan, tab SSH|LOG, drawer
+> pengaturan/utilitas, ekspor config .lwk) — belum dites di
+> perangkat. Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
 > emulator x86 tidak).
@@ -58,12 +62,23 @@ Detail mode + impor: `docs/MODES_AND_IMPORT.md`.
 
 ## Fitur lain yang sudah jalan
 
-- Splash screen, drawer menu samping (12 mode + utilitas),
-  statistik data live di Home (kecepatan + total sesi; "—"
-  kalau belum terhubung, tanpa angka contoh).
+- Splash screen; Home redesign: header LUWAKLIEUK + VPN
+  Tunneling, tab SSH|LOG, kartu KONFIG AKTIF ringkas, semua
+  12 mode sebagai chip kecil 3x4 di depan, statistik kecil
+  di bawah CONNECT ("—" kalau belum terhubung, tanpa angka
+  contoh), panel log bawah dihapus (log layar penuh di tab
+  LOG dengan timestamp per baris).
+- Drawer garis tiga: MENU (Luwak Cloud, Daftar Server,
+  Impor/Ekspor Konfig), PENGATURAN (Custom DNS + Log Panel
+  Overlay toggle, Per-app VPN, Hotspot), UTILITAS (Pencari
+  IP, Auto Ping, Share Net, Ping, Check IP, Test DNS,
+  Clear Cache).
+- Ekspor config aktif jadi file .lwk (JSON, bisa diimpor
+  balik) lewat dialog simpan sistem — file BERISI
+  kredensial, UI memberi peringatan sebelum ekspor.
 - Share config (tanpa kredensial), daftar notifikasi in-app,
   Custom DNS (Cloudflare 1.1.1.1 / DNS config), Log Panel
-  Overlay, log live auto-scroll + Copy/Clear.
+  Overlay, log auto-scroll beneran + Copy/Clear.
 - Tools beneran: Per-app VPN, Hotspot Lokal (tidak membagikan
   internet), Ping, Check IP, Test DNS, Clear Cache.
 - Bottom navigation: Home, Config, Logs, Tools.

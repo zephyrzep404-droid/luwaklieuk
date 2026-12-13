@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -33,24 +35,144 @@ import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Kartu Mode Tunneling.
- *
- * Mode dipilih lewat navigation drawer (ikon garis 3 di header),
- * bukan lagi 12 chip di kartu ini — chip-chip itu membuat kartu
- * sangat panjang dan Home jadi penuh. Kartu ini sekarang hanya
- * menampilkan: mode aktif + port, baris Custom IP, dan ringkasan
- * config (Server, SNI, Payload) yang selalu terlihat — dulu
- * ketiganya tersembunyi di balik gear "⚙", dan gear itu sekarang
- * dihapus (tidak ada lagi tombol tanpa fungsi).
- * Kalau mode V2Ray dipilih, muncul sub-pilihan protokol
- * (VMess/VLESS/Trojan/dll), transport (RAW/WebSocket/gRPC/dll),
- * dan toggle TLS/REALITY.
+ * SEMUA 12 mode tunneling tampil di depan Home sebagai chip
+ * kecil rapat 3 kolom x 4 baris (redesign 0.1.4, permintaan
+ * user — dulu mode hanya di drawer). Chip terpilih menyala
+ * cyan dengan teks gelap; memilih chip mengubah mode aktif
+ * yang sama seperti drawer dulu (HomeViewModel.selectMode).
+ * 7 mode kerangka tetap bisa dipilih tapi CONNECT gagal
+ * jujur sampai engine-nya dibuat.
+ */
+@Composable
+fun ModeChipsGrid(
+    selectedMode: TunnelMode,
+    onModeSelected: (TunnelMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            "MODE TUNNELING",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(Modifier.height(8.dp))
+        TunnelMode.entries.chunked(3).forEach { rowModes ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowModes.forEach { mode ->
+                    ModeChip(
+                        label = mode.chipLabel(),
+                        selected = mode == selectedMode,
+                        onClick = { onModeSelected(mode) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                // Baris terakhir selalu 3 (12 mode), tapi jaga
+                // lebar chip tetap sama kalau jumlah berubah.
+                repeat(3 - rowModes.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun ModeChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) LuwakTokens.Cyan else LuwakTokens.Card)
+            .border(
+                1.dp,
+                if (selected) LuwakTokens.Cyan else LuwakTokens.CardBorder,
+                RoundedCornerShape(10.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) Color(0xFF06222B) else LuwakTokens.White,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/**
+ * Ringkasan config aktif di bawah chip mode: Server, SNI,
+ * Payload, Custom IP — dulu di dalam kartu MODE TUNNELING.
+ * Tanpa config impor semua tampil "—" (tidak ada contoh).
+ */
+@Composable
+fun ConfigSummary(
+    state: HomeUiState,
+    onToggleCustomIp: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            "Server: ${state.config?.serverHost?.ifBlank { null }?.let { "$it:${state.displayPort}" } ?: "—"}",
+            color = LuwakTokens.White,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            "SNI: ${state.config?.sni?.ifBlank { null } ?: "—"}",
+            color = LuwakTokens.White,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            "Payload: ${state.config?.payload?.ifBlank { null } ?: "—"}",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = state.customIpEnabled, onCheckedChange = { onToggleCustomIp() })
+            Text(
+                "Custom IP: ${state.config?.customIp?.ifBlank { null } ?: "—"}",
+                color = LuwakTokens.Muted,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/**
+ * Sub-pilihan V2Ray (protokol, transport, TLS/REALITY) —
+ * hanya tampil saat mode V2Ray dipilih, sama seperti dulu
+ * di dalam kartu MODE TUNNELING. Pilihan disalin ke config
+ * saat CONNECT (HomeViewModel.toggleConnection).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TunnelModeCard(
+fun V2RayOptions(
     state: HomeUiState,
-    onToggleCustomIp: () -> Unit,
     onSelectV2RayProtocol: (V2RayProtocol) -> Unit,
     onSelectV2RayTransport: (V2RayTransport) -> Unit,
     onToggleTls: () -> Unit,
@@ -58,87 +180,44 @@ fun TunnelModeCard(
     modifier: Modifier = Modifier
 ) {
     SectionCard(
-        title = "MODE TUNNELING",
+        title = "V2RAY",
         modifier = modifier,
         background = LuwakTokens.CardTintPink,
         border = LuwakTokens.CardBorderTintPink,
         backgroundBrush = LuwakTokens.CardGradientPinkToCyan
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(LuwakTokens.InnerGradientPinkToCyan, RoundedCornerShape(12.dp))
-                .border(1.dp, LuwakTokens.CardBorderTintPink, RoundedCornerShape(12.dp))
-                .padding(12.dp)
-        ) {
-            Column {
-                // Mode aktif + port — pilih mode lain lewat drawer.
-                // Port: port config impor kalau ada, kalau belum —
-                // port default mode yang dipilih.
-                // SATU Text beranotasi (bukan dua Text dalam Row):
-                // dulu angka port membungkus sendirian ke baris
-                // kedua di HP user.
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = LuwakTokens.Muted)) {
-                            append("Mode aktif: ")
-                        }
-                        withStyle(
-                            SpanStyle(
-                                color = LuwakTokens.Cyan,
-                                fontWeight = FontWeight.Bold
-                            )
-                        ) {
-                            append("${state.selectedMode.label} • Port ${state.displayPort}")
-                        }
-                    },
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = state.customIpEnabled, onCheckedChange = { onToggleCustomIp() })
-                    // Tanpa config impor tidak ada IP contoh — dulu di
-                    // sini tampil "14.25.88 (Tunnel) (Telkomsel, ID)"
-                    // dari gambar referensi.
-                    Text("Custom IP: ${state.config?.customIp?.ifBlank { null } ?: "—"}", color = LuwakTokens.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(8.dp))
-                Text("Server: ${state.config?.serverHost?.ifBlank { null }?.let { "$it:${state.displayPort}" } ?: "—"}", color = LuwakTokens.White, fontSize = 13.sp)
-                Text("SNI: ${state.config?.sni?.ifBlank { null } ?: "—"}", color = LuwakTokens.White, fontSize = 13.sp)
-                Text("Payload: ${state.config?.payload?.ifBlank { null } ?: "—"}", color = LuwakTokens.Muted, fontSize = 12.sp)
-                if (state.selectedMode == TunnelMode.V2RAY) {
-                    Spacer(Modifier.height(8.dp))
-                    Text("V2Ray Protocol:", color = LuwakTokens.White, fontSize = 13.sp)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        V2RayProtocol.entries.forEach { p ->
-                            OutlinedButton(
-                                onClick = { onSelectV2RayProtocol(p) },
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (p == state.v2rayProtocol) LuwakTokens.Cyan else LuwakTokens.White
-                                )
-                            ) { Text(p.label, fontSize = 12.sp) }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text("Transport:", color = LuwakTokens.White, fontSize = 13.sp)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        V2RayTransport.entries.forEach { t ->
-                            OutlinedButton(
-                                onClick = { onSelectV2RayTransport(t) },
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (t == state.v2rayTransport) LuwakTokens.Cyan else LuwakTokens.White
-                                )
-                            ) { Text(t.label, fontSize = 12.sp) }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = onToggleTls) { Text("TLS: ${if (state.tlsEnabled) "ON" else "OFF"}", fontSize = 12.sp) }
-                        OutlinedButton(onClick = onToggleReality) { Text("REALITY: ${if (state.realityEnabled) "ON" else "OFF"}", fontSize = 12.sp) }
-                    }
-                }
+        Text("V2Ray Protocol:", color = LuwakTokens.White, fontSize = 13.sp)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            V2RayProtocol.entries.forEach { p ->
+                OutlinedButton(
+                    onClick = { onSelectV2RayProtocol(p) },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (p == state.v2rayProtocol) LuwakTokens.Cyan else LuwakTokens.White
+                    )
+                ) { Text(p.label, fontSize = 12.sp) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Transport:", color = LuwakTokens.White, fontSize = 13.sp)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            V2RayTransport.entries.forEach { t ->
+                OutlinedButton(
+                    onClick = { onSelectV2RayTransport(t) },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (t == state.v2rayTransport) LuwakTokens.Cyan else LuwakTokens.White
+                    )
+                ) { Text(t.label, fontSize = 12.sp) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onToggleTls) {
+                Text("TLS: ${if (state.tlsEnabled) "ON" else "OFF"}", fontSize = 12.sp)
+            }
+            OutlinedButton(onClick = onToggleReality) {
+                Text("REALITY: ${if (state.realityEnabled) "ON" else "OFF"}", fontSize = 12.sp)
             }
         }
     }

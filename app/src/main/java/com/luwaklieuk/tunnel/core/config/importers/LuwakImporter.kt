@@ -50,6 +50,9 @@ class LuwakImporter : ConfigImporter {
                 proxyPort = json.optInt("proxy_port", 0),
                 customIp = json.optString("custom_ip"),
                 dnsServer = json.optString("dns_server", "1.1.1.1"),
+                // Ditulis ConfigExporter supaya ekspor->impor utuh.
+                wsUseFraming = json.optBoolean("ws_use_framing", true),
+                socksPort = json.optInt("socks_port", 1080),
                 expiredInDays = json.optInt("expired_in_days", -1).takeIf { it >= 0 },
                 v2rayProtocol = v2?.protocol ?: V2RayProtocol.VMESS,
                 v2rayTransport = v2?.transport ?: V2RayTransport.WEBSOCKET,

@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,29 +35,37 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.ui.home.components.ActiveConfigCard
-import com.luwaklieuk.tunnel.ui.home.components.ConnectRow
+import com.luwaklieuk.tunnel.ui.home.components.ConfigSummary
+import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
-import com.luwaklieuk.tunnel.ui.home.components.HomeOptions
-import com.luwaklieuk.tunnel.ui.home.components.LogPanel
-import com.luwaklieuk.tunnel.ui.home.components.StatsCard
+import com.luwaklieuk.tunnel.ui.home.components.HomeTab
+import com.luwaklieuk.tunnel.ui.home.components.ImportExportRow
+import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
 import com.luwaklieuk.tunnel.ui.home.components.LuwakDrawerContent
-import com.luwaklieuk.tunnel.ui.home.components.TunnelModeCard
+import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
+import com.luwaklieuk.tunnel.ui.home.components.SshLogTabs
+import com.luwaklieuk.tunnel.ui.home.components.StatsCard
+import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import com.luwaklieuk.tunnel.ui.tools.ToolsAction
 import kotlinx.coroutines.launch
 
 /**
- * HomeScreen — STATELESS (kecuali state drawer), hanya menyusun komponen.
- * Semua tombol di sini punya callback yang bekerja (lihat HomeViewModel
- * + MainActivity): Share / Bell / Tune, Edit/Import, Custom IP,
- * pill LIVE, CONNECT, opsi DNS/Overlay.
- * Notice tampil di bawah header kalau ada.
+ * HomeScreen redesign 0.1.4 (mockup disetujui user) —
+ * STATELESS kecuali state drawer + tab SSH/LOG.
  *
- * Navigation drawer (ModalNavigationDrawer): dibuka lewat ikon garis 3
- * di header atau geser dari tepi kiri. Isinya semua mode tunneling
- * (gaya menu samping HTTP Custom) + Utilitas. Klik mode mengganti
- * mode aktif lalu drawer tertutup sendiri; klik Utilitas pindah ke
- * layar Tools (dan langsung menjalankan alat yang dipilih).
+ * Tab SSH: kartu KONFIG AKTIF ringkas, SEMUA 12 mode sebagai
+ * chip kecil 3x4 di depan, ringkasan config, sub-pilihan
+ * V2Ray (kalau mode V2Ray), baris Impor/Ekspor Konfig,
+ * tombol CONNECT besar, statistik kecil di bawahnya.
+ * Panel log di bawah Home DIHAPUS — log layar penuh ada di
+ * tab LOG. Bagian bawah tab SSH lega/kosong.
+ *
+ * Drawer garis tiga: MENU (Luwak Cloud, Daftar Server,
+ * Impor/Ekspor Konfig), PENGATURAN (Custom DNS + Log Panel
+ * Overlay toggle, Per-app VPN, Hotspot), UTILITAS (Pencari
+ * IP, Auto Ping, Share Net, Ping, Check IP, Test DNS,
+ * Clear Cache). Mode tidak lagi di drawer.
  */
 @Composable
 fun HomeScreen(
@@ -66,52 +75,53 @@ fun HomeScreen(
     onToggleCustomIp: () -> Unit,
     onToggleCustomDns: () -> Unit,
     onToggleLogOverlay: () -> Unit,
-    onEditImportClick: () -> Unit,
+    onImportClick: () -> Unit,
+    onExportClick: () -> Unit,
     onShareClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onTuneClick: () -> Unit,
     onToggleAutoScroll: () -> Unit,
+    onCopyLogs: () -> Unit,
+    onClearLogs: () -> Unit,
     onSelectV2RayProtocol: (V2RayProtocol) -> Unit,
     onSelectV2RayTransport: (V2RayTransport) -> Unit,
     onToggleTls: () -> Unit,
     onToggleReality: () -> Unit,
     onNavigateToConfig: () -> Unit,
     onNavigateToTools: (ToolsAction) -> Unit,
+    onOpenTools: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    var sshExpanded by remember { mutableStateOf(false) }
+    var homeTab by remember { mutableStateOf(HomeTab.SSH) }
     fun closeDrawer() { scope.launch { drawerState.close() } }
+    fun drawerAction(action: () -> Unit) {
+        closeDrawer()
+        action()
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = true,
         drawerContent = {
             LuwakDrawerContent(
-                selectedMode = state.selectedMode,
-                sshExpanded = sshExpanded,
-                onToggleSshExpanded = { sshExpanded = !sshExpanded },
-                onModeSelected = { mode ->
-                    onModeSelected(mode)
-                    closeDrawer()
-                },
-                onLuwakCloudClick = {
-                    closeDrawer()
-                    onNavigateToConfig()
-                },
-                onCheckIpClick = {
-                    closeDrawer()
-                    onNavigateToTools(ToolsAction.CHECK_IP)
-                },
-                onAutoPingClick = {
-                    closeDrawer()
-                    onNavigateToTools(ToolsAction.PING)
-                },
-                onShareNetClick = {
-                    closeDrawer()
-                    onNavigateToTools(ToolsAction.HOTSPOT)
-                }
+                customDnsEnabled = state.customDnsEnabled,
+                onToggleCustomDns = onToggleCustomDns,
+                logOverlayEnabled = state.logOverlayEnabled,
+                onToggleLogOverlay = onToggleLogOverlay,
+                onLuwakCloudClick = { drawerAction(onNavigateToConfig) },
+                onServerListClick = { drawerAction(onNavigateToConfig) },
+                onImportClick = { drawerAction(onImportClick) },
+                onExportClick = { drawerAction(onExportClick) },
+                onPerAppVpnClick = { drawerAction(onOpenTools) },
+                onHotspotClick = { drawerAction { onNavigateToTools(ToolsAction.HOTSPOT) } },
+                onCheckIpClick = { drawerAction { onNavigateToTools(ToolsAction.CHECK_IP) } },
+                onAutoPingClick = { drawerAction { onNavigateToTools(ToolsAction.PING) } },
+                onShareNetClick = { drawerAction { onNavigateToTools(ToolsAction.HOTSPOT) } },
+                onPingClick = { drawerAction { onNavigateToTools(ToolsAction.PING) } },
+                onTestDnsClick = { drawerAction { onNavigateToTools(ToolsAction.TEST_DNS) } },
+                onClearCacheClick = { drawerAction { onNavigateToTools(ToolsAction.CLEAR_CACHE) } }
             )
         },
         modifier = modifier
@@ -119,9 +129,7 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(LuwakTokens.ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
+                .padding(LuwakTokens.ScreenPadding)
         ) {
             HomeHeader(
                 state = state,
@@ -134,60 +142,84 @@ fun HomeScreen(
                 Text(
                     text = notice,
                     color = LuwakTokens.Cyan,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                 )
             }
-            // Panel log mini BENARAN (hanya di dalam aplikasi, tanpa
-            // izin system overlay / SYSTEM_ALERT_WINDOW). Muncul hanya
-            // saat state.logOverlayEnabled == true; membaca state.logs
-            // langsung, jadi ikut update otomatis setiap log berubah.
-            if (state.logOverlayEnabled) {
-                LogOverlayPanel(logs = state.logs)
+            Spacer(Modifier.height(8.dp))
+            SshLogTabs(selected = homeTab, onSelect = { homeTab = it })
+            Spacer(Modifier.height(12.dp))
+
+            when (homeTab) {
+                HomeTab.SSH -> Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Panel log mini opt-in (toggle drawer
+                    // PENGATURAN): kartu di dalam Home, BUKAN
+                    // overlay sistem, tanpa izin khusus.
+                    if (state.logOverlayEnabled) {
+                        LogOverlayPanel(logs = state.logs)
+                    }
+                    ActiveConfigCard(
+                        state = state,
+                        onChangeConfigClick = onNavigateToConfig
+                    )
+                    ModeChipsGrid(
+                        selectedMode = state.selectedMode,
+                        onModeSelected = onModeSelected
+                    )
+                    ConfigSummary(
+                        state = state,
+                        onToggleCustomIp = onToggleCustomIp
+                    )
+                    if (state.selectedMode == TunnelMode.V2RAY) {
+                        V2RayOptions(
+                            state = state,
+                            onSelectV2RayProtocol = onSelectV2RayProtocol,
+                            onSelectV2RayTransport = onSelectV2RayTransport,
+                            onToggleTls = onToggleTls,
+                            onToggleReality = onToggleReality
+                        )
+                    }
+                    ImportExportRow(
+                        onImportClick = onImportClick,
+                        onExportClick = onExportClick
+                    )
+                    ConnectButton(
+                        buttonText = state.connectButtonText,
+                        isConnected = state.isConnected,
+                        onClick = onToggleConnection,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    StatsCard(
+                        stats = state.stats,
+                        isConnected = state.isConnected
+                    )
+                    // Bawah lega/kosong sesuai mockup — panel
+                    // log lama di sini sudah pindah ke tab LOG.
+                    Spacer(Modifier.height(24.dp))
+                }
+                HomeTab.LOG -> LogTabContent(
+                    logs = state.logs,
+                    autoScrollEnabled = state.autoScrollEnabled,
+                    onCopyLogs = onCopyLogs,
+                    onClearLogs = onClearLogs,
+                    onToggleAutoScroll = onToggleAutoScroll,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
-            ActiveConfigCard(
-                config = state.config,
-                onEditImportClick = onEditImportClick
-            )
-            TunnelModeCard(
-                state = state,
-                onToggleCustomIp = onToggleCustomIp,
-                onSelectV2RayProtocol = onSelectV2RayProtocol,
-                onSelectV2RayTransport = onSelectV2RayTransport,
-                onToggleTls = onToggleTls,
-                onToggleReality = onToggleReality
-            )
-            // CONNECT di atas, diapit kolom Custom DNS (kiri) dan
-            // Log Panel Overlay (kanan) — layout dari mockup yang
-            // disetujui user.
-            ConnectRow(
-                state = state,
-                onConnectClick = onToggleConnection,
-                onToggleCustomDns = onToggleCustomDns,
-                onToggleLogOverlay = onToggleLogOverlay
-            )
-            StatsCard(
-                stats = state.stats,
-                isConnected = state.isConnected
-            )
-            LogPanel(
-                logs = state.logs,
-                liveText = state.liveText,
-                onToggleAutoScroll = onToggleAutoScroll
-            )
-            HomeOptions(state = state)
         }
     }
 }
 
 /**
- * LogOverlayPanel — panel log mini yang menempel di Home, BUKAN
- * overlay sistem: ini kartu biasa di dalam Column Home (scroll
- * bersama konten), jadi tidak butuh izin SYSTEM_ALERT_WINDOW dan
- * tidak pernah menutupi tombol CONNECT (posisinya di atas
- * ActiveConfigCard/LogPanel). Menampilkan 5 baris log TERAKHIR
- * dari state.logs; warna teks mengikuti LogKind persis seperti
- * LogPanel (NORMAL putih, CYAN cyan, PINK pink). Saat log kosong,
- * menampilkan satu baris "Belum ada log".
+ * LogOverlayPanel — panel log mini opt-in di tab SSH (toggle
+ * di drawer PENGATURAN), BUKAN overlay sistem: kartu biasa
+ * di dalam scroll Home, tanpa izin SYSTEM_ALERT_WINDOW.
+ * Menampilkan 5 baris log TERAKHIR dengan timestamp.
  */
 @Composable
 private fun LogOverlayPanel(
@@ -238,7 +270,12 @@ private fun LogOverlayPanel(
                     LogKind.CYAN -> LuwakTokens.Cyan
                     LogKind.PINK -> LuwakTokens.Pink
                 }
-                Text(line.text, color = color, fontSize = 12.sp)
+                Text(
+                    line.displayText,
+                    color = color,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
             }
         }
     }

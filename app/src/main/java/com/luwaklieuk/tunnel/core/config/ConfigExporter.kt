@@ -1,0 +1,99 @@
+package com.luwaklieuk.tunnel.core.config
+
+import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.V2RayTransport
+import org.json.JSONObject
+
+/**
+ * Ekspor config aktif menjadi file .lwk (JSON terbuka, format
+ * asli Luwaklieuk) — kebalikan persis dari LuwakImporter,
+ * supaya file hasil ekspor bisa diimpor balik apa adanya
+ * (round-trip). Key yang ditulis sama dengan yang dibaca
+ * LuwakImporter + V2RayImportKeys.
+ *
+ * PERINGATAN KREDENSIAL: file hasil ekspor berisi username +
+ * password SSH / UUID / password V2Ray / private key
+ * WireGuard apa adanya (itu tujuan backup/share config,
+ * sama seperti app tunneling sejenis). UI WAJIB memberi
+ * peringatan jelas sebelum file dibuat — lihat
+ * HomeViewModel.exportConfig. Jangan pernah mengekspor
+ * tanpa sepengetahuan user.
+ */
+object ConfigExporter {
+
+    /** Nama file usulan untuk dialog simpan: "<nama>.lwk". */
+    fun suggestedFileName(config: LuwakConfig): String {
+        val base = config.name
+            .trim()
+            .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+            .trim('_', '.')
+            .ifBlank { "luwaklieuk-config" }
+        return "$base.lwk"
+    }
+
+    /** Isi file .lwk (JSON terindentasi) untuk [config]. */
+    fun toLwkJson(config: LuwakConfig): String {
+        val json = JSONObject()
+        json.put("name", config.name)
+        json.put("mode", config.mode.name)
+        json.put("server_host", config.serverHost)
+        json.put("server_port", config.serverPort)
+        json.put("ssh_username", config.sshUsername)
+        json.put("ssh_password", config.sshPassword)
+        json.put("payload", config.payload)
+        json.put("sni", config.sni)
+        json.put("proxy_host", config.proxyHost)
+        json.put("proxy_port", config.proxyPort)
+        json.put("custom_ip", config.customIp)
+        json.put("dns_server", config.dnsServer)
+        json.put("ws_use_framing", config.wsUseFraming)
+        json.put("socks_port", config.socksPort)
+        config.expiredInDays?.let { json.put("expired_in_days", it) }
+
+        // Field V2Ray — string ditulis dalam bentuk yang dikenali
+        // V2RayImportKeys.parse (mis. transport "httpupgrade",
+        // BUKAN nama enum "HTTP_UPGRADE" yang tidak cocok dengan
+        // pola parser-nya).
+        json.put("v2ray_protocol", protocolText(config.v2rayProtocol))
+        json.put("v2ray_transport", transportText(config.v2rayTransport))
+        json.put("v2ray_tls", config.v2rayTls)
+        json.put("v2ray_reality", config.v2rayReality)
+        json.put("v2ray_uuid", config.v2rayUuid)
+        json.put("v2ray_alter_id", config.v2rayAlterId)
+        json.put("v2ray_security", config.v2raySecurity)
+        json.put("v2ray_flow", config.v2rayFlow)
+        json.put("v2ray_password", config.v2rayPassword)
+        json.put("v2ray_method", config.v2rayMethod)
+        json.put("v2ray_path", config.v2rayPath)
+        json.put("v2ray_host", config.v2rayHost)
+        json.put("v2ray_service_name", config.v2rayServiceName)
+        json.put("v2ray_reality_public_key", config.v2rayRealityPublicKey)
+        json.put("v2ray_reality_short_id", config.v2rayRealityShortId)
+        json.put("v2ray_reality_fingerprint", config.v2rayRealityFingerprint)
+        json.put("v2ray_wireguard_private_key", config.v2rayWireguardPrivateKey)
+        json.put("v2ray_wireguard_public_key", config.v2rayWireguardPublicKey)
+        json.put("v2ray_wireguard_preshared_key", config.v2rayWireguardPresharedKey)
+
+        return json.toString(2)
+    }
+
+    private fun protocolText(protocol: V2RayProtocol): String = when (protocol) {
+        V2RayProtocol.VMESS -> "vmess"
+        V2RayProtocol.VLESS -> "vless"
+        V2RayProtocol.TROJAN -> "trojan"
+        V2RayProtocol.SHADOWSOCKS -> "shadowsocks"
+        V2RayProtocol.WIREGUARD -> "wireguard"
+        V2RayProtocol.HYSTERIA2 -> "hysteria2"
+        V2RayProtocol.SOCKS5 -> "socks5"
+        V2RayProtocol.HTTP -> "http"
+    }
+
+    private fun transportText(transport: V2RayTransport): String = when (transport) {
+        V2RayTransport.RAW -> "raw"
+        V2RayTransport.WEBSOCKET -> "websocket"
+        V2RayTransport.GRPC -> "grpc"
+        V2RayTransport.HTTP_UPGRADE -> "httpupgrade"
+        V2RayTransport.XHTTP -> "xhttp"
+        V2RayTransport.MKCP -> "mkcp"
+    }
+}

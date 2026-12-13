@@ -11,10 +11,19 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
 - Run #18 (2026-12-12): v0.1.1 gabungan (Daftar Server + V2Ray +
   Statistik + Auto Ping) hijau, dites user di perangkat.
 - Run #19 (2026-12-12): perbaikan splash/import .dark/UI hijau.
-- Versi sekarang di kode: **0.1.3 (versionCode 4)**.
+- Run #20 (2026-12-13): v0.1.2 (tidy + impor .dark asli)
+  hijau, dites user — impor iflix-Jabar.dark jalan.
+- Run #22 (2026-12-13): v0.1.3 (engine SSH Direct/SSL/TLS/
+  Payload + layout CONNECT) hijau; APK terkirim, tes
+  CONNECT di perangkat belum dilaporkan user.
+- Versi sekarang di kode: **0.1.4 (versionCode 5)** —
+  redesign Home (chip 12 mode, tab SSH|LOG, drawer
+  pengaturan/utilitas, ekspor .lwk, log bertimestamp,
+  log awal anti-basi). Belum terverifikasi build/perangkat
+  sampai run CI berikutnya hijau dan user mengetes.
 
 APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24 (Android 7),
-targetSdk 34. Ukuran ~91 MB (core Xray untuk V2Ray). Debug
+targetSdk 34. Ukuran universal ~96 MB, varian per-chip ~58 MB (core Xray untuk V2Ray). Debug
 ditandatangani keystore tetap (`app/debug.keystore.b64`) supaya
 bisa menimpa versi debug sebelumnya.
 
