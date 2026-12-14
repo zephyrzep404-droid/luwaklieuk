@@ -42,10 +42,21 @@ import android.util.Base64
  * dari SshTunnelEngine (VpnService.protect) supaya trafik socket
  * SSH sendiri tidak masuk TUN yang baru naik (loop). Ini berlaku
  * sama untuk tujuan langsung/proxy/custom IP — yang berubah
- * hanya alamat tujuan, bukan pemilik socket-nya. protect gagal
- * = log peringatan jujur lalu tetap mencoba (perilaku lama tanpa
- * protect sama saja; kegagalan loop akan tampak sebagai timeout
- * connect, bukan sukses palsu).
+ * hanya alamat tujuan, bukan pemilik socket-nya.
+ *
+ * AKAR BUG tes perangkat 0.1.23 ("protect() socket SSH gagal"
+ * tiap CONNECT, lalu TLS handshake reset): Socket() yang belum
+ * bind/connect BELUM punya file descriptor (fd = -1), dan
+ * VpnService.protect(Socket) meneruskan fd itu ke sistem —
+ * protect(-1) selalu gagal. Urutan service sebenarnya sudah
+ * benar (izin prepare -> establish TUN -> engine start), yang
+ * salah hanya socket-nya belum ber-fd. Perbaikan 0.1.28:
+ * bind() ke port ephemeral dulu (fd tercipta), baru protect(),
+ * baru connect(). protect tetap gagal sesudah itu (izin VPN
+ * dicabut / service bukan pemilik VPN aktif) = CONNECT
+ * DIGAGALKAN jujur di tahap ini — lanjut tanpa protect hanya
+ * akan memasukkan socket SSH ke TUN sendiri (loop/reset),
+ * bukan koneksi yang bisa berhasil.
  *
  * Timeout: connect TCP 15 detik (sama seperti factory lama),
  * handshake CONNECT proxy dibatasi soTimeout 15 detik, sesudah
@@ -185,13 +196,19 @@ internal object SshSocketConnector {
     ): Socket {
         val socket = Socket()
         try {
+            // bind() dulu supaya socket punya fd nyata: tanpa
+            // ini protect() menerima fd -1 dan selalu gagal
+            // (akar bug 0.1.23, lihat KDoc file). Port 0 =
+            // ephemeral pilihan sistem, alamat wildcard.
+            socket.bind(InetSocketAddress(0))
             if (!protect(socket)) {
-                onLog(
-                    LogLine(
-                        "protect() socket SSH gagal — trafik bisa masuk " +
-                            "TUN sendiri (loop) dan connect timeout",
-                        LogKind.PINK
-                    )
+                throw IOException(
+                    "protect() socket SSH gagal di tahap sebelum " +
+                        "connect ke $host:$port — izin VPN mungkin " +
+                        "dicabut atau VPN lain mengambil alih. " +
+                        "CONNECT dihentikan supaya socket SSH tidak " +
+                        "masuk TUN sendiri (loop). Coba CONNECT lagi " +
+                        "dan izinkan VPN bila diminta."
                 )
             }
             socket.connect(InetSocketAddress(host, port), 15_000)

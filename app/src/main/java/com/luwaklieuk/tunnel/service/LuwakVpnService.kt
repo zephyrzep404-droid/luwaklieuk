@@ -20,6 +20,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
+import com.luwaklieuk.tunnel.core.config.ConfigValidator
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.EngineResult
@@ -168,6 +169,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 putExtra("slowDnsResolver", config.slowDnsResolver)
                 putExtra("proxyScheme", config.proxyScheme)
                 putExtra("v2rayAlpn", config.v2rayAlpn)
+                // JSON Xray mentah (0.1.28): dulu TIDAK dibawa
+                // Intent, jadi config V2Ray raw JSON sampai di
+                // service tanpa JSON-nya dan engine memvalidasi
+                // field kosong — CONNECT raw tidak pernah jalan
+                // lewat service. Sekarang dibawa apa adanya.
+                putExtra("rawV2rayJson", config.rawV2rayJson)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -187,7 +194,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 intent.getStringExtra("psiphonServerEntry") ?: ""
             val psiphonEntryJson =
                 intent.getStringExtra("psiphonServerEntryJson") ?: ""
+            val rawV2ray = intent.getStringExtra("rawV2rayJson") ?: ""
             if (host.isBlank() &&
+                !(mode == TunnelMode.V2RAY && rawV2ray.isNotBlank()) &&
                 !(mode == TunnelMode.OPEN_VPN && rawOvpn.isNotBlank()) &&
                 !(mode == TunnelMode.PSIPHON &&
                     (psiphonEntry.isNotBlank() ||
@@ -292,6 +301,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     intent.getStringExtra("slowDnsResolver") ?: "",
                 proxyScheme = intent.getStringExtra("proxyScheme") ?: "",
                 v2rayAlpn = intent.getStringExtra("v2rayAlpn") ?: "",
+                rawV2rayJson = intent.getStringExtra("rawV2rayJson") ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
@@ -357,6 +367,19 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         }
         val config = intent?.let { configFromIntent(it) } ?: run {
             TunnelLogBus.emit(LogLine("Connection failed: config tidak ditemukan di Intent", LogKind.PINK))
+            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+            stopSelf()
+            return Service.START_NOT_STICKY
+        }
+        // Validasi kredensial per mode di service juga
+        // (0.1.28, pengaman jalur selain Home): config tidak
+        // lengkap gagal presisi SEBELUM TUN/engine, status
+        // tidak pernah CONNECTING/Connected.
+        val problem = ConfigValidator.validate(config)
+        if (problem != null) {
+            TunnelLogBus.emit(
+                LogLine("Connection failed: $problem", LogKind.PINK)
+            )
             TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
             stopSelf()
             return Service.START_NOT_STICKY
@@ -2092,19 +2115,41 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // dari main thread (ACTION_STOP/onDestroy/onRevoke)
         // dan stop engine native (OpenVPN menunggu core
         // berhenti di thread destroy-nya) tidak boleh
-        // memblokirnya. Status tetap DISCONNECTING sampai
-        // teardown selesai, baru DISCONNECTED + Idle.
+        // memblokirnya.
+        //
+        // Urutan 0.1.28 (tes perangkat 0.1.23: konfirmasi
+        // berhenti tidak datang 10 detik): forwarder + TUN
+        // ditutup DULU — trafik berhenti saat itu juga — lalu
+        // engine dihentikan di thread anak dengan batas tunggu
+        // 2,5 detik. Sesudah itu DISCONNECTED dikonfirmasi
+        // apa pun hasil bersih-bersih engine; bila engine
+        // masih membersihkan di latar, log mengatakannya jujur
+        // (generasi sudah naik, engine lama tidak bisa
+        // menandai CONNECTED lagi). Dulu engine.stop() yang
+        // lambat/macet menahan konfirmasi tanpa batas.
         // Engine singleton hanya dihentikan bila generasi
         // belum diambil alih connect baru.
         Thread {
-            if (connectGeneration.get() == generationAfter) {
-                try {
-                    TunnelEngineManager.stop(snapshot.first)
-                } catch (_: Exception) {
-                }
-            }
             try { snapshot.second?.stop() } catch (_: Exception) { }
             try { snapshot.third?.close() } catch (_: Exception) { }
+            var engineStillStopping = false
+            if (connectGeneration.get() == generationAfter) {
+                val engineStop = Thread {
+                    try {
+                        TunnelEngineManager.stop(snapshot.first)
+                    } catch (_: Exception) {
+                    }
+                }.apply {
+                    isDaemon = true
+                    name = "luwak-engine-stop"
+                }
+                engineStop.start()
+                try {
+                    engineStop.join(2_500)
+                } catch (_: InterruptedException) {
+                }
+                engineStillStopping = engineStop.isAlive
+            }
             synchronized(stateLock) {
                 if (connectGeneration.get() == generationAfter &&
                     TunnelLogBus.connectionState.value ==
@@ -2116,6 +2161,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }
             }
             if (connectGeneration.get() == generationAfter) {
+                if (engineStillStopping) {
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Tunnel sudah berhenti (TUN ditutup); " +
+                                "engine masih membersihkan di latar",
+                            LogKind.PINK
+                        )
+                    )
+                }
                 TunnelLogBus.emit(
                     LogLine(
                         "Status: Idle • Waiting for user action...",

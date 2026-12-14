@@ -58,12 +58,29 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
      * Diisi init() oleh TunnelEngineManager (Context yang
      * dikirim LuwakVpnService adalah service itu sendiri).
      * WeakReference: engine adalah singleton di manager, service
-     * boleh mati tanpa tertahan engine. Null/bukan VpnService
-     * (mis. dipanggil di luar service) = protect dilewati,
-     * perilaku lama.
+     * boleh mati tanpa tertahan engine. Dipanggil di luar
+     * service (bukan VpnService) = protect memang tidak ada,
+     * dilewati. Tapi bila init() menerima VpnService lalu
+     * service-nya mati di tengah connect, protect TIDAK boleh
+     * dianggap sukses diam-diam — [protectExpected] membedakan
+     * dua keadaan itu (0.1.28).
      */
     @Volatile
     private var vpnServiceRef: WeakReference<VpnService>? = null
+
+    @Volatile
+    private var protectExpected: Boolean = false
+
+    /**
+     * protect() satu pintu untuk semua factory SSH. False =
+     * socket tidak terlindungi dari TUN; pemanggil
+     * (SshSocketConnector) menggagalkan CONNECT jujur.
+     */
+    private fun protectSocket(socket: Socket): Boolean {
+        val service = vpnServiceRef?.get()
+        if (service != null) return service.protect(socket)
+        return !protectExpected
+    }
 
     /**
      * Port listener dnstt lokal bila runner ini jalan di atas
@@ -79,7 +96,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     }
 
     override fun init(context: Context) {
-        vpnServiceRef = (context as? VpnService)?.let { WeakReference(it) }
+        val service = context as? VpnService
+        protectExpected = service != null
+        vpnServiceRef = service?.let { WeakReference(it) }
     }
 
     /**
@@ -160,17 +179,21 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             val openSocket: (String, Int) -> Socket = { host, port ->
                 SshSocketConnector.open(
                     config, host, port,
-                    protect = { socket ->
-                        vpnServiceRef?.get()?.protect(socket) ?: true
-                    },
+                    protect = { socket -> protectSocket(socket) },
                     onLog = onLog
                 )
             }
             s.setSocketFactory(
                 effectiveSocketFactory(config, onLog, openSocket)
             )
-            s.connect(connectTimeoutMs)
+            // Session dicatat SEBELUM connect (0.1.28): DISCONNECT
+            // saat masih CONNECTING memanggil stop() ->
+            // session.disconnect() menutup socket yang sedang
+            // connect/auth, bukan menunggu timeout 30 detik.
+            // Dulu session baru diisi sesudah connect sukses,
+            // jadi batal di tengah tidak menyentuh apa pun.
             session = s
+            s.connect(connectTimeoutMs)
             val proxy = SocksProxyServer(s, config.socksPort, onLog)
             proxy.start()
             socksProxy = proxy
@@ -180,8 +203,13 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         } catch (e: Exception) {
             try { socksProxy?.stop() } catch (_: Exception) { }
             socksProxy = null
-            try { session?.disconnect() } catch (_: Exception) { }
-            session = null
+            // Hanya bersihkan session milik percobaan ini —
+            // stop()/connect baru bisa saja sudah menggantinya.
+            val current = session
+            if (current != null) {
+                try { current.disconnect() } catch (_: Exception) { }
+                if (session === current) session = null
+            }
             val reason = e.message ?: genericFailure
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             EngineResult.Failed(reason)
@@ -196,6 +224,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         // Lepas referensi service; start berikutnya selalu
         // didahului init() dari TunnelEngineManager.
         vpnServiceRef = null
+        protectExpected = false
         slowDnsListenerPort = null
     }
 
@@ -240,7 +269,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             config.usePayload != canonicalPayload
         if (!combined) return socketFactory(config, onLog, openSocket)
         val protect: (Socket) -> Boolean = { socket ->
-            vpnServiceRef?.get()?.protect(socket) ?: true
+            protectSocket(socket)
         }
         return CombinedSshSocketFactory(
             config = config,

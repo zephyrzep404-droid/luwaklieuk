@@ -175,6 +175,39 @@ fun HomeScreen(
                         selectedMode = state.selectedMode,
                         onModeSelected = onModeSelected
                     )
+                    // Chip beda dari config aktif (0.1.28):
+                    // peringatan menetap di Home, bukan cuma
+                    // notice sesaat. CONNECT memakai mode config
+                    // aktif dan ditolak selama chip beda — user
+                    // diarahkan membuat/memilih config mode chip.
+                    val activeMode = state.config?.mode
+                    if (activeMode != null &&
+                        state.selectedMode != activeMode
+                    ) {
+                        Text(
+                            "Chip ${state.selectedMode.label} beda dari " +
+                                "config aktif (${activeMode.label}). " +
+                                "CONNECT tidak jalan dengan mode chip " +
+                                "di atas config lain — buat/pilih " +
+                                "config ${state.selectedMode.label} " +
+                                "di Daftar Server, atau ketuk chip " +
+                                "${activeMode.label}.",
+                            color = LuwakTokens.Pink,
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    LuwakTokens.CardTintPink,
+                                    RoundedCornerShape(LuwakTokens.CardRadius)
+                                )
+                                .border(
+                                    1.dp,
+                                    LuwakTokens.CardBorderTintPink,
+                                    RoundedCornerShape(LuwakTokens.CardRadius)
+                                )
+                                .padding(LuwakTokens.CardPadding)
+                        )
+                    }
                     ConfigSummary(state = state)
                     if (state.selectedMode == TunnelMode.V2RAY) {
                         V2RayOptions(

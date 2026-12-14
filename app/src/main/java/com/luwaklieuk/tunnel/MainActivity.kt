@@ -479,10 +479,35 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     homeViewModel.disconnectRequest.collect {
                         pendingConfig = null
-                        context.stopService(Intent(context, LuwakVpnService::class.java))
+                        // ACTION_STOP dikirim sebagai intent, BUKAN
+                        // stopService (0.1.28): bila service sudah
+                        // berhenti sendiri (gagal/putus dari luar)
+                        // tapi UI masih DISCONNECTING, stopService
+                        // tidak memanggil onDestroy siapa pun dan
+                        // konfirmasi DISCONNECTED tidak pernah
+                        // datang (watchdog 10 detik di tes 0.1.23).
+                        // startService membangunkan service sebentar
+                        // untuk mengonfirmasi berhenti lalu stopSelf;
+                        // service yang sedang jalan menerima intent
+                        // yang sama. App sedang di foreground saat
+                        // user mengetuk, jadi startService sah;
+                        // fallback stopService bila sistem menolak.
+                        val stopIntent = Intent(
+                            context, LuwakVpnService::class.java
+                        ).apply {
+                            action = LuwakVpnService.ACTION_STOP
+                        }
+                        try {
+                            context.startService(stopIntent)
+                        } catch (_: Exception) {
+                            context.stopService(
+                                Intent(context, LuwakVpnService::class.java)
+                            )
+                        }
                         // Jangan setConnected(false) di sini: status
                         // DISCONNECTING sampai service konfirmasi
-                        // DISCONNECTED (watchdog ViewModel 10 dtk).
+                        // DISCONNECTED (watchdog ViewModel 10 dtk
+                        // tetap jadi jaring pengaman terakhir).
                     }
                 }
 
@@ -493,13 +518,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Splash screen (khas Luwaklieuk): tampil
-                // sebentar (~0.9 detik, dipersingkat atas
-                // permintaan user) saat aplikasi pertama dibuka,
-                // lalu masuk ke menu Home.
+                // Splash screen neon luwak (mock disetujui):
+                // cincin gradien cyan-pink + LUWAKLIEUK + VPN
+                // TUNNELING + 2026 © bhod team. 1,4 detik
+                // (0.1.28) — dulu 0,9 detik dan splash sistem
+                // navy mendominasi, jadi mock neon nyaris tidak
+                // terlihat; windowBackground/splash sistem
+                // sekarang hitam+logo menyambung ke sini.
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(900)
+                    delay(1400)
                     showSplash = false
                 }
                 if (showSplash) {

@@ -8,6 +8,7 @@ import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
+import com.luwaklieuk.tunnel.core.config.ConfigValidator
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
@@ -251,7 +252,7 @@ class HomeViewModel : ViewModel() {
                 ) {
                     NotificationStore.add(
                         "Terhubung",
-                        "${_uiState.value.selectedMode.label} terhubung"
+                        "${activeConfig?.mode?.label ?: _uiState.value.selectedMode.label} terhubung"
                     )
                 }
                 if (state == ConnectionState.DISCONNECTED &&
@@ -398,44 +399,34 @@ class HomeViewModel : ViewModel() {
             appendLog(LogLine("CONNECT dibatalkan: belum ada konfig yang valid", LogKind.PINK))
             return
         }
-        // Mode yang jalan = chip terpilih (audit 0.1.10):
-        // notice/log menyebut mode itu apa adanya, dan
-        // kalau beda dari mode konfig, user diperingatkan
-        // eksplisit — kredensial konfig dipakai apa adanya.
+        // CONNECT SELALU memakai mode config aktif (0.1.28).
+        // Dulu mode chip menimpa mode config (config.copy(mode =
+        // chip)): config SSH yang dijalankan sebagai V2Ray bisa
+        // tampil "Status: Connected" padahal bukan koneksi yang
+        // dimaksud user (fake-connected, tes perangkat 0.1.23).
+        // Chip hanya memilih mode yang DITAMPILKAN/dibuat;
+        // bila chip beda dari config aktif, CONNECT tidak jalan
+        // — user diarahkan membuat/memilih config mode chip,
+        // atau mengembalikan chip ke mode config aktif.
         if (current.selectedMode != config.mode) {
+            val warning = "Chip mode ${current.selectedMode.label} " +
+                "beda dari config aktif (${config.mode.label}) — " +
+                "CONNECT tidak dijalankan. Buat/pilih config " +
+                "${current.selectedMode.label} dulu (drawer > " +
+                "Daftar Server / Buat Konfig Baru), atau ketuk " +
+                "chip ${config.mode.label} untuk memakai config ini."
+            appendLog(LogLine("CONNECT dibatalkan: $warning", LogKind.PINK))
+            notice(warning)
+            return
+        }
+        if (!config.mode.engineReady) {
             appendLog(
                 LogLine(
-                    "Peringatan: konfig ini mode ${config.mode.label}, " +
-                        "kamu memilih ${current.selectedMode.label} — " +
-                        "CONNECT memakai ${current.selectedMode.label} " +
-                        "dengan server/akun konfig apa adanya",
+                    "Mode ${config.mode.label}: engine belum ada — CONNECT akan gagal jujur",
                     LogKind.PINK
                 )
             )
         }
-        if (!current.selectedMode.engineReady) {
-            appendLog(
-                LogLine(
-                    "Mode ${current.selectedMode.label}: engine belum ada — CONNECT akan gagal jujur",
-                    LogKind.PINK
-                )
-            )
-        }
-        // CONNECTING dicatat SEBELUM request di-emit: ketukan
-        // kedua sesudah ini membaca CONNECTING dan menjadi
-        // BATAL, bukan CONNECT kedua (anti dobel-ketuk).
-        userRequestedStop = false
-        TunnelLogBus.setConnectionState(ConnectionState.CONNECTING)
-        _uiState.update {
-            it.copy(
-                connectionState = ConnectionState.CONNECTING,
-                notice = "Menghubungkan ${current.selectedMode.label}..."
-            )
-        }
-        NotificationStore.add(
-            "Menghubungkan",
-            "${current.selectedMode.label} • ${config.serverHost}:${config.serverPort}"
-        )
         // Custom DNS BENARAN: toggle ON = VPN pakai 1.1.1.1
         // (Cloudflare), toggle OFF = pakai DNS dari config impor;
         // kalau config tidak membawa DNS, fallback 1.1.1.1.
@@ -449,26 +440,60 @@ class HomeViewModel : ViewModel() {
         } else {
             config.dnsServer2
         }
+        // Config efektif yang dikirim ke service: mode TETAP
+        // mode config aktif (tidak pernah ditimpa chip).
         // Pilihan V2Ray UI (chip protokol/transport, toggle
-        // TLS/REALITY) disalin ke config yang dikirim ke service
-        // — tanpa ini engine tidak akan pernah melihatnya dan
-        // selalu memakai default VMess/WebSocket/TLS.
-        val emitted = _connectRequest.tryEmit(
+        // TLS/REALITY) hanya disalin bila config memang V2Ray —
+        // untuk mode lain pilihan itu tidak relevan dan tidak
+        // boleh mengubah config-nya.
+        val effective = if (config.mode == TunnelMode.V2RAY) {
             config.copy(
-                mode = current.selectedMode,
                 dnsServer = dns,
                 dnsServer2 = dns2,
-                // Flag toggle Cloudflare diteruskan apa adanya:
-                // OpenVPN native memakainya untuk memutuskan
-                // DNS push server vs Cloudflare (mode lain
-                // sudah memakai dns/dns2 hasil rewrite di atas).
                 customDnsEnabled = current.customDnsEnabled,
                 v2rayProtocol = current.v2rayProtocol,
                 v2rayTransport = current.v2rayTransport,
                 v2rayTls = current.tlsEnabled,
                 v2rayReality = current.realityEnabled
             )
+        } else {
+            config.copy(
+                dnsServer = dns,
+                dnsServer2 = dns2,
+                // Flag toggle Cloudflare diteruskan apa adanya:
+                // OpenVPN native memakainya untuk memutuskan
+                // DNS push server vs Cloudflare (mode lain
+                // sudah memakai dns/dns2 hasil rewrite di atas).
+                customDnsEnabled = current.customDnsEnabled
+            )
+        }
+        // Validasi kredensial per mode SEBELUM engine start:
+        // UUID/host/akun kosong gagal presisi di sini, status
+        // tidak pernah masuk CONNECTING apalagi Connected.
+        val problem = ConfigValidator.validate(effective)
+        if (problem != null) {
+            appendLog(
+                LogLine("CONNECT dibatalkan: $problem", LogKind.PINK)
+            )
+            notice(problem)
+            return
+        }
+        // CONNECTING dicatat SEBELUM request di-emit: ketukan
+        // kedua sesudah ini membaca CONNECTING dan menjadi
+        // BATAL, bukan CONNECT kedua (anti dobel-ketuk).
+        userRequestedStop = false
+        TunnelLogBus.setConnectionState(ConnectionState.CONNECTING)
+        _uiState.update {
+            it.copy(
+                connectionState = ConnectionState.CONNECTING,
+                notice = "Menghubungkan ${config.mode.label}..."
+            )
+        }
+        NotificationStore.add(
+            "Menghubungkan",
+            "${config.mode.label} • ${config.serverHost}:${config.serverPort}"
         )
+        val emitted = _connectRequest.tryEmit(effective)
         if (!emitted) {
             // Request tidak sampai ke MainActivity: jangan
             // tinggalkan UI di MENGHUBUNGKAN selamanya.
@@ -510,6 +535,18 @@ class HomeViewModel : ViewModel() {
 
     fun selectMode(mode: TunnelMode) {
         if (connectionLocked()) return
+        val config = activeConfig
+        if (config != null && mode != config.mode) {
+            // Chip beda dari config aktif: boleh dipilih untuk
+            // melihat/membuat config mode itu, tapi CONNECT
+            // tidak akan jalan sampai config mode itu aktif.
+            val warning = "Mode ${mode.label} dipilih, tapi config " +
+                "aktif masih ${config.mode.label} — buat/pilih " +
+                "config ${mode.label} dulu sebelum CONNECT"
+            _uiState.update { it.copy(selectedMode = mode, notice = warning) }
+            appendLog(LogLine(warning, LogKind.PINK))
+            return
+        }
         _uiState.update { it.copy(selectedMode = mode, notice = "Mode: ${mode.label}") }
         appendLog(LogLine("Mode dipilih: ${mode.engineName}", LogKind.NORMAL))
     }

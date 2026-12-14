@@ -26,7 +26,7 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.25 (versionCode 26)** —
+- Versi sekarang di kode: **0.1.28 (versionCode 29)** — perbaikan tes perangkat 0.1.23: bind socket sebelum protect() + protect gagal = CONNECT gagal jujur; anti fake-connect (mode config aktif saja, chip beda ditolak, validasi per mode, JSON mentah V2Ray ikut Intent service); disconnect konfirmasi cepat (ACTION_STOP intent, TUN ditutup dulu, batas tunggu engine 2,5 dtk, session SSH dicatat sebelum connect); editor inti+Lanjutan dilipat; splash sistem hitam+logo menyambung splash neon 1,4 dtk + banner chip beda di Home. Build CI + tes perangkat BELUM terverifikasi. Di atas 0.1.27 diet ukuran dan 0.1.26 sapu teks netral; catatan lama di bawah menyebut 0.1.25 —
   teks penjelasan app+repo netral (format resmi yang
   disebut hanya Luwaklieuk: .lwk, ekspor terbuka JSON,
   link URI, tempel teks/akun, profil .ovpn; label sumber

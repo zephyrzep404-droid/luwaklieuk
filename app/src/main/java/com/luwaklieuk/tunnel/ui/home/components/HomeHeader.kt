@@ -31,9 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,16 +92,23 @@ fun HomeHeader(
                     .weight(1f)
                     .padding(start = 8.dp)
             ) {
+                // Judul gradien cyan -> pink seperti mock neon
+                // (sama dengan teks splash).
                 Text(
                     "LUWAKLIEUK",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = LuwakTokens.White,
+                    style = TextStyle(
+                        brush = Brush.horizontalGradient(
+                            listOf(LuwakTokens.Cyan, LuwakTokens.Pink)
+                        ),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp
+                    ),
                     maxLines = 1,
                     softWrap = false
                 )
                 Text(
-                    "VPN Tunneling",
+                    "V P N   T U N N E L I N G",
                     fontSize = 12.sp,
                     color = LuwakTokens.Cyan,
                     maxLines = 1,

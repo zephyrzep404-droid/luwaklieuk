@@ -1047,6 +1047,26 @@ fun ConfigEditorForm(
         mutableStateOf(initial == null || initiallyActive)
     }
     var error by rememberSaveable(initial) { mutableStateOf("") }
+    // Bagian "Lanjutan" (Metode Gabungan, Remote Proxy,
+    // DNS/Custom IP) dilipat secara default supaya editor SSH
+    // sederhana: inti dulu (Nama, Server, Port, Username,
+    // Password). Terbuka otomatis hanya bila config yang
+    // diedit memang sudah memakai metode/proxy/DNS khusus —
+    // supaya yang aktif tidak tersembunyi. State UI saja,
+    // TIDAK masuk draftSaver (urutan/elemen saver utuh).
+    var advancedOpen by rememberSaveable(initial) {
+        mutableStateOf(
+            initial != null && (
+                initial.usePayload || initial.useEnhanced ||
+                    initial.useTls || initial.useSlowDns ||
+                    initial.proxyHost.isNotBlank() ||
+                    initial.customIp.isNotBlank() ||
+                    initial.dnsServer2.isNotBlank() ||
+                    (initial.dnsServer.isNotBlank() &&
+                        initial.dnsServer != "1.1.1.1")
+                )
+        )
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1059,7 +1079,9 @@ fun ConfigEditorForm(
             color = LuwakTokens.White
         )
         Text(
-            "Isi sendiri server dan akunnya. Field menyesuaikan mode yang dipilih.",
+            "Isi bagian inti dulu: nama, server, port, username, " +
+                "password. Metode gabungan, proxy, dan DNS ada di " +
+                "bagian Lanjutan di bawah.",
             color = LuwakTokens.Muted,
             fontSize = 13.sp
         )
@@ -1098,7 +1120,7 @@ fun ConfigEditorForm(
         )
 
         EditorField(
-            label = "Nama Config",
+            label = "Nama Konfig",
             value = draft.name,
             onValueChange = { draft = draft.copy(name = it) },
             placeholder = "mis. SG-01 SSH WS"
@@ -1109,20 +1131,20 @@ fun ConfigEditorForm(
                 // tidak di-dial — tujuan SSH ditentukan server
                 // DNSTT (dijelaskan di seksi SlowDNS di bawah).
                 label = if (draft.mode == TunnelMode.SLOW_DNS) {
-                    "SSH Host (info akun)"
+                    "Alamat Server SSH (info akun)"
                 } else {
-                    "Server Host"
+                    "Alamat Server (Host)"
                 },
                 value = draft.serverHost,
                 onValueChange = { draft = draft.copy(serverHost = it) },
-                placeholder = "host / IP server",
+                placeholder = "mis. sg1.example.com atau IP",
                 modifier = Modifier.weight(2f)
             )
             EditorField(
                 label = if (draft.mode == TunnelMode.SLOW_DNS) {
                     "Port SSH"
                 } else {
-                    "Port"
+                    "Port Server"
                 },
                 value = draft.serverPort,
                 onValueChange = { draft = draft.copy(serverPort = it) },
@@ -1130,105 +1152,114 @@ fun ConfigEditorForm(
                 modifier = Modifier.weight(1f)
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Pemisah inti vs lanjutan: ketuk untuk buka/tutup.
+        AdvancedToggleRow(
+            open = advancedOpen,
+            onToggle = { advancedOpen = !advancedOpen }
+        )
+        if (advancedOpen) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                EditorField(
+                    label = "DNS Server",
+                    value = draft.dnsServer,
+                    onValueChange = { draft = draft.copy(dnsServer = it) },
+                    placeholder = "1.1.1.1",
+                    modifier = Modifier.weight(1f)
+                )
+                EditorField(
+                    label = "Custom IP (opsional, mode SSH)",
+                    value = draft.customIp,
+                    onValueChange = { draft = draft.copy(customIp = it) },
+                    placeholder = "kosong = auto",
+                    modifier = Modifier.weight(1f)
+                )
+            }
             EditorField(
-                label = "DNS Server",
-                value = draft.dnsServer,
-                onValueChange = { draft = draft.copy(dnsServer = it) },
-                placeholder = "1.1.1.1",
-                modifier = Modifier.weight(1f)
-            )
-            EditorField(
-                label = "Custom IP (alamat TCP, mode SSH)",
-                value = draft.customIp,
-                onValueChange = { draft = draft.copy(customIp = it) },
-                placeholder = "kosong = auto",
-                modifier = Modifier.weight(1f)
+                label = "DNS Server 2 (opsional, IP)",
+                value = draft.dnsServer2,
+                onValueChange = { draft = draft.copy(dnsServer2 = it) },
+                placeholder = "mis. 8.8.8.8"
             )
         }
-        EditorField(
-            label = "DNS Server 2 (opsional, IP)",
-            value = draft.dnsServer2,
-            onValueChange = { draft = draft.copy(dnsServer2 = it) },
-            placeholder = "mis. 8.8.8.8"
-        )
 
         when (draft.mode) {
             TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
             TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD -> {
-                SectionLabel("Akun SSH")
+                SectionLabel("Akun SSH — bagian inti")
                 EditorField(
-                    label = "Username SSH",
+                    label = "Nama Pengguna (Username)",
                     value = draft.sshUsername,
                     onValueChange = { draft = draft.copy(sshUsername = it) }
                 )
                 PasswordField(
-                    label = "Password SSH",
+                    label = "Kata Sandi (Password)",
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) }
                 )
-                MethodSection(
-                    draft = draft,
-                    onDraftChange = { draft = it },
-                    showSshMode = true,
-                    note = "Urutan nyata: SlowDNS (bila ON) / TCP+proxy " +
-                        "-> HCR -> TLS -> Payload -> SSH. Enhanced " +
-                        "tersimpan, belum dipakai engine."
-                )
-                Text(
-                    "Remote Proxy (skema)",
-                    color = LuwakTokens.Muted,
-                    fontSize = 13.sp
-                )
-                val proxySchemes = listOf(
-                    "", "http", "https", "socks5", "socks4a", "socks4"
-                )
-                ChipGrid(
-                    labels = listOf(
-                        "Auto", "HTTP", "HTTPS", "SOCKS5",
-                        "SOCKS4a", "SOCKS4"
-                    ),
-                    selectedIndex = proxySchemes.indexOf(
-                        draft.proxyScheme.lowercase()
-                    ),
-                    onSelect = {
-                        draft = draft.copy(
-                            proxyScheme = proxySchemes[it]
+                if (advancedOpen) {
+                    MethodSection(
+                        draft = draft,
+                        onDraftChange = { draft = it },
+                        showSshMode = true,
+                        note = "Urutan nyata: SlowDNS (bila ON) / TCP+proxy " +
+                            "-> HCR -> TLS -> Payload -> SSH. Enhanced " +
+                            "tersimpan, belum dipakai engine."
+                    )
+                    Text(
+                        "Proxy Jarak Jauh / Remote Proxy (opsional)",
+                        color = LuwakTokens.Muted,
+                        fontSize = 13.sp
+                    )
+                    val proxySchemes = listOf(
+                        "", "http", "https", "socks5", "socks4a", "socks4"
+                    )
+                    ChipGrid(
+                        labels = listOf(
+                            "Auto", "HTTP", "HTTPS", "SOCKS5",
+                            "SOCKS4a", "SOCKS4"
+                        ),
+                        selectedIndex = proxySchemes.indexOf(
+                            draft.proxyScheme.lowercase()
+                        ),
+                        onSelect = {
+                            draft = draft.copy(
+                                proxyScheme = proxySchemes[it]
+                            )
+                        }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        EditorField(
+                            label = "Alamat Proxy (host, opsional)",
+                            value = draft.proxyHost,
+                            onValueChange = { draft = draft.copy(proxyHost = it) },
+                            modifier = Modifier.weight(2f)
+                        )
+                        EditorField(
+                            label = "Proxy Port",
+                            value = draft.proxyPort,
+                            onValueChange = { draft = draft.copy(proxyPort = it) },
+                            keyboardType = KeyboardType.Number,
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EditorField(
-                        label = "Proxy Host / format utuh skema://user:pass@host:port",
-                        value = draft.proxyHost,
-                        onValueChange = { draft = draft.copy(proxyHost = it) },
-                        modifier = Modifier.weight(2f)
-                    )
-                    EditorField(
-                        label = "Proxy Port",
-                        value = draft.proxyPort,
-                        onValueChange = { draft = draft.copy(proxyPort = it) },
-                        keyboardType = KeyboardType.Number,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EditorField(
-                        label = "Proxy Username (opsional)",
-                        value = draft.remoteProxyUsername,
-                        onValueChange = {
-                            draft = draft.copy(remoteProxyUsername = it)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    PasswordField(
-                        label = "Proxy Password",
-                        value = draft.remoteProxyPassword,
-                        onValueChange = {
-                            draft = draft.copy(remoteProxyPassword = it)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        EditorField(
+                            label = "Username Proxy (opsional)",
+                            value = draft.remoteProxyUsername,
+                            onValueChange = {
+                                draft = draft.copy(remoteProxyUsername = it)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PasswordField(
+                            label = "Password Proxy",
+                            value = draft.remoteProxyPassword,
+                            onValueChange = {
+                                draft = draft.copy(remoteProxyPassword = it)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
             TunnelMode.V2RAY -> {
@@ -1236,14 +1267,16 @@ fun ConfigEditorForm(
                     draft = draft,
                     onDraftChange = { draft = it }
                 )
-                MethodSection(
-                    draft = draft,
-                    onDraftChange = { draft = it },
-                    showSniField = false,
-                    note = "TLS/SNI/allowInsecure nyata lewat security " +
-                        "Xray. Payload & SlowDNS di atas Xray belum " +
-                        "dipakai engine — tersimpan saja."
-                )
+                if (advancedOpen) {
+                    MethodSection(
+                        draft = draft,
+                        onDraftChange = { draft = it },
+                        showSniField = false,
+                        note = "TLS/SNI/allowInsecure nyata lewat security " +
+                            "Xray. Payload & SlowDNS di atas Xray belum " +
+                            "dipakai engine — tersimpan saja."
+                    )
+                }
             }
             TunnelMode.SHADOWSOCKS -> {
                 SectionLabel("Shadowsocks")
@@ -1429,13 +1462,15 @@ fun ConfigEditorForm(
                         "cipher BF-CBC, dev tap, atau cert/key " +
                         "file eksternal ditolak jujur saat CONNECT."
                 )
-                MethodSection(
-                    draft = draft,
-                    onDraftChange = { draft = it },
-                    note = "Payload/TLS/SlowDNS tersimpan; OpenVPN " +
-                        "memakai TLS dari profil .ovpn-nya sendiri, " +
-                        "metode ini belum dipakai engine."
-                )
+                if (advancedOpen) {
+                    MethodSection(
+                        draft = draft,
+                        onDraftChange = { draft = it },
+                        note = "Payload/TLS/SlowDNS tersimpan; OpenVPN " +
+                            "memakai TLS dari profil .ovpn-nya sendiri, " +
+                            "metode ini belum dipakai engine."
+                    )
+                }
             }
             TunnelMode.UDP_CUSTOM -> {
                 SectionLabel("UDP Custom")
@@ -1464,13 +1499,15 @@ fun ConfigEditorForm(
                     },
                     placeholder = "mis. 1-65535, kosong = port tunggal"
                 )
-                MethodSection(
-                    draft = draft,
-                    onDraftChange = { draft = it },
-                    note = "SNI kosong = otomatis pakai server host. " +
-                        "Semua metode tersimpan — engine UDP Custom " +
-                        "belum ada."
-                )
+                if (advancedOpen) {
+                    MethodSection(
+                        draft = draft,
+                        onDraftChange = { draft = it },
+                        note = "SNI kosong = otomatis pakai server host. " +
+                            "Semua metode tersimpan — engine UDP Custom " +
+                            "belum ada."
+                    )
+                }
                 ModeNote(
                     "UDP Custom",
                     "Engine UDP Custom belum aktif — client resmi " +
@@ -1492,12 +1529,12 @@ fun ConfigEditorForm(
                     fontSize = 12.sp
                 )
                 EditorField(
-                    label = "Username SSH",
+                    label = "Nama Pengguna (Username)",
                     value = draft.sshUsername,
                     onValueChange = { draft = draft.copy(sshUsername = it) }
                 )
                 PasswordField(
-                    label = "Password SSH",
+                    label = "Kata Sandi (Password)",
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) }
                 )
@@ -1517,14 +1554,16 @@ fun ConfigEditorForm(
                     draft = draft,
                     onDraftChange = { draft = it }
                 )
-                MethodSection(
-                    draft = draft,
-                    onDraftChange = { draft = it },
-                    showSshMode = true,
-                    showSlowDnsFields = false,
-                    note = "TLS/Payload/HCR di atas stream DNSTT " +
-                        "nyata; Enhanced tersimpan, belum dipakai."
-                )
+                if (advancedOpen) {
+                    MethodSection(
+                        draft = draft,
+                        onDraftChange = { draft = it },
+                        showSshMode = true,
+                        showSlowDnsFields = false,
+                        note = "TLS/Payload/HCR di atas stream DNSTT " +
+                            "nyata; Enhanced tersimpan, belum dipakai."
+                    )
+                }
             }
             TunnelMode.PSIPHON -> {
                 SectionLabel("Psiphon — Region & Server Entry")
@@ -1565,12 +1604,14 @@ fun ConfigEditorForm(
                     singleLine = false,
                     minLines = 4
                 )
-                MethodSection(
-                    draft = draft,
-                    onDraftChange = { draft = it },
-                    note = "Metode tersimpan apa adanya; engine " +
-                        "Psiphon belum aktif (GPL+channel)."
-                )
+                if (advancedOpen) {
+                    MethodSection(
+                        draft = draft,
+                        onDraftChange = { draft = it },
+                        note = "Metode tersimpan apa adanya; engine " +
+                            "Psiphon belum aktif (GPL+channel)."
+                    )
+                }
                 if (draft.usePayload) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         EditorField(
@@ -2293,6 +2334,52 @@ private fun ModeNote(modeLabel: String, text: String? = null) {
         color = LuwakTokens.Muted,
         fontSize = 13.sp
     )
+}
+
+/**
+ * Baris lipat "Lanjutan" editor (0.1.28): metode gabungan,
+ * remote proxy, dan DNS/Custom IP disembunyikan di baliknya
+ * supaya editor inti sederhana. Ketuk membuka/menutup;
+ * field di dalamnya tetap tersimpan apa adanya walau tertutup.
+ */
+@Composable
+private fun AdvancedToggleRow(open: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
+            .background(LuwakTokens.InnerCard)
+            .border(
+                1.dp,
+                LuwakTokens.CardBorder,
+                RoundedCornerShape(LuwakTokens.ButtonRadius)
+            )
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                "Lanjutan",
+                color = LuwakTokens.Cyan,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Metode gabungan, proxy, DNS — buka hanya bila perlu",
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        }
+        Text(
+            if (open) "Tutup ▲" else "Buka ▼",
+            color = LuwakTokens.Pink,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
 }
 
 @Composable
