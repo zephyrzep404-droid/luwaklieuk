@@ -12,7 +12,7 @@ import org.json.JSONObject
  * LuwakImporter + V2RayImportKeys.
  *
  * PERINGATAN KREDENSIAL: file hasil ekspor berisi username +
- * password SSH / UUID / password V2Ray / private key
+ * password SSH / auth proxy / UUID / password V2Ray / private key
  * WireGuard / auth + obfs password Hysteria2 / profil
  * .ovpn utuh (termasuk kunci inline bila ada) apa adanya
  * (itu tujuan backup/share config,
@@ -48,6 +48,9 @@ object ConfigExporter {
         json.put("proxy_port", config.proxyPort)
         json.put("custom_ip", config.customIp)
         json.put("dns_server", config.dnsServer)
+        json.put("dns_server_2", config.dnsServer2)
+        json.put("proxy_username", config.proxyUsername)
+        json.put("proxy_password", config.proxyPassword)
         json.put("ws_use_framing", config.wsUseFraming)
         json.put("socks_port", config.socksPort)
         config.expiredInDays?.let { json.put("expired_in_days", it) }

@@ -31,6 +31,9 @@ enum class ConfigFormat(
     // Profil OpenVPN (.ovpn) — fondasi config 0.1.15,
     // engine OpenVPN3 MPL-2.0 menyusul (lihat OpenVpn.kt).
     OPEN_VPN("OpenVPN (.ovpn)", listOf("ovpn")),
+    // JSON flat terbuka generik lintas app (0.1.19) —
+    // dikenali dari isi, bukan ekstensi.
+    OPEN_JSON("JSON terbuka generik", emptyList()),
     // Link URI standar — dikenali dari awalan isi
     // (vmess:// dst), bukan ekstensi file.
     URI_LINK("Link URI (vmess/vless/trojan/ss/ssh)", emptyList());

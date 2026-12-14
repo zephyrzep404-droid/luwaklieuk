@@ -444,6 +444,11 @@ class HomeViewModel : ViewModel() {
         } else {
             config.dnsServer.ifBlank { "1.1.1.1" }
         }
+        val dns2 = if (current.customDnsEnabled) {
+            "1.0.0.1"
+        } else {
+            config.dnsServer2
+        }
         // Pilihan V2Ray UI (chip protokol/transport, toggle
         // TLS/REALITY) disalin ke config yang dikirim ke service
         // — tanpa ini engine tidak akan pernah melihatnya dan
@@ -452,6 +457,7 @@ class HomeViewModel : ViewModel() {
             config.copy(
                 mode = current.selectedMode,
                 dnsServer = dns,
+                dnsServer2 = dns2,
                 v2rayProtocol = current.v2rayProtocol,
                 v2rayTransport = current.v2rayTransport,
                 v2rayTls = current.tlsEnabled,

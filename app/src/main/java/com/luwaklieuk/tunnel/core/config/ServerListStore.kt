@@ -142,6 +142,9 @@ object ServerListStore {
             obj.put("proxy_port", config.proxyPort)
             obj.put("custom_ip", config.customIp)
             obj.put("dns_server", config.dnsServer)
+            obj.put("dns_server_2", config.dnsServer2)
+            obj.put("proxy_username", config.proxyUsername)
+            obj.put("proxy_password", config.proxyPassword)
             obj.put("ws_use_framing", config.wsUseFraming)
             obj.put("socks_port", config.socksPort)
             // V2Ray — kalau tidak disimpan, kredensial V2Ray hilang
@@ -251,6 +254,9 @@ object ServerListStore {
                 proxyPort = obj.optInt("proxy_port", 0),
                 customIp = obj.optString("custom_ip"),
                 dnsServer = obj.optString("dns_server", "1.1.1.1"),
+                dnsServer2 = obj.optString("dns_server_2"),
+                proxyUsername = obj.optString("proxy_username"),
+                proxyPassword = obj.optString("proxy_password"),
                 wsUseFraming = obj.optBoolean("ws_use_framing", true),
                 socksPort = obj.optInt("socks_port", 1080),
                 expiredInDays = obj.optInt("expired_in_days", -1).takeIf { it >= 0 },

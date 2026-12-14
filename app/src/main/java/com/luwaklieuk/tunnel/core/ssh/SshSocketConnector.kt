@@ -7,6 +7,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import android.util.Base64
 
 /**
  * Pembuka socket TCP bersama keempat mode SSH (Direct, Websocket,
@@ -26,8 +27,8 @@ import java.net.Socket
  *     lalu HTTP CONNECT ke tujuan (custom IP atau host asli).
  *     Respons harus 2xx (RFC 9110: 2xx = tunnel terbentuk;
  *     umumnya "200 Connection established"). 407 = proxy minta
- *     auth — LuwakConfig tidak punya field proxy auth, jadi
- *     gagal jujur menyebut itu, tidak mengarang kredensial.
+ *     auth — proxyUsername/proxyPassword (0.1.19) dikirim
+ *     sebagai Proxy-Authorization Basic, tidak di-log.
  *     proxyHost terisi tapi proxyPort di luar 1..65535 = gagal
  *     jujur (niat memakai proxy jelas; jalan langsung diam-diam
  *     akan membocorkan koneksi di luar proxy). Sebaliknya
@@ -103,7 +104,8 @@ internal object SshSocketConnector {
             )
         }
         return connectViaProxy(
-            proxyHost, config.proxyPort, targetHost, port, protect, onLog
+            proxyHost, config.proxyPort, targetHost, port,
+            config.proxyUsername, config.proxyPassword, protect, onLog
         )
     }
 
@@ -138,6 +140,8 @@ internal object SshSocketConnector {
         proxyPort: Int,
         targetHost: String,
         targetPort: Int,
+        proxyUsername: String,
+        proxyPassword: String,
         protect: (Socket) -> Boolean,
         onLog: (LogLine) -> Unit
     ): Socket {
@@ -157,8 +161,21 @@ internal object SshSocketConnector {
             // Handshake CONNECT dibatasi 15 detik; soTimeout
             // dikembalikan 30 detik sesudah tunnel terbentuk.
             socket.soTimeout = 15_000
+            val authHeader = if (
+                proxyUsername.isNotBlank() || proxyPassword.isNotEmpty()
+            ) {
+                val token = Base64.encodeToString(
+                    "$proxyUsername:$proxyPassword"
+                        .toByteArray(Charsets.UTF_8),
+                    Base64.NO_WRAP
+                )
+                "Proxy-Authorization: Basic $token\r\n"
+            } else {
+                ""
+            }
             val request = "CONNECT $authority HTTP/1.1\r\n" +
                 "Host: $authority\r\n" +
+                authHeader +
                 "Proxy-Connection: keep-alive\r\n" +
                 "\r\n"
             socket.getOutputStream().write(request.toByteArray(Charsets.UTF_8))
@@ -181,8 +198,11 @@ internal object SshSocketConnector {
                 }
                 statusCode == 407 -> throw IOException(
                     "Proxy $proxyHost:$proxyPort minta autentikasi " +
-                        "(407) — Luwaklieuk belum punya field proxy " +
-                        "username/password, pakai proxy tanpa auth"
+                        "(407) — " + if (authHeader.isBlank()) {
+                            "isi Proxy Username/Password di editor"
+                        } else {
+                            "auth proxy ditolak, periksa username/password"
+                        }
                 )
                 else -> throw IOException(
                     "Proxy CONNECT ditolak $proxyHost:$proxyPort: " +

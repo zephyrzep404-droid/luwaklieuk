@@ -71,6 +71,9 @@ class LuwakVpnService : VpnService() {
                 putExtra("payloadEnhanced", config.payloadEnhanced)
                 putExtra("v2rayMux", config.v2rayMux)
                 putExtra("dnsServer", config.dnsServer)
+                putExtra("dnsServer2", config.dnsServer2)
+                putExtra("proxyUsername", config.proxyUsername)
+                putExtra("proxyPassword", config.proxyPassword)
                 putExtra("wsUseFraming", config.wsUseFraming)
                 putExtra("socksPort", config.socksPort)
                 // V2Ray — semua field dibawa lewat Intent, karena
@@ -141,6 +144,9 @@ class LuwakVpnService : VpnService() {
                 payloadEnhanced = intent.getBooleanExtra("payloadEnhanced", false),
                 v2rayMux = intent.getBooleanExtra("v2rayMux", false),
                 dnsServer = intent.getStringExtra("dnsServer") ?: "1.1.1.1",
+                dnsServer2 = intent.getStringExtra("dnsServer2") ?: "",
+                proxyUsername = intent.getStringExtra("proxyUsername") ?: "",
+                proxyPassword = intent.getStringExtra("proxyPassword") ?: "",
                 wsUseFraming = intent.getBooleanExtra("wsUseFraming", true),
                 socksPort = intent.getIntExtra("socksPort", 1080),
                 v2rayProtocol = runCatching { V2RayProtocol.valueOf(intent.getStringExtra("v2rayProtocol") ?: "VMESS") }
@@ -476,6 +482,29 @@ class LuwakVpnService : VpnService() {
         }
     }
 
+    private fun isIpLiteral(value: String): Boolean {
+        if (':' in value) {
+            if (!value.all {
+                    it.isDigit() || it in 'a'..'f' ||
+                        it in 'A'..'F' || it == ':' || it == '.'
+                }
+            ) {
+                return false
+            }
+            return try {
+                InetAddress.getByName(value) != null
+            } catch (_: Exception) {
+                false
+            }
+        }
+        val octets = value.split('.')
+        return octets.size == 4 && octets.all { octet ->
+            octet.isNotEmpty() && octet.length <= 3 &&
+                octet.all { it.isDigit() } &&
+                (octet.toIntOrNull() ?: -1) in 0..255
+        }
+    }
+
     /**
      * Per-app VPN: kalau [allowedApps] tidak kosong, hanya aplikasi
      * itu yang lewat VPN (addAllowedApplication per package).
@@ -495,6 +524,12 @@ class LuwakVpnService : VpnService() {
                 .addAddress("10.8.0.2", 32)
                 .addDnsServer(dns)
                 .setMtu(1500)
+            // DNS kedua hanya bila IP literal valid (addDnsServer
+            // menolak hostname) dan berbeda dari DNS pertama.
+            val dns2 = config.dnsServer2.trim()
+            if (dns2.isNotBlank() && dns2 != dns && isIpLiteral(dns2)) {
+                builder.addDnsServer(dns2)
+            }
             if (excludedServerIps.isEmpty()) {
                 builder.addRoute("0.0.0.0", 0)
             } else {

@@ -167,6 +167,14 @@ object V2RayConfigBuilder {
             JSONObject().put(
                 "servers",
                 JSONArray().put(config.dnsServer.ifBlank { "1.1.1.1" })
+                    .apply {
+                        val dns2 = config.dnsServer2.trim()
+                        if (dns2.isNotBlank() &&
+                            dns2 != config.dnsServer.trim()
+                        ) {
+                            put(dns2)
+                        }
+                    }
             )
         )
 

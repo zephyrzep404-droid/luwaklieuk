@@ -3,12 +3,14 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.18 (19), debug.** Label format impor
-> dibuat jujur: yang didukung ekspor terbuka JSON, link
-> URI, tempel teks/akun, .lwk, .ovpn, .dark semi-terbaca;
-> file native tersegel HTTP Custom/HTTP Injector/
-> DarkTunnel tidak terbaca isinya (cara kerja importer
-> tidak berubah). APK debug dibangun GitHub Actions.
+> **Status: v0.1.19 (20), debug.** Parser JSON diperluas:
+> JSON flat generik lintas app (alias toleran huruf besar/
+> underscore, routing V2Ray/SS/WireGuard/Hysteria2 flat
+> tidak jatuh ke SSH, tebakan sinyal kuat dicatat),
+> customDns2 + auth remote proxy benar-benar tersimpan dan
+> dipakai, field .dark terbaca yang tak dipakai dicatat
+> jujur. File native tersegel tetap tidak terbaca.
+> APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -191,8 +193,14 @@ model ini sebelum connect. Format yang diterima:
 
 - `.lwk` — format asli Luwaklieuk (JSON terbuka).
 - Ekspor terbuka JSON (HTTP Custom array config, HTTP
-  Injector flat, skema Encrypted* bernilai polos) dan
-  JSON Xray mentah.
+  Injector flat, skema Encrypted* bernilai polos), JSON
+  flat generik lintas app (alias host/server/address/
+  endpoint, user/pass, sni/servername, ns/pubkey,
+  customDns1/2, remoteProxy + auth; protokol eksplisit
+  atau sinyal kuat UUID/cipher SS/key WireGuard/
+  auth+obfs Hysteria2 — tebakan disebut di catatan
+  impor), link URI di key `link/url/uri`, dan JSON Xray
+  mentah. Fixture sintetis: `docs/IMPORT_FIXTURES.md`.
 - `.dark` semi-terbaca — bagian yang memang terbaca
   di-parse; bagian tersegel/terkunci pembuatnya
   (`encryptedLockedConfig`) tidak bisa dibaca di luar

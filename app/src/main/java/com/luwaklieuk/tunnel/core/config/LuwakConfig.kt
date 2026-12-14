@@ -144,7 +144,16 @@ data class LuwakConfig(
     // (MPL-2.0) BELUM ada — field ini menyimpan profil apa
     // adanya supaya tidak hilang (lihat OpenVpn.kt);
     // serverHost/serverPort = remote pertama hasil parse.
-    val rawOvpnConfig: String = ""
+    val rawOvpnConfig: String = "",
+    // --- Parser JSON diperluas 0.1.19 (ekor) ---
+    // DNS kedua (customDns2/dns2/secondaryDns): dipakai
+    // VpnService sebagai addDnsServer kedua dan array DNS
+    // Xray bila IP literal valid + berbeda dari dnsServer.
+    val dnsServer2: String = "",
+    // Auth HTTP CONNECT remote proxy mode SSH. Terpisah dari
+    // akun SSH dan password outbound SOCKS5/HTTP V2Ray.
+    val proxyUsername: String = "",
+    val proxyPassword: String = ""
 ) {
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String

@@ -173,7 +173,13 @@ data class ConfigDraft(
     // kosong = bentuk host:port tunggal.
     val udpPortRange: String = "",
     // OpenVPN: teks profil .ovpn utuh (paste/edit).
-    val rawOvpnConfig: String = ""
+    val rawOvpnConfig: String = "",
+    // 0.1.19: DNS kedua + auth remote proxy HTTP CONNECT.
+    // Nama remoteProxy* membedakan dari proxyAuthPassword
+    // (password outbound SOCKS5/HTTP V2Ray di atas).
+    val dnsServer2: String = "",
+    val remoteProxyUsername: String = "",
+    val remoteProxyPassword: String = ""
 ) {
     companion object {
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
@@ -244,7 +250,10 @@ data class ConfigDraft(
             hysteriaPortRange = config.hysteriaPortRange,
             hysteriaPinSha256 = config.hysteriaPinSha256,
             udpPortRange = config.udpPortRange,
-            rawOvpnConfig = config.rawOvpnConfig
+            rawOvpnConfig = config.rawOvpnConfig,
+            dnsServer2 = config.dnsServer2,
+            remoteProxyUsername = config.proxyUsername,
+            remoteProxyPassword = config.proxyPassword
         )
     }
 }
@@ -629,7 +638,10 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
             ?: draft.hysteriaPortRange.trim(),
         hysteriaPinSha256 = draft.hysteriaPinSha256.trim(),
         udpPortRange = UdpCustom.normalizePortRange(draft.udpPortRange),
-        rawOvpnConfig = draft.rawOvpnConfig
+        rawOvpnConfig = draft.rawOvpnConfig,
+        dnsServer2 = draft.dnsServer2.trim(),
+        proxyUsername = draft.remoteProxyUsername.trim(),
+        proxyPassword = draft.remoteProxyPassword
     )
 }
 
@@ -732,11 +744,14 @@ private fun configDraftSaver(
                 it.hysteriaPortRange,
                 it.hysteriaPinSha256,
                 it.udpPortRange,
-                it.rawOvpnConfig
+                it.rawOvpnConfig,
+                it.dnsServer2,
+                it.remoteProxyUsername,
+                it.remoteProxyPassword
             )
         },
         restore = { list ->
-            if (list.size != 54 || list[0] != identityKey) {
+            if ((list.size != 54 && list.size != 57) || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -792,7 +807,10 @@ private fun configDraftSaver(
                 hysteriaPortRange = list[50] as String,
                 hysteriaPinSha256 = list[51] as String,
                 udpPortRange = list[52] as String,
-                rawOvpnConfig = list[53] as String
+                rawOvpnConfig = list[53] as String,
+                dnsServer2 = if (list.size > 54) list[54] as String else "",
+                remoteProxyUsername = if (list.size > 55) list[55] as String else "",
+                remoteProxyPassword = if (list.size > 56) list[56] as String else ""
                 )
             }
         }
@@ -919,6 +937,12 @@ fun ConfigEditorForm(
                 modifier = Modifier.weight(1f)
             )
         }
+        EditorField(
+            label = "DNS Server 2 (opsional, IP)",
+            value = draft.dnsServer2,
+            onValueChange = { draft = draft.copy(dnsServer2 = it) },
+            placeholder = "mis. 8.8.8.8"
+        )
 
         when (draft.mode) {
             TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
@@ -969,6 +993,24 @@ fun ConfigEditorForm(
                         value = draft.proxyPort,
                         onValueChange = { draft = draft.copy(proxyPort = it) },
                         keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EditorField(
+                        label = "Proxy Username (opsional)",
+                        value = draft.remoteProxyUsername,
+                        onValueChange = {
+                            draft = draft.copy(remoteProxyUsername = it)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    PasswordField(
+                        label = "Proxy Password",
+                        value = draft.remoteProxyPassword,
+                        onValueChange = {
+                            draft = draft.copy(remoteProxyPassword = it)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }

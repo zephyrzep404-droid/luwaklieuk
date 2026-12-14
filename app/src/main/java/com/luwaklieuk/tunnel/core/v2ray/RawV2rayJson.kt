@@ -118,7 +118,12 @@ object RawV2rayJson {
      * [socksPort] = port SOCKS lokal Luwaklieuk (hev),
      * [dnsServer] = DNS config untuk mengisi `dns` kosong.
      */
-    fun prepare(raw: String, socksPort: Int, dnsServer: String): Result {
+    fun prepare(
+        raw: String,
+        socksPort: Int,
+        dnsServer: String,
+        dnsServer2: String = ""
+    ): Result {
         val root = try {
             JSONObject(raw.trim())
         } catch (e: Exception) {
@@ -233,6 +238,14 @@ object RawV2rayJson {
                 JSONObject().put(
                     "servers",
                     JSONArray().put(dnsServer.ifBlank { "1.1.1.1" })
+                        .apply {
+                            val dns2 = dnsServer2.trim()
+                            if (dns2.isNotBlank() &&
+                                dns2 != dnsServer.trim()
+                            ) {
+                                put(dns2)
+                            }
+                        }
                 )
             )
         }

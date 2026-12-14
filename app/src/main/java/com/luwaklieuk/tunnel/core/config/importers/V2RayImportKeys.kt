@@ -113,6 +113,11 @@ data class V2RayImportFields(
 
 object V2RayImportKeys {
 
+    private val TRANSPORT_TYPE_VALUES = setOf(
+        "ws", "websocket", "grpc", "tcp", "raw", "kcp", "mkcp",
+        "xhttp", "splithttp", "httpupgrade", "http-upgrade", "h2"
+    )
+
     /** Key yang menandakan file membawa data V2Ray. */
     private val V2RAY_MARKER_KEYS = listOf(
         "v2ray_protocol", "v2ray_transport", "v2ray_tls", "v2ray_reality",
@@ -148,8 +153,8 @@ object V2RayImportKeys {
         isV2RayMode: Boolean,
         protocolHint: V2RayProtocol? = null
     ): V2RayImportFields? {
-        val hasMarker = V2RAY_MARKER_KEYS.any { json.has(it) } ||
-            HYSTERIA_MARKER_KEYS.any { json.has(it) }
+        val hasMarker = V2RAY_MARKER_KEYS.any { hasNormalized(json, it) } ||
+            HYSTERIA_MARKER_KEYS.any { hasNormalized(json, it) }
         if (!isV2RayMode && !hasMarker) return null
 
         val protocolRaw = firstString(json, "v2ray_protocol", "protocol", "v2ray_type").lowercase()
@@ -159,24 +164,33 @@ object V2RayImportKeys {
             "trojan" in protocolRaw -> V2RayProtocol.TROJAN
             "shadowsocks" in protocolRaw || protocolRaw == "ss" -> V2RayProtocol.SHADOWSOCKS
             "wireguard" in protocolRaw || protocolRaw == "wg" -> V2RayProtocol.WIREGUARD
-            "hysteria" in protocolRaw -> V2RayProtocol.HYSTERIA2
+            "hysteria" in protocolRaw || protocolRaw == "hy2" -> V2RayProtocol.HYSTERIA2
             "socks" in protocolRaw -> V2RayProtocol.SOCKS5
             protocolRaw == "http" -> V2RayProtocol.HTTP
             else -> V2RayProtocol.VMESS
         }
         val transportRaw = firstString(
-            json, "v2ray_transport", "transport", "network", "net", "transportNetwork"
-        ).lowercase()
+            json, "v2ray_transport", "transport", "network", "net",
+            "transportNetwork"
+        ).lowercase().ifBlank {
+            // type:"ws"/"grpc" ala flat V2Ray = transport,
+            // bukan mode SSH (routing importer menjaga ini).
+            firstString(json, "type").lowercase().takeIf {
+                it in TRANSPORT_TYPE_VALUES
+            } ?: ""
+        }
         val transport = when {
             transportRaw == "ws" || "websocket" in transportRaw -> V2RayTransport.WEBSOCKET
             "grpc" in transportRaw -> V2RayTransport.GRPC
             "httpupgrade" in transportRaw || "http-upgrade" in transportRaw -> V2RayTransport.HTTP_UPGRADE
-            "xhttp" in transportRaw -> V2RayTransport.XHTTP
+            "xhttp" in transportRaw || "splithttp" in transportRaw -> V2RayTransport.XHTTP
             transportRaw == "kcp" || "mkcp" in transportRaw -> V2RayTransport.MKCP
             transportRaw == "tcp" || transportRaw == "raw" -> V2RayTransport.RAW
             // h2/http (transport HTTP/2 Xray) tidak punya chip
             // sendiri; HTTP Upgrade yang paling dekat.
             transportRaw == "h2" || transportRaw == "http" -> V2RayTransport.HTTP_UPGRADE
+            transportRaw.isBlank() && protocol != V2RayProtocol.VMESS ->
+                V2RayTransport.RAW
             else -> V2RayTransport.WEBSOCKET
         }
         // "security": "tls"/"reality"/"none" ala Xray adalah
@@ -200,7 +214,7 @@ object V2RayImportKeys {
         // "password"/"obfs" milik Trojan/Shadowsocks tidak
         // bocor jadi field Hysteria2.
         val isHysteria = protocol == V2RayProtocol.HYSTERIA2 ||
-            HYSTERIA_MARKER_KEYS.any { json.has(it) }
+            HYSTERIA_MARKER_KEYS.any { hasNormalized(json, it) }
         // obfs bisa string ("salamander") atau object
         // {type, password} ala sing-box — object hanya terbaca
         // kalau json di sini root-nya (mis. .lwk); hasil merge
@@ -268,13 +282,13 @@ object V2RayImportKeys {
             method = firstString(json, "v2ray_method", "method", "cipher").ifBlank { "aes-128-gcm" },
             path = firstString(json, "v2ray_path", "path", "wsPath"),
             host = firstString(json, "v2ray_host", "wsHeaderHost", "host"),
-            serviceName = firstString(json, "v2ray_service_name", "service_name", "grpcServiceName"),
-            realityPublicKey = firstString(json, "v2ray_reality_public_key", "reality_public_key", "pbk"),
+            serviceName = firstString(json, "v2ray_service_name", "service_name", "serviceName", "grpcServiceName"),
+            realityPublicKey = firstString(json, "v2ray_reality_public_key", "reality_public_key", "pbk", "peer"),
             realityShortId = firstString(json, "v2ray_reality_short_id", "reality_short_id", "short_id", "sid"),
             realityFingerprint = firstString(json, "v2ray_reality_fingerprint", "reality_fingerprint", "fingerprint", "fp").ifBlank { "chrome" },
-            wireguardPrivateKey = firstString(json, "v2ray_wireguard_private_key", "wg_private_key", "private_key"),
-            wireguardPublicKey = firstString(json, "v2ray_wireguard_public_key", "wg_public_key", "public_key"),
-            wireguardPresharedKey = firstString(json, "v2ray_wireguard_preshared_key", "wg_preshared_key", "preshared_key"),
+            wireguardPrivateKey = firstString(json, "v2ray_wireguard_private_key", "wg_private_key", "private_key", "privateKey"),
+            wireguardPublicKey = firstString(json, "v2ray_wireguard_public_key", "wg_public_key", "public_key", "publicKey", "peerPublicKey"),
+            wireguardPresharedKey = firstString(json, "v2ray_wireguard_preshared_key", "wg_preshared_key", "preshared_key", "presharedKey"),
             ssPlugin = firstString(json, "ss_plugin", "plugin", "pluginOpts", "plugin_opts"),
             wireguardAddress = firstString(json, "wireguard_address", "wg_address", "local_address", "address"),
             wireguardAllowedIps = firstString(json, "wireguard_allowed_ips", "wg_allowed_ips", "allowed_ips", "allowedIPs"),
@@ -309,7 +323,7 @@ object V2RayImportKeys {
                 normalizePortRange(
                     firstString(
                         json, "hysteria_port_range", "hysteriaPortRange",
-                        "portRange", "port_range", "ports", "server_ports"
+                        "portRange", "port_range", "ports", "server_ports", "mport"
                     ).ifBlank {
                         // server_ports ala sing-box bisa array
                         // ["20000:30000"] (hanya terbaca dari root).
@@ -331,6 +345,12 @@ object V2RayImportKeys {
         )
     }
 
+    private fun optNormalized(json: JSONObject, key: String): Any? =
+        JsonLenient.optNormalized(json, key)
+
+    private fun hasNormalized(json: JSONObject, key: String): Boolean =
+        optNormalized(json, key) != null
+
     /**
      * Bandwidth Mbps: Number, string angka, atau string
      * "100 mbps" / "100Mbps" (format config client Hysteria2)
@@ -339,7 +359,7 @@ object V2RayImportKeys {
      */
     private fun firstMbps(json: JSONObject, vararg keys: String): Int {
         for (key in keys) {
-            val value = json.opt(key) ?: continue
+            val value = optNormalized(json, key) ?: continue
             val parsed = when (value) {
                 is Number -> value.toInt()
                 is String -> value.trim().takeWhile { it.isDigit() }
@@ -368,8 +388,10 @@ object V2RayImportKeys {
 
     private fun firstString(json: JSONObject, vararg keys: String): String {
         for (key in keys) {
-            val value = json.optString(key)
-            if (value.isNotBlank()) return value
+            val raw = optNormalized(json, key) ?: continue
+            if (raw is JSONObject || raw == JSONObject.NULL) continue
+            val value = raw.toString()
+            if (value.isNotBlank() && value != "null") return value
         }
         return ""
     }
@@ -377,7 +399,7 @@ object V2RayImportKeys {
     /** Angka dari Number atau string angka (aid DarkTunnel bisa string). */
     private fun firstInt(json: JSONObject, vararg keys: String): Int {
         for (key in keys) {
-            val value = json.opt(key) ?: continue
+            val value = optNormalized(json, key) ?: continue
             val parsed = when (value) {
                 is Number -> value.toInt()
                 is String -> value.trim().toIntOrNull()
@@ -391,7 +413,7 @@ object V2RayImportKeys {
     private fun firstBoolean(json: JSONObject, vararg keys: String, default: Boolean): Boolean {
         for (key in keys) {
             if (!json.has(key)) continue
-            val value = json.opt(key)
+            val value = optNormalized(json, key)
             return when (value) {
                 is Boolean -> value
                 is Number -> value.toInt() != 0

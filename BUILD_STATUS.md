@@ -26,12 +26,12 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.18 (versionCode 19)** —
-  label format impor dibuat jujur (didukung ekspor
-  terbuka JSON/link URI/tempel teks-akun/.lwk/.ovpn/
-  .dark semi-terbaca; file native tersegel HTTP
-  Custom/HTTP Injector/DarkTunnel tidak terbaca
-  isinya; cara kerja importer tidak berubah), di atas
+- Versi sekarang di kode: **0.1.19 (versionCode 20)** —
+  perluasan parser JSON (FlatJsonMapper generik lintas
+  app, routing flat V2Ray/SS/WG/Hysteria2, customDns2 +
+  auth remote proxy end-to-end, catatan field .dark tak
+  terpakai/HWID/expiry, slowDnsSettings object dikenal),
+  di atas 0.1.18 label format impor jujur dan
   0.1.17 celah impor sah (multi-URI satu teks/file + subscription
   Base64, tempel teks/akun di app, engine membaca JSON
   Xray mentah DarkTunnel Custom/skema C dengan inbound

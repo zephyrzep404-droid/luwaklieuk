@@ -1,12 +1,9 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
 import com.luwaklieuk.tunnel.core.TunnelMode
-import com.luwaklieuk.tunnel.core.V2RayProtocol
-import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
-import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONArray
 import org.json.JSONObject
@@ -45,15 +42,22 @@ import org.json.JSONObject
  *    akal dibaca sebagai nilai asli; array kosong diabaikan.
  *    Ini BUKAN membobol enkripsi — nilainya memang terbuka.
  *
+ * D. JSON flat generik lintas app (0.1.19): alias umum +
+ *    routing protokol eksplisit/sinyal kuat via
+ *    FlatJsonMapper; link URI di key link/url/uri juga
+ *    diekstrak. JSON Xray ber-outbounds dan marker
+ *    DarkTunnel tidak dibajak jalur ini.
+ *
  * Deteksi dari ISI JSON, bukan ekstensi: file export bisa
  * .json/.txt/tanpa ekstensi. Config tersegel (biner/
  * encryptedLockedConfig) tidak ditangani di sini.
  */
 object OpenJsonImporter {
 
-    /** True kalau JSON cocok salah satu dari 3 skema terbuka. */
+    /** True kalau JSON cocok skema terbuka/generik. */
     fun looksLikeOpenJson(json: JSONObject): Boolean =
-        schemaAEntries(json) != null || isSchemaB(json) || isSchemaC(json)
+        schemaAEntries(json) != null || isSchemaB(json) ||
+            isSchemaC(json) || looksGeneric(json)
 
     /**
      * Parse JSON terbuka. Null kalau bukan 3 skema ini
@@ -65,12 +69,67 @@ object OpenJsonImporter {
         json: JSONObject,
         sourceFormat: ConfigFormat
     ): ImportResult? {
+        if (json.has("outbounds")) return null
         schemaAEntries(json)?.let { entries ->
             return parseSchemaA(fileName, json, entries)
         }
         if (isSchemaC(json)) return parseSchemaC(fileName, json, sourceFormat)
         if (isSchemaB(json)) return parseSchemaB(fileName, json)
-        return null
+        if (hasDarkMarker(json)) return null
+        // Link URI hanya dari key spesifik, bukan string
+        // bebas (payload berisi URL tidak membajak impor).
+        val link = JsonLenient.firstString(
+            JsonLenient.flatten(json),
+            "link", "url", "uri", "configLink", "v2rayLink",
+            "shareLink"
+        )
+        if (link.isNotBlank() && UriImporter.hasKnownCandidates(link)) {
+            return when (
+                val result = UriImporter().import(
+                    fileName, link.encodeToByteArray()
+                )
+            ) {
+                is ImportResult.Success -> result.copy(
+                    config = result.config.copy(
+                        sourceFormat = sourceFormat
+                    ),
+                    extraConfigs = result.extraConfigs.map {
+                        it.copy(sourceFormat = sourceFormat)
+                    }
+                )
+                is ImportResult.Failure -> result
+            }
+        }
+        val config = FlatJsonMapper.map(
+            fileName = fileName,
+            json = json,
+            sourceFormat = sourceFormat
+        ) ?: return null
+        return ImportResult.Success(config, config.importNote)
+    }
+
+    private fun looksGeneric(json: JSONObject): Boolean {
+        if (json.has("outbounds") || hasDarkMarker(json)) return false
+        val objects = JsonLenient.flatten(json)
+        return JsonLenient.hasNormalized(
+            objects, "host", "server", "address", "endpoint",
+            "serverAddress", "link", "url", "uri"
+        )
+    }
+
+    private fun hasDarkMarker(json: JSONObject): Boolean {
+        if (json.has("encryptedLockedConfig") ||
+            json.has("sshTunnelConfig") ||
+            json.has("sshDnsttTunnelConfig") ||
+            json.has("configHardwareIdListString")
+        ) {
+            return true
+        }
+        val type = json.optString("type").trim().uppercase()
+        return type in setOf(
+            "SSH", "SSH_DNSTT", "OPENVPN", "VMESS", "VLESS",
+            "TROJAN", "SHADOWSOCKS", "V2RAY_CUSTOM"
+        )
     }
 
     // ---------- Skema A: HTTP Custom ----------
@@ -78,10 +137,16 @@ object OpenJsonImporter {
     private fun schemaAEntries(json: JSONObject): JSONArray? {
         val arr = json.optJSONArray("config") ?: return null
         if (arr.length() == 0) return null
-        val first = arr.optJSONObject(0) ?: return null
-        val hasShape = first.has("protocol") || first.has("options") ||
-            (first.has("host") && first.has("username"))
-        return if (hasShape) arr else null
+        // Entri pertama rusak tidak membatalkan skema A bila
+        // entri lain berbentuk config HTTP Custom.
+        for (i in 0 until arr.length()) {
+            val entry = arr.optJSONObject(i) ?: continue
+            val hasShape = entry.has("protocol") ||
+                entry.has("options") ||
+                (entry.has("host") && entry.has("username"))
+            if (hasShape) return arr
+        }
+        return null
     }
 
     private fun parseSchemaA(
@@ -132,228 +197,17 @@ object OpenJsonImporter {
         expiryDays: Int?
     ): LuwakConfig? {
         val options = entry.optJSONObject("options") ?: JSONObject()
-        val objects = listOf(entry, options)
-        val protocol = JsonLenient.firstString(objects, "protocol")
-            .lowercase()
-        val methods = mutableListOf<String>()
-        options.optJSONArray("methods")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                arr.optString(i).takeIf { it.isNotBlank() }?.let { methods.add(it) }
-            }
-        }
-        val methodsText = methods.joinToString(" ").lowercase()
-        val payload = JsonLenient.firstString(objects, "customPayload", "payload")
-        val sni = JsonLenient.firstString(objects, "sni", "serverName", "server_name")
-        val transport = JsonLenient.firstString(objects, "sshTransport")
-            .lowercase()
-
-        var protocolHint: V2RayProtocol? = null
-        val notes = mutableListOf<String>()
-        // Akun gabungan ber-range = akun UDP Custom yang khas.
-        val combinedAccount = JsonLenient.findCombinedAccount(objects)
-        val mode: TunnelMode = when {
-            combinedAccount?.portRange?.isNotBlank() == true ->
-                TunnelMode.UDP_CUSTOM
-            "slowdns" in methodsText || "dnstt" in methodsText ||
-                "slowdns" in protocol -> TunnelMode.SLOW_DNS
-            "hysteria" in protocol || "hysteria" in methodsText -> {
-                protocolHint = V2RayProtocol.HYSTERIA2
-                TunnelMode.HYSTERIA2
-            }
-            "vmess" in protocol -> {
-                protocolHint = V2RayProtocol.VMESS
-                TunnelMode.V2RAY
-            }
-            "vless" in protocol -> {
-                protocolHint = V2RayProtocol.VLESS
-                TunnelMode.V2RAY
-            }
-            "trojan" in protocol -> {
-                protocolHint = V2RayProtocol.TROJAN
-                TunnelMode.V2RAY
-            }
-            "shadowsocks" in protocol -> {
-                protocolHint = V2RayProtocol.SHADOWSOCKS
-                TunnelMode.SHADOWSOCKS
-            }
-            "wireguard" in protocol -> {
-                protocolHint = V2RayProtocol.WIREGUARD
-                TunnelMode.WIREGUARD
-            }
-            "v2ray" in protocol || "xray" in protocol -> TunnelMode.V2RAY
-            "openvpn" in protocol -> TunnelMode.OPEN_VPN
-            "psiphon" in protocol -> TunnelMode.PSIPHON
-            "udp" in protocol || "udp" in methodsText -> TunnelMode.UDP_CUSTOM
-            "websocket" in transport || "websocket" in methodsText ||
-                isWebsocketPayload(payload) -> TunnelMode.SSH_WEBSOCKET
-            sni.isNotBlank() || "ssl" in transport || "tls" in transport ||
-                "sni" in methodsText -> TunnelMode.SSH_SSL_TLS
-            payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
-            else -> TunnelMode.SSH_DIRECT
-        }
-        if (mode == TunnelMode.UDP_CUSTOM) {
-            notes.add(UdpCustom.ENGINE_NOTE)
-        } else if (mode == TunnelMode.OPEN_VPN ||
-            mode == TunnelMode.PSIPHON
-        ) {
-            notes.add(
-                "Mode ${mode.label} tersimpan, tapi engine-nya di " +
-                    "Luwaklieuk belum jalan — CONNECT akan gagal jujur."
-            )
-        }
-        if (mode == TunnelMode.SLOW_DNS) {
-            notes.add(
-                "SlowDNS: engine nyata (SSH over DNSTT, resolver UDP " +
-                    "saja) — butuh nameserver, public key, dan akun SSH; " +
-                    "resolver kosong memakai default 8.8.8.8:53."
-            )
-            // slowDnsSettings di options TIDAK diparse: format
-            // isinya belum terverifikasi dari contoh asli, jadi
-            // tidak dikarang. Resolver diambil dari field dns
-            // dan port-nya default 53 saat engine jalan —
-            // periksa/lengkapi di editor bila perlu.
-            notes.add(
-                "slowDnsSettings belum diparse (format belum " +
-                    "terverifikasi) — resolver dari field dns, port " +
-                    "default 53; periksa di editor."
-            )
-        }
-
-        var serverHost = JsonLenient.firstString(objects, "host", "server")
-        var serverPort = JsonLenient.firstInt(objects, 0, "port")
-        if (serverHost.isBlank() || serverPort == 0) {
-            val address = JsonLenient.firstString(objects, "serverAddress")
-            if (address.isNotBlank()) {
-                val split = JsonLenient.splitHostPort(address)
-                if (serverHost.isBlank()) serverHost = split.first
-                if (serverPort == 0) serverPort = split.second
-            }
-        }
-        combinedAccount?.let { combined ->
-            if (serverHost.isBlank()) {
-                serverHost = combined.host
-                if (serverPort == 0) serverPort = combined.port
-            }
-        }
-        // Port 0 diisi setelah parse V2Ray/Hysteria2 di bawah:
-        // range hopping Hysteria2 menyumbang awal range-nya.
-
-        var proxyHost = ""
-        var proxyPort = 0
-        val proxyText = JsonLenient.firstString(objects, "proxy")
-        if (proxyText.isNotBlank()) {
-            val split = JsonLenient.splitHostPort(proxyText)
-            proxyHost = split.first
-            proxyPort = split.second
-        }
-        if (proxyHost.isNotBlank()) {
-            notes.add(
-                "Proxy tersimpan di config, tapi engine SSH lewat " +
-                    "CONNECT mode SSH akan lewat HTTP CONNECT proxy ini (mode lain tidak memakai proxy)."
-            )
-        }
-
-        val merged = JsonLenient.merge(objects)
-        val v2 = V2RayImportKeys.parse(
-            merged,
-            isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS ||
-                mode == TunnelMode.WIREGUARD || mode == TunnelMode.HYSTERIA2,
-            protocolHint = protocolHint
-        )
-        if (serverPort == 0) {
-            // Hysteria2 port hopping tanpa port tunggal:
-            // serverPort = awal range (konvensi URI hysteria2://).
-            val rangeStart = v2?.hysteriaPortRange
-                ?.substringBefore('-')?.toIntOrNull()
-            serverPort = rangeStart?.takeIf { it in 1..65535 }
-                ?: mode.defaultPort
-        }
-        if (mode == TunnelMode.HYSTERIA2) {
-            if ((v2?.hysteriaAuth ?: "").isBlank()) {
-                notes.add(
-                    "Config Hysteria2 terbaca tapi auth/password kosong — " +
-                        "lengkapi manual sebelum CONNECT."
-                )
-            }
-            if ((v2?.hysteriaObfsType ?: "").isNotBlank() &&
-                (v2?.hysteriaObfsPassword ?: "").isBlank()
-            ) {
-                notes.add(
-                    "Config Hysteria2 memakai obfs ${v2?.hysteriaObfsType} " +
-                        "tapi obfs-password kosong — lengkapi manual sebelum CONNECT."
-                )
-            }
-        }
-        val dns = JsonLenient.firstString(objects, "dns")
-        return LuwakConfig(
-            name = JsonLenient.firstString(objects, "name", "label")
-                .ifBlank { fileName.substringBeforeLast('.') },
-            mode = mode,
-            serverHost = serverHost,
-            serverPort = serverPort,
-            sshUsername = JsonLenient.firstString(objects, "username", "user")
-                .ifBlank { combinedAccount?.username ?: "" },
-            sshPassword = JsonLenient.firstString(objects, "password")
-                .ifBlank { combinedAccount?.password ?: "" },
-            payload = payload,
-            sni = sni,
-            proxyHost = proxyHost,
-            proxyPort = proxyPort,
-            dnsServer = dns.takeIf { isIpLike(it) } ?: "1.1.1.1",
-            expiredInDays = expiryDays,
-            v2rayProtocol = v2?.protocol ?: protocolHint ?: V2RayProtocol.VMESS,
-            v2rayTransport = v2?.transport ?: V2RayTransport.WEBSOCKET,
-            v2rayTls = v2?.tls ?: true,
-            v2rayReality = v2?.reality ?: false,
-            v2rayUuid = v2?.uuid ?: "",
-            v2rayAlterId = v2?.alterId ?: 0,
-            v2raySecurity = v2?.security ?: "auto",
-            v2rayFlow = v2?.flow ?: "",
-            // Hysteria2: auth juga ke v2rayPassword (fallback
-            // engine + editor lama membaca field itu).
-            v2rayPassword = (v2?.password ?: "")
-                .ifBlank { v2?.hysteriaAuth ?: "" },
-            v2rayMethod = v2?.method ?: "aes-128-gcm",
-            v2rayPath = v2?.path ?: "",
-            v2rayHost = v2?.host ?: "",
-            v2rayServiceName = v2?.serviceName ?: "",
-            v2rayRealityPublicKey = v2?.realityPublicKey ?: "",
-            v2rayRealityShortId = v2?.realityShortId ?: "",
-            v2rayRealityFingerprint = v2?.realityFingerprint ?: "chrome",
-            v2rayWireguardPrivateKey = v2?.wireguardPrivateKey ?: "",
-            v2rayWireguardPublicKey = v2?.wireguardPublicKey ?: "",
-            v2rayWireguardPresharedKey = v2?.wireguardPresharedKey ?: "",
-            ssPlugin = v2?.ssPlugin ?: "",
-            wireguardAddress = v2?.wireguardAddress ?: "",
-            wireguardAllowedIps = v2?.wireguardAllowedIps ?: "",
-            wireguardMtu = v2?.wireguardMtu ?: 0,
-            hysteriaAuth = v2?.hysteriaAuth ?: "",
-            hysteriaObfsType = v2?.hysteriaObfsType ?: "",
-            hysteriaObfsPassword = v2?.hysteriaObfsPassword ?: "",
-            hysteriaInsecure = v2?.hysteriaInsecure ?: false,
-            hysteriaUpMbps = v2?.hysteriaUpMbps ?: 0,
-            hysteriaDownMbps = v2?.hysteriaDownMbps ?: 0,
-            hysteriaPortRange = v2?.hysteriaPortRange ?: "",
-            hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
+        val config = FlatJsonMapper.map(
+            fileName = fileName,
+            json = entry,
             sourceFormat = ConfigFormat.HTTP_CUSTOM,
-            sourceFileName = fileName,
-            dnsttServerName = JsonLenient.firstString(objects, "ns", "nameserver")
-                .takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
-            dnsttPublicKey = JsonLenient.firstString(objects, "pubKey", "pubkey")
-                .takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
-            dnsttUdpDnsHost = dns.takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
-            configMessage = JsonLenient.firstString(objects, "note"),
-            v2rayMux = v2?.mux ?: false,
-            importNote = notes.joinToString(" "),
-            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
-                UdpCustom.normalizePortRange(
-                    JsonLenient.firstString(
-                        objects, "udpPortRange", "udp_port_range",
-                        "portRange"
-                    )
-                ).ifBlank { combinedAccount?.portRange ?: "" }
-            } else {
-                ""
+            objects = listOf(entry, options),
+            dnsAsDnsttResolver = true
+        ) ?: return null
+        return config.copy(
+            expiredInDays = expiryDays ?: config.expiredInDays,
+            configMessage = config.configMessage.ifBlank {
+                JsonLenient.firstString(listOf(entry, options), "note")
             }
         )
     }
@@ -366,127 +220,19 @@ object OpenJsonImporter {
             json.has("configVersionCode") || json.has("isConfigLock"))
 
     private fun parseSchemaB(fileName: String, json: JSONObject): ImportResult {
-        val objects = listOf(json)
-        val payload = JsonLenient.firstString(objects, "payload")
-        val sni = JsonLenient.firstString(objects, "sniHostname", "sni")
-        val dnsttNs = JsonLenient.firstString(objects, "dnsttNameserver")
-        val dnsttKey = JsonLenient.firstString(objects, "dnsttPublicKey")
-        val dnsttResolver = JsonLenient.firstString(objects, "dnsttDnsResolverAddr")
-        val notes = mutableListOf<String>()
-        val protocol = JsonLenient.firstString(objects, "protocol", "mode")
-            .lowercase()
-        val combinedAccount = JsonLenient.findCombinedAccount(objects)
-        val mode = when {
-            combinedAccount?.portRange?.isNotBlank() == true ->
-                TunnelMode.UDP_CUSTOM
-            // JSON flat berprotokol hysteria2/hysteria ->
-            // mode HYSTERIA2 standalone, bukan SSH/V2Ray.
-            "hysteria" in protocol -> TunnelMode.HYSTERIA2
-            "udp" in protocol -> TunnelMode.UDP_CUSTOM
-            dnsttNs.isNotBlank() || dnsttKey.isNotBlank() -> TunnelMode.SLOW_DNS
-            isWebsocketPayload(payload) -> TunnelMode.SSH_WEBSOCKET
-            payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
-            sni.isNotBlank() -> TunnelMode.SSH_SSL_TLS
-            else -> TunnelMode.SSH_DIRECT
-        }
-        val v2 = if (mode == TunnelMode.HYSTERIA2) {
-            V2RayImportKeys.parse(
-                json,
-                isV2RayMode = true,
-                protocolHint = V2RayProtocol.HYSTERIA2
-            )
-        } else {
-            null
-        }
-        if (mode == TunnelMode.HYSTERIA2 &&
-            (v2?.hysteriaAuth ?: "").isBlank()
-        ) {
-            notes.add(
-                "Config Hysteria2 terbaca tapi auth/password kosong — " +
-                    "lengkapi manual sebelum CONNECT."
-            )
-        }
-        if (mode == TunnelMode.SLOW_DNS) {
-            notes.add(
-                "SlowDNS: engine nyata (SSH over DNSTT, resolver UDP " +
-                    "saja) — butuh nameserver, public key, dan akun SSH; " +
-                    "resolver kosong memakai default 8.8.8.8:53."
-            )
-        }
-        if (mode == TunnelMode.UDP_CUSTOM) {
-            notes.add(UdpCustom.ENGINE_NOTE)
-        }
-        var proxyHost = ""
-        var proxyPort = 0
-        val proxyText = JsonLenient.firstString(objects, "remoteProxy")
-        if (proxyText.isNotBlank()) {
-            val split = JsonLenient.splitHostPort(proxyText)
-            proxyHost = split.first
-            proxyPort = split.second
-            notes.add(
-                "Proxy tersimpan di config, tapi engine SSH lewat " +
-                    "CONNECT mode SSH akan lewat HTTP CONNECT proxy ini (mode lain tidak memakai proxy)."
-            )
-        }
-        val resolverSplit = if (dnsttResolver.isNotBlank()) {
-            JsonLenient.splitHostPort(dnsttResolver)
-        } else {
-            "" to 0
-        }
-        val config = LuwakConfig(
-            name = JsonLenient.firstString(objects, "name", "configName")
-                .ifBlank { fileName.substringBeforeLast('.') },
-            mode = mode,
-            serverHost = JsonLenient.firstString(objects, "host")
-                .ifBlank { combinedAccount?.host ?: "" },
-            serverPort = JsonLenient.firstInt(objects, 0, "port")
-                .takeIf { it != 0 }
-                ?: combinedAccount?.port?.takeIf { it in 1..65535 }
-                ?: v2?.hysteriaPortRange?.substringBefore('-')
-                    ?.toIntOrNull()?.takeIf { it in 1..65535 }
-                ?: mode.defaultPort,
-            sshUsername = JsonLenient.firstString(objects, "user", "username")
-                .ifBlank { combinedAccount?.username ?: "" },
-            sshPassword = JsonLenient.firstString(objects, "password")
-                .ifBlank { combinedAccount?.password ?: "" },
-            payload = payload,
-            sni = sni,
-            proxyHost = proxyHost,
-            proxyPort = proxyPort,
-            dnsServer = JsonLenient.firstString(objects, "customDns1")
-                .ifBlank { "1.1.1.1" },
-            socksPort = JsonLenient.firstInt(objects, 1080, "localPort")
-                .takeIf { it in 1..65535 } ?: 1080,
-            expiredInDays = expiryDays(
-                json.optLong("configExpiryTimestamp", 0L)
-            ),
-            v2rayProtocol = v2?.protocol ?: V2RayProtocol.VMESS,
-            v2rayPassword = v2?.hysteriaAuth ?: "",
-            hysteriaAuth = v2?.hysteriaAuth ?: "",
-            hysteriaObfsType = v2?.hysteriaObfsType ?: "",
-            hysteriaObfsPassword = v2?.hysteriaObfsPassword ?: "",
-            hysteriaInsecure = v2?.hysteriaInsecure ?: false,
-            hysteriaUpMbps = v2?.hysteriaUpMbps ?: 0,
-            hysteriaDownMbps = v2?.hysteriaDownMbps ?: 0,
-            hysteriaPortRange = v2?.hysteriaPortRange ?: "",
-            hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
+        // Pemetaan flat bersama: protokol non-SSH, customDns2,
+        // auth remote proxy, dan alias generik ikut terbaca.
+        val config = FlatJsonMapper.map(
+            fileName = fileName,
+            json = json,
             sourceFormat = ConfigFormat.HTTP_INJECTOR,
-            sourceFileName = fileName,
-            dnsttServerName = dnsttNs,
-            dnsttPublicKey = dnsttKey,
-            dnsttUdpDnsHost = resolverSplit.first,
-            dnsttUdpDnsPort = resolverSplit.second,
-            importNote = notes.joinToString(" "),
-            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
-                UdpCustom.normalizePortRange(
-                    JsonLenient.firstString(
-                        objects, "udpPortRange", "udp_port_range",
-                        "portRange"
-                    )
-                ).ifBlank { combinedAccount?.portRange ?: "" }
-            } else {
-                ""
-            }
+            objects = listOf(json)
+        ) ?: return ImportResult.Failure(
+            fileName,
+            "File terbaca sebagai export JSON HTTP Injector, tapi " +
+                "field server kosong/tidak terbaca — kemungkinan " +
+                "isinya tersegel. Minta versi terbuka ke " +
+                "pembuatnya atau isi manual di Config."
         )
         return finish(fileName, config, "export JSON HTTP Injector")
     }
@@ -512,152 +258,208 @@ object OpenJsonImporter {
         json: JSONObject,
         sourceFormat: ConfigFormat
     ): ImportResult {
-        // Object yang memuat field Encrypted*/SshConfig bisa
-        // root-nya sendiri atau bersarang satu tingkat.
+        // Object yang memuat field Encrypted*/SshConfig/
+        // V2RayConfig bisa root atau bersarang satu tingkat.
         val holders = listOf(json) + JsonLenient.nestedObjects(json)
         val holder = holders.firstOrNull {
-            it.has("SshConfig") || it.has("EncryptedProxyHost") ||
+            it.has("SshConfig") || it.has("V2RayConfig") ||
+                it.has("EncryptedProxyHost") ||
                 it.has("EncryptedServerNameIndication")
         } ?: json
         val ssh = holder.optJSONObject("SshConfig") ?: JSONObject()
         val v2rayObj = holder.optJSONObject("V2RayConfig")
         val objects = listOf(holder, ssh)
-
         val host = plainString(objects, "EncryptedHost", "host")
-        val sni = plainString(objects, "EncryptedServerNameIndication", "sni")
-        val payload = plainString(objects, "EncryptedPayload", "payload")
-        val dnsttNs = plainString(objects, "EncryptedDnsttServerName")
-        val dnsttKey = plainString(
-            objects, "EncryptedDnsttPubkey", allowHex64 = true
+        val sni = plainString(
+            objects, "EncryptedServerNameIndication", "sni"
         )
         val notes = mutableListOf<String>()
 
-        // V2RayConfig.EncryptedConfig berisi JSON/URI terbaca.
-        val v2rayRaw = v2rayObj?.opt("EncryptedConfig")
-        val v2rayText = when (v2rayRaw) {
-            is String -> v2rayRaw.trim()
-            is JSONObject -> v2rayRaw.toString()
-            else -> ""
-        }
-        if (host.isBlank() && v2rayText.isNotBlank()) {
-            if (v2rayText.startsWith("{")) {
-                try {
-                    val inner = JSONObject(v2rayText)
-                    parse(fileName, inner, sourceFormat)?.let { return it }
-                } catch (e: Exception) {
-                    // Bukan JSON valid — simpan mentah di bawah;
-                    // engine akan gagal presisi menyebut sebabnya.
-                }
-                // JSON Xray mentah: host/port tampilan dari
-                // outbound tunnel utama; engine membaca raw
-                // ini sejak 0.1.17 (RawV2rayJson).
-                val summary = RawV2rayJson.summarize(v2rayText)
-                val note = "JSON Xray mentah dari V2RayConfig — " +
-                    "engine mengumpannya utuh ke core Xray dengan " +
-                    "inbound SOCKS lokal Luwaklieuk; inbound asli " +
-                    "JSON tidak dijalankan." +
-                    if (summary == null) {
-                        " Outbound tunnel tidak terbaca dari JSON " +
-                            "ini — CONNECT akan gagal presisi, " +
-                            "periksa JSON-nya di editor V2Ray."
-                    } else {
-                        ""
-                    }
-                val config = LuwakConfig(
-                    name = fileName.substringBeforeLast('.')
-                        .ifBlank { summary?.host ?: "V2Ray Custom" },
-                    mode = TunnelMode.V2RAY,
-                    serverHost = summary?.host ?: "",
-                    serverPort = summary?.port
-                        ?.takeIf { it in 1..65535 }
-                        ?: TunnelMode.V2RAY.defaultPort,
-                    sni = sni,
-                    sourceFormat = sourceFormat,
-                    sourceFileName = fileName,
-                    rawV2rayJson = v2rayText,
-                    importNote = note
-                )
-                return ImportResult.Success(config, config.importNote)
-            }
-            // Isi V2RayConfig bisa link URI (satu/banyak baris).
-            if (UriImporter.hasKnownCandidates(v2rayText)) {
-                return UriImporter().import(
-                    fileName, v2rayText.encodeToByteArray()
+        val v2rayText = v2rayConfigText(v2rayObj)
+        val injectMode = v2rayObj?.let {
+            JsonLenient.firstBoolean(
+                listOf(it), "IsInjectModeEnabled", "isInjectModeEnabled"
+            )
+        } ?: false
+        if (v2rayText.isNotBlank() && !injectMode) {
+            if (host.isNotBlank()) {
+                notes.add(
+                    "V2RayConfig terbaca dan dipakai; field SSH " +
+                        "di file yang sama tidak dipakai"
                 )
             }
+            parseV2RayConfigText(
+                fileName, v2rayText, sourceFormat, sni, notes
+            )?.let { return it }
+        } else if (v2rayText.isNotBlank() && injectMode) {
+            notes.add(
+                "IsInjectModeEnabled aktif: jalur SSH dipakai, " +
+                    "V2RayConfig tidak dijalankan"
+            )
         }
 
-        val combinedAccount = JsonLenient.findCombinedAccount(objects)
-        val protocolText = plainString(
-            objects, "protocol", "mode", "tunnelMode"
-        ).lowercase()
-        val mode = when {
-            combinedAccount?.portRange?.isNotBlank() == true ->
-                TunnelMode.UDP_CUSTOM
-            "udp" in protocolText -> TunnelMode.UDP_CUSTOM
-            dnsttNs.isNotBlank() || dnsttKey.isNotBlank() -> TunnelMode.SLOW_DNS
-            isWebsocketPayload(payload) -> TunnelMode.SSH_WEBSOCKET
-            payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
-            sni.isNotBlank() -> TunnelMode.SSH_SSL_TLS
-            else -> TunnelMode.SSH_DIRECT
-        }
-        if (mode == TunnelMode.SLOW_DNS) {
-            notes.add(
-                "SlowDNS: engine nyata (SSH over DNSTT, resolver UDP " +
-                    "saja) — butuh nameserver, public key, dan akun SSH; " +
-                    "resolver kosong memakai default 8.8.8.8:53."
-            )
-        }
-        if (mode == TunnelMode.UDP_CUSTOM) {
-            notes.add(UdpCustom.ENGINE_NOTE)
-        }
-        val proxyHost = plainString(objects, "EncryptedProxyHost")
-        val proxyPort = JsonLenient.firstInt(objects, 0, "EncryptedProxyPort")
-        if (proxyHost.isNotBlank()) {
-            notes.add(
-                "Proxy tersimpan di config, tapi engine SSH lewat " +
-                    "CONNECT mode SSH akan lewat HTTP CONNECT proxy ini (mode lain tidak memakai proxy)."
-            )
-        }
-        val config = LuwakConfig(
-            name = plainString(objects, "name", "Name")
-                .ifBlank { fileName.substringBeforeLast('.') },
-            mode = mode,
-            serverHost = host.ifBlank { combinedAccount?.host ?: "" },
-            serverPort = JsonLenient.firstInt(
-                objects, 0, "EncryptedPort", "port"
-            ).takeIf { it in 1..65535 }
-                ?: combinedAccount?.port?.takeIf { it in 1..65535 }
-                ?: mode.defaultPort,
-            sshUsername = plainString(objects, "EncryptedUsername", "username")
-                .ifBlank { combinedAccount?.username ?: "" },
-            sshPassword = plainString(objects, "EncryptedPassword", "password")
-                .ifBlank { combinedAccount?.password ?: "" },
-            payload = payload,
-            sni = sni,
-            proxyHost = proxyHost,
-            proxyPort = proxyPort,
-            sourceFormat = sourceFormat,
-            sourceFileName = fileName,
-            dnsttServerName = dnsttNs,
-            dnsttPublicKey = dnsttKey,
-            dnsttUdpDnsHost = plainString(objects, "EncryptedDnsttDnsHost"),
-            dnsttUdpDnsPort = JsonLenient.firstInt(
-                objects, 0, "EncryptedDnsttDnsPort"
-            ),
-            importNote = notes.joinToString(" "),
-            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
-                UdpCustom.normalizePortRange(
-                    plainString(
-                        objects, "udpPortRange", "udp_port_range",
-                        "portRange", "EncryptedUdpPortRange"
-                    )
-                ).ifBlank { combinedAccount?.portRange ?: "" }
-            } else {
-                ""
+        // Sanitasi: hanya nilai polos yang masuk pemetaan
+        // flat; ciphertext-like Encrypted* dibuang plainString.
+        val sanitized = JSONObject()
+        for (obj in objects) {
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                if (key.startsWith("Encrypted") ||
+                    key == "SshConfig" || key == "V2RayConfig"
+                ) {
+                    continue
+                }
+                val value = obj.opt(key)
+                if (value is JSONObject) continue
+                sanitized.put(key, value)
             }
+        }
+        fun putPlain(target: String, vararg keys: String, hex64: Boolean = false) {
+            val value = plainString(objects, *keys, allowHex64 = hex64)
+            if (value.isNotBlank()) sanitized.put(target, value)
+        }
+        putPlain("host", "EncryptedHost")
+        putPlain("username", "EncryptedUsername")
+        putPlain("password", "EncryptedPassword")
+        putPlain("sni", "EncryptedServerNameIndication")
+        putPlain("proxyHost", "EncryptedProxyHost")
+        putPlain("proxyUsername", "EncryptedProxyUsername")
+        putPlain("proxyPassword", "EncryptedProxyPassword")
+        putPlain("dnsttServerName", "EncryptedDnsttServerName")
+        putPlain("dnsttPublicKey", "EncryptedDnsttPubkey", hex64 = true)
+        putPlain("dnsttUdpDnsHost", "EncryptedDnsttDnsHost")
+        putPlain("udpPortRange", "EncryptedUdpPortRange")
+        val payload = plainPayload(objects)
+        if (payload.isNotBlank()) sanitized.put("payload", payload)
+        val port = JsonLenient.firstInt(objects, 0, "EncryptedPort")
+        if (port != 0) sanitized.put("port", port)
+        val proxyPort = JsonLenient.firstInt(
+            objects, 0, "EncryptedProxyPort"
+        )
+        if (proxyPort != 0) sanitized.put("proxyPort", proxyPort)
+        val dnsPort = JsonLenient.firstInt(
+            objects, 0, "EncryptedDnsttDnsPort"
+        )
+        if (dnsPort != 0) sanitized.put("dnsttUdpDnsPort", dnsPort)
+
+        val config = FlatJsonMapper.map(
+            fileName = fileName,
+            json = sanitized,
+            sourceFormat = sourceFormat,
+            objects = listOf(sanitized),
+            baseNotes = notes
+        ) ?: return ImportResult.Failure(
+            fileName,
+            "File terbaca sebagai JSON skema Encrypted*, tapi " +
+                "field server kosong/tidak terbaca — kemungkinan " +
+                "isinya memang tersegel. Minta versi terbuka ke " +
+                "pembuatnya atau isi manual di Config."
         )
         return finish(fileName, config, "JSON skema Encrypted*")
+    }
+
+    private fun v2rayConfigText(v2rayObj: JSONObject?): String {
+        val raw = v2rayObj?.opt("EncryptedConfig") ?: return ""
+        return when (raw) {
+            is String -> raw.trim()
+            is JSONObject -> raw.toString()
+            is JSONArray -> (0 until raw.length())
+                .map { raw.optString(it).trim() }
+                .filter { it.isNotEmpty() }
+                .joinToString("\n")
+            else -> ""
+        }
+    }
+
+    private fun parseV2RayConfigText(
+        fileName: String,
+        v2rayText: String,
+        sourceFormat: ConfigFormat,
+        sni: String,
+        notes: List<String>
+    ): ImportResult? {
+        if (v2rayText.startsWith("{")) {
+            try {
+                val inner = JSONObject(v2rayText)
+                if (!inner.has("outbounds")) {
+                    parse(fileName, inner, sourceFormat)?.let {
+                        return it
+                    }
+                }
+            } catch (e: Exception) {
+                return ImportResult.Failure(
+                    fileName,
+                    "V2RayConfig.EncryptedConfig terlihat JSON " +
+                        "tapi tidak valid — periksa file-nya atau " +
+                        "isi manual di Config."
+                )
+            }
+            val summary = RawV2rayJson.summarize(v2rayText)
+                ?: return ImportResult.Failure(
+                    fileName,
+                    "V2RayConfig.EncryptedConfig adalah JSON, " +
+                        "tapi outbound tunnel-nya tidak terbaca — " +
+                        "config tidak disimpan sebagai raw yang " +
+                        "pasti gagal. Periksa JSON-nya di editor."
+                )
+            val note = (notes + listOf(
+                "JSON Xray mentah dari V2RayConfig — engine " +
+                    "mengumpannya utuh ke core Xray dengan " +
+                    "inbound SOCKS lokal Luwaklieuk"
+            )).joinToString(". ")
+            val config = LuwakConfig(
+                name = fileName.substringBeforeLast('.')
+                    .ifBlank { summary.host },
+                mode = TunnelMode.V2RAY,
+                serverHost = summary.host,
+                serverPort = summary.port.takeIf { it in 1..65535 }
+                    ?: TunnelMode.V2RAY.defaultPort,
+                sni = sni,
+                sourceFormat = sourceFormat,
+                sourceFileName = fileName,
+                rawV2rayJson = v2rayText,
+                importNote = note
+            )
+            return ImportResult.Success(config, note)
+        }
+        if (UriImporter.hasKnownCandidates(v2rayText)) {
+            return when (
+                val result = UriImporter().import(
+                    fileName, v2rayText.encodeToByteArray()
+                )
+            ) {
+                is ImportResult.Success -> result.copy(
+                    config = result.config.copy(
+                        sourceFormat = sourceFormat
+                    ),
+                    extraConfigs = result.extraConfigs.map {
+                        it.copy(sourceFormat = sourceFormat)
+                    }
+                )
+                is ImportResult.Failure -> result
+            }
+        }
+        return null
+    }
+
+    private fun plainPayload(objects: List<JSONObject>): String {
+        val plain = plainString(objects, "EncryptedPayload", "payload")
+        if (plain.isNotBlank()) return plain
+        for (obj in objects) {
+            for (key in listOf("EncryptedPayload", "payload")) {
+                val raw = obj.opt(key)
+                if (raw is JSONArray && raw.length() > 0) {
+                    val parts = (0 until raw.length())
+                        .map { raw.optString(it) }
+                        .filter { it.isNotBlank() }
+                    if (parts.isNotEmpty()) {
+                        return parts.joinToString("\r\n")
+                    }
+                }
+            }
+        }
+        return ""
     }
 
     // ---------- Helper ----------
@@ -690,21 +492,9 @@ object OpenJsonImporter {
         return if (looksCipher) "" else value
     }
 
-    private fun isWebsocketPayload(payload: String): Boolean {
-        val lower = payload.lowercase()
-        return "upgrade: websocket" in lower || "upgrade:websocket" in lower
-    }
-
-    private fun isIpLike(text: String): Boolean =
-        text.isNotBlank() && text.all { it.isDigit() || it == '.' || it == ':' }
-
-    /** Epoch ms -> sisa hari (null kalau tidak ada / sudah lewat). */
-    private fun expiryDays(epochMs: Long): Int? {
-        if (epochMs <= 0L) return null
-        val remainingMs = epochMs - System.currentTimeMillis()
-        if (remainingMs <= 0L) return 0
-        return (remainingMs / 86_400_000L).toInt()
-    }
+    /** Epoch detik/ms -> sisa hari dengan pagar kewajaran. */
+    private fun expiryDays(epoch: Long): Int? =
+        JsonLenient.expiryDaysFromEpoch(epoch)
 
     private fun finish(
         fileName: String,

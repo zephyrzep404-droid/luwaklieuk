@@ -125,7 +125,7 @@ object ConfigDetector {
             // ekstensinya (.json/.txt/tanpa ekstensi).
             try {
                 OpenJsonImporter.parse(
-                    fileName, JSONObject(jsonText), ConfigFormat.HTTP_CUSTOM
+                    fileName, JSONObject(jsonText), ConfigFormat.OPEN_JSON
                 )?.let { return it }
             } catch (e: Exception) {
                 // Lanjut sniffing di bawah.
@@ -141,15 +141,30 @@ object ConfigDetector {
                 return rawXrayResult(fileName, jsonText)
             }
             val jsonBytes = jsonText.encodeToByteArray()
-            val darkResult = importerFor(ConfigFormat.DARK_TUNNEL)
-                .import(fileName, jsonBytes)
-            if (darkResult is ImportResult.Success) return darkResult
-            if (darkResult is ImportResult.Failure &&
-                "terkunci" in darkResult.reason
-            ) return darkResult
+            // DarkTunnel hanya didahulukan bila marker-nya
+            // ada; JSON flat generik tidak boleh dibajak
+            // legacy mode SSH DarkTunnel (0.1.19).
+            val jsonObject = try {
+                JSONObject(jsonText)
+            } catch (e: Exception) {
+                null
+            }
+            if (jsonObject != null && hasDarkMarker(jsonObject)) {
+                val darkResult = importerFor(ConfigFormat.DARK_TUNNEL)
+                    .import(fileName, jsonBytes)
+                if (darkResult is ImportResult.Success) return darkResult
+                if (darkResult is ImportResult.Failure &&
+                    "terkunci" in darkResult.reason
+                ) return darkResult
+            }
             val httpResult = importerFor(ConfigFormat.HTTP_CUSTOM)
                 .import(fileName, jsonBytes)
             if (httpResult is ImportResult.Success) return httpResult
+            if (jsonObject != null && !hasDarkMarker(jsonObject)) {
+                val darkResult = importerFor(ConfigFormat.DARK_TUNNEL)
+                    .import(fileName, jsonBytes)
+                if (darkResult is ImportResult.Success) return darkResult
+            }
             return ImportResult.Failure(
                 fileName,
                 "File terbaca sebagai JSON, tapi field server tidak ditemukan " +
@@ -169,6 +184,36 @@ object ConfigDetector {
                 "Custom host:1-65535@username:password. Periksa " +
                 "file/teks-nya atau isi manual di Config."
         )
+    }
+
+    private fun hasDarkMarker(json: JSONObject): Boolean {
+        if (json.has("encryptedLockedConfig") ||
+            json.has("sshTunnelConfig") ||
+            json.has("sshDnsttTunnelConfig") ||
+            json.has("configMessage") ||
+            json.has("configHardwareIdListString")
+        ) {
+            return true
+        }
+        val type = json.optString("type").trim().uppercase()
+        if (type in setOf(
+                "SSH", "SSH_DNSTT", "OPENVPN", "VMESS", "VLESS",
+                "TROJAN", "SHADOWSOCKS", "V2RAY_CUSTOM"
+            )
+        ) {
+            return true
+        }
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (key.endsWith("Config") &&
+                json.opt(key) is JSONObject &&
+                key != "V2RayConfig" && key != "SshConfig"
+            ) {
+                return true
+            }
+        }
+        return false
     }
 
     /**

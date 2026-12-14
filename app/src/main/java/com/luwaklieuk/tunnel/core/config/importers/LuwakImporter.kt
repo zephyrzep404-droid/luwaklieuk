@@ -96,6 +96,9 @@ class LuwakImporter : ConfigImporter {
                 proxyPort = json.optInt("proxy_port", 0),
                 customIp = json.optString("custom_ip"),
                 dnsServer = json.optString("dns_server", "1.1.1.1"),
+                dnsServer2 = json.optString("dns_server_2"),
+                proxyUsername = json.optString("proxy_username"),
+                proxyPassword = json.optString("proxy_password"),
                 // Ditulis ConfigExporter supaya ekspor->impor utuh.
                 wsUseFraming = json.optBoolean("ws_use_framing", true),
                 socksPort = json.optInt("socks_port", 1080),

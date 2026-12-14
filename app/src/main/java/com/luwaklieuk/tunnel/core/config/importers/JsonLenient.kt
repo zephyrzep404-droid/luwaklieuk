@@ -19,6 +19,12 @@ import org.json.JSONObject
  */
 internal object JsonLenient {
 
+    private val ACCOUNT_KEYS = setOf(
+        "host", "server", "address", "endpoint", "sshserver",
+        "serveraddress", "udpserver", "config", "account",
+        "sshaccount", "udpaccount"
+    )
+
     /** Object bersarang satu tingkat di dalam [json]. */
     fun nestedObjects(json: JSONObject): List<JSONObject> {
         val result = mutableListOf<JSONObject>()
@@ -61,16 +67,50 @@ internal object JsonLenient {
         return merged
     }
 
+    /** Normalisasi nama key: huruf kecil, tanpa _/- /spasi. */
+    fun normalizedKey(key: String): String =
+        key.lowercase().filter { it.isLetterOrDigit() }
+
+    /**
+     * Nilai untuk [key] di [obj]: exact-match dulu, lalu
+     * fallback nama ternormalisasi (Host/SERVER_PORT/
+     * remote-proxy terbaca seperti host/serverPort/
+     * remoteProxy). Exact selalu menang supaya key yang
+     * hanya beda huruf besar tidak saling membajak.
+     */
+    fun optNormalized(obj: JSONObject, key: String): Any? {
+        if (obj.has(key)) return obj.opt(key)
+        val wanted = normalizedKey(key)
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val candidate = keys.next()
+            if (normalizedKey(candidate) == wanted) {
+                return obj.opt(candidate)
+            }
+        }
+        return null
+    }
+
+    fun hasNormalized(objects: List<JSONObject>, vararg keys: String): Boolean =
+        keys.any { key ->
+            objects.any { obj ->
+                val value = optNormalized(obj, key)
+                value != null && value != JSONObject.NULL &&
+                    value.toString().trim().isNotEmpty()
+            }
+        }
+
     /**
      * String pertama tidak kosong untuk salah satu [keys]:
      * tiap alias (paling spesifik dulu), lalu tiap object.
      * Nilai angka/boolean diubah jadi string; object/array
-     * dan "null" dilewati.
+     * dan "null" dilewati. Nama key toleran huruf besar/
+     * underscore (lihat [optNormalized]).
      */
     fun firstString(objects: List<JSONObject>, vararg keys: String): String {
         for (key in keys) {
             for (obj in objects) {
-                val value = obj.opt(key) ?: continue
+                val value = optNormalized(obj, key) ?: continue
                 if (value is JSONObject || value is JSONArray) continue
                 if (value == JSONObject.NULL) continue
                 val text = value.toString().trim()
@@ -84,7 +124,7 @@ internal object JsonLenient {
     fun firstInt(objects: List<JSONObject>, default: Int, vararg keys: String): Int {
         for (key in keys) {
             for (obj in objects) {
-                val value = obj.opt(key) ?: continue
+                val value = optNormalized(obj, key) ?: continue
                 val parsed = when (value) {
                     is Number -> value.toInt()
                     is String -> value.trim().toIntOrNull()
@@ -96,6 +136,22 @@ internal object JsonLenient {
         return default
     }
 
+    /** Long lenient (epoch expiry), 0 kalau tidak terbaca. */
+    fun firstLong(objects: List<JSONObject>, vararg keys: String): Long {
+        for (key in keys) {
+            for (obj in objects) {
+                val value = optNormalized(obj, key) ?: continue
+                val parsed = when (value) {
+                    is Number -> value.toLong()
+                    is String -> value.trim().toLongOrNull()
+                    else -> null
+                }
+                if (parsed != null && parsed != 0L) return parsed
+            }
+        }
+        return 0L
+    }
+
     /**
      * Boolean lenient: boolean asli, angka 1/0, atau string
      * "true"/"1"/"yes"/"on" (dan lawannya). Null kalau tidak
@@ -104,7 +160,7 @@ internal object JsonLenient {
     fun firstBoolean(objects: List<JSONObject>, vararg keys: String): Boolean? {
         for (key in keys) {
             for (obj in objects) {
-                val value = obj.opt(key) ?: continue
+                val value = optNormalized(obj, key) ?: continue
                 val parsed = when (value) {
                     is Boolean -> value
                     is Number -> value.toInt() != 0
@@ -145,6 +201,16 @@ internal object JsonLenient {
             while (keys.hasNext()) {
                 val key = keys.next()
                 if (key == "encryptedLockedConfig") continue
+                // Hanya key mirip akun/server: string bebas di
+                // note/message/payload tidak boleh membajak mode.
+                val normalized = normalizedKey(key)
+                if (normalized !in ACCOUNT_KEYS &&
+                    !normalized.contains("account") &&
+                    !normalized.contains("server") &&
+                    !normalized.contains("host")
+                ) {
+                    continue
+                }
                 val value = obj.opt(key)
                 if (value !is String) continue
                 val account = UdpCustom.parseAccountLine(
@@ -246,9 +312,154 @@ internal object JsonLenient {
         val trimmed = text.trim()
             .removePrefix("http://").removePrefix("https://")
             .substringBefore('/')
+        if (trimmed.startsWith("[")) {
+            val close = trimmed.indexOf(']')
+            if (close > 0) {
+                val host = trimmed.substring(1, close)
+                val rest = trimmed.substring(close + 1)
+                val port = if (rest.startsWith(":")) {
+                    rest.substring(1).toIntOrNull() ?: 0
+                } else {
+                    0
+                }
+                return host to port
+            }
+        }
         val colon = trimmed.lastIndexOf(':')
         if (colon <= 0) return trimmed to 0
-        val port = trimmed.substring(colon + 1).toIntOrNull() ?: return trimmed to 0
+        val port = trimmed.substring(colon + 1).toIntOrNull()
+            ?: return trimmed to 0
+        // IPv6 tanpa kurung punya banyak ':' — jangan potong
+        // segmen terakhirnya sebagai port.
+        if (trimmed.count { it == ':' } > 1) return trimmed to 0
         return trimmed.substring(0, colon) to port
+    }
+
+    data class ProxyEndpoint(
+        val host: String,
+        val port: Int,
+        val username: String = "",
+        val password: String = "",
+        /** Skema bukan HTTP (mis. socks5) — tidak didukung CONNECT. */
+        val unsupportedScheme: String = ""
+    )
+
+    /**
+     * Parse string remote proxy lintas app:
+     * "host:port", "http://user:pass@host:port",
+     * "user:pass@host:port", "[ipv6]:port". Userinfo
+     * di-percent-decode. Skema socks4/socks5 ditandai
+     * [ProxyEndpoint.unsupportedScheme] — pemanggil wajib
+     * mencatatnya, bukan diam-diam memperlakukan HTTP.
+     */
+    fun parseProxy(text: String): ProxyEndpoint {
+        var rest = text.trim()
+        var scheme = ""
+        val schemeEnd = rest.indexOf("://")
+        if (schemeEnd > 0) {
+            scheme = rest.substring(0, schemeEnd).lowercase()
+            rest = rest.substring(schemeEnd + 3)
+        }
+        rest = rest.substringBefore('/')
+        var username = ""
+        var password = ""
+        val at = rest.lastIndexOf('@')
+        if (at > 0) {
+            val userinfo = rest.substring(0, at)
+            rest = rest.substring(at + 1)
+            val colon = userinfo.indexOf(':')
+            if (colon >= 0) {
+                username = percentDecode(userinfo.substring(0, colon))
+                password = percentDecode(userinfo.substring(colon + 1))
+            } else {
+                username = percentDecode(userinfo)
+            }
+        }
+        val (host, port) = splitHostPort(rest)
+        return ProxyEndpoint(
+            host = host,
+            port = port,
+            username = username,
+            password = password,
+            unsupportedScheme = if (
+                scheme.isNotEmpty() && scheme != "http" && scheme != "https"
+            ) {
+                scheme
+            } else {
+                ""
+            }
+        )
+    }
+
+    /** Percent-decode UTF-8 sederhana; '+' tetap '+' (bukan spasi). */
+    fun percentDecode(text: String): String {
+        if ('%' !in text) return text
+        val bytes = mutableListOf<Byte>()
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '%' && i + 2 < text.length) {
+                val hex = text.substring(i + 1, i + 3).toIntOrNull(16)
+                if (hex != null) {
+                    bytes.add(hex.toByte())
+                    i += 3
+                    continue
+                }
+            }
+            c.toString().toByteArray(Charsets.UTF_8)
+                .forEach { bytes.add(it) }
+            i++
+        }
+        return bytes.toByteArray().decodeToString()
+    }
+
+    /** IP literal IPv4/IPv6 (bukan hostname). */
+    fun isIpLiteral(value: String): Boolean {
+        val text = value.trim().removePrefix("[").removeSuffix("]")
+        if (text.isEmpty()) return false
+        if (':' in text) {
+            return text.all {
+                it.isDigit() || it in 'a'..'f' || it in 'A'..'F' ||
+                    it == ':' || it == '.'
+            } && text.count { it == ':' } >= 2
+        }
+        val octets = text.split('.')
+        return octets.size == 4 && octets.all { octet ->
+            octet.isNotEmpty() && octet.length <= 3 &&
+                octet.all { it.isDigit() } &&
+                (octet.toIntOrNull() ?: -1) in 0..255
+        }
+    }
+
+    /**
+     * DNS dari config: hanya IP literal yang boleh masuk
+     * addDnsServer. "8.8.8.8:53" dibersihkan port-nya;
+     * hostname dikembalikan kosong supaya pemanggil mencatat
+     * penolakan, bukan crash TUN.
+     */
+    fun validDns(value: String): String {
+        val (host, _) = splitHostPort(value.trim())
+        return if (isIpLiteral(host)) host else ""
+    }
+
+    /**
+     * Epoch (detik atau ms) -> sisa hari, dengan pagar
+     * kewajaran. Null bila nilai di luar rentang masuk akal
+     * (bukan epoch expiry). Sudah lewat = 0.
+     */
+    fun expiryDaysFromEpoch(raw: Long): Int? {
+        if (raw <= 0L) return null
+        val millis = if (raw < 100_000_000_000L) raw * 1000L else raw
+        val now = System.currentTimeMillis()
+        val tenYears = 10L * 365 * 24 * 60 * 60 * 1000
+        if (millis < now - tenYears || millis > now + tenYears) {
+            return null
+        }
+        val diff = millis - now
+        return if (diff <= 0) {
+            0
+        } else {
+            ((diff + 86_399_999L) / 86_400_000L).toInt()
+        }
     }
 }

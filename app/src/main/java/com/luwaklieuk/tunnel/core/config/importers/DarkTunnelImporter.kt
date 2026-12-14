@@ -167,12 +167,29 @@ class DarkTunnelImporter : ConfigImporter {
         )
         var proxyHost = JsonLenient.firstString(objects, "proxyHost", "proxy_host")
         var proxyPort = JsonLenient.firstInt(objects, 0, "proxyPort", "proxy_port")
-        if (proxyHost.isBlank()) {
-            val proxyText = JsonLenient.firstString(objects, "proxy")
-            if (proxyText.isNotBlank()) {
-                val split = JsonLenient.splitHostPort(proxyText)
-                proxyHost = split.first
-                if (proxyPort == 0) proxyPort = split.second
+        var proxyUsername = JsonLenient.firstString(
+            objects, "proxyUsername", "proxyUser", "proxy_username"
+        )
+        var proxyPassword = JsonLenient.firstString(
+            objects, "proxyPassword", "proxyPass", "proxy_password"
+        )
+        var proxyUnsupportedScheme = ""
+        val proxyText = JsonLenient.firstString(
+            objects, "proxy", "remoteProxy", "remote_proxy"
+        )
+        if (proxyText.isNotBlank()) {
+            val endpoint = JsonLenient.parseProxy(proxyText)
+            if (endpoint.unsupportedScheme.isNotBlank()) {
+                proxyUnsupportedScheme = endpoint.unsupportedScheme
+            } else {
+                if (proxyHost.isBlank()) proxyHost = endpoint.host
+                if (proxyPort == 0) proxyPort = endpoint.port
+                if (proxyUsername.isBlank()) {
+                    proxyUsername = endpoint.username
+                }
+                if (proxyPassword.isEmpty()) {
+                    proxyPassword = endpoint.password
+                }
             }
         }
         val socks5Port = JsonLenient.firstInt(objects, 0, "socks5Port", "socksPort")
@@ -222,6 +239,27 @@ class DarkTunnelImporter : ConfigImporter {
                 protocolHint = V2RayProtocol.SHADOWSOCKS
                 TunnelMode.SHADOWSOCKS
             }
+            typeRaw == "WIREGUARD" || typeRaw == "WG" -> {
+                protocolHint = V2RayProtocol.WIREGUARD
+                TunnelMode.WIREGUARD
+            }
+            typeRaw == "HYSTERIA2" || typeRaw == "HYSTERIA" ||
+                typeRaw == "HY2" -> {
+                protocolHint = V2RayProtocol.HYSTERIA2
+                TunnelMode.HYSTERIA2
+            }
+            typeRaw == "SS" -> {
+                protocolHint = V2RayProtocol.SHADOWSOCKS
+                TunnelMode.SHADOWSOCKS
+            }
+            typeRaw == "SOCKS5" || typeRaw == "SOCKS" -> {
+                protocolHint = V2RayProtocol.SOCKS5
+                TunnelMode.V2RAY
+            }
+            typeRaw == "HTTP" -> {
+                protocolHint = V2RayProtocol.HTTP
+                TunnelMode.V2RAY
+            }
             // V2Ray Custom Config: nama enum persis tidak
             // terbaca dari bedah; cocokkan kata custom/v2ray.
             "CUSTOM" in typeRaw || "V2RAY" in typeRaw -> {
@@ -242,7 +280,33 @@ class DarkTunnelImporter : ConfigImporter {
                 TunnelMode.V2RAY
             }
             typeRaw == "SSH" -> sshMode(injectMode, injectEnabled, payload, proxyHost, notes)
-            else -> legacyKeywordMode(typeRaw, injectMode, payload)
+            else -> {
+                val fallback = JsonLenient.firstString(
+                    objects, "protocol", "mode", "tunnelMode"
+                )
+                val legacy = legacyKeywordMode(
+                    typeRaw + " " + fallback, injectMode, payload
+                )
+                protocolHint = when {
+                    "trojan" in fallback.lowercase() ->
+                        V2RayProtocol.TROJAN
+                    "vless" in fallback.lowercase() ->
+                        V2RayProtocol.VLESS
+                    "vmess" in fallback.lowercase() ->
+                        V2RayProtocol.VMESS
+                    "wireguard" in fallback.lowercase() ||
+                        fallback.lowercase() == "wg" ->
+                        V2RayProtocol.WIREGUARD
+                    "hysteria" in fallback.lowercase() ||
+                        fallback.lowercase() == "hy2" ->
+                        V2RayProtocol.HYSTERIA2
+                    "shadowsocks" in fallback.lowercase() ||
+                        fallback.lowercase() == "ss" ->
+                        V2RayProtocol.SHADOWSOCKS
+                    else -> protocolHint
+                }
+                legacy
+            }
         }
         if (mode == TunnelMode.UDP_CUSTOM &&
             UdpCustom.ENGINE_NOTE !in notes
@@ -327,7 +391,8 @@ class DarkTunnelImporter : ConfigImporter {
 
         val v2 = V2RayImportKeys.parse(
             merged,
-            isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS || mode == TunnelMode.WIREGUARD,
+            isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS ||
+                mode == TunnelMode.WIREGUARD || mode == TunnelMode.HYSTERIA2,
             protocolHint = protocolHint
         )
         if (locked && (serverHost.isNotBlank() || rawV2rayJson.isNotBlank())) {
@@ -336,9 +401,95 @@ class DarkTunnelImporter : ConfigImporter {
                     "terbaca diimpor, payload/SNI mungkin tidak ikut."
             )
         }
-        if (configMessage.isNotBlank()) {
+        if (proxyUnsupportedScheme.isNotBlank()) {
+            notes.add(
+                "Remote proxy skema $proxyUnsupportedScheme tidak " +
+                    "didukung (HTTP CONNECT saja) — proxy tidak dipasang."
+            )
+        }
+        // Field DarkTunnel terbaca yang tidak dipakai
+        // Luwaklieuk: satu catatan gabungan, nilai HWID
+        // tidak pernah diecho.
+        val unused = mutableListOf<String>()
+        val injectPort = JsonLenient.firstInt(objects, 0, "injectPort")
+        if (injectPort != 0) unused.add("injectPort=$injectPort")
+        val dnsttLocalPort = JsonLenient.firstInt(objects, 0, "dnsttPort")
+        if (dnsttLocalPort != 0) {
+            unused.add("dnsttPort=$dnsttLocalPort (port listener lokal)")
+        }
+        if (JsonLenient.firstInt(objects, 0, "injectBufferSizeSend") > 0) {
+            unused.add("injectBufferSizeSend")
+        }
+        if (JsonLenient.firstInt(objects, 0, "injectBufferSizeRecv") > 0) {
+            unused.add("injectBufferSizeRecv")
+        }
+        if (JsonLenient.firstBoolean(objects, "sshCompression") == true) {
+            unused.add("sshCompression")
+        }
+        val perf = JsonLenient.firstString(objects, "sshPerformanceMode")
+        if (perf.isNotBlank() && perf.lowercase() !in
+            setOf("false", "0", "off", "none")
+        ) {
+            unused.add("sshPerformanceMode")
+        }
+        if (JsonLenient.firstBoolean(objects, "checkUdpConnection") == true) {
+            unused.add("checkUdpConnection")
+        }
+        if (unused.isNotEmpty()) {
+            notes.add(
+                "Field DarkTunnel tidak dipakai Luwaklieuk: " +
+                    unused.joinToString(", ") + "."
+            )
+        }
+        if (JsonLenient.firstString(
+                objects, "configHardwareIdListString"
+            ).isNotBlank()
+        ) {
+            notes.add(
+                "Config terikat Hardware ID pembuat — " +
+                    "Luwaklieuk tidak memeriksa/menirunya, " +
+                    "server mungkin menolak."
+            )
+        }
+        val showConfigMessage = JsonLenient.firstBoolean(
+            listOf(json), "showConfigMessage"
+        ) ?: true
+        if (configMessage.isNotBlank() && showConfigMessage) {
             notes.add("Pesan dari pembuat config: ${configMessage.take(300)}")
         }
+        if (locked && configLockedMessage.isNotBlank() &&
+            (serverHost.isNotBlank() || rawV2rayJson.isNotBlank())
+        ) {
+            notes.add(
+                "Pesan terkunci pembuat: " +
+                    configLockedMessage.take(300)
+            )
+        }
+        // Expiry hanya dari object terluar (key generik di
+        // sub-object bisa milik library lain), berpagar.
+        val expiryRaw = JsonLenient.firstLong(
+            listOf(json), "configExpiryTimestamp", "expiryTime",
+            "expirationTime", "expiredAt", "expiryTimestamp",
+            "configExpiredAt", "validUntil"
+        )
+        val expiredInDays = JsonLenient.expiryDaysFromEpoch(expiryRaw)
+        if (expiredInDays == 0 && expiryRaw != 0L) {
+            notes.add(
+                "Config sudah kedaluwarsa menurut pembuatnya — " +
+                    "tetap diimpor, server mungkin menolak."
+            )
+        }
+        val dns1Raw = JsonLenient.firstString(
+            objects, "customDns1", "dns1", "primaryDns",
+            "dns", "dnsServer", "dns_server"
+        )
+        val dns2Raw = JsonLenient.firstString(
+            objects, "customDns2", "dns2", "secondaryDns",
+            "dnsServer2"
+        )
+        var dns1 = JsonLenient.validDns(dns1Raw)
+        val dns2 = JsonLenient.validDns(dns2Raw)
+        if (dns1.isBlank() && dns2.isNotBlank()) dns1 = dns2
 
         val config = LuwakConfig(
             name = name,
@@ -353,8 +504,15 @@ class DarkTunnelImporter : ConfigImporter {
             sni = sni,
             proxyHost = proxyHost,
             proxyPort = proxyPort,
-            dnsServer = JsonLenient.firstString(objects, "dns", "dnsServer", "dns_server")
-                .ifBlank { "1.1.1.1" },
+            dnsServer = dns1.ifBlank { "1.1.1.1" },
+            dnsServer2 = if (dns2.isNotBlank() && dns2 != dns1) {
+                dns2
+            } else {
+                ""
+            },
+            proxyUsername = proxyUsername,
+            proxyPassword = proxyPassword,
+            expiredInDays = expiredInDays,
             socksPort = if (socks5Port in 1..65535) socks5Port else 1080,
             v2rayProtocol = v2?.protocol ?: protocolHint ?: V2RayProtocol.VMESS,
             v2rayTransport = v2?.transport ?: V2RayTransport.WEBSOCKET,
@@ -379,6 +537,14 @@ class DarkTunnelImporter : ConfigImporter {
             wireguardAddress = v2?.wireguardAddress ?: "",
             wireguardAllowedIps = v2?.wireguardAllowedIps ?: "",
             wireguardMtu = v2?.wireguardMtu ?: 0,
+            hysteriaAuth = v2?.hysteriaAuth ?: "",
+            hysteriaObfsType = v2?.hysteriaObfsType ?: "",
+            hysteriaObfsPassword = v2?.hysteriaObfsPassword ?: "",
+            hysteriaInsecure = v2?.hysteriaInsecure ?: false,
+            hysteriaUpMbps = v2?.hysteriaUpMbps ?: 0,
+            hysteriaDownMbps = v2?.hysteriaDownMbps ?: 0,
+            hysteriaPortRange = v2?.hysteriaPortRange ?: "",
+            hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
             sourceFormat = ConfigFormat.DARK_TUNNEL,
             sourceFileName = fileName,
             dnsttServerName = JsonLenient.firstString(
@@ -495,8 +661,15 @@ class DarkTunnelImporter : ConfigImporter {
     ): TunnelMode {
         val modeRaw = (typeRaw + " " + injectMode).lowercase()
         return when {
+            "hysteria" in modeRaw || " hy2" in modeRaw ->
+                TunnelMode.HYSTERIA2
+            "wireguard" in modeRaw || " wg" in modeRaw ->
+                TunnelMode.WIREGUARD
+            "shadowsocks" in modeRaw || " ss" in modeRaw ->
+                TunnelMode.SHADOWSOCKS
             "v2ray" in modeRaw || "vmess" in modeRaw ||
-                "vless" in modeRaw || "shadowsocks" in modeRaw -> TunnelMode.V2RAY
+                "vless" in modeRaw || "trojan" in modeRaw ||
+                "socks" in modeRaw -> TunnelMode.V2RAY
             "dnstt" in modeRaw || "slowdns" in modeRaw || "slow" in modeRaw ->
                 TunnelMode.SLOW_DNS
             "openvpn" in modeRaw -> TunnelMode.OPEN_VPN
