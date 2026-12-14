@@ -302,8 +302,8 @@ object AutoPingEngine {
         socket.use {
             val out = it.getOutputStream()
             out.write(
-                "GET $path HTTP/1.0\r\nHost: $host\r\n" +
-                    "Connection: close\r\n\r\n"
+                ("GET $path HTTP/1.0\r\nHost: $host\r\n" +
+                    "Connection: close\r\n\r\n")
                     .toByteArray(Charsets.UTF_8)
             )
             out.flush()
