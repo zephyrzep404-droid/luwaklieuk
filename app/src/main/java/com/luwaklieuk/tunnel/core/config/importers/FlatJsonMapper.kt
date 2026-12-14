@@ -397,7 +397,7 @@ internal object FlatJsonMapper {
                 // per skema/jalur TLS (http 80, https/TLS 443,
                 // socks 1080) + log saat CONNECT.
                 val authority = proxyRaw.substringAfterLast('@')
-                val hasExplicitPort = Regex(":\d{1,5}([/?#]|$)")
+                val hasExplicitPort = Regex(":\\d{1,5}([/?#]|$)")
                     .containsMatchIn(authority)
                 if (hasExplicitPort) {
                     proxyPort = endpoint.port
