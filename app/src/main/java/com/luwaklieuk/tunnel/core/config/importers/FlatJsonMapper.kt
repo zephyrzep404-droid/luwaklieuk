@@ -61,6 +61,9 @@ internal object FlatJsonMapper {
         val slowSettings = findNestedObject(objects, "slowDnsSettings")
             ?: findNestedObject(objects, "slowdns_settings")
             ?: findNestedObject(objects, "dnsttSettings")
+            // 1FTunnel: xray.slowdns {mode, nameserver,
+            // publicKey} — object SlowDNS bersarang.
+            ?: findNestedObject(objects, "slowdns")
         val slowObjects = if (slowSettings != null) {
             listOf(slowSettings)
         } else {
@@ -77,11 +80,55 @@ internal object FlatJsonMapper {
             slowObjects, "pubKey", "pubkey", "publicKey",
             "public_key", "dnsttPublicKey"
         )
+        val slowModeRaw = JsonLenient.firstString(slowObjects, "mode")
         val slowResolverRaw = JsonLenient.firstString(
             slowObjects, "dns", "resolver", "dnsResolver",
             "udpDnsHost", "dnsttUdpDnsHost", "resolverAddr",
             "dohUrl", "doh", "dotAddr", "dot"
-        )
+        ).ifBlank {
+            // 1FTunnel slowdns.mode: "auto" = resolver
+            // otomatis; selain itu nilainya alamat resolver
+            // (IP/host/URL) apa adanya.
+            if (slowModeRaw.isNotBlank() &&
+                slowModeRaw.lowercase() !in setOf(
+                    "auto", "udp", "doh", "dot", "dns", "plain"
+                ) && ('.' in slowModeRaw || "://" in slowModeRaw)
+            ) {
+                slowModeRaw
+            } else {
+                ""
+            }
+        }
+        if (slowModeRaw.equals("auto", ignoreCase = true)) {
+            notes.add(
+                "SlowDNS resolver otomatis (mode auto) — " +
+                    "engine memakai resolver default"
+            )
+        }
+        // Setting SlowDNS app asal yang TIDAK punya flag di
+        // dnstt-client terpin (hanya -udp/-dot/-doh/-pubkey):
+        // dicatat jujur, tidak dikarang jadi perilaku.
+        val unsupportedSlow = mutableListOf<String>()
+        for (key in listOf(
+            "sessions", "kcpWindow", "qnameLimit", "ednsLimit",
+            "loginMode", "autoCalibrate"
+        )) {
+            if (JsonLenient.hasNormalized(slowObjects, key)) {
+                unsupportedSlow.add(key)
+            }
+        }
+        if (JsonLenient.hasNormalized(objects, "slowDnsKcpWindow")) {
+            unsupportedSlow.add("slowDnsKcpWindow")
+        }
+        if (unsupportedSlow.isNotEmpty()) {
+            notes.add(
+                "Setting SlowDNS " +
+                    unsupportedSlow.distinct().joinToString(", ") +
+                    " tidak didukung dnstt-client terpin " +
+                    "(tanpa flag sessions/kcp) — diabaikan, " +
+                    "bukan diterapkan diam-diam"
+            )
+        }
         val slowTypeRaw = JsonLenient.firstString(
             slowObjects, "type", "resolverType", "dnsType", "mode"
         ).ifBlank {
@@ -126,11 +173,16 @@ internal object FlatJsonMapper {
         )
         val dnsttNs = JsonLenient.firstString(
             objects, "dnsttNameserver", "dnsttServerName",
-            "dnstt_server_name", "nameserver", "ns"
+            "dnstt_server_name", "slowDnsNs", "slowDnsNameserver",
+            "nameserver", "ns",
+            // vmess JSON: "slowdns" string = nameserver DNSTT
+            // (object slowdns dilewati firstString).
+            "slowdns"
         ).ifBlank { slowNs }
         val dnsttPub = JsonLenient.firstString(
             objects, "dnsttPublicKey", "dnstt_public_key",
-            "pubKey", "pubkey"
+            "slowDnsPubKey", "slowDnsPublicKey", "slowdnskey",
+            "slowDnsKey", "pubKey", "pubkey"
         ).ifBlank { slowPub }
 
         val explicit = explicitMode(objects, uuid.isNotBlank())
@@ -142,6 +194,7 @@ internal object FlatJsonMapper {
             }
             explicit != null -> mode = explicit.first
             slowEnabled != false && slowSettings != null &&
+                uuid.isBlank() &&
                 (slowNs.isNotBlank() || slowPub.isNotBlank() ||
                     slowResolverRaw.isNotBlank()) -> {
                 mode = TunnelMode.SLOW_DNS
@@ -151,7 +204,7 @@ internal object FlatJsonMapper {
                 )
             }
             dnsttNs.isNotBlank() && dnsttPub.isNotBlank() &&
-                payload.isBlank() -> {
+                payload.isBlank() && uuid.isBlank() -> {
                 mode = TunnelMode.SLOW_DNS
                 notes.add(
                     "Mode SlowDNS ditebak dari nameserver + " +
@@ -287,8 +340,10 @@ internal object FlatJsonMapper {
 
         val sni = JsonLenient.firstString(
             objects, "sniHostname", "sni_hostname", "sni",
-            "serverName", "server_name", "servername",
-            "bug", "hostHeader", "host_header"
+            "payloadSni", "serverName", "server_name",
+            "servername", "bug"
+            // hostHeader SENGAJA bukan SNI (0.1.24): itu WS
+            // Host header, dibaca V2RayImportKeys.host.
         )
 
         // Remote proxy + auth.
@@ -336,7 +391,26 @@ internal object FlatJsonMapper {
                 )
             }
             if (proxyHost.isBlank()) proxyHost = endpoint.host
-            if (proxyPort == 0) proxyPort = endpoint.port
+            if (proxyPort == 0) {
+                // Proxy tanpa port eksplisit (config HC lama):
+                // simpan 0 supaya engine memakai default jujur
+                // per skema/jalur TLS (http 80, https/TLS 443,
+                // socks 1080) + log saat CONNECT.
+                val authority = proxyRaw.substringAfterLast('@')
+                val hasExplicitPort = Regex(":\d{1,5}([/?#]|$)")
+                    .containsMatchIn(authority)
+                if (hasExplicitPort) {
+                    proxyPort = endpoint.port
+                } else if (endpoint.host.isNotBlank()) {
+                    notes.add(
+                        "Proxy tanpa port di config — port " +
+                            "default dipakai saat CONNECT " +
+                            "(80, atau 443 bila jalur TLS; " +
+                            "socks 1080), periksa bila proxy " +
+                            "memakai port lain"
+                    )
+                }
+            }
             if (proxyUsername.isBlank()) {
                 proxyUsername = endpoint.username
             }
@@ -380,11 +454,25 @@ internal object FlatJsonMapper {
 
         // Resolver DNSTT: field eksplisit, slowDnsSettings,
         // atau dns host:port.
-        val resolverRaw = JsonLenient.firstString(
+        val resolverRawInput = JsonLenient.firstString(
             objects, "dnsttDnsResolverAddr", "dnsttResolver",
             "dnsttUdpDnsHost", "udpDnsHost", "udp_dns_host",
-            "dnsResolver", "resolver"
+            "slowDnsDns", "slowdnsDns", "dnsResolver", "resolver"
         ).ifBlank { slowResolverRaw }
+        // slowDnsDns "auto://" / "auto" = resolver otomatis:
+        // kosongkan supaya engine memakai default-nya.
+        val resolverRaw = if (
+            resolverRawInput.trim().lowercase() in
+            setOf("auto", "auto://", "auto:///")
+        ) {
+            notes.add(
+                "SlowDNS resolver otomatis (auto://) — " +
+                    "engine memakai resolver default"
+            )
+            ""
+        } else {
+            resolverRawInput
+        }
         val (resolverHost, resolverPortFromRaw) =
             JsonLenient.splitHostPort(resolverRaw)
         var resolverPort = JsonLenient.firstInt(
@@ -418,7 +506,7 @@ internal object FlatJsonMapper {
         val expiryRaw = JsonLenient.firstLong(
             objects, "configExpiryTimestamp", "expiryTime",
             "expirationTime", "expiredAt", "expiryTimestamp",
-            "configExpiredAt", "validUntil"
+            "configExpiredAt", "validUntil", "expiresAt", "expires_at"
         )
         val expiredInDays = JsonLenient.expiryDaysFromEpoch(expiryRaw)
             ?: JsonLenient.firstInt(
@@ -433,7 +521,7 @@ internal object FlatJsonMapper {
 
         val name = JsonLenient.firstString(
             objects, "name", "configName", "config_name",
-            "label", "remark", "ps", "title"
+            "accountName", "label", "remark", "ps", "title"
         ).ifBlank { fileName.substringBeforeLast('.') }
 
         val udpRange = UdpCustom.normalizePortRange(
@@ -494,7 +582,7 @@ internal object FlatJsonMapper {
         // bila tidak ada key eksplisitnya.
         val explicitWsHost = JsonLenient.hasNormalized(
             objects, "v2ray_host", "wsHeaderHost", "ws_host",
-            "hostHeader"
+            "hostHeader", "host_header"
         )
         val v2Host = if (!explicitWsHost && v2?.host == host) {
             ""
@@ -536,10 +624,11 @@ internal object FlatJsonMapper {
                 (mode == TunnelMode.V2RAY && (v2?.tls ?: true)))
         val useSlowDns = JsonLenient.firstBoolean(
             objects, "useSlowDns", "use_slowdns", "useSlowDNS",
-            "psiphonUseSlowDns"
+            "psiphonUseSlowDns", "slowdnsEnabled", "slowDnsEnabled"
         ) ?: methodFlag("slowdns", "dnstt")
             ?: (mode == TunnelMode.SLOW_DNS ||
-                (slowEnabled == true && slowSettings != null))
+                (slowEnabled == true && slowSettings != null) ||
+                (dnsttNs.isNotBlank() && dnsttPub.isNotBlank()))
         val sshMode = if (
             JsonLenient.firstString(
                 objects, "sshMode", "ssh_mode", "sshTransportMode"
@@ -683,13 +772,20 @@ internal object FlatJsonMapper {
             useTls = useTls,
             useSlowDns = useSlowDns,
             sshMode = sshMode,
-            sniVersion = JsonLenient.firstString(
-                objects, "sniVersion", "sni_version",
-                "tlsVersion", "tls_version"
-            ).trim(),
+            sniVersion = normalizeTlsVersion(
+                JsonLenient.firstString(
+                    objects, "sniVersion", "sni_version",
+                    "payloadSniVersion", "tlsVersion", "tls_version"
+                )
+            ),
             allowInsecure = JsonLenient.firstBoolean(
-                objects, "allowInsecure", "allow_insecure"
-            ) ?: false,
+                objects, "allowInsecure", "allow_insecure",
+                "payloadSslBypass", "ignoreCertErrors",
+                "ignore_cert_errors"
+            ) ?: (v2?.allowInsecure ?: false),
+            v2rayAlpn = v2?.alpn ?: JsonLenient.firstString(
+                objects, "alpn"
+            ),
             slowDnsType = slowDnsType,
             slowDnsResolver = slowDnsResolver,
             proxyScheme = proxyScheme
@@ -700,7 +796,10 @@ internal object FlatJsonMapper {
     private fun methodTokens(objects: List<JSONObject>): List<String> {
         val tokens = mutableListOf<String>()
         for (obj in objects) {
+            // methods[] (skema A lama) dan selectedMethods[]
+            // (HC app_version) sama-sama metode gabungan.
             val raw = JsonLenient.optNormalized(obj, "methods")
+                ?: JsonLenient.optNormalized(obj, "selectedMethods")
                 ?: continue
             when (raw) {
                 is JSONArray -> for (i in 0 until raw.length()) {
@@ -818,6 +917,18 @@ internal object FlatJsonMapper {
             }
         }
         return emptyList()
+    }
+
+    /** "1.2"/"tls1.3"/"TLSv1.2" -> "TLSv1.2"; lain apa adanya. */
+    fun normalizeTlsVersion(raw: String): String {
+        val text = raw.trim()
+        return when (text.lowercase().filter { it.isLetterOrDigit() }) {
+            "12", "tls12", "tlsv12" -> "TLSv1.2"
+            "13", "tls13", "tlsv13" -> "TLSv1.3"
+            "11", "tls11", "tlsv11" -> "TLSv1.1"
+            "10", "tls10", "tlsv10" -> "TLSv1"
+            else -> text
+        }
     }
 
     private fun looksLikeUuid(value: String): Boolean {

@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
@@ -128,7 +129,7 @@ class UriImporter : ConfigImporter {
         }
         if (duplicates > 0) {
             notes.add(
-                "$duplicates duplikat (server+port+mode sama) dilewati."
+                "$duplicates duplikat (config benar-benar sama) dilewati."
             )
         }
         if (failed > 0) {
@@ -179,19 +180,13 @@ class UriImporter : ConfigImporter {
     }
 
     /**
-     * Kunci dedup intra-batch: host lowercase + port + mode
-     * (sama seperti ServerListStore). Host kosong (raw JSON
-     * tanpa host terbaca) memakai hash raw JSON supaya dua
-     * config mentah berbeda tidak saling menghapus.
+     * Kunci dedup intra-batch: kunci halus ServerListStore
+     * (host+port+mode+protokol/transport/TLS/path/SNI+
+     * hash kredensial) — akun VMess TLS vs non-TLS vs gRPC
+     * di host:port sama TIDAK saling menghapus (0.1.24).
      */
-    private fun dedupKey(config: LuwakConfig): String? = when {
-        config.serverHost.isNotBlank() ->
-            "${config.serverHost.lowercase()}|${config.serverPort}|" +
-                config.mode.name
-        config.rawV2rayJson.isNotBlank() ->
-            "raw|${config.rawV2rayJson.hashCode()}|${config.mode.name}"
-        else -> null
-    }
+    private fun dedupKey(config: LuwakConfig): String? =
+        ServerListStore.dedupKey(config)
 
     companion object {
         private val PREFIXES = listOf(
@@ -241,18 +236,60 @@ class UriImporter : ConfigImporter {
             for (line in text.lineSequence()) {
                 val trimmed = line.trim()
                 if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+                // Teks bebas akun (0.1.24): link boleh di
+                // tengah baris sesudah label ("VMess TLS:
+                // vmess://...") dan boleh BANYAK dalam satu
+                // baris — semua tertangkap, urut apa adanya.
+                val found = extractKnownUris(trimmed)
+                if (found.isNotEmpty()) {
+                    result.addAll(found)
+                    continue
+                }
                 val token = trimmed.substringBefore(' ')
                     .substringBefore('\t')
                 val lower = token.lowercase()
                 val isCandidate =
-                    PREFIXES.any { lower.startsWith(it) } ||
-                        lower.startsWith("darktunnel://") ||
-                        "://" in token ||
+                    "://" in token ||
                         UdpCustom.parseAccountLine(token) != null ||
                         ACCOUNT_SHAPE.matches(token)
                 if (isCandidate) result.add(token)
             }
             return result
+        }
+
+        /**
+         * Semua URI dikenal dalam satu baris teks bebas.
+         * Token berhenti di spasi/tab/kutip/kurung tutup/
+         * koma/titik-koma — link sah tidak mengandung itu
+         * tanpa percent-encoding.
+         */
+        private fun extractKnownUris(line: String): List<String> {
+            val prefixes = PREFIXES + "darktunnel://"
+            val lower = line.lowercase()
+            val hits = mutableListOf<Pair<Int, String>>()
+            for (prefix in prefixes) {
+                var from = 0
+                while (true) {
+                    val index = lower.indexOf(prefix, from)
+                    if (index < 0) break
+                    // Awal kata: karakter sebelum prefix bukan
+                    // huruf/angka (hindari "xvmess://" palsu).
+                    val beforeOk = index == 0 ||
+                        !lower[index - 1].isLetterOrDigit()
+                    if (beforeOk) {
+                        val rest = line.substring(index)
+                        val token = rest.takeWhile { c ->
+                            !c.isWhitespace() && c !in
+                                "\"'<>()[]{},;"
+                        }
+                        if (token.length > prefix.length) {
+                            hits.add(index to token)
+                        }
+                    }
+                    from = index + prefix.length
+                }
+            }
+            return hits.sortedBy { it.first }.map { it.second }
         }
 
         /**
@@ -342,12 +379,72 @@ class UriImporter : ConfigImporter {
             if (host.isBlank()) return failure(fileName, "vmess://", "field server (add) kosong")
             if (port !in 1..65535) return failure(fileName, "vmess://", "port $port di luar 1-65535")
             val tlsText = json.optString("tls").trim().lowercase()
+            val notes = mutableListOf<String>()
+            if (uuid.isBlank()) {
+                notes.add(
+                    "Link vmess terbaca tapi UUID (id) kosong — " +
+                        "lengkapi manual sebelum CONNECT."
+                )
+            }
+            // sni "onering:host:host": semantik OneRing tidak
+            // dikarang — bagian host tengah dipakai sebagai
+            // SNI + dicatat jujur.
+            var sni = json.optString("sni").trim()
+            if (sni.startsWith("onering:", ignoreCase = true)) {
+                val parts = sni.split(':')
+                val middle = parts.getOrNull(1)?.trim() ?: ""
+                notes.add(
+                    "SNI bentuk onering:... — semantik OneRing " +
+                        "tidak diterapkan; bagian host " +
+                        "\"$middle\" dipakai sebagai SNI."
+                )
+                sni = middle
+            }
+            // slowdns (nameserver) + slowdnskey (pubkey) di
+            // JSON vmess -> metode SlowDNS gabungan.
+            val slowNs = json.optString("slowdns").trim()
+            val slowKey = json.optString("slowdnskey").trim()
+                .ifBlank { json.optString("slowDnsKey").trim() }
+            val useSlowDns = slowNs.isNotBlank() &&
+                slowKey.isNotBlank()
+            if (useSlowDns) {
+                notes.add(
+                    "SlowDNS dari field slowdns/slowdnskey " +
+                        "vmess — metode SlowDNS diaktifkan."
+                )
+            } else if (slowNs.isNotBlank() ||
+                slowKey.isNotBlank()
+            ) {
+                notes.add(
+                    "Field slowdns/slowdnskey vmess tidak " +
+                        "lengkap (butuh nameserver + public " +
+                        "key) — SlowDNS tidak diaktifkan."
+                )
+            }
+            val allowInsecure = when (
+                val raw = json.opt("allowInsecure")
+                    ?: json.opt("allow_insecure")
+            ) {
+                is Boolean -> raw
+                is Number -> raw.toInt() != 0
+                is String -> raw.trim().lowercase() in
+                    setOf("true", "1", "yes", "on")
+                else -> false
+            }
+            val alpn = when (val raw = json.opt("alpn")) {
+                is String -> raw.trim()
+                is org.json.JSONArray -> (0 until raw.length())
+                    .map { raw.optString(it).trim() }
+                    .filter { it.isNotEmpty() }
+                    .joinToString(",")
+                else -> ""
+            }
             val config = LuwakConfig(
                 name = json.optString("ps").trim().ifBlank { host },
                 mode = TunnelMode.V2RAY,
                 serverHost = host,
                 serverPort = port,
-                sni = json.optString("sni").trim(),
+                sni = sni,
                 v2rayProtocol = V2RayProtocol.VMESS,
                 v2rayTransport = transportOf(json.optString("net")),
                 v2rayTls = tlsText == "tls" || tlsText == "reality",
@@ -365,11 +462,12 @@ class UriImporter : ConfigImporter {
                 v2rayRealityFingerprint = json.optString("fp").trim().ifBlank { "chrome" },
                 sourceFormat = ConfigFormat.URI_LINK,
                 sourceFileName = fileName,
-                importNote = if (uuid.isBlank()) {
-                    "Link vmess terbaca tapi UUID (id) kosong — lengkapi manual sebelum CONNECT."
-                } else {
-                    ""
-                }
+                dnsttServerName = if (useSlowDns) slowNs else "",
+                dnsttPublicKey = if (useSlowDns) slowKey else "",
+                importNote = notes.joinToString(" "),
+                useSlowDns = useSlowDns,
+                allowInsecure = allowInsecure,
+                v2rayAlpn = alpn
             )
             return ImportResult.Success(config, config.importNote)
         }
@@ -413,6 +511,11 @@ class UriImporter : ConfigImporter {
                 v2rayRealityFingerprint = (query["fp"] ?: "").ifBlank { "chrome" },
                 sourceFormat = ConfigFormat.URI_LINK,
                 sourceFileName = fileName,
+                allowInsecure = (query["allowInsecure"]
+                    ?: query["allowinsecure"] ?: "")
+                    .trim().lowercase() in
+                    setOf("1", "true", "yes", "on"),
+                v2rayAlpn = query["alpn"] ?: "",
                 importNote = if (credential.isBlank()) {
                     if (isTrojan) {
                         "Link trojan terbaca tapi password kosong — lengkapi manual sebelum CONNECT."

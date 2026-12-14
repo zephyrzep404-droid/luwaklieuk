@@ -40,8 +40,6 @@ class HttpCustomImporter : ConfigImporter {
     override val format = ConfigFormat.HTTP_CUSTOM
 
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
-        val ext = fileName.substringAfterLast('.', "hc").lowercase()
-            .ifBlank { "hc" }
         val text = bytes.decodeToString().trim()
 
         // Link URI / darktunnel:// / akun UDP Custom polos
@@ -75,12 +73,12 @@ class HttpCustomImporter : ConfigImporter {
 
         val json = parseOpenConfig(text) ?: return ImportResult.Failure(
             fileName,
-            "File .$ext tidak terbaca sebagai JSON, Base64-JSON, atau YAML " +
+            "File .hc tidak terbaca sebagai JSON, Base64-JSON, atau YAML " +
                 "sederhana — kemungkinan config terkunci atau format baru " +
                 "HTTP Custom yang tidak terbuka. Minta versi unlock/ekspor " +
                 "terbuka ke pembuatnya, atau isi manual di Config."
         )
-        return mapJson(fileName, ext, json)
+        return mapJson(fileName, json)
     }
 
     /**
@@ -113,7 +111,7 @@ class HttpCustomImporter : ConfigImporter {
         return null
     }
 
-    private fun mapJson(fileName: String, ext: String, json: JSONObject): ImportResult {
+    private fun mapJson(fileName: String, json: JSONObject): ImportResult {
         // Export JSON terbuka (HTTP Custom array config /
         // HTTP Injector flat / skema Encrypted* / flat
         // generik) diparse persis skemanya dulu.
@@ -132,7 +130,7 @@ class HttpCustomImporter : ConfigImporter {
             config == null || config.serverHost.isBlank() ->
                 ImportResult.Failure(
                     fileName,
-                    "File .$ext terbaca, tapi tidak ada field server " +
+                    "File .hc terbaca, tapi tidak ada field server " +
                         "di dalamnya — kemungkinan config terkunci " +
                         "atau format baru HTTP Custom. Minta versi " +
                         "unlock/ekspor terbuka ke pembuatnya, atau " +
@@ -140,7 +138,7 @@ class HttpCustomImporter : ConfigImporter {
                 )
             config.serverPort !in 1..65535 -> ImportResult.Failure(
                 fileName,
-                "File .$ext tidak valid: port ${config.serverPort} " +
+                "File .hc tidak valid: port ${config.serverPort} " +
                     "di luar 1-65535. Perbaiki port-nya atau isi " +
                     "manual di Config."
             )

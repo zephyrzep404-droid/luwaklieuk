@@ -101,7 +101,7 @@ sudah bisa connect.
 
 | Format | Ekstensi | Cara impor | Batasan |
 |---|---|---|---|
-| HTTP Custom | ekspor JSON terbuka | JSON terbuka, atau JSON yang di-Base64 | File native `.hc`/`.oc` tersegel tidak terbaca isinya; gagal dengan pesan jelas |
+| HTTP Custom | file teks `.hc` / ekspor JSON terbuka | Isi terbuka `.hc` (JSON/Base64-JSON/YAML sederhana/link), ekspor JSON | File native `.hc` tersegel tidak terbaca isinya; gagal dengan pesan jelas |
 | HTTP Injector | ekspor JSON/URI terbuka | JSON flat / link URI dari menu ekspor app asalnya | File native `.ehi` dkk tersegel **tidak bisa dibaca langsung**; pakai ekspor terbuka atau isi manual |
 | DarkTunnel | `.dark` semi-terbaca | Bagian yang terbaca di-parse lenient + akun gabungan | Bagian tersegel/terkunci (`encryptedLockedConfig`) tidak bisa dibaca di luar DarkTunnel — gagal dengan pesan spesifik itu |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
@@ -109,6 +109,37 @@ sudah bisa connect.
 | Link URI / akun teks | file teks / tempel di app / subscription Base64 | SEMUA baris kandidat: `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://`, `darktunnel://`, akun UDP polos `host:1-65535@username:password` — boleh campur dalam satu teks (`UriImporter.kt` multi, 0.1.17) | Semua masuk Daftar Server, pertama aktif, dedup host+port+mode, banner menyebut jumlah berhasil/gagal; auth kosong tetap diimpor dengan catatan, lengkapi manual |
 | JSON flat generik | file/tempel `.json`/`.txt` | Alias umum toleran huruf besar/underscore (`FlatJsonMapper.kt`, 0.1.19); protokol eksplisit menang, sinyal kuat (UUID/cipher SS/key WG/auth+obfs Hysteria2/ns+pubkey DNSTT) ditebak + dicatat; link URI hanya dari key `link/url/uri/configLink` | Trojan/SOCKS/HTTP tidak ditebak dari password+SNI; bentuk `slowDnsSettings` tak dikenal tetap catatan, bukan karangan; fixture `docs/IMPORT_FIXTURES.md` |
 | JSON Xray mentah | file/tempel JSON ber-`outbounds`, DarkTunnel V2Ray Custom, skema C `V2RayConfig.EncryptedConfig` polos | `rawV2rayJson` mode V2Ray; engine mengumpan JSON utuh ke core Xray (`RawV2rayJson.kt`, 0.1.17) | Inbound asli JSON diganti SOCKS lokal 127.0.0.1 (api/stats/policy/reverse/observatory + sockopt mark/interface/tproxy dibuang, rule ber-tag tak dikenal dibuang + dicatat); chip/field V2Ray diabaikan selama raw terisi; outbound tak dikenal/kredensial kosong gagal presisi |
+
+**Format resmi final (0.1.24):** `.lwk` (format resmi
+Luwaklieuk) dan file teks `.hc`/`.ehi`/`.dark`, ditambah
+bentuk teks terbuka yang benar-benar didukung: ekspor
+terbuka JSON (termasuk JSON Xray mentah), link URI,
+tempel teks/akun, dan profil `.ovpn`. Hanya itu yang
+disebut di penjelasan app/repo. File native tersegel
+HTTP Custom/HTTP Injector/DarkTunnel tidak terbaca
+isinya — yang diimpor hanya bentuk terbukanya (isi
+JSON/link/akun yang memang terbuka, `.dark`
+semi-terbaca).
+
+Bentuk contoh nyata yang kini terbaca (0.1.24, fixture
+`docs/IMPORT_FIXTURES.md` 17-26): SuryaVPN
+`profiles[].unlocked` (bagian `_locked` diabaikan, tidak
+dibobol; mode dari toggle), `.dark` inject
+DNSTT/PROXY/PROXY_SNI/DIRECT_SNI + `Encrypted*` bernilai
+polos bersarang, HC `config[]` lama
+(`connectionMode` 0/1/3, `sshField`, proxy tanpa port =
+default 80/443), HC app_version (`options.outbounds`
+sederhana, `selectedMethods`, `slowDnsNs/PubKey/Dns`
+`auto://`, `payloadSni*`), 1FTunnel `config.xray` +
+`slowdns` (metadata AES hanya catatan), dan teks bebas
+multi-URI (link di tengah baris/banyak per baris semua
+tertangkap; dedup halus transport/TLS) termasuk vmess
+JSON `slowdns/slowdnskey`, SNI `onering:` (host tengah
+dipakai + catatan), `allowInsecure`/`alpn` (alpn nyata
+ke `tlsSettings.alpn` Xray). Setting SlowDNS
+sessions/kcpWindow/qnameLimit/ednsLimit/loginMode/
+autoCalibrate tidak didukung dnstt-client terpin
+(hanya -udp/-dot/-doh/-pubkey) — dicatat jujur.
 
 ### 3.1 Hysteria2 — editor, URI, JSON
 
@@ -231,8 +262,8 @@ atau menampilkan notice (Snackbar). Tidak ada lagi `onClick = {}`.
 
 ## 5. Yang tidak boleh dilakukan
 
-- Jangan commit file config asli (`.lwk`, `.hc`, `.ehi`, `.dark`, `.dt`,
-  `.dtunnel`) — sudah ada di `.gitignore`.
+- Jangan commit file config asli (`.lwk`, `.hc`, `.ehi`, `.dark`)
+  — sudah ada di `.gitignore`.
 - Jangan menampilkan "berhasil impor" untuk `.ehi` terenkripsi
   yang tidak bisa dibaca.
 - Jangan menambah mode baru tanpa engine + tanpa log langkah

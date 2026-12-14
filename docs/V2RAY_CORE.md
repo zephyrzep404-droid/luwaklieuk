@@ -136,7 +136,7 @@ dan `golang.zx2c4.com/wireguard` (outbound WireGuard didukung).
 | `core/config/importers/V2RayImportKeys.kt` | Pemetaan key V2Ray (dipakai 3 importer) |
 | `core/config/importers/LuwakImporter.kt` | Baca key `v2ray_*` dari .lwk |
 | `core/config/importers/HttpCustomImporter.kt` | Baca key V2Ray dari .hc + mode vmess/vless/trojan -> V2RAY |
-| `core/config/importers/DarkTunnelImporter.kt` | Baca key V2Ray dari .dtunnel (mode mapping tidak diubah) |
+| `core/config/importers/DarkTunnelImporter.kt` | Baca key V2Ray dari .dark (mode mapping tidak diubah) |
 | `ui/home/HomeViewModel.kt` | Salin pilihan UI -> config saat CONNECT; sinkron dari config impor |
 | `service/LuwakVpnService.kt` | Bawa field V2Ray lewat Intent + `V2RayCore.init` sebelum engine |
 | `MainActivity.kt` | `V2RayCore.init()` saat aplikasi dibuka (idempotent) |
@@ -223,7 +223,7 @@ field. Belum teruji di perangkat/server asli.
   ["0.0.0.0/0"], keepAlive: 25}], mtu: 1420}`.
 - **SOCKS5 / HTTP:** `settings.servers[{address, port,
   users?[{user, pass}]}]` — akun diambil dari
-  `sshUsername`/`sshPassword` (dipakai importer .hc/.dtunnel
+  `sshUsername`/`sshPassword` (dipakai importer .hc/.dark
   untuk field user/pass), fallback ke `v2rayPassword`.
 - **Hysteria2:** TIDAK ADA di core ini — `validate()` menolak
   sebelum config dibangun. Mode Hysteria2 standalone (chip
@@ -327,7 +327,7 @@ ketiga importer. Key yang dibaca (lenient, alias):
 
 `.hc` juga memetakan string mode `vmess`/`vless`/`trojan` ->
 mode V2RAY (dengan protokol dari string mode kalau file tidak
-punya key protokol sendiri). `.dtunnel` mode mapping TIDAK
+punya key protokol sendiri). `.dark` mode mapping TIDAK
 diubah (`trojan` tetap -> SSH_WEBSOCKET, kebiasaan lama).
 
 **Yang belum diverifikasi:** skema `.hc` V2Ray HTTP Custom yang

@@ -108,7 +108,9 @@ data class V2RayImportFields(
     val hysteriaUpMbps: Int = 0,
     val hysteriaDownMbps: Int = 0,
     val hysteriaPortRange: String = "",
-    val hysteriaPinSha256: String = ""
+    val hysteriaPinSha256: String = "",
+    val alpn: String = "",
+    val allowInsecure: Boolean = false
 )
 
 object V2RayImportKeys {
@@ -281,7 +283,10 @@ object V2RayImportKeys {
             password = firstString(json, "v2ray_password", "password"),
             method = firstString(json, "v2ray_method", "method", "cipher").ifBlank { "aes-128-gcm" },
             path = firstString(json, "v2ray_path", "path", "wsPath"),
-            host = firstString(json, "v2ray_host", "wsHeaderHost", "host"),
+            host = firstString(
+                json, "v2ray_host", "wsHeaderHost", "hostHeader",
+                "host_header", "host"
+            ),
             serviceName = firstString(json, "v2ray_service_name", "service_name", "serviceName", "grpcServiceName"),
             realityPublicKey = firstString(json, "v2ray_reality_public_key", "reality_public_key", "pbk", "peer"),
             realityShortId = firstString(json, "v2ray_reality_short_id", "reality_short_id", "short_id", "sid"),
@@ -341,7 +346,13 @@ object V2RayImportKeys {
                 )
             } else {
                 ""
-            }
+            },
+            alpn = firstString(json, "alpn"),
+            allowInsecure = firstBoolean(
+                json, "allowInsecure", "allow_insecure",
+                "payloadSslBypass", "ignoreCertErrors",
+                default = false
+            )
         )
     }
 

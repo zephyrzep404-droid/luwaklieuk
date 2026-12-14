@@ -219,7 +219,8 @@ class LuwakImporter : ConfigImporter {
                     SlowDnsType.valueOf(json.optString("slowdns_type", "AUTO"))
                 }.getOrDefault(SlowDnsType.AUTO),
                 slowDnsResolver = json.optString("slowdns_resolver"),
-                proxyScheme = json.optString("proxy_scheme")
+                proxyScheme = json.optString("proxy_scheme"),
+                v2rayAlpn = json.optString("v2ray_alpn")
             )
             if (!config.isValid) {
                 ImportResult.Failure(

@@ -63,6 +63,8 @@
                 <data android:pathPattern=".*\\..*\\.dark" />
                 <data android:pathPattern=".*\\.hc" />
                 <data android:pathPattern=".*\\..*\\.hc" />
+                <data android:pathPattern=".*\\.ehi" />
+                <data android:pathPattern=".*\\..*\\.ehi" />
                 <data android:pathPattern=".*\\.lwk" />
                 <data android:pathPattern=".*\\..*\\.lwk" />
                 <data android:pathPattern=".*\\.ovpn" />

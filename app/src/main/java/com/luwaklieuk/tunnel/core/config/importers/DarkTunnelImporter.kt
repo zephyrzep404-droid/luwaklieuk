@@ -26,10 +26,14 @@ import org.json.JSONObject
  * OPENVPN, VMESS, VLESS, TROJAN, SHADOWSOCKS, dan V2Ray
  * Custom Config (JSON Xray mentah). Pemetaan:
  * - SSH + inject DIRECT_SNI -> SSH + SSL/TLS (terverifikasi
- *   dari config semi-locked user, port 443).
- * - SSH + inject PROXY_SNI -> SSH + SSL/TLS, proxyHost/
- *   proxyPort tersimpan di field proxy + catatan jujur
- *   (CONNECT mode SSH lewat HTTP CONNECT proxy).
+ *   dari config semi-locked user, port 443), SNI terpisah
+ *   di field sni, metode Payload mati.
+ * - SSH + inject PROXY_SNI -> SSH + SSL/TLS + metode
+ *   Payload+TLS, proxyHost/proxyPort tersimpan di field
+ *   proxy (CONNECT mode SSH lewat HTTP CONNECT proxy).
+ * - SSH + inject PROXY -> SSH + Payload + proxy, tanpa TLS.
+ * - SSH + inject DNSTT -> SlowDNS (nameserver/pubkey/
+ *   resolver DNSTT terbaca).
  * - SSH tanpa inject: payload websocket -> SSH+Websocket,
  *   payload lain -> SSH+Payload, tanpa payload -> SSH Direct.
  * - SSH_DNSTT -> SlowDNS + field dnstt* tersimpan
@@ -63,7 +67,13 @@ import org.json.JSONObject
  * server terbaca) -> gagal jujur + nama config, JANGAN
  * dibobol. Semi-locked (sshConfig terbaca, payload/SNI
  * terkunci — kasus iflix-Jabar user) -> impor bagian
- * terbaca + catatan.
+ * terbaca + catatan. Bentuk semi-terbaca lain (0.1.24):
+ * encryptedLockedConfig berupa OBJECT
+ * {EncryptedLockedConfig:{InjectConfig:{Encrypted*
+ * bernilai polos: mode/proxy/SNI/payload/dnstt host/port/
+ * ns/pubkey; SNI/payload bisa [] kosong atau string},
+ * SshConfig polos}} — nilai polosnya dibaca apa adanya
+ * (bukan membobol), nilai mirip ciphertext ditolak.
  */
 class DarkTunnelImporter : ConfigImporter {
     override val format = ConfigFormat.DARK_TUNNEL
@@ -75,16 +85,28 @@ class DarkTunnelImporter : ConfigImporter {
                 "(Base64 JSON) dan bukan JSON yang valid. Ekspor ulang dari " +
                 "DarkTunnel, atau isi manual di Config."
         )
-        val objects = JsonLenient.flatten(json)
+        // flatten 2 tingkat + SELURUH object bersarang di
+        // pohon encryptedLockedConfig (EncryptedLockedConfig
+        // .InjectConfig bisa tingkat ke-3/4).
+        val objects = JsonLenient.flatten(json) +
+            deepObjects(json.opt("encryptedLockedConfig"))
         val merged = JsonLenient.merge(objects)
-        val locked = json.optString("encryptedLockedConfig", "").isNotBlank()
+        val lockedRaw = json.opt("encryptedLockedConfig")
+        val locked = when (lockedRaw) {
+            is String -> lockedRaw.isNotBlank()
+            is JSONObject -> lockedRaw.length() > 0
+            else -> false
+        }
         val name = JsonLenient.firstString(objects, "name", "config_name", "configName")
             .ifBlank { fileName.substringBeforeLast('.') }
         val typeRaw = json.optString("type", "").trim().uppercase()
         val injectMode = json.optJSONObject("sshTunnelConfig")
             ?.optJSONObject("injectConfig")?.optString("mode", "")
-            ?.trim()?.uppercase()
-            ?: JsonLenient.firstString(objects, "injectMode").uppercase()
+            ?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+            ?: plainEncrypted(
+                objects, "EncryptedInjectMode", "EncryptedMode",
+                "injectMode"
+            ).uppercase()
         // enabled HANYA dari injectConfig (object lain bisa
         // punya "enabled" dengan arti berbeda).
         val injectEnabled = json.optJSONObject("sshTunnelConfig")
@@ -118,6 +140,24 @@ class DarkTunnelImporter : ConfigImporter {
             objects,
             "password", "pass", "sshPassword", "ssh_password"
         )
+        if (serverHost.isBlank()) {
+            serverHost = plainEncrypted(objects, "EncryptedHost")
+        }
+        if (serverPort == 0) {
+            serverPort = JsonLenient.firstInt(
+                objects, 0, "EncryptedPort"
+            )
+        }
+        if (sshUsername.isBlank()) {
+            sshUsername = plainEncrypted(
+                objects, "EncryptedUsername"
+            )
+        }
+        if (sshPassword.isBlank()) {
+            sshPassword = plainEncrypted(
+                objects, "EncryptedPassword"
+            )
+        }
         val combinedAccount = JsonLenient.findCombinedAccount(objects)
         combinedAccount?.let { combined ->
             if (serverHost.isBlank()) {
@@ -163,11 +203,28 @@ class DarkTunnelImporter : ConfigImporter {
             }
         }
 
+        if (payload.isBlank()) {
+            payload = plainEncryptedPayload(objects)
+        }
         val sni = JsonLenient.firstString(
-            objects, "sni", "serverName", "server_name", "host_header", "hostHeader"
-        )
+            objects, "sni", "serverName", "server_name"
+            // hostHeader bukan SNI (0.1.24).
+        ).ifBlank {
+            plainEncrypted(
+                objects, "EncryptedServerNameIndication",
+                "EncryptedSni", "EncryptedSNI"
+            )
+        }
         var proxyHost = JsonLenient.firstString(objects, "proxyHost", "proxy_host")
+            .ifBlank {
+                plainEncrypted(objects, "EncryptedProxyHost")
+            }
         var proxyPort = JsonLenient.firstInt(objects, 0, "proxyPort", "proxy_port")
+        if (proxyPort == 0) {
+            proxyPort = JsonLenient.firstInt(
+                objects, 0, "EncryptedProxyPort"
+            )
+        }
         var proxyUsername = JsonLenient.firstString(
             objects, "proxyUsername", "proxyUser", "proxy_username"
         )
@@ -281,7 +338,7 @@ class DarkTunnelImporter : ConfigImporter {
                 )
                 TunnelMode.V2RAY
             }
-            typeRaw == "SSH" -> sshMode(injectMode, injectEnabled, payload, proxyHost, notes)
+            typeRaw == "SSH" -> sshMode(injectMode, injectEnabled, payload, proxyHost, sni, notes)
             else -> {
                 val fallback = JsonLenient.firstString(
                     objects, "protocol", "mode", "tunnelMode"
@@ -550,17 +607,35 @@ class DarkTunnelImporter : ConfigImporter {
             hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
             sourceFormat = ConfigFormat.DARK_TUNNEL,
             sourceFileName = fileName,
-            dnsttServerName = JsonLenient.firstString(
-                objects, "dnsttServerName", "serverName", "nameserver", "ns"
-            ).takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
-            dnsttPublicKey = JsonLenient.firstString(
-                objects, "dnsttPublicKey", "publicKey", "pubkey", "key"
-            ).takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
-            dnsttUdpDnsHost = JsonLenient.firstString(
-                objects, "dnsttUdpDnsHost", "udpDnsHost", "udpDns", "dnsHost"
-            ),
+            dnsttServerName = plainEncrypted(
+                objects, "EncryptedDnsttServerName",
+                "EncryptedDnsttNameserver", "EncryptedNameserver"
+            ).ifBlank {
+                JsonLenient.firstString(
+                    objects, "dnsttServerName", "nameserver", "ns"
+                )
+            }.takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
+            dnsttPublicKey = plainEncrypted(
+                objects, "EncryptedDnsttPubkey",
+                "EncryptedDnsttPublicKey", "EncryptedPubkey",
+                allowHex64 = true
+            ).ifBlank {
+                JsonLenient.firstString(
+                    objects, "dnsttPublicKey", "publicKey",
+                    "pubkey", "key"
+                )
+            }.takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
+            dnsttUdpDnsHost = plainEncrypted(
+                objects, "EncryptedDnsttDnsHost"
+            ).ifBlank {
+                JsonLenient.firstString(
+                    objects, "dnsttUdpDnsHost", "udpDnsHost",
+                    "udpDns", "dnsHost"
+                )
+            },
             dnsttUdpDnsPort = JsonLenient.firstInt(
-                objects, 0, "dnsttUdpDnsPort", "udpDnsPort", "dnsPort"
+                objects, 0, "dnsttUdpDnsPort", "udpDnsPort",
+                "dnsPort", "EncryptedDnsttDnsPort"
             ),
             configMessage = configMessage,
             configConnectedMessage = configConnectedMessage,
@@ -569,6 +644,30 @@ class DarkTunnelImporter : ConfigImporter {
             localHttpPort = JsonLenient.firstInt(objects, 0, "httpPort"),
             payloadEnhanced = payloadEnhanced,
             proxyScheme = proxyScheme,
+            // Metode gabungan dari inject DarkTunnel:
+            // PROXY_SNI=Payload+TLS, PROXY=Payload,
+            // DIRECT_SNI=TLS, DNSTT=SlowDNS. Di luar itu
+            // default turunan mode.
+            usePayload = when {
+                injectEnabled && injectMode in
+                    setOf("PROXY", "PROXY_SNI") -> true
+                injectEnabled && injectMode in
+                    setOf("DIRECT_SNI", "DNSTT") -> false
+                else -> mode == TunnelMode.SSH_PAYLOAD ||
+                    mode == TunnelMode.SSH_WEBSOCKET
+            },
+            useEnhanced = payloadEnhanced,
+            useTls = when {
+                injectEnabled && injectMode in
+                    setOf("PROXY_SNI", "DIRECT_SNI") -> true
+                injectEnabled && injectMode in
+                    setOf("PROXY", "DNSTT") -> false
+                else -> mode == TunnelMode.SSH_SSL_TLS ||
+                    (mode == TunnelMode.V2RAY && (v2?.tls ?: true))
+            },
+            useSlowDns = mode == TunnelMode.SLOW_DNS,
+            allowInsecure = v2?.allowInsecure ?: false,
+            v2rayAlpn = v2?.alpn ?: "",
             v2rayMux = v2?.mux ?: false,
             importNote = notes.joinToString(" "),
             rawOvpnConfig = rawOvpnConfig,
@@ -616,41 +715,160 @@ class DarkTunnelImporter : ConfigImporter {
     }
 
     /**
-     * Mode SSH dari inject config. Hanya DIRECT_SNI dan
-     * PROXY_SNI yang ada di DarkTunnel (bedah §6.4);
-     * websocket dicapai lewat template payload.
+     * Mode SSH dari inject config DarkTunnel (0.1.24
+     * lengkap 4 mode): DNSTT -> SlowDNS, PROXY -> Payload+
+     * proxy tanpa TLS, PROXY_SNI -> Payload+proxy+TLS,
+     * DIRECT_SNI -> SSL/TLS dengan SNI terpisah tanpa
+     * Payload. Flag metode gabungan dipasang di konstruksi
+     * LuwakConfig dari injectMode yang sama.
      */
     private fun sshMode(
         injectMode: String,
         injectEnabled: Boolean,
         payload: String,
         proxyHost: String,
+        sni: String,
         notes: MutableList<String>
     ): TunnelMode {
-        if (injectEnabled && injectMode == "PROXY_SNI") {
-            notes.add(
-                if (proxyHost.isNotBlank()) {
-                    "Config memakai proxy (PROXY_SNI): proxy tersimpan " +
-                        "di config; CONNECT mode SSH akan lewat HTTP CONNECT proxy ini, " +
-                        "mode-nya SSH+SSL/TLS."
-                } else {
-                    "Config PROXY_SNI tapi proxy tidak terbaca (mungkin " +
-                        "terkunci) — CONNECT jalan sebagai SSH+SSL/TLS langsung."
+        if (injectEnabled) {
+            when (injectMode) {
+                "DNSTT" -> {
+                    notes.add(
+                        "Config SSH inject DNSTT: engine " +
+                            "SlowDNS nyata (SSH over DNSTT) — " +
+                            "butuh nameserver, public key, " +
+                            "dan akun SSH; resolver kosong " +
+                            "memakai default 8.8.8.8:53."
+                    )
+                    return TunnelMode.SLOW_DNS
                 }
-            )
-            return TunnelMode.SSH_SSL_TLS
-        }
-        if (injectEnabled && injectMode == "DIRECT_SNI") {
-            return TunnelMode.SSH_SSL_TLS
+                "PROXY" -> {
+                    notes.add(
+                        if (proxyHost.isNotBlank()) {
+                            "Config memakai proxy (PROXY): " +
+                                "metode Payload+proxy tanpa " +
+                                "TLS, CONNECT lewat HTTP " +
+                                "CONNECT proxy ini."
+                        } else {
+                            "Config PROXY tapi proxy tidak " +
+                                "terbaca (mungkin terkunci) — " +
+                                "CONNECT jalan sebagai SSH+" +
+                                "Payload langsung."
+                        }
+                    )
+                    if (sni.isNotBlank()) {
+                        notes.add(
+                            "SNI terbaca tapi mode PROXY " +
+                                "tanpa TLS — SNI tersimpan, " +
+                                "metode TLS tidak diaktifkan."
+                        )
+                    }
+                    return TunnelMode.SSH_PAYLOAD
+                }
+                "PROXY_SNI" -> {
+                    notes.add(
+                        if (proxyHost.isNotBlank()) {
+                            "Config memakai proxy (PROXY_SNI): " +
+                                "metode Payload+proxy+TLS, " +
+                                "CONNECT mode SSH lewat HTTP " +
+                                "CONNECT proxy ini."
+                        } else {
+                            "Config PROXY_SNI tapi proxy " +
+                                "tidak terbaca (mungkin " +
+                                "terkunci) — CONNECT jalan " +
+                                "sebagai SSH+SSL/TLS langsung."
+                        }
+                    )
+                    return TunnelMode.SSH_SSL_TLS
+                }
+                "DIRECT_SNI" -> {
+                    if (payload.isNotBlank()) {
+                        notes.add(
+                            "Payload terbaca tapi mode " +
+                                "DIRECT_SNI tanpa Payload — " +
+                                "payload tersimpan, metode " +
+                                "Payload tidak diaktifkan."
+                        )
+                    }
+                    return TunnelMode.SSH_SSL_TLS
+                }
+            }
         }
         val payloadLower = payload.lowercase()
         return when {
             "websocket" in payloadLower || "upgrade" in payloadLower ->
                 TunnelMode.SSH_WEBSOCKET
             payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
-            injectEnabled && injectMode.isNotBlank() -> TunnelMode.SSH_SSL_TLS
+            injectEnabled && injectMode.isNotBlank() -> {
+                notes.add(
+                    "Inject mode \"$injectMode\" tidak dikenal " +
+                        "(yang dikenal DNSTT/PROXY/PROXY_SNI/" +
+                        "DIRECT_SNI) — diperlakukan SSH+SSL/TLS."
+                )
+                TunnelMode.SSH_SSL_TLS
+            }
             else -> TunnelMode.SSH_DIRECT
         }
+    }
+
+    /** Semua object bersarang rekursif di bawah [raw]. */
+    private fun deepObjects(raw: Any?): List<JSONObject> {
+        if (raw !is JSONObject) return emptyList()
+        val result = mutableListOf(raw)
+        val keys = raw.keys()
+        while (keys.hasNext()) {
+            result.addAll(deepObjects(raw.opt(keys.next())))
+        }
+        return result
+    }
+
+    /**
+     * Nilai polos field Encrypted*: string masuk akal saja.
+     * Array kosong -> "", blok Base64 panjang tanpa spasi/
+     * titik/slash (mirip ciphertext) -> "" — tidak dibobol.
+     * [allowHex64] khusus public key DNSTT.
+     */
+    private fun plainEncrypted(
+        objects: List<JSONObject>,
+        vararg keys: String,
+        allowHex64: Boolean = false
+    ): String {
+        val value = JsonLenient.firstString(objects, *keys)
+        if (value.isBlank()) return ""
+        if (allowHex64 &&
+            value.matches(Regex("^[0-9a-fA-F]{64}$"))
+        ) {
+            return value
+        }
+        val looksCipher = value.length >= 64 &&
+            value.none {
+                it.isWhitespace() || it == '.' || it == '/'
+            } &&
+            value.all {
+                it.isLetterOrDigit() || it == '+' || it == '=' ||
+                    it == '-' || it == '_'
+            }
+        return if (looksCipher) "" else value
+    }
+
+    /** EncryptedPayload string polos / array string / [] kosong. */
+    private fun plainEncryptedPayload(
+        objects: List<JSONObject>
+    ): String {
+        val plain = plainEncrypted(objects, "EncryptedPayload")
+        if (plain.isNotBlank()) return plain
+        for (obj in objects) {
+            val raw = obj.opt("EncryptedPayload")
+            if (raw is org.json.JSONArray && raw.length() > 0) {
+                val parts = (0 until raw.length())
+                    .map { raw.optString(it) }
+                    .filter { it.isNotBlank() }
+                if (parts.isNotEmpty()) {
+                    return parts.joinToString("\r\n")
+                }
+            }
+        }
+        return ""
     }
 
     /**

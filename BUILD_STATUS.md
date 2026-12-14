@@ -26,10 +26,19 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.23 (versionCode 24)** —
-  metode gabungan + token/proxy/panduan (detail akhir
-  file); build CI + tes perangkat BELUM terverifikasi
-  sampai run hijau. Di atas 0.1.22 (versionCode 23) —
+- Versi sekarang di kode: **0.1.24 (versionCode 25)** —
+  parser contoh nyata (SuryaVPN unlocked, .dark inject
+  DNSTT/PROXY/PROXY_SNI/DIRECT_SNI + Encrypted* polos,
+  HC config[] lama connectionMode/sshField, HC
+  app_version outbounds/selectedMethods/slowDns*,
+  1FTunnel xray+slowdns, teks bebas multi-URI + vmess
+  slowdns/onering/allowInsecure/alpn, dedup halus) +
+  format resmi hanya .lwk dan file teks .hc/.ehi/.dark
+  (+ JSON terbuka/URI/tempel teks-akun/.ovpn; file
+  native tersegel tidak terbaca isinya); build CI + tes
+  perangkat BELUM terverifikasi sampai run hijau.
+  Di atas 0.1.23 (versionCode 24) — metode gabungan +
+  token/proxy/panduan (detail akhir file). Di atas 0.1.22 (versionCode 23) —
   Psiphon intent service/summary/logInit entry-only
   dilengkapi. Di atas 0.1.21 (versionCode 22) —
   fondasi Psiphon (region/entry kustom .dat+JSON/metode
@@ -78,7 +87,7 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   terkonfirmasi di HP user.
   Basis sebelumnya 0.1.6:
   Home tanpa kartu KONFIG AKTIF + tanpa navigasi bawah,
-  impor .dark 8 tipe/.hc/.oc/.ehi-jujur/URI, ketuk file
+  impor .dark 8 tipe/.hc/.ehi-jujur/URI, ketuk file
   .dark, editor manual config, plus importer export JSON
   terbuka 3 skema asli (HTTP Custom array config multi-
   entri, HTTP Injector flat, skema Encrypted* bernilai

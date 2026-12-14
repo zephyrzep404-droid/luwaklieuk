@@ -22,7 +22,7 @@ internal object JsonLenient {
     private val ACCOUNT_KEYS = setOf(
         "host", "server", "address", "endpoint", "sshserver",
         "serveraddress", "udpserver", "config", "account",
-        "sshaccount", "udpaccount"
+        "sshaccount", "udpaccount", "sshfield"
     )
 
     /** Object bersarang satu tingkat di dalam [json]. */

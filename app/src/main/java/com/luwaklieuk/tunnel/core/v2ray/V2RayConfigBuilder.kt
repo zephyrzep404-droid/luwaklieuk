@@ -386,7 +386,15 @@ object V2RayConfigBuilder {
             val tls = JSONObject()
             tls.put("serverName", config.sni.ifBlank { config.serverHost })
             tls.put("allowInsecure", config.allowInsecure)
-            tls.put("fingerprint", "chrome")
+            tls.put(
+                "fingerprint",
+                config.v2rayRealityFingerprint.ifBlank { "chrome" }
+            )
+            val alpn = config.v2rayAlpn.split(',')
+                .map { it.trim() }.filter { it.isNotEmpty() }
+            if (alpn.isNotEmpty()) {
+                tls.put("alpn", JSONArray(alpn))
+            }
             ss.put("tlsSettings", tls)
         }
         when (config.v2rayTransport) {

@@ -201,7 +201,8 @@ data class ConfigDraft(
     val allowInsecure: Boolean = false,
     val slowDnsType: SlowDnsType = SlowDnsType.AUTO,
     val slowDnsResolver: String = "",
-    val proxyScheme: String = ""
+    val proxyScheme: String = "",
+    val v2rayAlpn: String = ""
 ) {
     companion object {
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
@@ -291,7 +292,8 @@ data class ConfigDraft(
             allowInsecure = config.allowInsecure,
             slowDnsType = config.slowDnsType,
             slowDnsResolver = config.slowDnsResolver,
-            proxyScheme = config.proxyScheme
+            proxyScheme = config.proxyScheme,
+            v2rayAlpn = config.v2rayAlpn
         )
     }
 }
@@ -790,7 +792,8 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         slowDnsType = draft.slowDnsType,
         slowDnsResolver = draft.slowDnsResolver.trim(),
         proxyScheme = parsedProxy?.scheme?.ifBlank { draft.proxyScheme }
-            ?: draft.proxyScheme
+            ?: draft.proxyScheme,
+        v2rayAlpn = draft.v2rayAlpn.trim()
     )
 }
 
@@ -912,11 +915,12 @@ private fun configDraftSaver(
                 it.allowInsecure,
                 it.slowDnsType.name,
                 it.slowDnsResolver,
-                it.proxyScheme
+                it.proxyScheme,
+                it.v2rayAlpn
             )
         },
         restore = { list ->
-            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73) || list[0] != identityKey) {
+            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73 && list.size != 74) || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -1001,7 +1005,8 @@ private fun configDraftSaver(
                     fresh.slowDnsType
                 },
                 slowDnsResolver = if (list.size > 71) list[71] as String else fresh.slowDnsResolver,
-                proxyScheme = if (list.size > 72) list[72] as String else fresh.proxyScheme
+                proxyScheme = if (list.size > 72) list[72] as String else fresh.proxyScheme,
+                v2rayAlpn = if (list.size > 73) list[73] as String else fresh.v2rayAlpn
                 )
             }
         }

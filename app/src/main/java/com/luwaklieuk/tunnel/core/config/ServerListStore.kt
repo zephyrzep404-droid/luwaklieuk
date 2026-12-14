@@ -29,7 +29,11 @@ import java.util.UUID
  *   jangan crash.
  *
  * ATURAN DEDUP (kunci = serverHost lowercase + serverPort +
- * mode):
+ * mode + protokol/transport/TLS/path/SNI/metode + hash
+ * kredensial/payload/raw — 0.1.24: akun VMess TLS vs
+ * non-TLS vs gRPC di host:port sama TIDAK lagi saling
+ * menghapus; hanya config yang benar-benar sama yang
+ * ter-dedup):
  * - Hanya berlaku kalau serverHost tidak kosong.
  * - Impor yang kuncinya sama dengan entri yang sudah ada
  *   MENGGANTIKAN isi config entri itu, MEMPERTAHANKAN id +
@@ -94,10 +98,46 @@ object ServerListStore {
         persist()
     }
 
-    /** Kunci dedup: host lowercase + port + mode. Null kalau host kosong. */
+    /**
+     * Kunci dedup (0.1.24 diperhalus): host + port + mode +
+     * pembeda nyata (protokol/transport/TLS/REALITY/path/
+     * serviceName/SNI/metode gabungan/proxy) + hash
+     * kredensial/payload/raw. Nama/label TIDAK ikut — config
+     * sama beda label tetap satu entri. Null kalau host
+     * kosong dan tidak ada raw JSON/profil.
+     */
     fun dedupKey(config: LuwakConfig): String? {
-        if (config.serverHost.isBlank()) return null
-        return "${config.serverHost.lowercase()}|${config.serverPort}|${config.mode.name}"
+        if (config.serverHost.isBlank() &&
+            config.rawV2rayJson.isBlank() &&
+            config.rawOvpnConfig.isBlank()
+        ) {
+            return null
+        }
+        val secretHash = listOf(
+            config.sshUsername, config.sshPassword,
+            config.v2rayUuid, config.v2rayPassword,
+            config.hysteriaAuth, config.payload,
+            config.rawV2rayJson, config.rawOvpnConfig,
+            config.dnsttServerName, config.dnsttPublicKey
+        ).joinToString("\u0001").hashCode()
+        return listOf(
+            config.serverHost.lowercase(),
+            config.serverPort.toString(),
+            config.mode.name,
+            config.v2rayProtocol.name,
+            config.v2rayTransport.name,
+            config.v2rayTls.toString(),
+            config.v2rayReality.toString(),
+            config.v2rayPath,
+            config.v2rayServiceName,
+            config.sni.lowercase(),
+            config.methodText,
+            config.proxyHost.lowercase(),
+            config.effectiveProxyPort.toString(),
+            config.udpPortRange,
+            config.hysteriaPortRange,
+            secretHash.toString()
+        ).joinToString("|")
     }
 
     fun sortServers(servers: List<StoredServer>): List<StoredServer> =
@@ -205,6 +245,7 @@ object ServerListStore {
             obj.put("slowdns_type", config.slowDnsType.name)
             obj.put("slowdns_resolver", config.slowDnsResolver)
             obj.put("proxy_scheme", config.proxyScheme)
+            obj.put("v2ray_alpn", config.v2rayAlpn)
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
@@ -372,7 +413,8 @@ object ServerListStore {
                     SlowDnsType.valueOf(obj.optString("slowdns_type", "AUTO"))
                 }.getOrDefault(SlowDnsType.AUTO),
                 slowDnsResolver = obj.optString("slowdns_resolver"),
-                proxyScheme = obj.optString("proxy_scheme")
+                proxyScheme = obj.optString("proxy_scheme"),
+                v2rayAlpn = obj.optString("v2ray_alpn")
             )
             StoredServer(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },

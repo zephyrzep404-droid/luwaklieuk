@@ -3,7 +3,15 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.23 (24), debug.** Metode gabungan
+> **Status: v0.1.24 (25), debug.** Parser contoh nyata
+> (SuryaVPN unlocked, .dark 4 mode inject + Encrypted*
+> polos, HC config[] lama + app_version outbounds/
+> selectedMethods, 1FTunnel xray+slowdns, teks bebas
+> multi-URI + vmess slowdns/onering/alpn) + format resmi
+> hanya .lwk dan file teks .hc/.ehi/.dark (+ JSON
+> terbuka/URI/tempel teks-akun/.ovpn); file native
+> tersegel tidak terbaca isinya. Di atasnya v0.1.23:
+> metode gabungan
 > Payload/Enhanced/TLS/SlowDNS + SSH Standard/HCR +
 > SlowDNS UDP/DoH/DoT + token payload/proxy skema +
 > halaman Panduan (detail di akhir file). Di atasnya
@@ -25,7 +33,7 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
 > v0.1.5 = Home tanpa kartu KONFIG AKTIF, tanpa navigasi bawah,
-> impor .dark 8 tipe/.hc/.oc/.ehi (terkunci tetap jujur tidak
+> impor .dark 8 tipe/.hc/.ehi (terkunci tetap jujur tidak
 > terbaca)/URI vmess-vless-trojan-ss-ssh, ketuk file .dark dari
 > file manager, editor manual config adaptif per mode.
 > v0.1.6 = importer export JSON terbuka 3 skema asli: HTTP
@@ -211,7 +219,13 @@ terowongi); host key SSH belum diverifikasi.
 ## Impor config
 
 Satu model internal `LuwakConfig`; semua importer menghasilkan
-model ini sebelum connect. Format yang diterima:
+model ini sebelum connect. **Format resmi final:**
+`.lwk` (format resmi Luwaklieuk) dan file teks
+`.hc`/`.ehi`/`.dark`, ditambah bentuk teks terbuka yang
+benar-benar didukung: ekspor terbuka JSON, link URI,
+tempel teks/akun, profil `.ovpn`. File native tersegel
+tidak terbaca isinya — yang diimpor hanya bentuk
+terbukanya.
 
 - `.lwk` — format asli Luwaklieuk (JSON terbuka).
 - Ekspor terbuka JSON (HTTP Custom array config, HTTP
@@ -229,10 +243,13 @@ model ini sebelum connect. Format yang diterima:
   DarkTunnel — import gagal dengan pesan itu, minta
   ekspor terbuka atau isi manual.
 - File native tersegel HTTP Custom/HTTP Injector/
-  DarkTunnel (`.hc`/`.oc`, `.ehi` dkk, `.dark` terkunci
-  penuh) **tidak terbaca isinya** — bukan format yang
-  didukung untuk connect; pakai ekspor terbuka/link
-  URI/tempel teks di atas.
+  DarkTunnel (`.hc`/`.ehi`/`.dark` terkunci penuh)
+  **tidak terbaca isinya** — bukan format yang didukung
+  untuk connect; pakai ekspor terbuka/link URI/tempel
+  teks di atas. Bentuk contoh nyata 0.1.24 (SuryaVPN
+  unlocked, HC lama/app_version, 1FTunnel, teks bebas
+  multi-URI): detail `docs/MODES_AND_IMPORT.md` §3,
+  fixture `docs/IMPORT_FIXTURES.md`.
 - `.ovpn` — profil OpenVPN (fondasi 0.1.15, engine native
   0.1.20): remote/proto terbaca, CA inline wajib, `dev tap`
   ditolak, direktif berbahaya dibuang + dicatat, CONNECT
@@ -334,7 +351,7 @@ Hanya untuk debug — bukan untuk rilis.
 ## Keamanan
 
 Jangan commit config asli, password server, kunci SSH, atau file
-config berisi kredensial (`.lwk/.hc/.ehi/.dark/.dtunnel` sudah
+config berisi kredensial (`.lwk/.hc/.ehi/.dark` sudah
 di `.gitignore`). Config impor tersimpan lokal dan tidak ikut
 cloud backup (`allowBackup=false`).
 

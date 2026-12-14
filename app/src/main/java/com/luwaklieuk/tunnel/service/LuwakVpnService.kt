@@ -167,6 +167,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 putExtra("slowDnsType", config.slowDnsType.name)
                 putExtra("slowDnsResolver", config.slowDnsResolver)
                 putExtra("proxyScheme", config.proxyScheme)
+                putExtra("v2rayAlpn", config.v2rayAlpn)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -290,6 +291,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 slowDnsResolver =
                     intent.getStringExtra("slowDnsResolver") ?: "",
                 proxyScheme = intent.getStringExtra("proxyScheme") ?: "",
+                v2rayAlpn = intent.getStringExtra("v2rayAlpn") ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )

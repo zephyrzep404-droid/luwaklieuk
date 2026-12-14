@@ -113,6 +113,7 @@ object ConfigExporter {
         json.put("slowdns_type", config.slowDnsType.name)
         json.put("slowdns_resolver", config.slowDnsResolver)
         json.put("proxy_scheme", config.proxyScheme)
+        json.put("v2ray_alpn", config.v2rayAlpn)
 
         // Field 0.1.5 — key sama dengan yang dibaca LuwakImporter.
         json.put("dnstt_server_name", config.dnsttServerName)

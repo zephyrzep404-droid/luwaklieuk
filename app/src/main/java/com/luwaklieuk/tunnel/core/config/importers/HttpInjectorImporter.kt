@@ -35,8 +35,6 @@ class HttpInjectorImporter : ConfigImporter {
     override val format = ConfigFormat.HTTP_INJECTOR
 
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
-        val ext = fileName.substringAfterLast('.', "ehi").lowercase()
-            .ifBlank { "ehi" }
         val text = bytes.decodeToString().trim()
 
         // Export URI resmi: link standar di dalam file,
@@ -77,7 +75,7 @@ class HttpInjectorImporter : ConfigImporter {
             val result = HttpCustomImporter().import(fileName, bytes)
             if (result is ImportResult.Success) {
                 val note = listOf(
-                    "Isi file .$ext ternyata JSON terbuka (export), jadi bisa diimpor.",
+                    "Isi file ternyata JSON terbuka (export), jadi bisa diimpor.",
                     result.note
                 ).filter { it.isNotBlank() }.joinToString(" ")
                 return ImportResult.Success(
@@ -94,17 +92,12 @@ class HttpInjectorImporter : ConfigImporter {
             }
         }
 
-        val specific = when (ext) {
-            "ehil" -> "File .ehil adalah config HTTP Injector Lite yang " +
-                "proprietary/terkunci — isinya tidak bisa dibaca di luar " +
-                "HTTP Injector Lite."
-            "enc", "bin" -> "File .$ext dari HTTP Injector adalah config " +
-                "proprietary/terkunci — isinya tidak bisa dibaca di luar " +
-                "HTTP Injector."
-            else -> "File .ehi adalah config HTTP Injector yang " +
-                "proprietary/terkunci — server, akun, payload, dan SNI " +
-                "di dalamnya tidak bisa dibaca di luar HTTP Injector."
-        }
+        // Pesan user-facing hanya menyebut format resmi
+        // .ehi; routing ekstensi internal tetap jalan tanpa
+        // diiklankan (mandat format resmi 0.1.24).
+        val specific = "File .ehi adalah config HTTP Injector yang " +
+            "proprietary/terkunci — server, akun, payload, dan SNI " +
+            "di dalamnya tidak bisa dibaca di luar HTTP Injector."
         return ImportResult.Failure(
             fileName,
             "$specific Jalan keluar: buka config-nya di HTTP Injector lalu " +

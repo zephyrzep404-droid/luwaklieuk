@@ -52,8 +52,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Halaman Config — gaya Luwaklieuk, cara kerja ala HTTP Custom.
  *
  * Isinya:
- * - Daftar format yang bisa masuk: .lwk, .hc, .ehi, .dark/.dtunnel/.dt,
- *   .ovpn (OpenVPN native)
+ * - Format resmi: .lwk (format Luwaklieuk), file teks
+ *   .hc/.ehi/.dark, ekspor terbuka JSON, link URI, tempel
+ *   teks/akun, profil .ovpn (OpenVPN native). File native
+ *   tersegel tidak terbaca isinya.
  * - Tombol Import BEKERJA: file picker di MainActivity
  *   (ActivityResultContracts.GetContent), bytes-nya diteruskan
  *   ke ConfigViewModel.importFile.
@@ -285,11 +287,13 @@ fun ConfigScreen(
             )
         }
         Text(
-            "Didukung: ekspor terbuka JSON • link URI • tempel " +
-                "teks/akun • .lwk • .ovpn • .dark semi-terbaca. " +
-                "File native tersegel HTTP Custom/HTTP Injector/" +
-                "DarkTunnel tidak terbaca isinya — minta ekspor " +
-                "terbuka atau isi manual.",
+            "Format resmi: .lwk (Luwaklieuk) • file teks " +
+                ".hc/.ehi/.dark • ekspor terbuka JSON • link " +
+                "URI • tempel teks/akun • profil .ovpn. File " +
+                "native tersegel HTTP Custom/HTTP Injector/" +
+                "DarkTunnel tidak terbaca isinya — yang " +
+                "diimpor hanya bentuk terbukanya; minta " +
+                "ekspor terbuka atau isi manual.",
             color = LuwakTokens.Muted,
             fontSize = 12.sp
         )

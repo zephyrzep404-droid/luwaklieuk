@@ -222,7 +222,13 @@ data class LuwakConfig(
     val slowDnsResolver: String = "",
     // Skema remote proxy: "" (= http), http, https, socks4,
     // socks4a, socks5. Lihat RemoteProxy.
-    val proxyScheme: String = ""
+    val proxyScheme: String = "",
+    // --- Parser contoh nyata 0.1.24 (ekor) ---
+    // ALPN TLS V2Ray dari config impor (vmess JSON alpn,
+    // 1FTunnel xray.alpn, query alpn=): koma-terpisah,
+    // diteruskan ke tlsSettings.alpn Xray apa adanya.
+    // Kosong = default core.
+    val v2rayAlpn: String = ""
 ) {
     /** Port proxy efektif: terisi, else default skema/TLS. */
     val effectiveProxyPort: Int
