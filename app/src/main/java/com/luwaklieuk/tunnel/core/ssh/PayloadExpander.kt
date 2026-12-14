@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Payload template ala panduan HTTP Custom, gaya Luwaklieuk.
+ * Payload template ala panduan app lain, gaya Luwaklieuk.
  * Token case-insensitive; nilai dari config NYATA, yang
  * tidak tersedia jadi kosong + catatan log (tidak dikarang).
  *

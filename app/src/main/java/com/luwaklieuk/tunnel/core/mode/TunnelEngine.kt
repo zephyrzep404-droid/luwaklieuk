@@ -5,7 +5,7 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
- * Cara kerja semua mode di Luwaklieuk — mengikuti pola HTTP Custom.
+ * Cara kerja semua mode di Luwaklieuk — mengikuti pola Luwaklieuk.
  *
  * Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks + WireGuard
  * + Hysteria2 + SlowDNS + OpenVPN native)

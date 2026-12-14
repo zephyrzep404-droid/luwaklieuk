@@ -2,7 +2,7 @@ package com.luwaklieuk.tunnel.core.config
 
 /**
  * Remote proxy SSH (0.1.23): format yang diterima editor +
- * importer, pola panduan HTTP Custom:
+ * importer, pola panduan app lain:
  * - "host:port" / "user:pass@host:port" / "[ipv6]:port"
  * - skema "http://", "https://", "socks://", "socks4://",
  *   "socks4a://", "socks5://" (socks = socks5)

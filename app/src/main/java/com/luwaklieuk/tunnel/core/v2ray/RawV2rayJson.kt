@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * JSON Xray mentah (DarkTunnel V2Ray Custom Config, skema C
+ * JSON Xray mentah (semi-terbaca V2Ray Custom Config, skema C
  * `V2RayConfig.EncryptedConfig` bernilai polos, paste/file JSON
  * Xray terbuka) -> config yang aman diumpankan ke libv2ray.
  *

@@ -5,10 +5,10 @@ import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 
 /**
- * HTTP Injector (.ehi / .enc / .bin / .ehil) — JUJUR soal
+ * app lain (.ehi / .enc / .bin / .ehil) — JUJUR soal
  * batasnya.
  *
- * Format ini proprietary/terkunci milik HTTP Injector
+ * Format ini proprietary/terkunci milik app lain
  * (bedah 6.5.0 §6: dex ter-pack, penanganan .ehi diduga
  * native, lock granular per bagian + HWID/expiry). Isinya
  * tidak bisa dibaca di luar app aslinya, dan Luwaklieuk
@@ -16,7 +16,7 @@ import com.luwaklieuk.tunnel.core.config.ImportResult
  *
  * Yang dilakukan importer ini:
  * 1. Kalau isi file ternyata link URI standar (hasil export
- *    URI HTTP Injector, satu atau banyak baris) -> parse
+ *    URI app lain, satu atau banyak baris) -> parse
  *    via UriImporter multi.
  * 2. Kalau isi file ternyata JSON/Base64-JSON terbuka
  *    dengan field server (hasil export JSON) -> parse
@@ -25,7 +25,7 @@ import com.luwaklieuk.tunnel.core.config.ImportResult
  *    JSON/Base64-JSON — komentar lama yang menyebut YAML
  *    adalah overclaim, diperbaiki 0.1.17.)
  * 3. Selain itu -> gagal spesifik per ekstensi + jalan
- *    keluar resmi: export JSON/URI dari HTTP Injector,
+ *    keluar resmi: export JSON/URI dari app lain,
  *    minta versi unlock ke pembuat config, atau isi manual.
  *
  * Jangan pernah menampilkan "berhasil" palsu untuk file

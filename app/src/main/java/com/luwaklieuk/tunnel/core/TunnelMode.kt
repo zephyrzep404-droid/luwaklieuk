@@ -1,8 +1,8 @@
 package com.luwaklieuk.tunnel.core
 
 /**
- * SEMUA mode tunneling HTTP Custom, dimasukkan ke Luwaklieuk.
- * Sumber: HTTP Custom Play Store — SSH direct / SSL-TLS / custom
+ * SEMUA mode tunneling app lain, dimasukkan ke Luwaklieuk.
+ * Sumber: referensi mode — SSH direct / SSL-TLS / custom
  * HTTP payload; V2Ray (VLESS, Trojan, Shadowsocks, WireGuard,
  * Hysteria2, VMess, SOCKS5, HTTP proxy; transport RAW, WebSocket,
  * gRPC, HTTP Upgrade, XHTTP, mKCP; TLS, REALITY); OpenVPN (.ovpn);
@@ -43,7 +43,7 @@ enum class TunnelMode(
     HYSTERIA2("Hysteria2", "Hysteria2", 443, false)
 }
 
-/** Cara SSH membuka jalur ke server (0.1.23, pola HTTP Custom).
+/** Cara SSH membuka jalur ke server (0.1.23, pola Luwaklieuk).
  * STANDARD: TCP langsung / lewat proxy HTTP CONNECT bila proxy
  * terisi. HCR: kirim HTTP CONNECT ke host:port akun itu sendiri,
  * lalu TLS opsional (useTls) + payload opsional di atasnya. */

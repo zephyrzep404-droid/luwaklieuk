@@ -16,7 +16,7 @@ import org.json.JSONObject
  * Pemetaan JSON flat generik lintas app VPN (0.1.19).
  *
  * Satu jalur bersama untuk JSON terbuka yang bukan skema
- * khusus A/B/C/DarkTunnel: alias kunci umum (host/server/
+ * khusus A/B/C/semi-terbaca: alias kunci umum (host/server/
  * address/endpoint, user/username, pass/password,
  * sni/servername, ns/nameserver, pubkey/publickey,
  * customDns1/2, remoteProxy + auth, protocol/mode/methods)
@@ -61,7 +61,7 @@ internal object FlatJsonMapper {
         val slowSettings = findNestedObject(objects, "slowDnsSettings")
             ?: findNestedObject(objects, "slowdns_settings")
             ?: findNestedObject(objects, "dnsttSettings")
-            // 1FTunnel: xray.slowdns {mode, nameserver,
+            // xray+slowdns: xray.slowdns {mode, nameserver,
             // publicKey} — object SlowDNS bersarang.
             ?: findNestedObject(objects, "slowdns")
         val slowObjects = if (slowSettings != null) {
@@ -86,7 +86,7 @@ internal object FlatJsonMapper {
             "udpDnsHost", "dnsttUdpDnsHost", "resolverAddr",
             "dohUrl", "doh", "dotAddr", "dot"
         ).ifBlank {
-            // 1FTunnel slowdns.mode: "auto" = resolver
+            // xray+slowdns slowdns.mode: "auto" = resolver
             // otomatis; selain itu nilainya alamat resolver
             // (IP/host/URL) apa adanya.
             if (slowModeRaw.isNotBlank() &&

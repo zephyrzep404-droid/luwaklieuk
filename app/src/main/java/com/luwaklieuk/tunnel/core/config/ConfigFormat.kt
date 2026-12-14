@@ -11,11 +11,11 @@ enum class ConfigFormat(
     val extensions: List<String>
 ) {
     LUWAK("Luwaklieuk (.lwk)", listOf("lwk")),
-    // .oc = format config utama kedua HTTP Custom (bedah
+    // .oc = format config utama kedua app lain (bedah
     // 8.1.15); skema byte-nya tidak diketahui, importer
     // lenient yang sama dengan .hc.
     HTTP_CUSTOM("Ekspor terbuka", listOf("hc", "oc")),
-    // .enc/.bin/.ehil = varian ekosistem HTTP Injector
+    // .enc/.bin/.ehil = varian ekosistem app lain
     // (bedah 6.5.0 §6). Semuanya proprietary/terkunci —
     // importer memberi pesan spesifik per ekstensi, kecuali
     // isinya ternyata JSON/URI terbaca.
@@ -24,7 +24,7 @@ enum class ConfigFormat(
         listOf("ehi", "enc", "bin", "ehil")
     ),
     // .dark adalah ekstensi yang benar-benar dipakai file
-    // DarkTunnel di HP user (tes 2026-12-12: "IFLIX
+    // semi-terbaca di HP user (tes 2026-12-12: "IFLIX
     // VIBEACON.dark" ditolak karena ekstensi ini belum
     // dipetakan) — jadi .dark disebut paling depan.
     DARK_TUNNEL("Semi-terbaca", listOf("dark", "dtunnel", "dt")),
@@ -59,7 +59,7 @@ enum class ConfigFormat(
 sealed interface ImportResult {
     /**
      * [extraConfigs] = config tambahan dari file yang sama
-     * (export HTTP Custom berisi array config, teks multi-URI).
+     * (export app lain berisi array config, teks multi-URI).
      * UI menyimpan semuanya ke daftar server; [config] yang
      * jadi aktif.
      *

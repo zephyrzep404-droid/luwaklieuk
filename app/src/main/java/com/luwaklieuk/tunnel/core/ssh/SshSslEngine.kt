@@ -9,7 +9,7 @@ import java.net.Socket
 
 /**
  * SSH + SSL/TLS BENERAN: SSLSocket ke host:port (biasanya 443),
- * JSch di atasnya. Mode config DarkTunnel DIRECT_SNI masuk sini.
+ * JSch di atasnya. Mode config semi-terbaca DIRECT_SNI masuk sini.
  * Lapisan TLS-nya bersama metode gabungan (wrapTls di
  * CombinedSshSocketFactory.kt): SNI = config.sni / host,
  * trust manager sistem kecuali allowInsecure ON (verifikasi

@@ -15,11 +15,11 @@ import org.json.JSONObject
  *  v2ray_protocol / protocol: vmess/vless/trojan/shadowsocks/
  *    wireguard/socks5/http/hysteria2
  *  v2ray_transport / transport / network / net /
- *    transportNetwork (DarkTunnel): ws/websocket/grpc/
+ *    transportNetwork (semi-terbaca): ws/websocket/grpc/
  *    httpupgrade/xhttp/kcp/tcp/raw
  *  v2ray_tls / tls, v2ray_reality / reality
  *  v2ray_uuid / uuid / id, v2ray_alter_id / alter_id /
- *    alterId / aid (DarkTunnel), v2ray_security / security /
+ *    alterId / aid (semi-terbaca), v2ray_security / security /
  *    encryption / scy (VMess; "tls"/"reality" di security
  *    dibaca sebagai flag TLS/REALITY ala Xray)
  *  v2ray_flow / flow
@@ -27,7 +27,7 @@ import org.json.JSONObject
  *  v2ray_method / method / cipher (Shadowsocks)
  *  v2ray_path / path / wsPath, v2ray_host / wsHeaderHost /
  *    host, v2ray_service_name / service_name /
- *    grpcServiceName (gRPC), mux (DarkTunnel)
+ *    grpcServiceName (gRPC), mux (semi-terbaca)
  *  v2ray_reality_public_key / reality_public_key / pbk
  *  v2ray_reality_short_id / reality_short_id / short_id / sid
  *  v2ray_reality_fingerprint / reality_fingerprint / fingerprint / fp
@@ -66,10 +66,10 @@ import org.json.JSONObject
  * penting supaya file SSH lama yang kebetulan punya key
  * "password"/"protocol" tidak salah dibaca sebagai V2Ray.
  *
- * JUJUR: skema .hc V2Ray HTTP Custom yang sebenarnya belum
+ * JUJUR: skema .hc V2Ray app lain yang sebenarnya belum
  * pernah diverifikasi dari file .hc V2Ray asli (belum ada
  * contoh file dari user) — pemetaan di sini lenient/alias
- * dan mungkin melewatkan key yang dipakai HTTP Custom.
+ * dan mungkin melewatkan key yang dipakai app lain.
  * Kalau ada key yang tidak terpeta, config tetap terimpor
  * tapi engine akan gagal jujur ("UUID kosong...") dan user
  * bisa melengkapi lewat isi manual. Lihat docs/V2RAY_CORE.md.
@@ -202,7 +202,7 @@ object V2RayImportKeys {
         val reality = firstBoolean(json, "v2ray_reality", "reality", default = false) ||
             securityLower == "reality"
         // tls bisa boolean, atau string "tls"/"reality" (link
-        // vmess / DarkTunnel). firstBoolean menangani boolean;
+        // vmess / semi-terbaca). firstBoolean menangani boolean;
         // string non-boolean dicek manual di sini.
         val tlsText = firstString(json, "v2ray_tls", "tls").lowercase()
         val tls = when {
@@ -407,7 +407,7 @@ object V2RayImportKeys {
         return ""
     }
 
-    /** Angka dari Number atau string angka (aid DarkTunnel bisa string). */
+    /** Angka dari Number atau string angka (aid semi-terbaca bisa string). */
     private fun firstInt(json: JSONObject, vararg keys: String): Int {
         for (key in keys) {
             val value = optNormalized(json, key) ?: continue

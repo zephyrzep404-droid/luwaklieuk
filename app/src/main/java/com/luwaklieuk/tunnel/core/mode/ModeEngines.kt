@@ -171,7 +171,7 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
 /**
  * Engine V2Ray — protokol/transport/TLS/REALITY dari config
  * + UI Home, ATAU JSON Xray mentah utuh bila rawV2rayJson
- * terisi (DarkTunnel V2Ray Custom / skema C / paste JSON;
+ * terisi (semi-terbaca V2Ray Custom / skema C / paste JSON;
  * lihat RawV2rayJson untuk sanitasi inbound-nya).
  */
 class V2RayEngine : XrayCoreEngine() {

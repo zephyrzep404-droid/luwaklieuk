@@ -493,7 +493,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Splash screen (seperti HTTP Custom): tampil
+                // Splash screen (khas Luwaklieuk): tampil
                 // sebentar (~0.9 detik, dipersingkat atas
                 // permintaan user) saat aplikasi pertama dibuka,
                 // lalu masuk ke menu Home.

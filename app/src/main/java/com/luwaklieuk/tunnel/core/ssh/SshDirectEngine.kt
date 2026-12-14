@@ -11,7 +11,7 @@ import java.net.Socket
 /**
  * SSH Direct BENERAN: TCP polos ke host:port, JSch di atasnya.
  * Tanpa Websocket, tanpa TLS, tanpa payload — mode paling dasar
- * ala HTTP Custom (biasanya port 22, tapi port ikut config).
+ * khas Luwaklieuk (biasanya port 22, tapi port ikut config).
  * Sesi/auth/SOCKS/latensi: SshTunnelEngine. Alamat TCP-nya
  * dibuka openSocket (SshSocketConnector): Custom IP mengganti
  * alamat tujuan dan Proxy Host/Port lewat HTTP CONNECT, sama

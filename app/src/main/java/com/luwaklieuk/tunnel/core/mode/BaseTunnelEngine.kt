@@ -7,7 +7,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
- * Langkah umum ala HTTP Custom. Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks +
+ * Langkah umum khas Luwaklieuk. Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks +
  * WireGuard + Hysteria2 + SlowDNS + OpenVPN native) memanggil logInit() lalu
  * menghubungkan socket/core sungguhan.
  *

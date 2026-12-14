@@ -22,7 +22,7 @@ import java.net.Socket
  * (socketFactory) + log khas mode; sisanya sama persis:
  *
  *  1. Username/password kosong -> Failed jujur, tidak connect.
- *  2. logInit (alur log ala HTTP Custom).
+ *  2. logInit (alur log khas Luwaklieuk).
  *  3. JSch session + password auth di atas socket dari factory.
  *     StrictHostKeyChecking=no (umum di app tunneling, karena
  *     config impor tidak membawa host key — risiko MITM dicatat

@@ -14,7 +14,7 @@ import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONObject
 
 /**
- * DarkTunnel (.dark / .dtunnel / .dt).
+ * semi-terbaca (.dark / .dtunnel / .dt).
  *
  * Format .dark ASLI (terverifikasi dari file user
  * 2026-12-13, struktur saja): teks "darktunnel://" +
@@ -22,7 +22,7 @@ import org.json.JSONObject
  * luar: { "type": ..., "name": ..., "<sub>Config": {...},
  * "encryptedLockedConfig": "..." }.
  *
- * 8 tipe (bedah DarkTunnel 1.0.26 §6): SSH, SSH_DNSTT,
+ * 8 tipe (bedah semi-terbaca 1.0.26 §6): SSH, SSH_DNSTT,
  * OPENVPN, VMESS, VLESS, TROJAN, SHADOWSOCKS, dan V2Ray
  * Custom Config (JSON Xray mentah). Pemetaan:
  * - SSH + inject DIRECT_SNI -> SSH + SSL/TLS (terverifikasi
@@ -468,7 +468,7 @@ class DarkTunnelImporter : ConfigImporter {
                     "yang jalan) — CONNECT gagal presisi."
             )
         }
-        // Field DarkTunnel terbaca yang tidak dipakai
+        // Field semi-terbaca terbaca yang tidak dipakai
         // Luwaklieuk: satu catatan gabungan, nilai HWID
         // tidak pernah diecho.
         val unused = mutableListOf<String>()
@@ -645,7 +645,7 @@ class DarkTunnelImporter : ConfigImporter {
             localHttpPort = JsonLenient.firstInt(objects, 0, "httpPort"),
             payloadEnhanced = payloadEnhanced,
             proxyScheme = proxyScheme,
-            // Metode gabungan dari inject DarkTunnel:
+            // Metode gabungan dari inject semi-terbaca:
             // PROXY_SNI=Payload+TLS, PROXY=Payload,
             // DIRECT_SNI=TLS, DNSTT=SlowDNS. Di luar itu
             // default turunan mode.
@@ -717,7 +717,7 @@ class DarkTunnelImporter : ConfigImporter {
     }
 
     /**
-     * Mode SSH dari inject config DarkTunnel (0.1.24
+     * Mode SSH dari inject config semi-terbaca (0.1.24
      * lengkap 4 mode): DNSTT -> SlowDNS, PROXY -> Payload+
      * proxy tanpa TLS, PROXY_SNI -> Payload+proxy+TLS,
      * DIRECT_SNI -> SSL/TLS dengan SNI terpisah tanpa

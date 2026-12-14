@@ -14,7 +14,7 @@ import org.json.JSONObject
  * Tiga skema asli (contoh struktur diberikan user
  * 2026-12-14, nilai kredensial tidak disimpan di kode/tes):
  *
- * A. HTTP Custom export JSON:
+ * A. app lain export JSON:
  *    {"app_version": "...", "config": [ {label, name,
  *    protocol, host, port, username, password, payload,
  *    options: {serverAddress, sshTransport, methods[],
@@ -25,7 +25,7 @@ import org.json.JSONObject
  *    diimpor (entri pertama jadi aktif, sisanya masuk
  *    daftar server lewat ImportResult.Success.extraConfigs).
  *
- * B. HTTP Injector export JSON (flat):
+ * B. app lain export JSON (flat):
  *    {host, port, user, password, sniHostname, payload,
  *    remoteProxy, dnsttDnsResolverAddr, dnsttNameserver,
  *    dnsttPublicKey, customDns1/2, localPort, ...}
@@ -46,9 +46,9 @@ import org.json.JSONObject
  *    routing protokol eksplisit/sinyal kuat via
  *    FlatJsonMapper; link URI di key link/url/uri juga
  *    diekstrak. JSON Xray ber-outbounds dan marker
- *    DarkTunnel tidak dibajak jalur ini.
+ *    semi-terbaca tidak dibajak jalur ini.
  *
- * E. SuryaVPN (0.1.24): {app, format:"suryavpn-config",
+ * E. profil unlocked (0.1.24): {app, format:"suryavpn-config",
  *    profiles:[{modeIndex, useWebSocket, ignoreCertErrors,
  *    accountName, note, lockMode, _locked, unlocked:{host,
  *    port, username, password, sni, payload, proxyHost,
@@ -59,7 +59,7 @@ import org.json.JSONObject
  *    dibobol. Arti modeIndex tidak diketahui — mode
  *    diturunkan dari toggle + dicatat.
  *
- * F. HTTP Custom config[] lama (0.1.24): entri {payload,
+ * F. app lain config[] lama (0.1.24): entri {payload,
  *    proxy (boleh tanpa port), sshField:"host:port@user:
  *    pass", sni, connectionMode:"0|1|3", v2rayEnabled,
  *    slowdnsEnabled, v2rayConfig}. connectionMode 0=V2Ray
@@ -67,7 +67,7 @@ import org.json.JSONObject
  *    3=websocket SSH. Payload literal \r\n diteruskan ke
  *    PayloadExpander yang memang men-decode escape itu.
  *
- * G. HTTP Custom app_version (skema A diperluas 0.1.24):
+ * G. app lain app_version (skema A diperluas 0.1.24):
  *    options.outbounds[] sederhana dipetakan,
  *    selectedMethods -> metode gabungan, slowDnsNs/
  *    slowDnsPubKey/slowDnsDns (auto:// = otomatis),
@@ -75,7 +75,7 @@ import org.json.JSONObject
  *    slowDnsSettings sessions/kcpWindow dll dicatat tidak
  *    didukung dnstt terpin (FlatJsonMapper).
  *
- * H. 1FTunnel (0.1.24): {application:"1FTunnel",
+ * H. xray+slowdns (0.1.24): {application:"xray+slowdns",
  *    format:"1FT1", metadata:{configType, lockMode,
  *    algorithm}, config:{name, ssh, inject, dns, xray:
  *    {protocol, host, port, uuid, password, security,
@@ -176,13 +176,13 @@ object OpenJsonImporter {
         )
     }
 
-    // ---------- Skema A: HTTP Custom ----------
+    // ---------- Skema A: app lain ----------
 
     private fun schemaAEntries(json: JSONObject): JSONArray? {
         val arr = json.optJSONArray("config") ?: return null
         if (arr.length() == 0) return null
         // Entri pertama rusak tidak membatalkan skema A bila
-        // entri lain berbentuk config HTTP Custom.
+        // entri lain berbentuk config app lain.
         for (i in 0 until arr.length()) {
             val entry = arr.optJSONObject(i) ?: continue
             val hasShape = entry.has("protocol") ||
@@ -411,7 +411,7 @@ object OpenJsonImporter {
         return text.isNotEmpty() && text != "{}" && text != "[]"
     }
 
-    // ---------- Skema B: HTTP Injector flat ----------
+    // ---------- Skema B: app lain flat ----------
 
     private fun isSchemaB(json: JSONObject): Boolean =
         json.has("host") && (json.has("sniHostname") ||
@@ -662,7 +662,7 @@ object OpenJsonImporter {
     }
 
 
-    // ---------- Skema E: SuryaVPN ----------
+    // ---------- Skema E: profil unlocked ----------
 
     private fun isSurya(json: JSONObject): Boolean {
         if (json.optString("format").equals(
@@ -1166,7 +1166,7 @@ object OpenJsonImporter {
         return null
     }
 
-    // ---------- Skema H: 1FTunnel ----------
+    // ---------- Skema H: xray+slowdns ----------
 
     private fun isOneF(json: JSONObject): Boolean {
         if (json.optString("application").equals(

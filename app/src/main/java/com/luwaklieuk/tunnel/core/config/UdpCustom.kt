@@ -3,7 +3,7 @@ package com.luwaklieuk.tunnel.core.config
 /**
  * Persiapan jujur mode UDP Custom (0.1.14) — BUKAN engine.
  *
- * Fakta riset: UDP Custom HTTP Custom adalah fork tertutup
+ * Fakta riset: UDP Custom app lain adalah fork tertutup
  * Hysteria v1 (ePro) dengan auth PAM username/password akun
  * SSH, format akun `host:1-65535@username:password` (range
  * port UDP di-redirect server ke port layanannya), serta

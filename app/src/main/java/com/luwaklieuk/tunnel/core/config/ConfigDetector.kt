@@ -37,7 +37,7 @@ import org.json.JSONObject
  * 5. Sniffing isi JSON / Base64-JSON: export JSON terbuka
  *    (OpenJsonImporter) -> JSON Xray mentah ber-"outbounds"
  *    (rawV2rayJson, engine membaca sejak 0.1.17) ->
- *    DarkTunnel lenient -> HTTP Custom lenient. Pesan
+ *    semi-terbaca lenient -> app lain lenient. Pesan
  *    "terkunci" spesifik diteruskan apa adanya.
  * 6. Selain itu -> gagal spesifik: format apa saja yang
  *    diterima + jalan keluar.
@@ -59,7 +59,7 @@ object ConfigDetector {
 
         // 0. Satu darktunnel:// yang Base64-nya terpotong
         //    beberapa baris (file .dark asli): importer
-        //    DarkTunnel membaca teks utuh, jalur multi
+        //    semi-terbaca membaca teks utuh, jalur multi
         //    per-baris akan memotongnya. Hanya kalau tidak
         //    ada kandidat lain di baris berikutnya.
         if (trimmed.startsWith("darktunnel://", ignoreCase = true) &&
@@ -120,7 +120,7 @@ object ConfigDetector {
                 ?.takeIf { it.startsWith("{") }
         }
         if (jsonText != null && isJsonObject(jsonText)) {
-            // Export JSON terbuka (HTTP Custom/Injector/
+            // Export JSON terbuka (app lain/Injector/
             // Encrypted*) dikenali dari isi, apa pun
             // ekstensinya (.json/.txt/tanpa ekstensi).
             try {
@@ -141,9 +141,9 @@ object ConfigDetector {
                 return rawXrayResult(fileName, jsonText)
             }
             val jsonBytes = jsonText.encodeToByteArray()
-            // DarkTunnel hanya didahulukan bila marker-nya
+            // semi-terbaca hanya didahulukan bila marker-nya
             // ada; JSON flat generik tidak boleh dibajak
-            // legacy mode SSH DarkTunnel (0.1.19).
+            // legacy mode SSH semi-terbaca (0.1.19).
             val jsonObject = try {
                 JSONObject(jsonText)
             } catch (e: Exception) {

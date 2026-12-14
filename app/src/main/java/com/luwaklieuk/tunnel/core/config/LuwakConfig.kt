@@ -10,10 +10,10 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
  * Model internal Luwaklieuk — SATU format untuk semua sumber.
  *
  * Gaya Luwaklieuk (UI + nama file .lwk) tetap, tapi cara kerja
- * mode-nya mengikuti pola HTTP Custom: satu config masuk,
+ * mode-nya mengikuti pola Luwaklieuk: satu config masuk,
  * satu engine jalan, log mengalir dengan langkah yang sama.
  *
- * Semua importer (HTTP Custom, HTTP Injector, DarkTunnel, .lwk)
+ * Semua importer (app lain, app lain, semi-terbaca, .lwk)
  * HARUS menghasilkan LuwakConfig ini. Tidak ada mode yang
  * membaca format aslinya langsung saat connect.
  */
@@ -64,7 +64,7 @@ data class LuwakConfig(
     val sourceFileName: String,
     // --- Field tambahan 0.1.5 (semua ber-default di EKOR supaya
     // konstruksi lama di UI/service tetap kompatibel) ---
-    // DNSTT/SlowDNS (DarkTunnel SSH_DNSTT): nama server DNSTT
+    // DNSTT/SlowDNS (semi-terbaca SSH_DNSTT): nama server DNSTT
     // (nameserver), public key hex64, dan resolver UDP DNS.
     // Engine SlowDNS nyata (0.1.13, SSH over DNSTT, UDP saja);
     // resolver kosong memakai default 8.8.8.8:53 dengan log
@@ -73,11 +73,11 @@ data class LuwakConfig(
     val dnsttPublicKey: String = "",
     val dnsttUdpDnsHost: String = "",
     val dnsttUdpDnsPort: Int = 0,
-    // Pesan dari pembuat config (DarkTunnel configMessage /
+    // Pesan dari pembuat config (semi-terbaca configMessage /
     // configConnectedMessage) — ditampilkan apa adanya.
     val configMessage: String = "",
     val configConnectedMessage: String = "",
-    // JSON Xray mentah (DarkTunnel V2Ray Custom Config,
+    // JSON Xray mentah (semi-terbaca V2Ray Custom Config,
     // skema C V2RayConfig, paste/file JSON Xray). Sejak
     // 0.1.17 engine V2Ray MEMBACA raw ini: diumpan utuh ke
     // core Xray dengan inbound SOCKS lokal kita mengganti
@@ -88,10 +88,10 @@ data class LuwakConfig(
     val rawV2rayJson: String = "",
     // Port lokal tambahan dari config impor: UDPGW (UDP lewat
     // SSH) dan HTTP proxy lokal. 0 = tidak diatur config.
-    // (socks5Port DarkTunnel dipetakan ke socksPort di atas.)
+    // (socks5Port semi-terbaca dipetakan ke socksPort di atas.)
     val udpGwPort: Int = 0,
     val localHttpPort: Int = 0,
-    // Payload "enhanced" DarkTunnel (toggle) + mux V2Ray.
+    // Payload "enhanced" semi-terbaca (toggle) + mux V2Ray.
     val payloadEnhanced: Boolean = false,
     val v2rayMux: Boolean = false,
     /**
@@ -171,11 +171,11 @@ data class LuwakConfig(
     // field ini TIDAK menjamin region tersedia.
     val psiphonRegion: String = "",
     // Server entry kustom milik user: isi server-entry.dat
-    // (hex) dan/atau JSON Server Entry, pola HTTP Custom.
+    // (hex) dan/atau JSON Server Entry, pola Luwaklieuk.
     // Tidak ada entry/channel pihak lain ditanam di app.
     val psiphonServerEntry: String = "",
     val psiphonServerEntryJson: String = "",
-    // Metode gabungan ala HTTP Custom (Payload/TLS/SlowDNS).
+    // Metode gabungan khas Luwaklieuk (Payload/TLS/SlowDNS).
     // Payload/SNI/proxy memakai field payload/sni/proxyHost;
     // SlowDNS memakai field dnstt*. Engine Psiphon BELUM
     // jalan (lisensi GPL + channel, docs/PSIPHON.md) —
@@ -184,7 +184,7 @@ data class LuwakConfig(
     val psiphonUseTls: Boolean = false,
     val psiphonUseSlowDns: Boolean = false,
     // --- Metode gabungan 0.1.23 (ekor) ---
-    // Metode bisa DIGABUNG per config (pola HTTP Custom,
+    // Metode bisa DIGABUNG per config (pola Luwaklieuk,
     // tampilan gaya Luwaklieuk): Payload/Enhanced/TLS/SlowDNS
     // bukan lagi mode yang saling meniadakan. Default DITURUNKAN
     // dari mode lama + field lama, jadi config lama (daftar
@@ -225,7 +225,7 @@ data class LuwakConfig(
     val proxyScheme: String = "",
     // --- Parser contoh nyata 0.1.24 (ekor) ---
     // ALPN TLS V2Ray dari config impor (vmess JSON alpn,
-    // 1FTunnel xray.alpn, query alpn=): koma-terpisah,
+    // xray+slowdns xray.alpn, query alpn=): koma-terpisah,
     // diteruskan ke tlsSettings.alpn Xray apa adanya.
     // Kosong = default core.
     val v2rayAlpn: String = ""

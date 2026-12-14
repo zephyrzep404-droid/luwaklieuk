@@ -6,9 +6,9 @@ import com.luwaklieuk.tunnel.core.config.ImportResult
 import org.json.JSONObject
 
 /**
- * HTTP Custom (.hc / .oc) — lenient, jujur soal batasnya.
+ * app lain (.hc / .oc) — lenient, jujur soal batasnya.
  *
- * Skema byte .hc/.oc TIDAK diketahui (bedah HTTP Custom
+ * Skema byte .hc/.oc TIDAK diketahui (bedah app lain
  * 8.1.15 §9: format config utama, skema internal tidak
  * disimpulkan; ada lapisan codec/proteksi native). Yang
  * ditangani importer ini hanya bentuk TERBUKA yang beredar:
@@ -112,8 +112,8 @@ class HttpCustomImporter : ConfigImporter {
     }
 
     private fun mapJson(fileName: String, json: JSONObject): ImportResult {
-        // Export JSON terbuka (HTTP Custom array config /
-        // HTTP Injector flat / skema Encrypted* / flat
+        // Export JSON terbuka (app lain array config /
+        // app lain flat / skema Encrypted* / flat
         // generik) diparse persis skemanya dulu.
         OpenJsonImporter.parse(fileName, json, ConfigFormat.HTTP_CUSTOM)
             ?.let { return it }

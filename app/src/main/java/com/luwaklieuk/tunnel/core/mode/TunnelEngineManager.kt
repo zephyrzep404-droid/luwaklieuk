@@ -14,7 +14,7 @@ import com.luwaklieuk.tunnel.core.ssh.SshWebsocketEngine
  * Satu pintu masuk untuk semua mode.
  * Home / VpnService tidak perlu tahu engine mana yang dipakai —
  * cukup kirim LuwakConfig, manager yang memilih engine dari
- * config.mode, persis seperti HTTP Custom memilih mode.
+ * config.mode, persis khas Luwaklieuk memilih mode.
  */
 object TunnelEngineManager {
 

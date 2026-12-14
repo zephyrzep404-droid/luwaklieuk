@@ -49,7 +49,7 @@ import com.luwaklieuk.tunnel.core.config.StoredServer
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Halaman Config — gaya Luwaklieuk, cara kerja ala HTTP Custom.
+ * Halaman Config — gaya Luwaklieuk, cara kerja khas Luwaklieuk.
  *
  * Isinya:
  * - Format resmi: .lwk (format Luwaklieuk), file teks

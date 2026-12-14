@@ -133,7 +133,7 @@ class ConfigViewModel : ViewModel() {
                     )
                 }
                 // Config tambahan dari file yang sama (export
-                // HTTP Custom array): simpan semua dengan
+                // app lain array): simpan semua dengan
                 // dedup yang sama; yang aktif tetap config
                 // pertama.
                 var allServers = updated

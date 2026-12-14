@@ -135,8 +135,8 @@ dan `golang.zx2c4.com/wireguard` (outbound WireGuard didukung).
 | `core/config/ServerListStore.kt` | Field V2Ray ikut tersimpan (JSON) |
 | `core/config/importers/V2RayImportKeys.kt` | Pemetaan key V2Ray (dipakai 3 importer) |
 | `core/config/importers/LuwakImporter.kt` | Baca key `v2ray_*` dari .lwk |
-| `core/config/importers/HttpCustomImporter.kt` | Baca key V2Ray dari ekspor terbuka + mode vmess/vless/trojan -> V2RAY |
-| `core/config/importers/DarkTunnelImporter.kt` | Baca key V2Ray dari semi-terbaca (mode mapping tidak diubah) |
+| `core/config/importers/` (ekspor terbuka) | Baca key V2Ray dari ekspor terbuka + mode vmess/vless/trojan -> V2RAY |
+| `core/config/importers/` (semi-terbaca) | Baca key V2Ray dari semi-terbaca (mode mapping tidak diubah) |
 | `ui/home/HomeViewModel.kt` | Salin pilihan UI -> config saat CONNECT; sinkron dari config impor |
 | `service/LuwakVpnService.kt` | Bawa field V2Ray lewat Intent + `V2RayCore.init` sebelum engine |
 | `MainActivity.kt` | `V2RayCore.init()` saat aplikasi dibuka (idempotent) |

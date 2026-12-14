@@ -18,7 +18,7 @@ import org.json.JSONObject
  *
  * MULTI (0.1.17): SEMUA baris kandidat dalam satu teks/file
  * diimpor — link URI di atas, darktunnel:// (didelegasikan
- * ke DarkTunnelImporter per baris), dan akun UDP Custom
+ * ke semi-terbacaImporter per baris), dan akun UDP Custom
  * polos boleh campur dalam satu teks. Config pertama jadi
  * aktif, sisanya masuk Daftar Server lewat extraConfigs;
  * duplikat (host+port+mode sama) dalam batch yang sama
