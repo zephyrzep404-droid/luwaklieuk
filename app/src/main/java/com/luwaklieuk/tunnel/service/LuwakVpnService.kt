@@ -1464,27 +1464,29 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 )
             }
         }
-
-        // Bukan data class: Kotlin melarang data class di dalam
-        // inner class ('Class' is prohibited here, run #41).
-        private class EstablishSnapshot(
-            val addresses: List<Triple<String, Int, Boolean>>,
-            val routes: List<Triple<String, Int, Boolean>>,
-            val excludes: List<Triple<String, Int, Boolean>>,
-            val rerouteIpv4: Boolean,
-            val rerouteIpv6: Boolean,
-            val emulateExcludeRoutes: Boolean,
-            val dnsServers: List<String>,
-            val searchDomains: List<String>,
-            val mtu: Int,
-            val sessionName: String,
-            val proxyBypass: List<String>,
-            val proxyPacUrl: String,
-            val proxyHttp: Pair<String, Int>?,
-            val proxyHttps: Pair<String, Int>?,
-            val allowFamily: Map<Int, Boolean>
-        )
     }
+
+    // Di level service, bukan di dalam inner class
+    // OpenVpnTunHostImpl: Kotlin melarang class bersarang
+    // di dalam inner class ('class' is prohibited here,
+    // run #41/#44).
+    private class EstablishSnapshot(
+        val addresses: List<Triple<String, Int, Boolean>>,
+        val routes: List<Triple<String, Int, Boolean>>,
+        val excludes: List<Triple<String, Int, Boolean>>,
+        val rerouteIpv4: Boolean,
+        val rerouteIpv6: Boolean,
+        val emulateExcludeRoutes: Boolean,
+        val dnsServers: List<String>,
+        val searchDomains: List<String>,
+        val mtu: Int,
+        val sessionName: String,
+        val proxyBypass: List<String>,
+        val proxyPacUrl: String,
+        val proxyHttp: Pair<String, Int>?,
+        val proxyHttps: Pair<String, Int>?,
+        val allowFamily: Map<Int, Boolean>
+    )
 
     /**
      * Tambahkan default route (0.0.0.0/0 atau ::/0) dikurangi
