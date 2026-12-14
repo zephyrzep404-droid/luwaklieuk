@@ -6,11 +6,11 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
- * Langkah umum ala HTTP Custom. Engine BENERAN (4 mode SSH +
- * V2Ray) memanggil logInit() lalu menghubungkan socket/core
+ * Langkah umum ala HTTP Custom. Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks +
+ * WireGuard + Hysteria2) memanggil logInit() lalu menghubungkan socket/core
  * sungguhan.
  *
- * Engine SKELETON (5 mode lain) TIDAK BOLEH mengklaim sukses:
+ * Engine SKELETON (4 mode lain) TIDAK BOLEH mengklaim sukses:
  * dulu logHandshake() menulis "TLS handshake completed" dan
  * "Route established • latency: 28ms" padahal tidak ada koneksi,
  * lalu start() mengembalikan Started sehingga VpnService menulis

@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.10 (11), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.11 (12), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -47,8 +47,24 @@ Yang mesinnya **beneran**:
   address, allowed IPs, MTU). "Started" = core jalan + SOCKS
   siap, BUKAN server sudah menerima kredensial.
 
-Yang masih **kerangka** (5 mode): UDP Custom, SlowDNS,
-OpenVPN, Psiphon, Hysteria2. CONNECT di mode ini gagal
+- **Hysteria2** — biner client resmi Hysteria v2.14.0
+  (MIT, HyNetworks/hysteria) dijalankan sebagai subprocess:
+  diunduh Gradle saat build dengan pin ukuran + SHA256 per
+  ABI (arm64-v8a/armeabi-v7a), dipaketkan sebagai jniLibs
+  `libhysteria.so` dan diekstrak ke nativeLibraryDir
+  (useLegacyPackaging — APK terkompresi lebih kecil, install
+  mengekstrak .so). QUIC/UDP, auth (fallback password
+  V2Ray), obfs salamander/gecko, TLS SNI/insecure/pinSHA256,
+  bandwidth up/down, port hopping. `lazy: false`, jadi
+  handshake + auth terjadi saat CONNECT dan kegagalan
+  terlihat; Started hanya bila SOCKS lokal siap. IP server
+  dikecualikan dari route TUN (prefix splitting, host domain
+  diresolusi sebelum TUN naik) supaya UDP QUIC proses anak
+  tidak loop masuk TUN sendiri — konsekuensinya trafik ke IP
+  server yang sama tidak lewat VPN selama mode ini jalan.
+
+Yang masih **kerangka** (4 mode): UDP Custom, SlowDNS,
+OpenVPN, Psiphon. CONNECT di mode ini gagal
 dengan pesan jelas — tidak pura-pura terhubung.
 
 Traffic semua aplikasi lewat TUN → tun2socks native
@@ -117,7 +133,7 @@ LuwaklieukTunnelVPN/
 │                          # V2RAY_CORE, TUN2SOCKS, HOME_AUDIT
 └── app/
     ├── build.gradle.kts   # minSdk 24, targetSdk 34, ARM-only,
-    │                      # libv2ray AAR diunduh saat build
+    │                      # libv2ray AAR + biner Hysteria diunduh saat build
     └── src/main/
         ├── AndroidManifest.xml
         ├── java/com/luwaklieuk/tunnel/
@@ -160,4 +176,6 @@ cloud backup (`allowBackup=false`).
 ## Lisensi
 
 MIT — lihat `LICENSE`. Komponen pihak ketiga: hev-socks5-tunnel
-(MIT), Xray-core/libv2ray, JSch (mwiede fork).
+(MIT), Hysteria client v2.14.0 (MIT, HyNetworks/hysteria —
+biner resmi diunduh saat build, tidak di-commit),
+Xray-core/libv2ray, JSch (mwiede fork).

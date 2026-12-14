@@ -96,3 +96,34 @@ Antrean besar (sengaja tidak dikerjakan batch ini): engine
 Hysteria2/SlowDNS/UDP Custom/OpenVPN/Psiphon, UDP ASSOCIATE
 SSH, verifikasi loop TUN/protect(), status connecting,
 field mati (proxy/payloadEnhanced/mux) diimplementasikan.
+
+## Batch Hysteria2 0.1.11 (2026-12-14)
+
+Engine Hysteria2 sekarang nyata: biner client resmi Hysteria
+v2.14.0 (MIT, HyNetworks/hysteria) sebagai subprocess.
+Gradle mengunduh `hysteria-android-arm64` (23.342.384 B,
+sha256 7d3c67ed…d9eb) dan `hysteria-android-armv7`
+(24.279.212 B, sha256 610e9730…dddf) saat build dengan pin
+ukuran + SHA256, memaketkannya sebagai jniLibs
+`libhysteria.so` per ABI dari `build/generated` (biner tidak
+di-commit). `useLegacyPackaging=true` (extractNativeLibs)
+supaya .so diekstrak ke nativeLibraryDir dan bisa dieksekusi
+di targetSdk 34 — APK terkompresi lebih kecil, install
+mengekstrak semua .so. Field config baru: auth (fallback
+password V2Ray), obfs salamander/gecko + password, TLS
+insecure/pinSHA256, bandwidth up/down Mbps, port range
+(port hopping); ikut tersimpan di Daftar Server, ekspor
+.lwk, dan extras Intent service. Client jalan `lazy: false`
+(handshake + auth saat CONNECT), Started hanya bila SOCKS
+lokal menerima koneksi dan proses hidup; config YAML berisi
+auth ada di filesDir internal dan dihapus saat stop/gagal.
+Loop TUN: socket QUIC proses anak tidak bisa di-protect()
+dari Kotlin, jadi untuk mode ini host domain diresolusi
+sebelum TUN naik (SNI tetap domain asli) dan IP server
+dikecualikan dari route TUN via prefix splitting
+0.0.0.0/0 (excludeRoute API 33 tidak dipakai, minSdk 24).
+Skeleton tersisa 4 mode: UDP Custom, SlowDNS, OpenVPN,
+Psiphon (8 engine nyata). Belum terverifikasi sampai CI
+hijau, APK terinspeksi (libhysteria.so per ABI +
+extractNativeLibs), dan CONNECT ke server Hysteria2 asli
+dites di perangkat.

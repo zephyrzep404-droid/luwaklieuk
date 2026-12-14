@@ -20,6 +20,8 @@ import com.luwaklieuk.tunnel.core.mode.EngineResult
 import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicInteger
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 
@@ -85,6 +87,15 @@ class LuwakVpnService : VpnService() {
                 putExtra("wireguardAddress", config.wireguardAddress)
                 putExtra("wireguardAllowedIps", config.wireguardAllowedIps)
                 putExtra("wireguardMtu", config.wireguardMtu)
+                // Hysteria2 standalone.
+                putExtra("hysteriaAuth", config.hysteriaAuth)
+                putExtra("hysteriaObfsType", config.hysteriaObfsType)
+                putExtra("hysteriaObfsPassword", config.hysteriaObfsPassword)
+                putExtra("hysteriaInsecure", config.hysteriaInsecure)
+                putExtra("hysteriaUpMbps", config.hysteriaUpMbps)
+                putExtra("hysteriaDownMbps", config.hysteriaDownMbps)
+                putExtra("hysteriaPortRange", config.hysteriaPortRange)
+                putExtra("hysteriaPinSha256", config.hysteriaPinSha256)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -129,6 +140,14 @@ class LuwakVpnService : VpnService() {
                 wireguardAddress = intent.getStringExtra("wireguardAddress") ?: "",
                 wireguardAllowedIps = intent.getStringExtra("wireguardAllowedIps") ?: "",
                 wireguardMtu = intent.getIntExtra("wireguardMtu", 0),
+                hysteriaAuth = intent.getStringExtra("hysteriaAuth") ?: "",
+                hysteriaObfsType = intent.getStringExtra("hysteriaObfsType") ?: "",
+                hysteriaObfsPassword = intent.getStringExtra("hysteriaObfsPassword") ?: "",
+                hysteriaInsecure = intent.getBooleanExtra("hysteriaInsecure", false),
+                hysteriaUpMbps = intent.getIntExtra("hysteriaUpMbps", 0),
+                hysteriaDownMbps = intent.getIntExtra("hysteriaDownMbps", 0),
+                hysteriaPortRange = intent.getStringExtra("hysteriaPortRange") ?: "",
+                hysteriaPinSha256 = intent.getStringExtra("hysteriaPinSha256") ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
@@ -165,7 +184,28 @@ class LuwakVpnService : VpnService() {
         startForegroundWithNotification(config)
         Thread {
             val allowedApps = intent.getStringArrayListExtra("allowedApps") ?: emptyList<String>()
-            val fd = establishTun(config, allowedApps)
+            // Hysteria2: socket QUIC ada di proses anak, TIDAK
+            // bisa di-protect() dari Kotlin, jadi IP server harus
+            // dikecualikan dari route TUN supaya trafiknya tidak
+            // masuk TUN sendiri (loop). Host domain diresolusi
+            // SEKARANG, sebelum TUN naik — sesudah TUN naik DNS
+            // akan lewat tunnel yang belum jadi. Config efektif
+            // memakai IP hasil resolusi; SNI tetap domain asli
+            // (atau SNI config bila diisi) supaya verifikasi
+            // sertifikat TLS tetap terhadap nama yang benar.
+            var effectiveConfig = config
+            var excludedServerIps: List<String> = emptyList()
+            if (config.mode == TunnelMode.HYSTERIA2) {
+                val resolved = resolveHysteriaServer(config)
+                if (resolved == null) {
+                    TunnelLogBus.setConnected(false)
+                    stopSelf()
+                    return@Thread
+                }
+                effectiveConfig = resolved.first
+                excludedServerIps = resolved.second
+            }
+            val fd = establishTun(effectiveConfig, allowedApps, excludedServerIps)
             if (fd == null) {
                 TunnelLogBus.emit(LogLine("Connection failed: TUN tidak bisa dibuka (izin VPN dicabut?)", LogKind.PINK))
                 TunnelLogBus.setConnected(false)
@@ -175,7 +215,7 @@ class LuwakVpnService : VpnService() {
             tunFd = fd
             val fwd = TunForwarderFactory.create(this@LuwakVpnService) { line -> TunnelLogBus.emit(line) }
             forwarder = fwd
-            fwd.start(fd, config.socksPort) { line -> TunnelLogBus.emit(line) }
+            fwd.start(fd, effectiveConfig.socksPort) { line -> TunnelLogBus.emit(line) }
             // V2Ray: inisialisasi core (idempotent — sudah dipanggil
             // MainActivity juga; ini pengaman kalau service di-restart
             // sistem tanpa MainActivity). Kalau .so tidak termuat /
@@ -192,11 +232,11 @@ class LuwakVpnService : VpnService() {
                     return@Thread
                 }
             }
-            when (val result = TunnelEngineManager.start(config) { line -> TunnelLogBus.emit(line) }) {
+            when (val result = TunnelEngineManager.start(effectiveConfig, this@LuwakVpnService) { line -> TunnelLogBus.emit(line) }) {
                 is EngineResult.Started -> {
                     TunnelLogBus.setConnected(true)
                     startStatsPolling(fwd)
-                    TunnelLogBus.emit(LogLine("Status: Connected • ${config.mode.engineName}", LogKind.CYAN))
+                    TunnelLogBus.emit(LogLine("Status: Connected • ${effectiveConfig.mode.engineName}", LogKind.CYAN))
                 }
                 is EngineResult.Failed -> {
                     TunnelLogBus.setConnected(false)
@@ -217,16 +257,37 @@ class LuwakVpnService : VpnService() {
      */
     private fun establishTun(
         config: LuwakConfig,
-        allowedApps: List<String> = emptyList()
+        allowedApps: List<String> = emptyList(),
+        excludedServerIps: List<String> = emptyList()
     ): ParcelFileDescriptor? {
         return try {
             val dns = config.dnsServer.ifBlank { "1.1.1.1" }
             val builder = Builder()
                 .setSession("Luwaklieuk")
                 .addAddress("10.8.0.2", 32)
-                .addRoute("0.0.0.0", 0)
                 .addDnsServer(dns)
                 .setMtu(1500)
+            if (excludedServerIps.isEmpty()) {
+                builder.addRoute("0.0.0.0", 0)
+            } else {
+                // Route 0.0.0.0/0 dipecah (prefix splitting)
+                // menghindari IP server Hysteria2: UDP QUIC
+                // proses anak ke IP itu lewat jaringan asli,
+                // bukan masuk TUN sendiri. Konsekuensi jujur:
+                // trafik aplikasi lain ke IP server yang sama
+                // juga tidak lewat VPN selama mode ini jalan.
+                // (Builder.excludeRoute baru ada API 33;
+                // minSdk 24, jadi pecah prefix manual.)
+                addRoutesExcluding(builder, excludedServerIps)
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Route TUN mengecualikan IP server Hysteria2 " +
+                            excludedServerIps.joinToString(", ") +
+                            " (anti-loop QUIC proses anak)",
+                        LogKind.NORMAL
+                    )
+                )
+            }
             for (pkg in allowedApps) {
                 try {
                     builder.addAllowedApplication(pkg)
@@ -244,6 +305,128 @@ class LuwakVpnService : VpnService() {
             null
         }
     }
+
+    /**
+     * Resolusi host Hysteria2 sebelum TUN naik. Mengembalikan
+     * (config efektif, daftar IP IPv4 server untuk dikecualikan
+     * dari route TUN), atau null bila resolusi gagal (pesan
+     * sudah di-log; pemanggil membatalkan connect).
+     *
+     * - Host IPv4 literal: config apa adanya, IP itu dikecualikan.
+     * - Host domain: config efektif serverHost = IPv4 pertama
+     *   hasil resolusi, sni = SNI config atau domain aslinya,
+     *   SEMUA IPv4 hasil resolusi dikecualikan dari route.
+     * - Hanya IPv6: TUN kita IPv4 saja (tidak ada route IPv6),
+     *   jadi trafik IPv6 memang tidak masuk TUN; config apa
+     *   adanya, tanpa pengecualian, dan itu di-log jujur.
+     */
+    private fun resolveHysteriaServer(
+        config: LuwakConfig
+    ): Pair<LuwakConfig, List<String>>? {
+        val host = config.serverHost.trim()
+        if (host.isEmpty()) {
+            // Engine akan gagal jujur soal host kosong; di sini
+            // jangan gagalkan lebih dulu dengan pesan DNS.
+            return config to emptyList()
+        }
+        if (parseIpv4(host) != null) {
+            return config to listOf(host)
+        }
+        if (host.contains(":")) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Hysteria2: host IPv6 literal — TUN hanya IPv4, " +
+                        "trafik IPv6 tidak masuk TUN (tidak perlu pengecualian route)",
+                    LogKind.NORMAL
+                )
+            )
+            return config to emptyList()
+        }
+        val addresses = try {
+            InetAddress.getAllByName(host).toList()
+        } catch (e: Exception) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Connection failed: Hysteria2: resolusi DNS $host gagal " +
+                        "(${e.message ?: e.javaClass.simpleName}) — periksa host/koneksi",
+                    LogKind.PINK
+                )
+            )
+            return null
+        }
+        val ipv4 = addresses.filterIsInstance<Inet4Address>()
+            .mapNotNull { it.hostAddress }
+            .distinct()
+        if (ipv4.isEmpty()) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Hysteria2: $host hanya punya alamat IPv6 — TUN hanya IPv4, " +
+                        "trafik IPv6 tidak masuk TUN (tidak perlu pengecualian route)",
+                    LogKind.NORMAL
+                )
+            )
+            return config to emptyList()
+        }
+        val effective = config.copy(
+            serverHost = ipv4.first(),
+            sni = config.sni.ifBlank { host }
+        )
+        TunnelLogBus.emit(
+            LogLine(
+                "Hysteria2: $host -> ${ipv4.joinToString(", ")} " +
+                    "(diresolusi sebelum TUN naik; SNI ${effective.sni})",
+                LogKind.NORMAL
+            )
+        )
+        return effective to ipv4
+    }
+
+    /** Tambahkan route yang mencakup 0.0.0.0/0 kecuali IP di [excludedIps]. */
+    private fun addRoutesExcluding(builder: Builder, excludedIps: List<String>) {
+        val excluded = excludedIps.mapNotNull { parseIpv4(it) }
+        if (excluded.isEmpty()) {
+            builder.addRoute("0.0.0.0", 0)
+            return
+        }
+        // Pecah prefix rekursif (stack eksplisit): blok yang
+        // tidak memuat IP terlarang jadi route; blok /32 yang
+        // terlarang dilewati; sisanya dibelah dua.
+        val stack = ArrayDeque<Pair<Long, Int>>()
+        stack.addLast(0L to 0)
+        while (stack.isNotEmpty()) {
+            val (base, prefix) = stack.removeLast()
+            val size = 1L shl (32 - prefix)
+            val end = base + size - 1
+            val inside = excluded.any { it in base..end }
+            when {
+                !inside -> builder.addRoute(ipv4String(base), prefix)
+                prefix == 32 -> Unit // IP server sendiri: jangan di-route ke TUN
+                else -> {
+                    val half = size / 2
+                    stack.addLast(base to prefix + 1)
+                    stack.addLast(base + half to prefix + 1)
+                }
+            }
+        }
+    }
+
+    /** "a.b.c.d" -> nilai 32-bit sebagai Long, null bila bukan IPv4 literal. */
+    private fun parseIpv4(text: String): Long? {
+        val parts = text.trim().split(".")
+        if (parts.size != 4) return null
+        var value = 0L
+        for (part in parts) {
+            if (part.isEmpty() || part.length > 3) return null
+            val octet = part.toIntOrNull() ?: return null
+            if (octet !in 0..255) return null
+            value = (value shl 8) or octet.toLong()
+        }
+        return value
+    }
+
+    private fun ipv4String(value: Long): String =
+        "${(value shr 24) and 0xff}.${(value shr 16) and 0xff}." +
+            "${(value shr 8) and 0xff}.${value and 0xff}"
 
     private fun startForegroundWithNotification(config: LuwakConfig) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

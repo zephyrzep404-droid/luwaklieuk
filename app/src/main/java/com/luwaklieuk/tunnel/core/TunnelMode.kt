@@ -17,7 +17,7 @@ enum class TunnelMode(
     val engineName: String,
     val defaultPort: Int,
     val needsPayload: Boolean,
-    /** Engine nyata sudah ada (7 mode) vs kerangka (5 mode):
+    /** Engine nyata sudah ada (8 mode) vs kerangka (4 mode):
      * chip Home memberi tanda, CONNECT kerangka gagal jujur. */
     val engineReady: Boolean = true
 ) {
@@ -32,7 +32,7 @@ enum class TunnelMode(
     PSIPHON("Psiphon", "Psiphon", 443, false, engineReady = false),
     SHADOWSOCKS("Shadowsocks", "Shadowsocks", 8388, false),
     WIREGUARD("WireGuard", "WireGuard", 51820, false),
-    HYSTERIA2("Hysteria2", "Hysteria2", 443, false, engineReady = false)
+    HYSTERIA2("Hysteria2", "Hysteria2", 443, false)
 }
 
 enum class V2RayProtocol(val label: String) {

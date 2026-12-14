@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.mode
 
+import android.content.Context
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
@@ -34,8 +35,16 @@ object TunnelEngineManager {
     fun engineFor(mode: TunnelMode): TunnelEngine =
         engines.getValue(mode)
 
-    fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        return engineFor(config.mode).start(config, onLog)
+    fun start(
+        config: LuwakConfig,
+        context: Context,
+        onLog: (LogLine) -> Unit
+    ): EngineResult {
+        val engine = engineFor(config.mode)
+        // Beri Context dulu (Hysteria2 membutuhkannya untuk
+        // nativeLibraryDir/filesDir); engine lain mengabaikannya.
+        engine.init(context)
+        return engine.start(config, onLog)
     }
 
     fun stop(mode: TunnelMode) {

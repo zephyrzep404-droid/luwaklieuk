@@ -1,12 +1,14 @@
 package com.luwaklieuk.tunnel.core.mode
 
+import android.content.Context
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
  * Cara kerja semua mode di Luwaklieuk — mengikuti pola HTTP Custom.
  *
- * Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks + WireGuard)
+ * Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks + WireGuard
+ * + Hysteria2)
  * melewati langkah ini:
  *   1. Core initialized • Mode: <mode>
  *   2. Payload loaded: <payload / header>
@@ -17,8 +19,8 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  *   6. Route established • latency: <ms terukur>
  *   7. Status: Connected / Idle
  *
- * Engine SKELETON (5 mode lain: UDP Custom, SlowDNS, OpenVPN,
- * Psiphon, Hysteria2) berhenti di
+ * Engine SKELETON (4 mode lain: UDP Custom, SlowDNS, OpenVPN,
+ * Psiphon) berhenti di
  * langkah 3 lalu
  * mengembalikan Failed dengan pesan jelas — TIDAK BOLEH menulis
  * langkah 5-7 palsu (dulu begitu: "TLS handshake completed" +
@@ -28,6 +30,16 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  */
 interface TunnelEngine {
     val modeName: String
+
+    /**
+     * Dipanggil TunnelEngineManager sebelum start() dengan
+     * Context service. Default tidak melakukan apa-apa;
+     * engine yang butuh Context (Hysteria2: nativeLibraryDir
+     * untuk biner client + filesDir untuk config YAML)
+     * meng-override ini.
+     */
+    fun init(context: Context) {}
+
     fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult
     fun stop()
 }

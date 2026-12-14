@@ -13,7 +13,8 @@ import org.json.JSONObject
  *
  * PERINGATAN KREDENSIAL: file hasil ekspor berisi username +
  * password SSH / UUID / password V2Ray / private key
- * WireGuard apa adanya (itu tujuan backup/share config,
+ * WireGuard / auth + obfs password Hysteria2 apa adanya
+ * (itu tujuan backup/share config,
  * sama seperti app tunneling sejenis). UI WAJIB memberi
  * peringatan jelas sebelum file dibuat — lihat
  * HomeViewModel.exportConfig. Jangan pernah mengekspor
@@ -77,6 +78,14 @@ object ConfigExporter {
         json.put("wireguard_address", config.wireguardAddress)
         json.put("wireguard_allowed_ips", config.wireguardAllowedIps)
         json.put("wireguard_mtu", config.wireguardMtu)
+        json.put("hysteria_auth", config.hysteriaAuth)
+        json.put("hysteria_obfs_type", config.hysteriaObfsType)
+        json.put("hysteria_obfs_password", config.hysteriaObfsPassword)
+        json.put("hysteria_insecure", config.hysteriaInsecure)
+        json.put("hysteria_up_mbps", config.hysteriaUpMbps)
+        json.put("hysteria_down_mbps", config.hysteriaDownMbps)
+        json.put("hysteria_port_range", config.hysteriaPortRange)
+        json.put("hysteria_pin_sha256", config.hysteriaPinSha256)
 
         // Field 0.1.5 — key sama dengan yang dibaca LuwakImporter.
         json.put("dnstt_server_name", config.dnsttServerName)

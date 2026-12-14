@@ -58,8 +58,13 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * - SSH (4 mode): username/password/payload/SNI/proxy.
  * - V2Ray: protokol/transport/TLS/REALITY + kredensial per
  *   protokol (persis yang dibaca V2RayConfigBuilder).
- * - Shadowsocks/WireGuard/Hysteria2 standalone: memakai field
- *   v2ray* yang sama seperti sub-protokol V2Ray-nya.
+ * - Shadowsocks/WireGuard standalone: memakai field v2ray*
+ *   yang sama seperti sub-protokol V2Ray-nya.
+ * - Hysteria2 standalone: field hysteria* sendiri (auth,
+ *   obfs, insecure, bandwidth, port hopping, pin SHA256) —
+ *   Xray-core tidak punya outbound hysteria2, engine-nya
+ *   terpisah. Auth juga disalin ke v2rayPassword (fallback
+ *   engine).
  * - SlowDNS: field DNSTT (server name, public key, resolver
  *   UDP DNS) dari LuwakConfig 0.1.5.
  * - Mode yang engine-nya masih skeleton tetap bisa disimpan;
@@ -125,7 +130,18 @@ data class ConfigDraft(
     val ssPlugin: String = "",
     val wireguardAddress: String = "",
     val wireguardAllowedIps: String = "",
-    val wireguardMtu: String = ""
+    val wireguardMtu: String = "",
+    // Hysteria2 standalone. Up/down String di draft ("" atau
+    // "0" = otomatis BBR, disimpan 0); obfs type "" /
+    // "salamander" / "gecko"; port range "" = port tunggal.
+    val hysteriaAuth: String = "",
+    val hysteriaObfsType: String = "",
+    val hysteriaObfsPassword: String = "",
+    val hysteriaInsecure: Boolean = false,
+    val hysteriaUpMbps: String = "",
+    val hysteriaDownMbps: String = "",
+    val hysteriaPortRange: String = "",
+    val hysteriaPinSha256: String = ""
 ) {
     companion object {
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
@@ -175,7 +191,26 @@ data class ConfigDraft(
             ssPlugin = config.ssPlugin,
             wireguardAddress = config.wireguardAddress,
             wireguardAllowedIps = config.wireguardAllowedIps,
-            wireguardMtu = if (config.wireguardMtu == 0) "" else config.wireguardMtu.toString()
+            wireguardMtu = if (config.wireguardMtu == 0) "" else config.wireguardMtu.toString(),
+            // Config lama/importer lama mungkin hanya mengisi
+            // v2rayPassword — itu fallback auth engine, jadi
+            // editor menampilkannya sebagai auth.
+            hysteriaAuth = config.hysteriaAuth.ifBlank { config.v2rayPassword },
+            hysteriaObfsType = config.hysteriaObfsType,
+            hysteriaObfsPassword = config.hysteriaObfsPassword,
+            hysteriaInsecure = config.hysteriaInsecure,
+            hysteriaUpMbps = if (config.hysteriaUpMbps == 0) {
+                ""
+            } else {
+                config.hysteriaUpMbps.toString()
+            },
+            hysteriaDownMbps = if (config.hysteriaDownMbps == 0) {
+                ""
+            } else {
+                config.hysteriaDownMbps.toString()
+            },
+            hysteriaPortRange = config.hysteriaPortRange,
+            hysteriaPinSha256 = config.hysteriaPinSha256
         )
     }
 }
@@ -229,6 +264,56 @@ private fun validateWireGuardDraft(draft: ConfigDraft): String? {
         if (mtu == null || mtu !in 576..9000) {
             return "MTU WireGuard harus angka 576–9000, atau kosongkan (default 1420)."
         }
+    }
+    return null
+}
+
+/** Range port hopping ternormalisasi "awal-akhir", atau null. */
+private fun parseHysteriaPortRange(text: String): Pair<Int, Int>? {
+    val compact = text.trim().replace(" ", "")
+    val parts = compact.split('-')
+    if (parts.size != 2) return null
+    val start = parts[0].toIntOrNull() ?: return null
+    val end = parts[1].toIntOrNull() ?: return null
+    if (start !in 1..65535 || end !in 1..65535 || start > end) return null
+    return start to end
+}
+
+private fun validateHysteriaDraft(draft: ConfigDraft): String? {
+    if (draft.hysteriaAuth.isBlank()) {
+        return "Auth/password Hysteria2 tidak boleh kosong."
+    }
+    val obfsType = draft.hysteriaObfsType.trim().lowercase()
+    if (obfsType !in setOf("", "salamander", "gecko")) {
+        return "Tipe obfs '${draft.hysteriaObfsType.trim()}' tidak dikenal — " +
+            "pilih Tanpa Obfs, salamander, atau gecko."
+    }
+    if (obfsType.isNotBlank() && draft.hysteriaObfsPassword.isBlank()) {
+        return "Obfs $obfsType butuh obfs password — isi password-nya, " +
+            "atau pilih Tanpa Obfs."
+    }
+    if (obfsType.isBlank() && draft.hysteriaObfsPassword.isNotBlank()) {
+        return "Obfs password terisi tapi tipe obfs kosong — pilih " +
+            "salamander/gecko, atau kosongkan obfs password."
+    }
+    for ((label, value) in listOf(
+        "Upload" to draft.hysteriaUpMbps,
+        "Download" to draft.hysteriaDownMbps
+    )) {
+        if (value.isNotBlank()) {
+            val mbps = value.trim().toIntOrNull()
+            if (mbps == null || mbps < 0) {
+                return "Bandwidth $label harus angka Mbps 0 atau lebih " +
+                    "(0/kosong = otomatis BBR)."
+            }
+        }
+    }
+    if (draft.hysteriaPortRange.isNotBlank() &&
+        parseHysteriaPortRange(draft.hysteriaPortRange) == null
+    ) {
+        return "Port hopping harus format awal-akhir (mis. 20000-30000, " +
+            "keduanya 1–65535 dan awal <= akhir), atau kosongkan " +
+            "untuk port tunggal."
     }
     return null
 }
@@ -305,9 +390,7 @@ fun validateDraft(draft: ConfigDraft): String? {
             validateWireGuardDraft(draft)?.let { return it }
         }
         TunnelMode.HYSTERIA2 -> {
-            if (draft.v2rayPassword.isBlank()) {
-                return "Password Hysteria2 tidak boleh kosong."
-            }
+            validateHysteriaDraft(draft)?.let { return it }
         }
         TunnelMode.UDP_CUSTOM, TunnelMode.SLOW_DNS,
         TunnelMode.OPEN_VPN, TunnelMode.PSIPHON -> Unit
@@ -328,11 +411,20 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         (draft.v2rayProtocol == V2RayProtocol.SOCKS5 ||
             draft.v2rayProtocol == V2RayProtocol.HTTP)
     val name = draft.name.trim()
+    // Hysteria2 port hopping: serverPort = awal range
+    // (konvensi URI hysteria2://host:20000-30000); form
+    // memberitahu user port disamakan saat simpan.
+    val hysteriaRange = if (draft.mode == TunnelMode.HYSTERIA2) {
+        parseHysteriaPortRange(draft.hysteriaPortRange)
+    } else {
+        null
+    }
     return LuwakConfig(
         name = name,
         mode = draft.mode,
         serverHost = draft.serverHost.trim(),
-        serverPort = draft.serverPort.trim().toInt(),
+        serverPort = hysteriaRange?.first
+            ?: draft.serverPort.trim().toInt(),
         sshUsername = draft.sshUsername.trim(),
         sshPassword = if (isProxyAuth) draft.proxyAuthPassword else draft.sshPassword,
         payload = draft.payload,
@@ -344,7 +436,13 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         wsUseFraming = base?.wsUseFraming ?: true,
         socksPort = base?.socksPort ?: 1080,
         expiredInDays = base?.expiredInDays,
-        v2rayProtocol = draft.v2rayProtocol,
+        // Mode Hysteria2 standalone selalu berprotokol
+        // HYSTERIA2 (bukan sisa pilihan chip V2Ray).
+        v2rayProtocol = if (draft.mode == TunnelMode.HYSTERIA2) {
+            V2RayProtocol.HYSTERIA2
+        } else {
+            draft.v2rayProtocol
+        },
         v2rayTransport = draft.v2rayTransport,
         v2rayTls = draft.v2rayTls,
         v2rayReality = draft.v2rayReality,
@@ -352,7 +450,13 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         v2rayAlterId = draft.v2rayAlterId.trim().toIntOrNull() ?: 0,
         v2raySecurity = draft.v2raySecurity.trim().ifBlank { "auto" },
         v2rayFlow = draft.v2rayFlow.trim(),
-        v2rayPassword = if (isProxyAuth) draft.proxyAuthPassword else draft.v2rayPassword,
+        // Hysteria2: auth disalin ke v2rayPassword supaya
+        // fallback engine dan pembaca lama tetap cocok.
+        v2rayPassword = when {
+            isProxyAuth -> draft.proxyAuthPassword
+            draft.mode == TunnelMode.HYSTERIA2 -> draft.hysteriaAuth
+            else -> draft.v2rayPassword
+        },
         v2rayMethod = draft.v2rayMethod.trim(),
         v2rayPath = draft.v2rayPath.trim(),
         v2rayHost = draft.v2rayHost.trim(),
@@ -384,7 +488,21 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         ssPlugin = draft.ssPlugin.trim(),
         wireguardAddress = draft.wireguardAddress.trim(),
         wireguardAllowedIps = draft.wireguardAllowedIps.trim(),
-        wireguardMtu = draft.wireguardMtu.trim().toIntOrNull() ?: 0
+        wireguardMtu = draft.wireguardMtu.trim().toIntOrNull() ?: 0,
+        // Semua field draft ditulis walau mode lain terpilih
+        // (pindah mode tidak menghapus isian), sama seperti
+        // field mode lain di atas. Auth/obfs password tidak
+        // di-trim: spasi bisa bagian kredensial.
+        hysteriaAuth = draft.hysteriaAuth,
+        hysteriaObfsType = draft.hysteriaObfsType.trim().lowercase(),
+        hysteriaObfsPassword = draft.hysteriaObfsPassword,
+        hysteriaInsecure = draft.hysteriaInsecure,
+        hysteriaUpMbps = draft.hysteriaUpMbps.trim().toIntOrNull() ?: 0,
+        hysteriaDownMbps = draft.hysteriaDownMbps.trim().toIntOrNull() ?: 0,
+        hysteriaPortRange = parseHysteriaPortRange(draft.hysteriaPortRange)
+            ?.let { "${it.first}-${it.second}" }
+            ?: draft.hysteriaPortRange.trim(),
+        hysteriaPinSha256 = draft.hysteriaPinSha256.trim()
     )
 }
 
@@ -599,9 +717,9 @@ fun ConfigEditorForm(
             TunnelMode.HYSTERIA2 -> {
                 SectionLabel("Hysteria2")
                 PasswordField(
-                    label = "Password Hysteria2",
-                    value = draft.v2rayPassword,
-                    onValueChange = { draft = draft.copy(v2rayPassword = it) }
+                    label = "Auth / Password Hysteria2",
+                    value = draft.hysteriaAuth,
+                    onValueChange = { draft = draft.copy(hysteriaAuth = it) }
                 )
                 EditorField(
                     label = "SNI (opsional)",
@@ -609,7 +727,95 @@ fun ConfigEditorForm(
                     onValueChange = { draft = draft.copy(sni = it) },
                     placeholder = "kosong = pakai server host"
                 )
-                SkeletonNote("Hysteria2")
+                ToggleRow(
+                    label = "Insecure — lewati verifikasi sertifikat TLS (tidak aman)",
+                    checked = draft.hysteriaInsecure,
+                    onCheckedChange = {
+                        draft = draft.copy(hysteriaInsecure = it)
+                    }
+                )
+                if (draft.hysteriaInsecure) {
+                    Text(
+                        "Sertifikat server tidak diverifikasi — koneksi " +
+                            "bisa disadap/di-MITM. Nyalakan hanya kalau " +
+                            "server memang pakai sertifikat self-signed.",
+                        color = LuwakTokens.Danger,
+                        fontSize = 12.sp
+                    )
+                }
+                Text(
+                    "Obfs (pengaburan QUIC)",
+                    color = LuwakTokens.Muted,
+                    fontSize = 13.sp
+                )
+                ChipGrid(
+                    labels = HYSTERIA_OBFS_LABELS,
+                    selectedIndex = HYSTERIA_OBFS_VALUES.indexOf(
+                        draft.hysteriaObfsType.trim().lowercase()
+                    ),
+                    onSelect = {
+                        draft = draft.copy(
+                            hysteriaObfsType = HYSTERIA_OBFS_VALUES[it]
+                        )
+                    }
+                )
+                PasswordField(
+                    label = "Obfs Password (wajib bila obfs dipilih)",
+                    value = draft.hysteriaObfsPassword,
+                    onValueChange = {
+                        draft = draft.copy(hysteriaObfsPassword = it)
+                    }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EditorField(
+                        label = "Up Mbps (0 = auto BBR)",
+                        value = draft.hysteriaUpMbps,
+                        onValueChange = {
+                            draft = draft.copy(hysteriaUpMbps = it)
+                        },
+                        placeholder = "0",
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f)
+                    )
+                    EditorField(
+                        label = "Down Mbps (0 = auto BBR)",
+                        value = draft.hysteriaDownMbps,
+                        onValueChange = {
+                            draft = draft.copy(hysteriaDownMbps = it)
+                        },
+                        placeholder = "0",
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text(
+                    "Bandwidth 0/kosong = otomatis (BBR). Isi hanya " +
+                        "kalau server membatasi bandwidth akunmu.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp
+                )
+                EditorField(
+                    label = "Port Hopping Range (opsional)",
+                    value = draft.hysteriaPortRange,
+                    onValueChange = {
+                        draft = draft.copy(hysteriaPortRange = it)
+                    },
+                    placeholder = "mis. 20000-30000, kosong = port tunggal"
+                )
+                Text(
+                    "Kalau range diisi, port server di atas disamakan " +
+                        "ke awal range saat disimpan.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp
+                )
+                EditorField(
+                    label = "Pin SHA256 Sertifikat (opsional)",
+                    value = draft.hysteriaPinSha256,
+                    onValueChange = {
+                        draft = draft.copy(hysteriaPinSha256 = it)
+                    },
+                    placeholder = "kosong = tanpa pinning"
+                )
             }
             TunnelMode.OPEN_VPN -> {
                 SectionLabel("OpenVPN")
@@ -751,7 +957,8 @@ private fun V2RayFields(
         Text(
             "Config ini berprotokol Hysteria2 dari impor — engine V2Ray " +
                 "(Xray-core) tidak mendukungnya dan akan gagal jujur saat " +
-                "connect. Pilih protokol lain di atas, atau simpan apa adanya.",
+                "connect. Pindah ke mode Hysteria2 di atas untuk engine " +
+                "Hysteria2 standalone, pilih protokol lain, atau simpan apa adanya.",
             color = LuwakTokens.Danger,
             fontSize = 13.sp
         )
@@ -977,6 +1184,10 @@ private fun WireGuardKeyFields(
         keyboardType = KeyboardType.Number
     )
 }
+
+/** Chip obfs Hysteria2: label tampilan <-> nilai tersimpan. */
+private val HYSTERIA_OBFS_LABELS = listOf("Tanpa Obfs", "salamander", "gecko")
+private val HYSTERIA_OBFS_VALUES = listOf("", "salamander", "gecko")
 
 /** Chip cipher Shadowsocks umum; daftar penuh di V2RayConfigBuilder. */
 private val SS_METHOD_CHIPS = listOf(

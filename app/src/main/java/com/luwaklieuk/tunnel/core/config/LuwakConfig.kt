@@ -100,7 +100,27 @@ data class LuwakConfig(
     // (koma-terpisah), MTU (0 = default 1420 builder).
     val wireguardAddress: String = "",
     val wireguardAllowedIps: String = "",
-    val wireguardMtu: Int = 0
+    val wireguardMtu: Int = 0,
+    // --- Hysteria2 standalone (ekor, semua ber-default) ---
+    // Auth password Hysteria2; kosong -> engine memakai
+    // v2rayPassword sebagai fallback (config impor lama yang
+    // menyimpan password di field itu), lalu gagal jujur
+    // kalau keduanya kosong.
+    val hysteriaAuth: String = "",
+    // Obfs: "" (tanpa obfs), "salamander", atau "gecko".
+    val hysteriaObfsType: String = "",
+    val hysteriaObfsPassword: String = "",
+    // TLS: insecure = lewati verifikasi sertifikat (berbahaya,
+    // hanya kalau config memang memintanya); pin SHA256
+    // sertifikat server (hex, dengan/tanpa titik dua).
+    val hysteriaInsecure: Boolean = false,
+    // Bandwidth lokal untuk congestion control brutal, Mbps.
+    // 0 = tidak diatur (client memakai default-nya sendiri).
+    val hysteriaUpMbps: Int = 0,
+    val hysteriaDownMbps: Int = 0,
+    // Port hopping, mis. "20000-50000"; kosong = serverPort.
+    val hysteriaPortRange: String = "",
+    val hysteriaPinSha256: String = ""
 ) {
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String

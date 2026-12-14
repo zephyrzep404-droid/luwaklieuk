@@ -168,8 +168,8 @@ class WireGuardEngine : XrayCoreEngine() {
 }
 
 /*
- * Engine SKELETON tersisa (5 mode): UDP Custom, SlowDNS,
- * OpenVPN, Psiphon, Hysteria2 (lihat AdditionalEngines.kt).
+ * Engine SKELETON tersisa (4 mode): UDP Custom, SlowDNS,
+ * OpenVPN, Psiphon. Hysteria2 nyata di AdditionalEngines.kt.
  * start() mengembalikan Failed dengan pesan jelas — bukan
  * Started + log "Connected" palsu.
  */

@@ -96,6 +96,7 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.WIREGUARD -> "Allowed IPs"
                     TunnelMode.SLOW_DNS -> "Resolver"
                     TunnelMode.SSH_DIRECT -> "Akun"
+                    TunnelMode.HYSTERIA2 -> "Obfs"
                     else -> "Payload"
                 },
                 detail2Value = when (config.mode) {
@@ -104,6 +105,7 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.WIREGUARD -> config.wireguardAllowedIps.ifBlank { "0.0.0.0/0" }
                     TunnelMode.SLOW_DNS -> config.dnsttUdpDnsHost.ifBlank { "—" }
                     TunnelMode.SSH_DIRECT -> config.sshUsername.ifBlank { "—" }
+                    TunnelMode.HYSTERIA2 -> config.hysteriaObfsType.ifBlank { "—" }
                     else -> config.payload.ifBlank { "—" }
                 }
             )

@@ -170,6 +170,16 @@ object ServerListStore {
             obj.put("wireguard_address", config.wireguardAddress)
             obj.put("wireguard_allowed_ips", config.wireguardAllowedIps)
             obj.put("wireguard_mtu", config.wireguardMtu)
+            // Hysteria2 standalone — auth/obfs password ikut
+            // tersimpan lokal sama seperti kredensial lain.
+            obj.put("hysteria_auth", config.hysteriaAuth)
+            obj.put("hysteria_obfs_type", config.hysteriaObfsType)
+            obj.put("hysteria_obfs_password", config.hysteriaObfsPassword)
+            obj.put("hysteria_insecure", config.hysteriaInsecure)
+            obj.put("hysteria_up_mbps", config.hysteriaUpMbps)
+            obj.put("hysteria_down_mbps", config.hysteriaDownMbps)
+            obj.put("hysteria_port_range", config.hysteriaPortRange)
+            obj.put("hysteria_pin_sha256", config.hysteriaPinSha256)
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
@@ -282,7 +292,16 @@ object ServerListStore {
                 localHttpPort = obj.optInt("local_http_port", 0),
                 payloadEnhanced = obj.optBoolean("payload_enhanced", false),
                 v2rayMux = obj.optBoolean("v2ray_mux", false),
-                importNote = obj.optString("import_note")
+                importNote = obj.optString("import_note"),
+                // Entri lama tanpa key Hysteria2 -> default kosong.
+                hysteriaAuth = obj.optString("hysteria_auth"),
+                hysteriaObfsType = obj.optString("hysteria_obfs_type"),
+                hysteriaObfsPassword = obj.optString("hysteria_obfs_password"),
+                hysteriaInsecure = obj.optBoolean("hysteria_insecure", false),
+                hysteriaUpMbps = obj.optInt("hysteria_up_mbps", 0),
+                hysteriaDownMbps = obj.optInt("hysteria_down_mbps", 0),
+                hysteriaPortRange = obj.optString("hysteria_port_range"),
+                hysteriaPinSha256 = obj.optString("hysteria_pin_sha256")
             )
             StoredServer(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },

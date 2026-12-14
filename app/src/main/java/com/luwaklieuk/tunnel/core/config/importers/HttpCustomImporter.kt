@@ -24,13 +24,16 @@ import org.json.JSONObject
  * Di luar itu (biner/terkunci/format baru) -> gagal dengan
  * pesan spesifik + jalan keluar, jangan menebak isi.
  *
- * Kunci umum yang dibaca: mode/type, host/server/address,
- * port, username/user, password/pass, payload, sni/
- * servername, proxy/proxy_host/proxy_port, uuid, dan field
- * V2Ray lewat V2RayImportKeys. Mode vmess/vless/trojan/
- * shadowsocks/wireguard/socks5/http -> V2Ray + protokol;
- * hysteria2 -> mode Hysteria2; ssh direct/ssl/tls/sni/
- * payload/websocket -> mode SSH yang sesuai.
+ * Kunci umum yang dibaca: mode/type/protocol,
+ * host/server/address, port, username/user, password/pass,
+ * payload, sni/servername, proxy/proxy_host/proxy_port,
+ * uuid, dan field V2Ray lewat V2RayImportKeys. Mode
+ * vmess/vless/trojan/shadowsocks/wireguard/socks5/http ->
+ * V2Ray + protokol; protocol hysteria2/hysteria -> mode
+ * HYSTERIA2 standalone (field auth/obfs/insecure/up/down
+ * mbps/ports/pinSHA256 lewat V2RayImportKeys, bukan
+ * sub-protokol V2Ray); ssh direct/ssl/tls/sni/payload/
+ * websocket -> mode SSH yang sesuai.
  *
  * JUJUR: skema .hc asli belum pernah diverifikasi dari file
  * .hc asli user — pemetaan ini alias/lenient. Field yang
@@ -105,13 +108,17 @@ class HttpCustomImporter : ConfigImporter {
             ?.let { return it }
         val objects = JsonLenient.flatten(json)
         val merged = JsonLenient.merge(objects)
-        val modeRaw = JsonLenient.firstString(objects, "mode", "type", "tunnel_mode", "tunnelMode")
-            .lowercase()
+        val modeRaw = JsonLenient.firstString(
+            objects, "mode", "type", "protocol", "tunnel_mode", "tunnelMode"
+        ).lowercase()
 
         var protocolHint: V2RayProtocol? = null
         val notes = mutableListOf<String>()
         val mode: TunnelMode = when {
-            "hysteria" in modeRaw -> TunnelMode.HYSTERIA2
+            "hysteria" in modeRaw -> {
+                protocolHint = V2RayProtocol.HYSTERIA2
+                TunnelMode.HYSTERIA2
+            }
             "vmess" in modeRaw -> {
                 protocolHint = V2RayProtocol.VMESS
                 TunnelMode.V2RAY
@@ -152,7 +159,7 @@ class HttpCustomImporter : ConfigImporter {
             else -> TunnelMode.SSH_WEBSOCKET
         }
         if (mode == TunnelMode.OPEN_VPN || mode == TunnelMode.SLOW_DNS ||
-            mode == TunnelMode.HYSTERIA2 || mode == TunnelMode.PSIPHON ||
+            mode == TunnelMode.PSIPHON ||
             mode == TunnelMode.UDP_CUSTOM
         ) {
             notes.add(
@@ -184,7 +191,8 @@ class HttpCustomImporter : ConfigImporter {
             if (sshUsername.isBlank()) sshUsername = combined.username
             if (sshPassword.isBlank()) sshPassword = combined.password
         }
-        if (serverPort == 0) serverPort = mode.defaultPort
+        // Port 0 diisi setelah parse V2Ray/Hysteria2 di bawah:
+        // range hopping Hysteria2 menyumbang awal range-nya.
 
         var proxyHost = JsonLenient.firstString(objects, "proxy_host", "proxyHost")
         var proxyPort = JsonLenient.firstInt(objects, 0, "proxy_port", "proxyPort")
@@ -205,9 +213,32 @@ class HttpCustomImporter : ConfigImporter {
 
         val v2 = V2RayImportKeys.parse(
             merged,
-            isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS || mode == TunnelMode.WIREGUARD,
+            isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS ||
+                mode == TunnelMode.WIREGUARD || mode == TunnelMode.HYSTERIA2,
             protocolHint = protocolHint
         )
+        if (serverPort == 0) {
+            val rangeStart = v2?.hysteriaPortRange
+                ?.substringBefore('-')?.toIntOrNull()
+            serverPort = rangeStart?.takeIf { it in 1..65535 }
+                ?: mode.defaultPort
+        }
+        if (mode == TunnelMode.HYSTERIA2) {
+            if ((v2?.hysteriaAuth ?: "").isBlank()) {
+                notes.add(
+                    "Config Hysteria2 terbaca tapi auth/password kosong — " +
+                        "lengkapi manual sebelum CONNECT."
+                )
+            }
+            if ((v2?.hysteriaObfsType ?: "").isNotBlank() &&
+                (v2?.hysteriaObfsPassword ?: "").isBlank()
+            ) {
+                notes.add(
+                    "Config Hysteria2 memakai obfs ${v2?.hysteriaObfsType} " +
+                        "tapi obfs-password kosong — lengkapi manual sebelum CONNECT."
+                )
+            }
+        }
         val config = LuwakConfig(
             name = JsonLenient.firstString(objects, "name", "config_name", "configName", "remark", "ps")
                 .ifBlank { fileName.substringBeforeLast('.') },
@@ -233,7 +264,10 @@ class HttpCustomImporter : ConfigImporter {
             v2rayAlterId = v2?.alterId ?: 0,
             v2raySecurity = v2?.security ?: "auto",
             v2rayFlow = v2?.flow ?: "",
-            v2rayPassword = v2?.password ?: "",
+            // Hysteria2: auth juga ke v2rayPassword (fallback
+            // engine + editor lama membaca field itu).
+            v2rayPassword = (v2?.password ?: "")
+                .ifBlank { v2?.hysteriaAuth ?: "" },
             v2rayMethod = v2?.method ?: "aes-128-gcm",
             v2rayPath = v2?.path ?: "",
             v2rayHost = v2?.host ?: "",
@@ -248,6 +282,14 @@ class HttpCustomImporter : ConfigImporter {
             wireguardAddress = v2?.wireguardAddress ?: "",
             wireguardAllowedIps = v2?.wireguardAllowedIps ?: "",
             wireguardMtu = v2?.wireguardMtu ?: 0,
+            hysteriaAuth = v2?.hysteriaAuth ?: "",
+            hysteriaObfsType = v2?.hysteriaObfsType ?: "",
+            hysteriaObfsPassword = v2?.hysteriaObfsPassword ?: "",
+            hysteriaInsecure = v2?.hysteriaInsecure ?: false,
+            hysteriaUpMbps = v2?.hysteriaUpMbps ?: 0,
+            hysteriaDownMbps = v2?.hysteriaDownMbps ?: 0,
+            hysteriaPortRange = v2?.hysteriaPortRange ?: "",
+            hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
             sourceFormat = ConfigFormat.HTTP_CUSTOM,
             sourceFileName = fileName,
             dnsttServerName = JsonLenient.firstString(

@@ -35,6 +35,31 @@ import org.json.JSONObject
  *  v2ray_wireguard_public_key / wg_public_key / public_key
  *  v2ray_wireguard_preshared_key / wg_preshared_key / preshared_key
  *
+ * Hysteria2 standalone (mode HYSTERIA2, BUKAN sub-protokol
+ * V2Ray — Xray-core tidak punya outbound hysteria2; field
+ * hysteria* di bawah hanya diisi kalau protokol terbaca
+ * hysteria/hysteria2 atau ada key hysteria_*):
+ *  hysteria_auth / hysteriaAuth / auth / password
+ *    (username+password terpisah digabung "username:password",
+ *    sama seperti userinfo URI hysteria2://)
+ *  hysteria_obfs_type / hysteriaObfsType / obfs_type /
+ *    obfsType / obfs (string, atau object {type, password}
+ *    ala sing-box); "none" dibaca kosong
+ *  hysteria_obfs_password / hysteriaObfsPassword /
+ *    obfs-password / obfsPassword / obfs_password
+ *  hysteria_insecure / hysteriaInsecure / insecure /
+ *    allowInsecure / allow_insecure
+ *  hysteria_up_mbps / hysteriaUpMbps / upmbps / upMbps /
+ *    up_mbps / up, dan pasangan down-nya (angka, atau string
+ *    "100 mbps" — diambil angka depannya; 0 = otomatis BBR)
+ *  hysteria_port_range / hysteriaPortRange / portRange /
+ *    port_range / ports / server_ports ("20000-30000";
+ *    "20000:30000" ala sing-box dinormalkan ke tanda "-")
+ *  hysteria_pin_sha256 / hysteriaPinSha256 / pinSHA256 /
+ *    pin_sha256 / pinSha256
+ * SNI tetap field sni LuwakConfig (key sni/serverName di
+ * importer pemanggil).
+ *
  * parse() mengembalikan null kalau file TIDAK membawa field
  * V2Ray sama sekali (tidak ada key v2ray_* dan mode bukan
  * V2RAY) — importer lalu memakai default LuwakConfig. Ini
@@ -73,7 +98,17 @@ data class V2RayImportFields(
     val wireguardAddress: String = "",
     val wireguardAllowedIps: String = "",
     val wireguardMtu: Int = 0,
-    val mux: Boolean = false
+    val mux: Boolean = false,
+    // Hysteria2 standalone — nama field sama persis dengan
+    // field ekor LuwakConfig supaya pemanggil tinggal menyalin.
+    val hysteriaAuth: String = "",
+    val hysteriaObfsType: String = "",
+    val hysteriaObfsPassword: String = "",
+    val hysteriaInsecure: Boolean = false,
+    val hysteriaUpMbps: Int = 0,
+    val hysteriaDownMbps: Int = 0,
+    val hysteriaPortRange: String = "",
+    val hysteriaPinSha256: String = ""
 )
 
 object V2RayImportKeys {
@@ -87,9 +122,22 @@ object V2RayImportKeys {
         "v2ray_wireguard_public_key"
     )
 
+    /** Key spesifik Hysteria2 (.lwk snake_case + camelCase). */
+    private val HYSTERIA_MARKER_KEYS = listOf(
+        "hysteria_auth", "hysteriaAuth",
+        "hysteria_obfs_type", "hysteriaObfsType",
+        "hysteria_obfs_password", "hysteriaObfsPassword",
+        "hysteria_insecure", "hysteriaInsecure",
+        "hysteria_up_mbps", "hysteriaUpMbps",
+        "hysteria_down_mbps", "hysteriaDownMbps",
+        "hysteria_port_range", "hysteriaPortRange",
+        "hysteria_pin_sha256", "hysteriaPinSha256"
+    )
+
     /**
      * @param isV2RayMode true kalau mode hasil pemetaan importer
-     *   adalah V2RAY — field tetap diparse walau tidak ada key
+     *   adalah V2RAY / SHADOWSOCKS / WIREGUARD / HYSTERIA2
+     *   standalone — field tetap diparse walau tidak ada key
      *   v2ray_* (default berlaku untuk key yang hilang).
      * @param protocolHint protokol yang disimpulkan importer dari
      *   string mode file (mis. mode "vmess" -> VMESS) — dipakai
@@ -100,7 +148,8 @@ object V2RayImportKeys {
         isV2RayMode: Boolean,
         protocolHint: V2RayProtocol? = null
     ): V2RayImportFields? {
-        val hasMarker = V2RAY_MARKER_KEYS.any { json.has(it) }
+        val hasMarker = V2RAY_MARKER_KEYS.any { json.has(it) } ||
+            HYSTERIA_MARKER_KEYS.any { json.has(it) }
         if (!isV2RayMode && !hasMarker) return null
 
         val protocolRaw = firstString(json, "v2ray_protocol", "protocol", "v2ray_type").lowercase()
@@ -146,6 +195,62 @@ object V2RayImportKeys {
             tlsText == "none" || tlsText == "false" || tlsText == "0" -> false
             else -> firstBoolean(json, "v2ray_tls", "tls", default = true)
         }
+        // --- Hysteria2 standalone ---
+        // Hanya diisi untuk config hysteria sungguhan, supaya
+        // "password"/"obfs" milik Trojan/Shadowsocks tidak
+        // bocor jadi field Hysteria2.
+        val isHysteria = protocol == V2RayProtocol.HYSTERIA2 ||
+            HYSTERIA_MARKER_KEYS.any { json.has(it) }
+        // obfs bisa string ("salamander") atau object
+        // {type, password} ala sing-box — object hanya terbaca
+        // kalau json di sini root-nya (mis. .lwk); hasil merge
+        // JsonLenient sudah membuang object bersarang.
+        val obfsObject = json.optJSONObject("obfs")
+        val hysteriaAuth = if (!isHysteria) {
+            ""
+        } else {
+            val explicit = firstString(
+                json, "hysteria_auth", "hysteriaAuth", "auth",
+                "hysteria_password", "hysteriaPassword"
+            )
+            val username = firstString(json, "username", "user")
+            val password = firstString(json, "v2ray_password", "password")
+            when {
+                explicit.isNotBlank() -> explicit
+                // Akun terpisah username+password digabung
+                // "username:password", sama seperti userinfo
+                // URI hysteria2://user:pass@host. Password yang
+                // sudah mengandung ':' dianggap auth utuh
+                // (tidak digabung lagi supaya tidak dobel).
+                username.isNotBlank() && password.isNotBlank() &&
+                    ':' !in password && username != password ->
+                    "$username:$password"
+                else -> password
+            }
+        }
+        val hysteriaObfsType = if (!isHysteria) {
+            ""
+        } else {
+            firstString(
+                json, "hysteria_obfs_type", "hysteriaObfsType",
+                "obfs_type", "obfsType"
+            ).ifBlank {
+                // "obfs" string saja — kalau object, optString
+                // mengembalikan teks JSON-nya, bukan type-nya.
+                (json.opt("obfs") as? String)?.trim()
+                    ?: obfsObject?.optString("type")?.trim() ?: ""
+            }.trim().lowercase().let { if (it == "none") "" else it }
+        }
+        val hysteriaObfsPassword = if (!isHysteria) {
+            ""
+        } else {
+            firstString(
+                json, "hysteria_obfs_password", "hysteriaObfsPassword",
+                "obfs-password", "obfsPassword", "obfs_password"
+            ).ifBlank {
+                obfsObject?.optString("password")?.trim() ?: ""
+            }
+        }
         return V2RayImportFields(
             protocol = protocol,
             transport = transport,
@@ -174,8 +279,91 @@ object V2RayImportKeys {
             wireguardAddress = firstString(json, "wireguard_address", "wg_address", "local_address", "address"),
             wireguardAllowedIps = firstString(json, "wireguard_allowed_ips", "wg_allowed_ips", "allowed_ips", "allowedIPs"),
             wireguardMtu = firstInt(json, "wireguard_mtu", "wg_mtu", "mtu"),
-            mux = firstBoolean(json, "v2ray_mux", "mux", default = false)
+            mux = firstBoolean(json, "v2ray_mux", "mux", default = false),
+            hysteriaAuth = hysteriaAuth,
+            hysteriaObfsType = hysteriaObfsType,
+            hysteriaObfsPassword = hysteriaObfsPassword,
+            hysteriaInsecure = isHysteria && firstBoolean(
+                json,
+                "hysteria_insecure", "hysteriaInsecure",
+                "insecure", "allowInsecure", "allow_insecure",
+                default = false
+            ),
+            hysteriaUpMbps = if (isHysteria) {
+                firstMbps(
+                    json, "hysteria_up_mbps", "hysteriaUpMbps",
+                    "upmbps", "upMbps", "up_mbps", "up"
+                )
+            } else {
+                0
+            },
+            hysteriaDownMbps = if (isHysteria) {
+                firstMbps(
+                    json, "hysteria_down_mbps", "hysteriaDownMbps",
+                    "downmbps", "downMbps", "down_mbps", "down"
+                )
+            } else {
+                0
+            },
+            hysteriaPortRange = if (isHysteria) {
+                normalizePortRange(
+                    firstString(
+                        json, "hysteria_port_range", "hysteriaPortRange",
+                        "portRange", "port_range", "ports", "server_ports"
+                    ).ifBlank {
+                        // server_ports ala sing-box bisa array
+                        // ["20000:30000"] (hanya terbaca dari root).
+                        json.optJSONArray("server_ports")
+                            ?.optString(0)?.trim() ?: ""
+                    }
+                )
+            } else {
+                ""
+            },
+            hysteriaPinSha256 = if (isHysteria) {
+                firstString(
+                    json, "hysteria_pin_sha256", "hysteriaPinSha256",
+                    "pinSHA256", "pin_sha256", "pinSha256"
+                )
+            } else {
+                ""
+            }
         )
+    }
+
+    /**
+     * Bandwidth Mbps: Number, string angka, atau string
+     * "100 mbps" / "100Mbps" (format config client Hysteria2)
+     * — diambil angka depannya. Negatif/tidak terbaca -> 0
+     * (otomatis BBR), bukan nilai karangan.
+     */
+    private fun firstMbps(json: JSONObject, vararg keys: String): Int {
+        for (key in keys) {
+            val value = json.opt(key) ?: continue
+            val parsed = when (value) {
+                is Number -> value.toInt()
+                is String -> value.trim().takeWhile { it.isDigit() }
+                    .toIntOrNull()
+                else -> null
+            }
+            if (parsed != null) return parsed.coerceAtLeast(0)
+        }
+        return 0
+    }
+
+    /**
+     * Range port hopping dinormalkan ke "awal-akhir":
+     * "20000:30000" (sing-box) -> "20000-30000", spasi
+     * dibuang. Bentuk lain (port tunggal, teks bebas)
+     * dikembalikan apa adanya setelah trim — validasi format
+     * urusan editor/engine yang gagal jujur, importer tidak
+     * membuang diam-diam. Kosong tetap kosong.
+     */
+    private fun normalizePortRange(raw: String): String {
+        val compact = raw.trim().replace(" ", "")
+        val match = Regex("""^(\d{1,5})[-:](\d{1,5})$""").matchEntire(compact)
+            ?: return compact
+        return "${match.groupValues[1]}-${match.groupValues[2]}"
     }
 
     private fun firstString(json: JSONObject, vararg keys: String): String {

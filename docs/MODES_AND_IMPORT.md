@@ -46,12 +46,17 @@ Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
 | 9 | Psiphon | `PsiphonEngine` | 443 |
 | 10 | Shadowsocks | `ShadowsocksEngine` | 8388 |
 | 11 | WireGuard | `WireGuardEngine` | 51820 |
-| 12 | Hysteria2 | `Hysteria2Engine` | 443 |
+| 12 | Hysteria2 | `Hysteria2Engine` — standalone (QUIC), bukan outbound Xray | 443 |
 
 Mode V2Ray punya sub-pilihan di Home (bukan chip terpisah):
 protokol VMess / VLESS / Trojan / Shadowsocks / WireGuard /
-Hysteria2 / SOCKS5 / HTTP, transport RAW / WebSocket / gRPC /
+SOCKS5 / HTTP, transport RAW / WebSocket / gRPC /
 HTTP Upgrade / XHTTP / mKCP, toggle TLS dan REALITY.
+Hysteria2 **bukan** sub-protokol V2Ray yang bisa dipilih —
+Xray-core tidak punya outbound hysteria2; pakai mode
+Hysteria2 standalone (chip 12). Config impor lama
+berprotokol Hysteria2 di dalam mode V2Ray tetap gagal jujur
+saat CONNECT.
 
 Semua engine lewat alur log yang sama:
 Core initialized → Payload loaded → Ready to connect →
@@ -60,15 +65,16 @@ Status Connected / Idle.
 
 **Penting / jujur:** yang BENERAN jalan sekarang: **4 mode SSH**
 (Direct, Websocket, SSL/TLS, Payload — JSch + SOCKS, lihat
-`docs/SSH_WEBSOCKET_CORE.md`), **V2Ray**, dan sejak 0.1.7
+`docs/SSH_WEBSOCKET_CORE.md`), **V2Ray**, sejak 0.1.7
 **Shadowsocks + WireGuard standalone** (outbound Xray-core
 libv2ray yang sama — lihat `docs/V2RAY_CORE.md`; plugin
-Shadowsocks tidak didukung). 5 mode lain (UDP Custom,
-SlowDNS, OpenVPN, Psiphon, Hysteria2) masih skeleton dan
+Shadowsocks tidak didukung), dan **Hysteria2 standalone**
+(engine QUIC terpisah, field config di §3.1). 4 mode lain
+(UDP Custom, SlowDNS, OpenVPN, Psiphon) masih skeleton dan
 gagal jujur saat CONNECT. `LuwakVpnService` sudah membuat TUN +
 routing paket (hev-socks5-tunnel), tapi belum pernah teruji di
-perangkat nyata — begitu juga V2Ray core-nya. Jangan mengira
-semua mode sudah bisa connect.
+perangkat nyata — begitu juga V2Ray core dan engine
+Hysteria2-nya. Jangan mengira semua mode sudah bisa connect.
 
 ## 3. Impor 3 format luar
 
@@ -78,6 +84,50 @@ semua mode sudah bisa connect.
 | HTTP Injector | `.ehi` | **Tidak bisa dibaca langsung** — proprietary / terenkripsi | Salin server/user/password/payload dari HTTP Injector, isi manual di Config (tombol "Isi Manual"), simpan sebagai `.lwk` |
 | DarkTunnel | `.dark`, `.dtunnel`, `.dt` | `darktunnel://` + Base64 JSON (terverifikasi dari file asli); tidak terkunci: parse lenient + akun gabungan | Config terkunci (`encryptedLockedConfig`) tidak bisa dibaca di luar DarkTunnel — gagal dengan pesan spesifik itu |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
+| Link URI | teks / clipboard-like | `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://` (`UriImporter.kt`) | Satu link pertama yang terbaca; auth kosong tetap diimpor dengan catatan, lengkapi manual |
+
+### 3.1 Hysteria2 — editor, URI, JSON
+
+Editor manual mode Hysteria2: Auth/Password (wajib), SNI,
+toggle **Insecure** (lewati verifikasi sertifikat TLS —
+tidak aman, hanya untuk sertifikat self-signed), Obfs type
+(kosong / `salamander` / `gecko`) + Obfs password (wajib
+bila type dipilih), Bandwidth up/down Mbps (0/kosong =
+otomatis BBR), Port hopping range (mis. `20000-30000`,
+kosong = port tunggal; port server disamakan ke awal range
+saat simpan), Pin SHA256 sertifikat (opsional).
+
+Link URI:
+
+```
+hysteria2://auth@host:port/?sni=&insecure=1&obfs=salamander&obfs-password=&pinSHA256=&upmbps=&downmbps=#nama
+hy2://user:pass@host:20000-30000/#nama   <- auth "user:pass", port hopping
+```
+
+Port range di authority disimpan sebagai `serverPort` =
+awal range + `hysteriaPortRange` = `"20000-30000"`. Auth
+bisa `user:pass` (digabung apa adanya), semua bagian
+di-percent-decode (`+` tidak diubah jadi spasi).
+
+JSON terbuka ber-`protocol: "hysteria2"` / `"hysteria"`
+(export HTTP Custom, JSON flat, lenient `.hc`) masuk mode
+HYSTERIA2, bukan V2Ray. Key yang dipetakan
+(`V2RayImportKeys.kt`): `auth`/`password` (username+password
+terpisah digabung `username:password`), `obfs` +
+`obfs-password`/`obfsPassword`, `sni`,
+`insecure`/`allowInsecure`, `upmbps`/`downmbps` (juga
+`up`/`down`, string `"100 mbps"` diterima),
+`ports`/`portRange`, `pinSHA256`.
+
+Kunci `.lwk` Hysteria2 (snake_case, ditulis ConfigExporter
+supaya ekspor→impor utuh): `hysteria_auth`,
+`hysteria_obfs_type`, `hysteria_obfs_password`,
+`hysteria_insecure`, `hysteria_up_mbps`,
+`hysteria_down_mbps`, `hysteria_port_range`,
+`hysteria_pin_sha256` (SNI tetap kunci `sni`).
+
+Ringkasan Home mode Hysteria2 menampilkan Server, SNI, dan
+Obfs bila config memakainya.
 
 ## 4. Semua tombol bekerja — daftar periksa
 

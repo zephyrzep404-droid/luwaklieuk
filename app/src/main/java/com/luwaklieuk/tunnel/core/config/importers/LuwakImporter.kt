@@ -29,6 +29,14 @@ import org.json.JSONObject
  * "dnstt_udp_dns_host", "dnstt_udp_dns_port", "config_message",
  * "config_connected_message", "raw_v2ray_json", "udp_gw_port",
  * "local_http_port", "payload_enhanced", "v2ray_mux", "import_note".
+ * Field Hysteria2 standalone (mode "HYSTERIA2", opsional;
+ * kunci snake_case ini yang ditulis ConfigExporter supaya
+ * ekspor->impor utuh): "hysteria_auth", "hysteria_obfs_type"
+ * ("" / "salamander" / "gecko"), "hysteria_obfs_password",
+ * "hysteria_insecure" (boolean), "hysteria_up_mbps",
+ * "hysteria_down_mbps" (0 = otomatis BBR),
+ * "hysteria_port_range" ("20000-30000", kosong = port
+ * tunggal), "hysteria_pin_sha256". SNI tetap kunci "sni".
  */
 class LuwakImporter : ConfigImporter {
     override val format = ConfigFormat.LUWAK
@@ -39,13 +47,33 @@ class LuwakImporter : ConfigImporter {
             val mode = runCatching {
                 TunnelMode.valueOf(json.optString("mode", "SSH_WEBSOCKET"))
             }.getOrDefault(TunnelMode.SSH_WEBSOCKET)
-            // Field V2Ray (.lwk membawa key v2ray_* langsung).
-            val v2 = V2RayImportKeys.parse(json, isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS || mode == TunnelMode.WIREGUARD)
+            // Field V2Ray/Hysteria2 (.lwk membawa key v2ray_*
+            // dan hysteria_* langsung).
+            val v2 = V2RayImportKeys.parse(
+                json,
+                isV2RayMode = mode == TunnelMode.V2RAY ||
+                    mode == TunnelMode.SHADOWSOCKS ||
+                    mode == TunnelMode.WIREGUARD ||
+                    mode == TunnelMode.HYSTERIA2,
+                protocolHint = if (mode == TunnelMode.HYSTERIA2) {
+                    V2RayProtocol.HYSTERIA2
+                } else {
+                    null
+                }
+            )
+            // server_port hilang tapi ada range hopping:
+            // serverPort = awal range (konvensi URI hysteria2://).
+            val serverPort = if (json.has("server_port")) {
+                json.optInt("server_port", 443)
+            } else {
+                v2?.hysteriaPortRange?.substringBefore('-')
+                    ?.toIntOrNull()?.takeIf { it in 1..65535 } ?: 443
+            }
             val config = LuwakConfig(
                 name = json.optString("name", fileName.substringBeforeLast('.')),
                 mode = mode,
                 serverHost = json.optString("server_host"),
-                serverPort = json.optInt("server_port", 443),
+                serverPort = serverPort,
                 sshUsername = json.optString("ssh_username"),
                 sshPassword = json.optString("ssh_password"),
                 payload = json.optString("payload"),
@@ -66,7 +94,10 @@ class LuwakImporter : ConfigImporter {
                 v2rayAlterId = v2?.alterId ?: 0,
                 v2raySecurity = v2?.security ?: "auto",
                 v2rayFlow = v2?.flow ?: "",
-                v2rayPassword = v2?.password ?: "",
+                // Hysteria2: auth juga ke v2rayPassword
+                // (fallback engine + editor lama).
+                v2rayPassword = (v2?.password ?: "")
+                    .ifBlank { v2?.hysteriaAuth ?: "" },
                 v2rayMethod = v2?.method ?: "aes-128-gcm",
                 v2rayPath = v2?.path ?: "",
                 v2rayHost = v2?.host ?: "",
@@ -81,6 +112,17 @@ class LuwakImporter : ConfigImporter {
                 wireguardAddress = v2?.wireguardAddress ?: "",
                 wireguardAllowedIps = v2?.wireguardAllowedIps ?: "",
                 wireguardMtu = v2?.wireguardMtu ?: 0,
+                // Hysteria2 standalone — kunci hysteria_*
+                // snake_case (lihat doc di atas), dibaca lewat
+                // V2RayImportKeys.
+                hysteriaAuth = v2?.hysteriaAuth ?: "",
+                hysteriaObfsType = v2?.hysteriaObfsType ?: "",
+                hysteriaObfsPassword = v2?.hysteriaObfsPassword ?: "",
+                hysteriaInsecure = v2?.hysteriaInsecure ?: false,
+                hysteriaUpMbps = v2?.hysteriaUpMbps ?: 0,
+                hysteriaDownMbps = v2?.hysteriaDownMbps ?: 0,
+                hysteriaPortRange = v2?.hysteriaPortRange ?: "",
+                hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = fileName,
                 // Field 0.1.5 — ditulis ConfigExporter supaya

@@ -141,7 +141,7 @@ object OpenJsonImporter {
         }
         val methodsText = methods.joinToString(" ").lowercase()
         val payload = JsonLenient.firstString(objects, "customPayload", "payload")
-        val sni = JsonLenient.firstString(objects, "sni")
+        val sni = JsonLenient.firstString(objects, "sni", "serverName", "server_name")
         val transport = JsonLenient.firstString(objects, "sshTransport")
             .lowercase()
 
@@ -150,8 +150,10 @@ object OpenJsonImporter {
         val mode: TunnelMode = when {
             "slowdns" in methodsText || "dnstt" in methodsText ||
                 "slowdns" in protocol -> TunnelMode.SLOW_DNS
-            "hysteria" in protocol || "hysteria" in methodsText ->
+            "hysteria" in protocol || "hysteria" in methodsText -> {
+                protocolHint = V2RayProtocol.HYSTERIA2
                 TunnelMode.HYSTERIA2
+            }
             "vmess" in protocol -> {
                 protocolHint = V2RayProtocol.VMESS
                 TunnelMode.V2RAY
@@ -183,7 +185,7 @@ object OpenJsonImporter {
             payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
             else -> TunnelMode.SSH_DIRECT
         }
-        if (mode == TunnelMode.SLOW_DNS || mode == TunnelMode.HYSTERIA2 ||
+        if (mode == TunnelMode.SLOW_DNS ||
             mode == TunnelMode.OPEN_VPN || mode == TunnelMode.PSIPHON ||
             mode == TunnelMode.UDP_CUSTOM
         ) {
@@ -203,7 +205,8 @@ object OpenJsonImporter {
                 if (serverPort == 0) serverPort = split.second
             }
         }
-        if (serverPort == 0) serverPort = mode.defaultPort
+        // Port 0 diisi setelah parse V2Ray/Hysteria2 di bawah:
+        // range hopping Hysteria2 menyumbang awal range-nya.
 
         var proxyHost = ""
         var proxyPort = 0
@@ -223,9 +226,34 @@ object OpenJsonImporter {
         val merged = JsonLenient.merge(objects)
         val v2 = V2RayImportKeys.parse(
             merged,
-            isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS || mode == TunnelMode.WIREGUARD,
+            isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS ||
+                mode == TunnelMode.WIREGUARD || mode == TunnelMode.HYSTERIA2,
             protocolHint = protocolHint
         )
+        if (serverPort == 0) {
+            // Hysteria2 port hopping tanpa port tunggal:
+            // serverPort = awal range (konvensi URI hysteria2://).
+            val rangeStart = v2?.hysteriaPortRange
+                ?.substringBefore('-')?.toIntOrNull()
+            serverPort = rangeStart?.takeIf { it in 1..65535 }
+                ?: mode.defaultPort
+        }
+        if (mode == TunnelMode.HYSTERIA2) {
+            if ((v2?.hysteriaAuth ?: "").isBlank()) {
+                notes.add(
+                    "Config Hysteria2 terbaca tapi auth/password kosong — " +
+                        "lengkapi manual sebelum CONNECT."
+                )
+            }
+            if ((v2?.hysteriaObfsType ?: "").isNotBlank() &&
+                (v2?.hysteriaObfsPassword ?: "").isBlank()
+            ) {
+                notes.add(
+                    "Config Hysteria2 memakai obfs ${v2?.hysteriaObfsType} " +
+                        "tapi obfs-password kosong — lengkapi manual sebelum CONNECT."
+                )
+            }
+        }
         val dns = JsonLenient.firstString(objects, "dns")
         return LuwakConfig(
             name = JsonLenient.firstString(objects, "name", "label")
@@ -249,7 +277,10 @@ object OpenJsonImporter {
             v2rayAlterId = v2?.alterId ?: 0,
             v2raySecurity = v2?.security ?: "auto",
             v2rayFlow = v2?.flow ?: "",
-            v2rayPassword = v2?.password ?: "",
+            // Hysteria2: auth juga ke v2rayPassword (fallback
+            // engine + editor lama membaca field itu).
+            v2rayPassword = (v2?.password ?: "")
+                .ifBlank { v2?.hysteriaAuth ?: "" },
             v2rayMethod = v2?.method ?: "aes-128-gcm",
             v2rayPath = v2?.path ?: "",
             v2rayHost = v2?.host ?: "",
@@ -264,6 +295,14 @@ object OpenJsonImporter {
             wireguardAddress = v2?.wireguardAddress ?: "",
             wireguardAllowedIps = v2?.wireguardAllowedIps ?: "",
             wireguardMtu = v2?.wireguardMtu ?: 0,
+            hysteriaAuth = v2?.hysteriaAuth ?: "",
+            hysteriaObfsType = v2?.hysteriaObfsType ?: "",
+            hysteriaObfsPassword = v2?.hysteriaObfsPassword ?: "",
+            hysteriaInsecure = v2?.hysteriaInsecure ?: false,
+            hysteriaUpMbps = v2?.hysteriaUpMbps ?: 0,
+            hysteriaDownMbps = v2?.hysteriaDownMbps ?: 0,
+            hysteriaPortRange = v2?.hysteriaPortRange ?: "",
+            hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
             sourceFormat = ConfigFormat.HTTP_CUSTOM,
             sourceFileName = fileName,
             dnsttServerName = JsonLenient.firstString(objects, "ns", "nameserver")
@@ -292,12 +331,34 @@ object OpenJsonImporter {
         val dnsttKey = JsonLenient.firstString(objects, "dnsttPublicKey")
         val dnsttResolver = JsonLenient.firstString(objects, "dnsttDnsResolverAddr")
         val notes = mutableListOf<String>()
+        val protocol = JsonLenient.firstString(objects, "protocol", "mode")
+            .lowercase()
         val mode = when {
+            // JSON flat berprotokol hysteria2/hysteria ->
+            // mode HYSTERIA2 standalone, bukan SSH/V2Ray.
+            "hysteria" in protocol -> TunnelMode.HYSTERIA2
             dnsttNs.isNotBlank() || dnsttKey.isNotBlank() -> TunnelMode.SLOW_DNS
             isWebsocketPayload(payload) -> TunnelMode.SSH_WEBSOCKET
             payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
             sni.isNotBlank() -> TunnelMode.SSH_SSL_TLS
             else -> TunnelMode.SSH_DIRECT
+        }
+        val v2 = if (mode == TunnelMode.HYSTERIA2) {
+            V2RayImportKeys.parse(
+                json,
+                isV2RayMode = true,
+                protocolHint = V2RayProtocol.HYSTERIA2
+            )
+        } else {
+            null
+        }
+        if (mode == TunnelMode.HYSTERIA2 &&
+            (v2?.hysteriaAuth ?: "").isBlank()
+        ) {
+            notes.add(
+                "Config Hysteria2 terbaca tapi auth/password kosong — " +
+                    "lengkapi manual sebelum CONNECT."
+            )
         }
         if (mode == TunnelMode.SLOW_DNS) {
             notes.add(
@@ -327,7 +388,11 @@ object OpenJsonImporter {
                 .ifBlank { fileName.substringBeforeLast('.') },
             mode = mode,
             serverHost = JsonLenient.firstString(objects, "host"),
-            serverPort = JsonLenient.firstInt(objects, mode.defaultPort, "port"),
+            serverPort = JsonLenient.firstInt(objects, 0, "port")
+                .takeIf { it != 0 }
+                ?: v2?.hysteriaPortRange?.substringBefore('-')
+                    ?.toIntOrNull()?.takeIf { it in 1..65535 }
+                ?: mode.defaultPort,
             sshUsername = JsonLenient.firstString(objects, "user", "username"),
             sshPassword = JsonLenient.firstString(objects, "password"),
             payload = payload,
@@ -341,6 +406,16 @@ object OpenJsonImporter {
             expiredInDays = expiryDays(
                 json.optLong("configExpiryTimestamp", 0L)
             ),
+            v2rayProtocol = v2?.protocol ?: V2RayProtocol.VMESS,
+            v2rayPassword = v2?.hysteriaAuth ?: "",
+            hysteriaAuth = v2?.hysteriaAuth ?: "",
+            hysteriaObfsType = v2?.hysteriaObfsType ?: "",
+            hysteriaObfsPassword = v2?.hysteriaObfsPassword ?: "",
+            hysteriaInsecure = v2?.hysteriaInsecure ?: false,
+            hysteriaUpMbps = v2?.hysteriaUpMbps ?: 0,
+            hysteriaDownMbps = v2?.hysteriaDownMbps ?: 0,
+            hysteriaPortRange = v2?.hysteriaPortRange ?: "",
+            hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
             sourceFormat = ConfigFormat.HTTP_INJECTOR,
             sourceFileName = fileName,
             dnsttServerName = dnsttNs,

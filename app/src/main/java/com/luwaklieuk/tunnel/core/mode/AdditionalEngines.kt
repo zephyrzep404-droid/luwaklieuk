@@ -1,22 +1,477 @@
 package com.luwaklieuk.tunnel.core.mode
 
+import android.content.Context
+import android.os.Build
+import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
 
-/** Engine tambahan dari HTTP Custom — alur log sama seperti engine lain.
- * Yang tersisa di file ini SKELETON: Hysteria2. start()
- * mengembalikan Failed dengan pesan jelas (lihat
- * BaseTunnelEngine.notImplemented), bukan Started + klaim
- * "Connected" palsu. Shadowsocks + WireGuard standalone sudah
- * beneran sejak 0.1.7 lewat outbound Xray — lihat
- * ModeEngines.kt. Engine SSH (Direct, Websocket, SSL/TLS,
- * Payload) di core/ssh/. */
+/**
+ * Engine Hysteria2 — BENERAN, memakai biner client resmi
+ * Hysteria v2.14.0 (MIT, HyNetworks/hysteria) sebagai subprocess.
+ *
+ * Kenapa subprocess, bukan library: Xray-core tidak punya
+ * outbound Hysteria2, dan tidak ada AAR client Hysteria resmi
+ * yang bisa di-link seperti libv2ray. Biner resmi per ABI
+ * (arm64-v8a + armeabi-v7a) diunduh Gradle saat build dengan
+ * pin ukuran + SHA256 (lihat downloadHysteria di
+ * app/build.gradle.kts), dipaketkan sebagai jniLibs
+ * libhysteria.so, dan diekstrak installer ke nativeLibraryDir
+ * (useLegacyPackaging) — satu-satunya lokasi yang boleh
+ * dieksekusi di targetSdk 34 (W^X melarang exec dari filesDir,
+ * dan exec langsung dari APK tidak bisa).
+ *
+ * Alur start():
+ *  1. Validasi host/port/auth/obfs — gagal jujur, jangan
+ *     pura-pura connect.
+ *  2. Tulis config YAML client ke filesDir internal (berisi
+ *     auth — tidak pernah di-log, dihapus saat stop/gagal).
+ *     lazy: false, jadi client melakukan handshake QUIC +
+ *     auth saat start, bukan menunggu trafik pertama.
+ *  3. Jalankan `libhysteria.so client -c <config>
+ *     --disable-update-check`, stdout/stderr diteruskan ke
+ *     log (auth/obfs password di-redact bila muncul).
+ *  4. Started HANYA bila proses hidup DAN SOCKS
+ *     127.0.0.1:{socksPort} menerima koneksi TCP. Proses mati
+ *     atau timeout ~15 detik -> Failed dengan baris error
+ *     terakhir dari proses.
+ *
+ * Loop TUN: socket QUIC proses anak TIDAK bisa di-protect()
+ * dari Kotlin (protect hanya untuk socket milik proses ini).
+ * Karena itu LuwakVpnService mengecualikan IP server dari
+ * route TUN (prefix splitting) untuk mode ini, dan meresolusi
+ * host domain menjadi IP SEBELUM TUN naik (SNI tetap nama
+ * domain aslinya). Lihat establishTun di LuwakVpnService.
+ */
 class Hysteria2Engine : BaseTunnelEngine() {
+
     override val modeName = "Hysteria2"
+
+    @Volatile
+    private var appContext: Context? = null
+
+    /**
+     * Keadaan satu proses client. isAlive()/destroyForcibly()/
+     * waitFor(timeout) baru ada API 26, sedangkan minSdk 24 —
+     * jadi status hidup/mati dilacak watcher thread yang
+     * memblokir di waitFor() klasik.
+     */
+    private class ProcState(val proc: Process) {
+        @Volatile var exited: Boolean = false
+        @Volatile var exitCode: Int? = null
+    }
+
+    @Volatile
+    private var state: ProcState? = null
+
+    @Volatile
+    private var configFile: File? = null
+
+    /** Baris output terakhir proses (untuk pesan Failed). */
+    private val lastLines = ArrayDeque<String>()
+
+    /** True bila client menulis baris "connected to server". */
+    @Volatile
+    private var serverConnectedSeen = false
+
+    override fun init(context: Context) {
+        appContext = context.applicationContext
+    }
+
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
+        // Restart bersih: proses lama tidak boleh memegang
+        // SOCKS port saat yang baru mulai.
+        stop()
+
+        val auth = config.hysteriaAuth.ifBlank { config.v2rayPassword }
+        val problem = validate(config, auth)
+        if (problem != null) {
+            onLog(LogLine("Connection failed: $problem", LogKind.PINK))
+            return EngineResult.Failed(problem)
+        }
+
         logInit(config, onLog)
-        // TODO: Hysteria2 (QUIC) tunnel — butuh core baru,
-        // Xray tidak punya outbound hysteria2.
-        return notImplemented(onLog)
+        val obfsType = config.hysteriaObfsType.trim().lowercase()
+        onLog(
+            LogLine(
+                "Hysteria2: QUIC/UDP ke ${config.serverHost}:" +
+                    (config.hysteriaPortRange.trim().ifBlank { config.serverPort.toString() }) +
+                    (if (obfsType.isNotEmpty()) " • obfs $obfsType" else "") +
+                    (if (config.hysteriaInsecure) " • TLS insecure (verifikasi sertifikat DIMATIKAN config)" else ""),
+                LogKind.CYAN
+            )
+        )
+
+        val context = appContext ?: run {
+            val reason = "Hysteria2 engine belum menerima Context (init tidak dipanggil)"
+            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+            return EngineResult.Failed(reason)
+        }
+        val binary = File(context.applicationInfo.nativeLibraryDir, "libhysteria.so")
+        if (!binary.exists()) {
+            val reason = "Biner client Hysteria tidak ada di nativeLibraryDir " +
+                "(${binary.absolutePath}) — packaging jniLibs/ABI bermasalah"
+            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+            return EngineResult.Failed(reason)
+        }
+        if (!binary.canExecute()) {
+            // Installer seharusnya memberi izin exec pada .so yang
+            // diekstrak; coba perbaiki sekali, lalu gagal jujur.
+            binary.setExecutable(true, true)
+            if (!binary.canExecute()) {
+                val reason = "Biner client Hysteria tidak bisa dieksekusi " +
+                    "(${binary.absolutePath}) — extractNativeLibs/useLegacyPackaging bermasalah"
+                onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+                return EngineResult.Failed(reason)
+            }
+        }
+
+        val yamlFile = File(context.filesDir, "hysteria-client.yaml")
+        val secrets = listOf(auth, config.hysteriaObfsPassword).filter { it.isNotEmpty() }
+        val proc: Process = try {
+            yamlFile.writeText(buildClientYaml(config, auth))
+            configFile = yamlFile
+            onLog(
+                LogLine(
+                    "Hysteria2 client resmi v2.14.0 (subprocess) — handshake QUIC + auth...",
+                    LogKind.NORMAL
+                )
+            )
+            ProcessBuilder(
+                binary.absolutePath,
+                "client",
+                "-c", yamlFile.absolutePath,
+                "--disable-update-check"
+            )
+                .directory(context.filesDir)
+                .redirectErrorStream(true)
+                .apply { environment()["HOME"] = context.filesDir.absolutePath }
+                .start()
+        } catch (e: Exception) {
+            cleanupFiles()
+            val reason = "Hysteria2 client gagal dijalankan: ${e.message ?: e.javaClass.simpleName}"
+            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+            return EngineResult.Failed(reason)
+        }
+        val procState = ProcState(proc)
+        state = procState
+        Thread {
+            try {
+                procState.exitCode = proc.waitFor()
+            } catch (_: Exception) {
+            }
+            procState.exited = true
+        }.apply {
+            isDaemon = true
+            name = "luwak-hysteria-watch"
+        }.start()
+        synchronized(lastLines) { lastLines.clear() }
+        serverConnectedSeen = false
+        startOutputReader(proc, secrets, onLog)
+
+        val t0 = System.currentTimeMillis()
+        val deadline = t0 + START_TIMEOUT_MS
+        while (System.currentTimeMillis() < deadline) {
+            if (procState.exited) {
+                // Beri reader sebentar untuk menguras baris terakhir.
+                Thread.sleep(200)
+                val detail = lastErrorLine()
+                cleanupAfterFailure(procState)
+                val reason = "Hysteria2 client berhenti (exit ${procState.exitCode ?: "?"})" +
+                    (if (detail != null) ": $detail" else " tanpa pesan error")
+                onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+                return EngineResult.Failed(reason)
+            }
+            if (socksAccepting(config.socksPort)) {
+                // SOCKS siap. Beri jeda singkat lalu pastikan proses
+                // masih hidup (auth gagal bisa membunuh client tepat
+                // setelah SOCKS terbuka pada sebagian versi).
+                Thread.sleep(500)
+                if (!procState.exited) {
+                    val ms = System.currentTimeMillis() - t0
+                    val handshakeNote = if (serverConnectedSeen) {
+                        "handshake QUIC + auth ke server berhasil"
+                    } else {
+                        "baris \"connected to server\" belum terlihat di log client — " +
+                            "buktikan lewat trafik/statistik"
+                    }
+                    onLog(
+                        LogLine(
+                            "Hysteria2 siap • SOCKS 127.0.0.1:${config.socksPort} " +
+                                "• start ${ms}ms • $handshakeNote",
+                            LogKind.CYAN
+                        )
+                    )
+                    return EngineResult.Started
+                }
+                // Proses mati di jeda itu — loop berikutnya
+                // menangani sebagai kegagalan dengan baris terakhir.
+                continue
+            }
+            Thread.sleep(POLL_INTERVAL_MS)
+        }
+
+        val detail = lastErrorLine()
+        cleanupAfterFailure(procState)
+        val reason = "Hysteria2 client tidak siap dalam ${START_TIMEOUT_MS / 1000} detik " +
+            "(SOCKS 127.0.0.1:${config.socksPort} belum menerima koneksi; " +
+            "server/UDP/auth mungkin bermasalah)" +
+            (if (detail != null) " — terakhir: $detail" else "")
+        onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+        return EngineResult.Failed(reason)
+    }
+
+    override fun stop() {
+        val procState = state
+        state = null
+        if (procState != null && !procState.exited) {
+            procState.proc.destroy()
+            // Jangan blokir thread pemanggil (bisa main thread):
+            // paksa mati di thread latar bila destroy diabaikan.
+            Thread {
+                try {
+                    val deadline = System.currentTimeMillis() + 2_000
+                    while (!procState.exited && System.currentTimeMillis() < deadline) {
+                        Thread.sleep(100)
+                    }
+                    if (!procState.exited) destroyForciblyCompat(procState.proc)
+                } catch (_: Exception) {
+                }
+            }.apply {
+                isDaemon = true
+                name = "luwak-hysteria-stop"
+            }.start()
+        }
+        cleanupFiles()
+    }
+
+    private fun cleanupAfterFailure(procState: ProcState) {
+        if (!procState.exited) {
+            destroyForciblyCompat(procState.proc)
+        }
+        if (state === procState) state = null
+        cleanupFiles()
+    }
+
+    /** destroyForcibly() baru API 26; di API 24/25 destroy() lagi. */
+    private fun destroyForciblyCompat(proc: Process) {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                proc.destroyForcibly()
+            } else {
+                proc.destroy()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Config YAML berisi auth — hapus begitu tidak dipakai. */
+    private fun cleanupFiles() {
+        try {
+            configFile?.delete()
+        } catch (_: Exception) {
+        }
+        configFile = null
+    }
+
+    private fun lastErrorLine(): String? {
+        synchronized(lastLines) {
+            return lastLines.lastOrNull {
+                it.contains("error", ignoreCase = true) ||
+                    it.contains("fatal", ignoreCase = true) ||
+                    it.contains("failed", ignoreCase = true)
+            } ?: lastLines.lastOrNull()
+        }
+    }
+
+    private fun startOutputReader(
+        proc: Process,
+        secrets: List<String>,
+        onLog: (LogLine) -> Unit
+    ) {
+        Thread {
+            try {
+                proc.inputStream.bufferedReader().useLines { lines ->
+                    for (raw in lines) {
+                        var line = raw.trim()
+                        if (line.isEmpty()) continue
+                        // Client seharusnya tidak mencetak kredensial,
+                        // tapi jangan pernah meneruskan auth/obfs
+                        // password ke log UI apa pun yang terjadi.
+                        for (secret in secrets) {
+                            line = line.replace(secret, "***")
+                        }
+                        if (line.contains("connected to server", ignoreCase = true)) {
+                            serverConnectedSeen = true
+                        }
+                        synchronized(lastLines) {
+                            lastLines.addLast(line)
+                            while (lastLines.size > MAX_KEPT_LINES) lastLines.removeFirst()
+                        }
+                        val kind = if (
+                            line.contains("error", ignoreCase = true) ||
+                            line.contains("fatal", ignoreCase = true)
+                        ) LogKind.PINK else LogKind.NORMAL
+                        onLog(LogLine("Hysteria: $line", kind))
+                    }
+                }
+            } catch (_: Exception) {
+                // Stream tertutup saat proses berhenti — normal.
+            }
+        }.apply {
+            isDaemon = true
+            name = "luwak-hysteria-log"
+        }.start()
+    }
+
+    private fun socksAccepting(port: Int): Boolean {
+        return try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("127.0.0.1", port), 300)
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun validate(config: LuwakConfig, auth: String): String? {
+        if (config.serverHost.isBlank()) {
+            return "Hysteria2: server host kosong — isi host server dulu"
+        }
+        val portRange = config.hysteriaPortRange.trim()
+        if (portRange.isEmpty()) {
+            if (config.serverPort !in 1..65535) {
+                return "Hysteria2: port server tidak valid (${config.serverPort})"
+            }
+        } else if (!isValidPortRange(portRange)) {
+            return "Hysteria2: port range tidak valid (\"$portRange\") — " +
+                "format mis. 20000-50000"
+        }
+        if (auth.isBlank()) {
+            return "Hysteria2: auth/password kosong — isi auth Hysteria2 dulu"
+        }
+        val obfsType = config.hysteriaObfsType.trim().lowercase()
+        if (obfsType.isNotEmpty() && obfsType != "salamander" && obfsType != "gecko") {
+            return "Hysteria2: obfs type \"$obfsType\" tidak dikenal " +
+                "(yang didukung: salamander, gecko)"
+        }
+        if (obfsType.isNotEmpty() && config.hysteriaObfsPassword.isBlank()) {
+            return "Hysteria2: obfs $obfsType aktif tapi obfs password kosong"
+        }
+        if (config.socksPort !in 1..65535) {
+            return "Hysteria2: SOCKS port lokal tidak valid (${config.socksPort})"
+        }
+        if (config.hysteriaUpMbps < 0 || config.hysteriaDownMbps < 0) {
+            return "Hysteria2: bandwidth up/down tidak boleh negatif"
+        }
+        return null
+    }
+
+    /** "20000-50000", "443", atau gabungan koma "443,20000-50000". */
+    private fun isValidPortRange(range: String): Boolean {
+        return range.split(",").all { token ->
+            val parts = token.trim().split("-")
+            when (parts.size) {
+                1 -> {
+                    val port = parts[0].trim().toIntOrNull()
+                    port != null && port in 1..65535
+                }
+                2 -> {
+                    val start = parts[0].trim().toIntOrNull()
+                    val end = parts[1].trim().toIntOrNull()
+                    start != null && end != null &&
+                        start in 1..65535 && end in start..65535
+                }
+                else -> false
+            }
+        }
+    }
+
+    /**
+     * Config YAML client Hysteria2. Semua string di-quote
+     * double-quote dengan escaping YAML yang benar — auth,
+     * SNI, password obfs bisa berisi karakter apa pun.
+     * Skema mengikuti Full Client Config resmi Hysteria.
+     */
+    private fun buildClientYaml(config: LuwakConfig, auth: String): String {
+        val host = config.serverHost.trim()
+        // Host IPv6 literal harus di-bracket di alamat server.
+        val hostPart = if (host.contains(":") && !host.startsWith("[")) "[$host]" else host
+        val portPart = config.hysteriaPortRange.trim()
+            .ifBlank { config.serverPort.toString() }
+        val sb = StringBuilder()
+        sb.append("server: ").append(yamlQuote("$hostPart:$portPart")).append('\n')
+        sb.append("auth: ").append(yamlQuote(auth)).append('\n')
+        if (config.hysteriaUpMbps > 0 || config.hysteriaDownMbps > 0) {
+            sb.append("bandwidth:\n")
+            if (config.hysteriaUpMbps > 0) {
+                sb.append("  up: ").append(yamlQuote("${config.hysteriaUpMbps} mbps")).append('\n')
+            }
+            if (config.hysteriaDownMbps > 0) {
+                sb.append("  down: ").append(yamlQuote("${config.hysteriaDownMbps} mbps")).append('\n')
+            }
+        }
+        val sni = config.sni.trim()
+        val pin = config.hysteriaPinSha256.trim()
+        if (sni.isNotEmpty() || config.hysteriaInsecure || pin.isNotEmpty()) {
+            sb.append("tls:\n")
+            if (sni.isNotEmpty()) {
+                sb.append("  sni: ").append(yamlQuote(sni)).append('\n')
+            }
+            sb.append("  insecure: ").append(config.hysteriaInsecure).append('\n')
+            if (pin.isNotEmpty()) {
+                sb.append("  pinSHA256: ").append(yamlQuote(pin)).append('\n')
+            }
+        }
+        val obfsType = config.hysteriaObfsType.trim().lowercase()
+        if (obfsType.isNotEmpty()) {
+            sb.append("obfs:\n")
+            sb.append("  type: ").append(yamlQuote(obfsType)).append('\n')
+            sb.append("  ").append(obfsType).append(":\n")
+            sb.append("    password: ")
+                .append(yamlQuote(config.hysteriaObfsPassword)).append('\n')
+        }
+        sb.append("socks5:\n")
+        sb.append("  listen: ").append(yamlQuote("127.0.0.1:${config.socksPort}")).append('\n')
+        sb.append("  disableUDP: false\n")
+        // lazy: false = handshake + auth terjadi saat start,
+        // kegagalan (server mati, auth salah, UDP diblokir)
+        // terlihat sekarang, bukan saat trafik pertama.
+        sb.append("lazy: false\n")
+        return sb.toString()
+    }
+
+    /** Double-quoted YAML scalar dengan escaping lengkap. */
+    private fun yamlQuote(value: String): String {
+        val sb = StringBuilder(value.length + 2)
+        sb.append('"')
+        for (c in value) {
+            when (c) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                '\t' -> sb.append("\\t")
+                else -> {
+                    if (c.code < 0x20 || c.code == 0x7f) {
+                        sb.append("\\x").append("%02X".format(c.code))
+                    } else {
+                        sb.append(c)
+                    }
+                }
+            }
+        }
+        sb.append('"')
+        return sb.toString()
+    }
+
+    private companion object {
+        const val START_TIMEOUT_MS = 15_000L
+        const val POLL_INTERVAL_MS = 250L
+        const val MAX_KEPT_LINES = 20
     }
 }

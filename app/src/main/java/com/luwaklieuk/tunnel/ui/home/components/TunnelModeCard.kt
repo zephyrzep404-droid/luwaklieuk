@@ -40,8 +40,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * user — dulu mode hanya di drawer). Chip terpilih menyala
  * cyan dengan teks gelap; memilih chip mengubah mode aktif
  * yang sama seperti drawer dulu (HomeViewModel.selectMode).
- * 5 mode kerangka tetap bisa dipilih tapi CONNECT gagal
- * jujur sampai engine-nya dibuat.
+ * Mode kerangka yang tersisa tetap bisa dipilih tapi
+ * CONNECT gagal jujur sampai engine-nya dibuat.
  */
 @Composable
 fun ModeChipsGrid(
@@ -130,11 +130,16 @@ private fun ModeChip(
 
 /**
  * Kartu ringkasan config aktif di bawah chip mode (0.1.9,
- * mockup disetujui user): baris label-nilai Server, SNI,
- * Payload, Custom IP (toggle berfungsi, state yang sama
- * seperti checkbox dulu). Config kosong (belum ada config
- * atau host kosong) menampilkan teks jelas, bukan baris
- * "—" yang membingungkan.
+ * mockup disetujui user): baris label-nilai adaptif per
+ * mode (detail/detail2 dari HomeViewModel.setActiveConfig),
+ * Custom IP bila ada. Khusus Hysteria2: Server, SNI, dan
+ * Obfs bila ada — Payload tidak relevan untuk mode itu.
+ * Nilai obfs sampai ke sini lewat detail2 (label "Obfs",
+ * nilai hysteriaObfsType) karena TunnelConfig ringkasan
+ * tidak membawa field hysteria*; HomeViewModel yang
+ * mengisinya. Config kosong (belum ada config atau host
+ * kosong) menampilkan teks jelas, bukan baris "—" yang
+ * membingungkan.
  */
 @Composable
 fun ConfigSummary(
@@ -159,13 +164,30 @@ fun ConfigSummary(
             SummaryRow("Mode konfig", config.mode.label)
             SummaryDivider()
             SummaryRow("Server", "${config.serverHost}:${state.displayPort}")
-            if (config.detailLabel.isNotBlank()) {
+            if (config.mode == TunnelMode.HYSTERIA2) {
                 SummaryDivider()
-                SummaryRow(config.detailLabel, config.detailValue, maxLines = 2)
-            }
-            if (config.detail2Label.isNotBlank()) {
-                SummaryDivider()
-                SummaryRow(config.detail2Label, config.detail2Value, maxLines = 2)
+                SummaryRow("SNI", config.sni.ifBlank { "—" })
+                // Obfs hanya bila config memang memakainya;
+                // nilainya datang lewat detail/detail2 berlabel
+                // "Obfs" (lihat doc di atas).
+                val obfs = when {
+                    config.detailLabel == "Obfs" -> config.detailValue
+                    config.detail2Label == "Obfs" -> config.detail2Value
+                    else -> ""
+                }
+                if (obfs.isNotBlank() && obfs != "—") {
+                    SummaryDivider()
+                    SummaryRow("Obfs", obfs)
+                }
+            } else {
+                if (config.detailLabel.isNotBlank()) {
+                    SummaryDivider()
+                    SummaryRow(config.detailLabel, config.detailValue, maxLines = 2)
+                }
+                if (config.detail2Label.isNotBlank()) {
+                    SummaryDivider()
+                    SummaryRow(config.detail2Label, config.detail2Value, maxLines = 2)
+                }
             }
             if (config.customIp.isNotBlank()) {
                 SummaryDivider()

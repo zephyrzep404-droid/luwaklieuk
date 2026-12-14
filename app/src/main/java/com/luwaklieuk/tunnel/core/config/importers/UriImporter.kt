@@ -11,11 +11,12 @@ import org.json.JSONObject
 
 /**
  * Link URI standar publik: vmess://, vless://, trojan://,
- * ss:// (SIP002 + legacy), ssh:// — dari file teks maupun
- * teks clipboard-like (beberapa baris, diambil URI pertama).
+ * ss:// (SIP002 + legacy), ssh://, hysteria2:// / hy2:// —
+ * dari file teks maupun teks clipboard-like (beberapa baris,
+ * diambil URI pertama).
  *
  * Format ini spesifikasi terbuka (link berbagi V2Ray/
- * Shadowsocks), bukan format terkunci app mana pun.
+ * Shadowsocks/Hysteria2), bukan format terkunci app mana pun.
  * - vmess://Base64(JSON): v/ps/add/port/id/aid/scy/net/
  *   type/host/path/tls/sni/fp.
  * - vless://uuid@host:port?security=&type=&host=&path=&
@@ -25,6 +26,13 @@ import org.json.JSONObject
  *   ss://method:password@host:port, dan legacy
  *   ss://Base64(method:password@host:port)#nama.
  * - ssh://user:password@host:port#nama -> SSH Direct.
+ * - hysteria2://auth@host:port/?sni=&insecure=1&
+ *   obfs=salamander&obfs-password=&pinSHA256=&upmbps=&
+ *   downmbps=#nama -> mode HYSTERIA2 standalone (bukan
+ *   sub-protokol V2Ray). Auth bisa "user:pass" (digabung
+ *   apa adanya sebagai auth), port bisa range hopping
+ *   host:20000-30000 (serverPort = awal range,
+ *   hysteriaPortRange = "20000-30000"), alias hy2:// sama.
  *
  * Percent-encoding di-decode manual (%XX saja; '+' TIDAK
  * diubah jadi spasi — itu aturan form, bukan URI, dan
@@ -37,16 +45,17 @@ class UriImporter : ConfigImporter {
         val text = bytes.decodeToString()
         val uri = findUri(text) ?: return ImportResult.Failure(
             fileName,
-            "Tidak ada link vmess://, vless://, trojan://, ss://, atau ssh:// " +
-                "yang terbaca di file ini. Tempel satu link config yang utuh, " +
-                "atau impor file .lwk/.hc/.dark."
+            "Tidak ada link vmess://, vless://, trojan://, ss://, ssh://, " +
+                "atau hysteria2:// yang terbaca di file ini. Tempel satu " +
+                "link config yang utuh, atau impor file .lwk/.hc/.dark."
         )
         return parseUri(fileName, uri)
     }
 
     companion object {
         private val PREFIXES = listOf(
-            "vmess://", "vless://", "trojan://", "ss://", "ssh://"
+            "vmess://", "vless://", "trojan://", "ss://", "ssh://",
+            "hysteria2://", "hy2://"
         )
 
         /** True kalau teks (setelah trim) diawali URI config. */
@@ -80,10 +89,14 @@ class UriImporter : ConfigImporter {
                     lower.startsWith("trojan://") -> parseVlessTrojan(fileName, uri, isTrojan = true)
                     lower.startsWith("ss://") -> parseShadowsocks(fileName, uri)
                     lower.startsWith("ssh://") -> parseSsh(fileName, uri)
+                    lower.startsWith("hysteria2://") ->
+                        parseHysteria(fileName, uri, "hysteria2://")
+                    lower.startsWith("hy2://") ->
+                        parseHysteria(fileName, uri, "hy2://")
                     else -> ImportResult.Failure(
                         fileName,
                         "Skema link tidak dikenali. Yang didukung: vmess://, " +
-                            "vless://, trojan://, ss://, ssh://."
+                            "vless://, trojan://, ss://, ssh://, hysteria2://."
                     )
                 }
             } catch (e: Exception) {
@@ -305,6 +318,192 @@ class UriImporter : ConfigImporter {
             )
             return ImportResult.Success(config, note)
         }
+
+        // ---------- hysteria2:// / hy2:// ----------
+
+        /**
+         * hysteria2://auth@host:port/?sni=&insecure=1&
+         * obfs=salamander&obfs-password=&pinSHA256=&upmbps=&
+         * downmbps=#nama
+         *
+         * - Auth = userinfo utuh setelah percent-decode:
+         *   "user:pass" tetap "user:pass" (auth Hysteria2
+         *   memang satu string; server userpass mencocokkan
+         *   persis bentuk itu). Tanpa '@', auth diambil dari
+         *   query auth= bila ada.
+         * - Port bisa range hopping host:20000-30000:
+         *   serverPort = awal range, hysteriaPortRange =
+         *   "20000-30000". Query mport=/ports= (dipakai
+         *   beberapa client) juga dibaca sebagai range bila
+         *   authority port-nya tunggal.
+         * - Query key tidak peka huruf besar/kecil
+         *   (pinSHA256 == pinsha256).
+         */
+        private fun parseHysteria(
+            fileName: String,
+            uri: String,
+            scheme: String
+        ): ImportResult {
+            val rest = uri.substring(scheme.length)
+            val name = pctDecode(rest.substringAfter('#', ""))
+            val main = rest.substringBefore('#')
+            val queryText = main.substringAfter('?', "")
+            // Path "/" di belakang authority (host:443/?...)
+            // bukan bagian host/port.
+            val authority = main.substringBefore('?').substringBefore('/')
+            val query = mutableMapOf<String, String>()
+            for (pair in queryText.split('&')) {
+                if (pair.isBlank()) continue
+                val key = pctDecode(pair.substringBefore('=')).lowercase()
+                val value = pctDecode(pair.substringAfter('=', ""))
+                if (key.isNotEmpty()) query[key] = value
+            }
+
+            val userInfo: String
+            val hostPort: String
+            if ('@' in authority) {
+                userInfo = authority.substringBeforeLast('@')
+                hostPort = authority.substringAfterLast('@')
+            } else {
+                userInfo = ""
+                hostPort = authority
+            }
+            val auth = pctDecode(userInfo).ifBlank { query["auth"] ?: "" }
+
+            // Host/port/range: "[ipv6]:port", "host:port",
+            // "host:awal-akhir", atau "host" (port 443).
+            val host: String
+            val portPart: String
+            if (hostPort.startsWith("[")) {
+                val close = hostPort.indexOf(']')
+                if (close <= 0) {
+                    return failure(fileName, scheme, "host IPv6 tidak tertutup ']'")
+                }
+                host = hostPort.substring(1, close)
+                portPart = hostPort.substring(close + 1).removePrefix(":")
+            } else {
+                val colon = hostPort.lastIndexOf(':')
+                if (colon <= 0) {
+                    host = pctDecode(hostPort)
+                    portPart = ""
+                } else {
+                    host = pctDecode(hostPort.substring(0, colon))
+                    portPart = hostPort.substring(colon + 1)
+                }
+            }
+            if (host.isBlank()) return failure(fileName, scheme, "host server kosong")
+
+            var port = 443
+            var portRange = ""
+            if (portPart.isNotBlank()) {
+                val range = parsePortRange(portPart)
+                val single = portPart.toIntOrNull()
+                when {
+                    range != null -> {
+                        port = range.first
+                        portRange = "${range.first}-${range.second}"
+                    }
+                    single != null -> port = single
+                    '-' in portPart -> return failure(
+                        fileName, scheme,
+                        "range port hopping '$portPart' tidak valid " +
+                            "(format: awal-akhir, mis. 20000-30000, " +
+                            "keduanya 1-65535 dan awal <= akhir)"
+                    )
+                    else -> return failure(
+                        fileName, scheme, "port '$portPart' bukan angka"
+                    )
+                }
+            }
+            if (port !in 1..65535) {
+                return failure(fileName, scheme, "port $port di luar 1-65535")
+            }
+            // Range dari query (mport/ports/portRange) hanya
+            // kalau authority tidak membawa range sendiri.
+            if (portRange.isBlank()) {
+                val queryRangeText = query["mport"] ?: query["ports"]
+                    ?: query["portrange"] ?: ""
+                if (queryRangeText.isNotBlank()) {
+                    val range = parsePortRange(queryRangeText.trim())
+                        ?: return failure(
+                            fileName, scheme,
+                            "range port hopping '$queryRangeText' tidak valid " +
+                                "(format: awal-akhir, mis. 20000-30000)"
+                        )
+                    portRange = "${range.first}-${range.second}"
+                    if (portPart.isBlank()) port = range.first
+                }
+            }
+
+            val obfsType = (query["obfs"] ?: "").trim().lowercase()
+                .let { if (it == "none") "" else it }
+            val obfsPassword = query["obfs-password"]
+                ?: query["obfs_password"] ?: query["obfspassword"] ?: ""
+            val insecure = (query["insecure"] ?: query["allowinsecure"] ?: "")
+                .trim().lowercase() in setOf("1", "true", "yes", "on")
+            val notes = mutableListOf<String>()
+            if (auth.isBlank()) {
+                notes.add(
+                    "Link hysteria2 terbaca tapi auth kosong — " +
+                        "lengkapi manual sebelum CONNECT."
+                )
+            }
+            if (obfsType.isNotBlank() && obfsPassword.isBlank()) {
+                notes.add(
+                    "Link hysteria2 memakai obfs $obfsType tapi " +
+                        "obfs-password kosong — lengkapi manual sebelum CONNECT."
+                )
+            }
+            if (obfsType.isNotBlank() && obfsType !in setOf("salamander", "gecko")) {
+                notes.add(
+                    "Tipe obfs '$obfsType' tidak dikenal (yang dikenal: " +
+                        "salamander, gecko) — CONNECT mungkin gagal jujur."
+                )
+            }
+            val note = notes.joinToString(" ")
+            val config = LuwakConfig(
+                name = name.ifBlank { host },
+                mode = TunnelMode.HYSTERIA2,
+                serverHost = host,
+                serverPort = port,
+                sni = query["sni"] ?: query["peer"] ?: "",
+                v2rayProtocol = V2RayProtocol.HYSTERIA2,
+                v2rayTransport = V2RayTransport.RAW,
+                v2rayTls = true,
+                // Auth juga ditulis ke v2rayPassword: engine
+                // membaca hysteriaAuth, fallback v2rayPassword,
+                // dan editor lama menampilkan field itu.
+                v2rayPassword = auth,
+                hysteriaAuth = auth,
+                hysteriaObfsType = obfsType,
+                hysteriaObfsPassword = obfsPassword,
+                hysteriaInsecure = insecure,
+                hysteriaUpMbps = parseMbps(query["upmbps"] ?: query["up"]),
+                hysteriaDownMbps = parseMbps(query["downmbps"] ?: query["down"]),
+                hysteriaPortRange = portRange,
+                hysteriaPinSha256 = query["pinsha256"] ?: "",
+                sourceFormat = ConfigFormat.URI_LINK,
+                sourceFileName = fileName,
+                importNote = note
+            )
+            return ImportResult.Success(config, note)
+        }
+
+        /** "20000-30000" -> (20000, 30000); null kalau tidak valid. */
+        private fun parsePortRange(text: String): Pair<Int, Int>? {
+            val parts = text.split('-')
+            if (parts.size != 2) return null
+            val start = parts[0].trim().toIntOrNull() ?: return null
+            val end = parts[1].trim().toIntOrNull() ?: return null
+            if (start !in 1..65535 || end !in 1..65535 || start > end) {
+                return null
+            }
+            return start to end
+        }
+
+        /** Mbps dari query: angka depan saja; kosong/salah -> 0 (auto BBR). */
+        private fun parseMbps(text: String?): Int =
+            text?.trim()?.takeWhile { it.isDigit() }?.toIntOrNull() ?: 0
 
         // ---------- pembantu ----------
 
