@@ -18,7 +18,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -71,6 +74,25 @@ fun ConfigScreen(
     // navigasi baru. Snapshot entri diambil saat pensil diketuk
     // supaya draft form tidak berubah di tengah edit.
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
+    // Konfirmasi hapus (audit 0.1.10): ikon sampah bersebelahan
+    // dengan bintang/pensil, hapus tanpa konfirmasi rawan salah ketuk.
+    var pendingDelete by remember { mutableStateOf<StoredServer?>(null) }
+    pendingDelete?.let { server ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Hapus konfig?") },
+            text = { Text("\"${server.config.name}\" akan dihapus dari daftar server.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteConfig(server.id)
+                    pendingDelete = null
+                }) { Text("Hapus") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Batal") }
+            }
+        )
+    }
     val target = editorTarget
     if (target != null) {
         Column(
@@ -131,8 +153,9 @@ fun ConfigScreen(
             }
         }
         Text(
-            "Format: .lwk • .hc/.oc • .ehi • .dark • URI • JSON terbuka. " +
-                "Config tersegel app lain tidak terbaca isinya.",
+            "Format file: .lwk • .hc/.oc • .ehi • .dark • JSON terbuka. " +
+                "Konfig tersegel app lain tidak terbaca isinya — " +
+                "minta ekspor terbuka atau isi manual.",
             color = LuwakTokens.Muted,
             fontSize = 12.sp
         )
@@ -190,13 +213,13 @@ fun ConfigScreen(
         // + label "Aktif") di dalam daftar ini.
         if (state.servers.isEmpty()) {
             Text(
-                "Belum ada config — impor file atau buat manual di atas.",
+                "Belum ada konfig — impor file atau buat manual di atas.",
                 color = LuwakTokens.Muted,
                 fontSize = 13.sp
             )
         } else {
             Text(
-                "Daftar Server (${state.servers.size})",
+                "Daftar Server (${state.servers.size}) — ketuk baris untuk jadikan aktif",
                 color = LuwakTokens.Cyan,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
@@ -234,7 +257,7 @@ fun ConfigScreen(
                     onSelect = { viewModel.selectConfig(server.id) },
                     onEdit = { editorTarget = EditorTarget.Edit(server) },
                     onToggleFavorite = { viewModel.toggleFavorite(server.id) },
-                    onDelete = { viewModel.deleteConfig(server.id) }
+                    onDelete = { pendingDelete = server }
                 )
             }
         }
@@ -295,7 +318,10 @@ private fun ServerRow(
                     config.name,
                     color = LuwakTokens.White,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (isActive) {
                     Text("Aktif", color = LuwakTokens.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -332,7 +358,7 @@ private fun ServerRow(
         IconButton(onClick = onEdit) {
             Icon(
                 imageVector = Icons.Filled.Edit,
-                contentDescription = "Edit config ${config.name}",
+                contentDescription = "Edit konfig ${config.name}",
                 tint = LuwakTokens.Cyan
             )
         }
@@ -346,7 +372,7 @@ private fun ServerRow(
         IconButton(onClick = onDelete) {
             Icon(
                 imageVector = Icons.Filled.Delete,
-                contentDescription = "Hapus config ${config.name}",
+                contentDescription = "Hapus konfig ${config.name}",
                 tint = LuwakTokens.Danger
             )
         }

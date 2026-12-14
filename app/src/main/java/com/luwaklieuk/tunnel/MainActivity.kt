@@ -26,7 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -271,10 +273,40 @@ class MainActivity : ComponentActivity() {
                         homeViewModel.onExportResult(written, pending.first)
                     }
                 }
-                fun exportConfig() {
-                    val pending = homeViewModel.exportConfig() ?: return
-                    pendingExport = pending
-                    exportLauncher.launch(pending.first)
+                // Konfirmasi ekspor (audit 0.1.10): file .lwk
+                // berisi kredensial plaintext; peringatan harus
+                // berupa dialog yang tidak bisa terlewat, bukan
+                // snackbar yang tertutup dialog simpan sistem.
+                var showExportConfirm by remember { mutableStateOf(false) }
+                fun exportConfig() { showExportConfirm = true }
+                if (showExportConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { showExportConfirm = false },
+                        title = { Text("Ekspor konfig?") },
+                        text = {
+                            Text(
+                                "File .lwk hasil ekspor berisi kredensial " +
+                                    "(password/UUID/private key) apa adanya. " +
+                                    "Simpan dan bagikan hanya ke orang yang " +
+                                    "kamu percaya. Lanjut?"
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showExportConfirm = false
+                                val pending = homeViewModel.exportConfig()
+                                if (pending != null) {
+                                    pendingExport = pending
+                                    exportLauncher.launch(pending.first)
+                                }
+                            }) { Text("Lanjut ekspor") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showExportConfirm = false }) {
+                                Text("Batal")
+                            }
+                        }
+                    )
                 }
 
                 // CONNECT -> minta izin VpnService.prepare, lalu jalankan LuwakVpnService.
@@ -340,7 +372,6 @@ class MainActivity : ComponentActivity() {
                             state = homeState,
                             onToggleConnection = homeViewModel::toggleConnection,
                             onModeSelected = homeViewModel::selectMode,
-                            onToggleCustomIp = homeViewModel::toggleCustomIp,
                             onToggleCustomDns = homeViewModel::toggleCustomDns,
                             onToggleLogOverlay = homeViewModel::toggleLogOverlay,
                             onImportClick = { importLauncher.launch("*/*") },
@@ -373,7 +404,7 @@ class MainActivity : ComponentActivity() {
                         // Notifikasi sudah punya tombol kembali
                         // sendiri di layarnya.
                         Screen.CONFIG -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader("Config", onBackClick = { screen = Screen.HOME })
+                            ScreenHeader("Konfig", onBackClick = { screen = Screen.HOME })
                             ConfigScreen(
                                 onImportClick = { importLauncher.launch("*/*") },
                                 onBackToHome = { screen = Screen.HOME },
@@ -382,7 +413,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         Screen.TOOLS -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader("Tools", onBackClick = { screen = Screen.HOME })
+                            ScreenHeader("Utilitas", onBackClick = { screen = Screen.HOME })
                             ToolsScreen(
                                 modifier = Modifier.weight(1f),
                                 initialAction = toolsAction,

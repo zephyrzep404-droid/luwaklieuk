@@ -490,7 +490,7 @@ fun ConfigEditorForm(
                 modifier = Modifier.weight(1f)
             )
             EditorField(
-                label = "Custom IP (opsional)",
+                label = "Custom IP (tersimpan, belum dipakai engine)",
                 value = draft.customIp,
                 onValueChange = { draft = draft.copy(customIp = it) },
                 placeholder = "kosong = auto",
@@ -522,7 +522,7 @@ fun ConfigEditorForm(
                         minLines = 3
                     )
                     ToggleRow(
-                        label = "Payload Enhanced",
+                        label = "Payload Enhanced (tersimpan, belum dipakai engine)",
                         checked = draft.payloadEnhanced,
                         onCheckedChange = {
                             draft = draft.copy(payloadEnhanced = it)
@@ -537,7 +537,7 @@ fun ConfigEditorForm(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     EditorField(
-                        label = "Proxy Host (opsional)",
+                        label = "Proxy Host (tersimpan, belum dipakai engine)",
                         value = draft.proxyHost,
                         onValueChange = { draft = draft.copy(proxyHost = it) },
                         modifier = Modifier.weight(2f)
@@ -873,7 +873,7 @@ private fun V2RayFields(
     }
 
     ToggleRow(
-        label = "Mux",
+        label = "Mux (tersimpan, belum dipakai engine)",
         checked = draft.v2rayMux,
         onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) }
     )

@@ -83,7 +83,7 @@ fun ConnectButton(
                         color = Color.White
                     )
                     Text(
-                        "Tap to Tunnel",
+                        if (isConnected) "Ketuk untuk putuskan" else "Ketuk untuk connect",
                         fontSize = 12.sp,
                         lineHeight = 15.sp,
                         maxLines = 1,
@@ -94,7 +94,4 @@ fun ConnectButton(
             }
         }
     }
-    // isConnected dipakai pemanggil untuk teks & status, bukan di sini.
-    @Suppress("UNUSED_PARAMETER")
-    val unused = isConnected
 }

@@ -199,14 +199,14 @@ class ConfigViewModel : ViewModel() {
                 servers = updated,
                 activeConfigId = activeId,
                 activeConfig = if (becameActive) config else it.activeConfig,
-                lastImportOk = null,
+                lastImportOk = becameActive,
                 lastMessage = "Konfig manual \"${config.name}\" " +
                     "(${config.mode.label}) ditambahkan ke daftar server" +
                     if (becameActive) " dan jadi aktif" else ""
             )
         }
         NotificationStore.add(
-            "Config dibuat manual",
+            "Konfig dibuat manual",
             "${config.name} • mode ${config.mode.label}"
         )
         return true
@@ -224,7 +224,7 @@ class ConfigViewModel : ViewModel() {
         val current = _uiState.value
         if (current.servers.none { it.id == id }) {
             _uiState.update {
-                it.copy(lastMessage = "Gagal menyimpan: config sudah tidak ada di daftar")
+                it.copy(lastMessage = "Gagal menyimpan: konfig sudah tidak ada di daftar")
             }
             return false
         }
@@ -253,12 +253,13 @@ class ConfigViewModel : ViewModel() {
                 } else {
                     it.fastestServerId
                 },
+                lastImportOk = activeId == id,
                 lastMessage = "Konfig \"${config.name}\" (${config.mode.label}) diperbarui" +
                     if (activeId == id) " dan jadi aktif" else ""
             )
         }
         NotificationStore.add(
-            "Config diperbarui",
+            "Konfig diperbarui",
             "${config.name} • mode ${config.mode.label}"
         )
         return true
@@ -273,7 +274,8 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 activeConfigId = id,
                 activeConfig = entry.config,
-                lastMessage = "Config aktif: ${entry.config.name}"
+                lastImportOk = true,
+                lastMessage = "Konfig aktif: ${entry.config.name} (${entry.config.mode.label})"
             )
         }
     }
@@ -309,7 +311,13 @@ class ConfigViewModel : ViewModel() {
                 activeConfigId = newActiveId,
                 activeConfig = newActive,
                 fastestServerId = if (it.fastestServerId == id) null else it.fastestServerId,
-                lastMessage = "Config ${entry.config.name} dihapus"
+                lastImportOk = null,
+                lastMessage = "Konfig ${entry.config.name} dihapus" +
+                    if (current.activeConfigId == id && newActive != null)
+                        " — konfig aktif sekarang: ${newActive.name}"
+                    else if (current.activeConfigId == id)
+                        " — belum ada konfig aktif"
+                    else ""
             )
         }
     }

@@ -17,8 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -69,6 +67,7 @@ fun ModeChipsGrid(
                 rowModes.forEach { mode ->
                     ModeChip(
                         label = mode.chipLabel(),
+                        engineReady = mode.engineReady,
                         selected = mode == selectedMode,
                         onClick = { onModeSelected(mode) },
                         modifier = Modifier.weight(1f)
@@ -82,12 +81,18 @@ fun ModeChipsGrid(
             }
             Spacer(Modifier.height(8.dp))
         }
+        Text(
+            "• = engine menyusul, CONNECT gagal jujur",
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
+        )
     }
 }
 
 @Composable
 private fun ModeChip(
     label: String,
+    engineReady: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -106,7 +111,7 @@ private fun ModeChip(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            label,
+            if (engineReady) label else "• $label",
             color = if (selected) Color(0xFF06222B) else LuwakTokens.White,
             // 11sp (dulu 12sp): label terpanjang "SSH Websocket"
             // terpotong jadi "SSH Websock..." di HP user pada
@@ -134,7 +139,6 @@ private fun ModeChip(
 @Composable
 fun ConfigSummary(
     state: HomeUiState,
-    onToggleCustomIp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val config = state.config
@@ -147,42 +151,35 @@ fun ConfigSummary(
     ) {
         if (config == null || config.serverHost.isBlank()) {
             Text(
-                "Belum ada config aktif — impor atau buat manual lewat drawer",
+                "Belum ada konfig aktif — impor atau buat manual lewat drawer",
                 color = LuwakTokens.Muted,
                 fontSize = 13.sp
             )
         } else {
+            SummaryRow("Mode konfig", config.mode.label)
+            SummaryDivider()
             SummaryRow("Server", "${config.serverHost}:${state.displayPort}")
-            SummaryDivider()
-            SummaryRow("SNI", config.sni.ifBlank { "—" })
-            SummaryDivider()
-            SummaryRow("Payload", config.payload.ifBlank { "—" }, maxLines = 2)
-            SummaryDivider()
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            if (config.detailLabel.isNotBlank()) {
+                SummaryDivider()
+                SummaryRow(config.detailLabel, config.detailValue, maxLines = 2)
+            }
+            if (config.detail2Label.isNotBlank()) {
+                SummaryDivider()
+                SummaryRow(config.detail2Label, config.detail2Value, maxLines = 2)
+            }
+            if (config.customIp.isNotBlank()) {
+                SummaryDivider()
+                // Jujur (audit 0.1.10): Custom IP tersimpan di
+                // konfig tapi belum dipakai engine mana pun;
+                // toggle lama yang tidak berpengaruh dihapus.
+                SummaryRow("Custom IP (belum dipakai engine)", config.customIp)
+            }
+            if (!config.mode.engineReady) {
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "Custom IP",
-                    color = LuwakTokens.Muted,
-                    fontSize = 13.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    config.customIp.ifBlank { "—" },
-                    color = LuwakTokens.White,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 8.dp)
-                )
-                Switch(
-                    checked = state.customIpEnabled,
-                    onCheckedChange = { onToggleCustomIp() },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = LuwakTokens.White,
-                        checkedTrackColor = LuwakTokens.Cyan
-                    )
+                    "Engine mode ini menyusul — CONNECT akan gagal jujur.",
+                    color = LuwakTokens.Pink,
+                    fontSize = 12.sp
                 )
             }
         }
@@ -242,10 +239,10 @@ fun V2RayOptions(
         border = LuwakTokens.CardBorderTintPink,
         backgroundBrush = LuwakTokens.CardGradientPinkToCyan
     ) {
-        Text("V2Ray Protocol:", color = LuwakTokens.White, fontSize = 13.sp)
+        Text("Protokol V2Ray:", color = LuwakTokens.White, fontSize = 13.sp)
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            V2RayProtocol.entries.forEach { p ->
+            V2RayProtocol.entries.filter { it != V2RayProtocol.HYSTERIA2 }.forEach { p ->
                 OutlinedButton(
                     onClick = { onSelectV2RayProtocol(p) },
                     colors = ButtonDefaults.outlinedButtonColors(

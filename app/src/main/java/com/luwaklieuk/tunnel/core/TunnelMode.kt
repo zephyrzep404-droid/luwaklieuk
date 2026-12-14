@@ -16,20 +16,23 @@ enum class TunnelMode(
     val label: String,
     val engineName: String,
     val defaultPort: Int,
-    val needsPayload: Boolean
+    val needsPayload: Boolean,
+    /** Engine nyata sudah ada (7 mode) vs kerangka (5 mode):
+     * chip Home memberi tanda, CONNECT kerangka gagal jujur. */
+    val engineReady: Boolean = true
 ) {
     SSH_DIRECT("SSH Direct", "SSH Direct", 22, false),
     SSH_WEBSOCKET("SSH + Websocket", "SSH Over Websocket", 443, true),
     SSH_SSL_TLS("SSH + SSL/TLS", "SSH Over SSL/TLS", 443, true),
     SSH_PAYLOAD("SSH + Payload", "SSH Custom Payload", 80, true),
     V2RAY("V2Ray", "V2Ray", 443, false),
-    UDP_CUSTOM("UDP Custom", "UDP Custom", 443, false),
-    SLOW_DNS("SlowDNS", "SlowDNS", 53, false),
-    OPEN_VPN("OpenVPN", "OpenVPN", 1194, false),
-    PSIPHON("Psiphon", "Psiphon", 443, false),
+    UDP_CUSTOM("UDP Custom", "UDP Custom", 443, false, engineReady = false),
+    SLOW_DNS("SlowDNS", "SlowDNS", 53, false, engineReady = false),
+    OPEN_VPN("OpenVPN", "OpenVPN", 1194, false, engineReady = false),
+    PSIPHON("Psiphon", "Psiphon", 443, false, engineReady = false),
     SHADOWSOCKS("Shadowsocks", "Shadowsocks", 8388, false),
     WIREGUARD("WireGuard", "WireGuard", 51820, false),
-    HYSTERIA2("Hysteria2", "Hysteria2", 443, false)
+    HYSTERIA2("Hysteria2", "Hysteria2", 443, false, engineReady = false)
 }
 
 enum class V2RayProtocol(val label: String) {

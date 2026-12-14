@@ -151,16 +151,16 @@ fun ToolsScreen(
 
         // ------------------------------------------------- Pengukuran nyata ---
         OutlinedButton(onClick = viewModel::runPing, modifier = Modifier.fillMaxWidth()) {
-            Text("Ping Test" + (state.lastPingMs?.let { " — ${it}ms" } ?: ""))
+            Text("Ping Host" + (state.lastPingMs?.let { " — ${it}ms" } ?: ""))
         }
         OutlinedButton(onClick = viewModel::checkIp, modifier = Modifier.fillMaxWidth()) {
-            Text("Check IP — ${state.lastIp}")
+            Text("Cek IP Publik — ${state.lastIp}")
         }
         OutlinedButton(onClick = viewModel::testDns, modifier = Modifier.fillMaxWidth()) {
-            Text("Test DNS — ${state.lastDns}")
+            Text("Tes DNS — ${state.lastDns}")
         }
         OutlinedButton(onClick = viewModel::clearCache, modifier = Modifier.fillMaxWidth()) {
-            Text("Clear Cache")
+            Text("Bersihkan Cache Aplikasi Ini")
         }
     }
 }

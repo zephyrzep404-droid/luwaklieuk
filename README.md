@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.9 (10), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.10 (11), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -104,7 +104,7 @@ Detail mode + impor: `docs/MODES_AND_IMPORT.md`.
   internet), Ping, Check IP, Test DNS, Clear Cache.
 - Tanpa navigasi bawah: Config/Tools lewat drawer, log lewat tab LOG.
 
-Belum ada: UI edit kredensial config, Quick Tile/widget,
+Editor manual config lengkap ada (termasuk kredensial), Quick Tile/widget,
 auto-reconnect, riwayat koneksi.
 
 ## Struktur project

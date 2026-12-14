@@ -75,7 +75,6 @@ fun HomeScreen(
     state: HomeUiState,
     onToggleConnection: () -> Unit,
     onModeSelected: (TunnelMode) -> Unit,
-    onToggleCustomIp: () -> Unit,
     onToggleCustomDns: () -> Unit,
     onToggleLogOverlay: () -> Unit,
     onImportClick: () -> Unit,
@@ -113,7 +112,6 @@ fun HomeScreen(
                 onToggleCustomDns = onToggleCustomDns,
                 logOverlayEnabled = state.logOverlayEnabled,
                 onToggleLogOverlay = onToggleLogOverlay,
-                onLuwakCloudClick = { drawerAction(onNavigateToConfig) },
                 onServerListClick = { drawerAction(onNavigateToConfig) },
                 onCreateEditConfigClick = { drawerAction(onNavigateToConfig) },
                 onImportClick = { drawerAction(onImportClick) },
@@ -121,8 +119,7 @@ fun HomeScreen(
                 onPerAppVpnClick = { drawerAction(onOpenTools) },
                 onHotspotClick = { drawerAction { onNavigateToTools(ToolsAction.HOTSPOT) } },
                 onCheckIpClick = { drawerAction { onNavigateToTools(ToolsAction.CHECK_IP) } },
-                onAutoPingClick = { drawerAction { onNavigateToTools(ToolsAction.PING) } },
-                onShareNetClick = { drawerAction { onNavigateToTools(ToolsAction.HOTSPOT) } },
+                onAutoPingClick = { drawerAction(onNavigateToConfig) },
                 onPingClick = { drawerAction { onNavigateToTools(ToolsAction.PING) } },
                 onTestDnsClick = { drawerAction { onNavigateToTools(ToolsAction.TEST_DNS) } },
                 onClearCacheClick = { drawerAction { onNavigateToTools(ToolsAction.CLEAR_CACHE) } }
@@ -142,14 +139,8 @@ fun HomeScreen(
                 onNotificationsClick = onNotificationsClick,
                 onTuneClick = onTuneClick
             )
-            state.notice?.let { notice ->
-                Text(
-                    text = notice,
-                    color = LuwakTokens.Cyan,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                )
-            }
+            // Notice hanya Snackbar (MainActivity) — teks
+            // inline lama membuat pesan tampil dobel.
             Spacer(Modifier.height(8.dp))
             SshLogTabs(selected = homeTab, onSelect = { homeTab = it })
             Spacer(Modifier.height(12.dp))
@@ -174,10 +165,7 @@ fun HomeScreen(
                         selectedMode = state.selectedMode,
                         onModeSelected = onModeSelected
                     )
-                    ConfigSummary(
-                        state = state,
-                        onToggleCustomIp = onToggleCustomIp
-                    )
+                    ConfigSummary(state = state)
                     if (state.selectedMode == TunnelMode.V2RAY) {
                         V2RayOptions(
                             state = state,
@@ -241,7 +229,7 @@ private fun LogOverlayPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "LOG OVERLAY",
+                text = "PANEL LOG MINI",
                 color = LuwakTokens.Cyan,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,

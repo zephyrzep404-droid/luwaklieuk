@@ -71,7 +71,41 @@ class HomeViewModel : ViewModel() {
                 serverPort = config.serverPort,
                 payload = config.payload,
                 sni = config.sni,
-                customIp = config.customIp
+                customIp = config.customIp,
+                // Ringkasan adaptif per mode (audit 0.1.10):
+                // field yang relevan mode itu, bukan selalu
+                // SNI/Payload untuk semua mode.
+                detailLabel = when (config.mode) {
+                    TunnelMode.V2RAY -> "Protokol"
+                    TunnelMode.SHADOWSOCKS -> "Method"
+                    TunnelMode.WIREGUARD -> "Address"
+                    TunnelMode.SLOW_DNS -> "Nameserver"
+                    else -> "SNI"
+                },
+                detailValue = when (config.mode) {
+                    TunnelMode.V2RAY -> config.v2rayProtocol.label +
+                        if (config.v2rayReality) " + REALITY" else if (config.v2rayTls) " + TLS" else ""
+                    TunnelMode.SHADOWSOCKS -> config.v2rayMethod
+                    TunnelMode.WIREGUARD -> config.wireguardAddress.ifBlank { "10.0.0.2/32" }
+                    TunnelMode.SLOW_DNS -> config.dnsttServerName.ifBlank { "—" }
+                    else -> config.sni.ifBlank { "—" }
+                },
+                detail2Label = when (config.mode) {
+                    TunnelMode.V2RAY -> "Transport"
+                    TunnelMode.SHADOWSOCKS -> "Plugin"
+                    TunnelMode.WIREGUARD -> "Allowed IPs"
+                    TunnelMode.SLOW_DNS -> "Resolver"
+                    TunnelMode.SSH_DIRECT -> "Akun"
+                    else -> "Payload"
+                },
+                detail2Value = when (config.mode) {
+                    TunnelMode.V2RAY -> config.v2rayTransport.label
+                    TunnelMode.SHADOWSOCKS -> config.ssPlugin.ifBlank { "—" }
+                    TunnelMode.WIREGUARD -> config.wireguardAllowedIps.ifBlank { "0.0.0.0/0" }
+                    TunnelMode.SLOW_DNS -> config.dnsttUdpDnsHost.ifBlank { "—" }
+                    TunnelMode.SSH_DIRECT -> config.sshUsername.ifBlank { "—" }
+                    else -> config.payload.ifBlank { "—" }
+                }
             )
             _uiState.update { state ->
                 state.copy(
@@ -88,7 +122,7 @@ class HomeViewModel : ViewModel() {
                     // config ini — hanya selama belum ada log
                     // aktivitas (log koneksi tidak boleh hilang).
                     logs = if (showingInitialLogs) initialLogs(summary) else state.logs,
-                    notice = "Config aktif: ${config.sourceFileName}"
+                    notice = "Konfig aktif: ${config.sourceFileName}"
                 )
             }
         } else {
@@ -163,14 +197,37 @@ class HomeViewModel : ViewModel() {
             // SG-VIP-LUWAK dan service jalan tanpa tujuan.
             val config = activeConfig
             if (config == null || !config.isValid) {
-                _uiState.update { it.copy(notice = "Belum ada config — import config dulu") }
-                appendLog(LogLine("CONNECT dibatalkan: belum ada config yang valid", LogKind.PINK))
+                _uiState.update { it.copy(notice = "Belum ada konfig — impor konfig dulu") }
+                appendLog(LogLine("CONNECT dibatalkan: belum ada konfig yang valid", LogKind.PINK))
                 return
             }
-            _uiState.update { it.copy(notice = "Menghubungkan ${config.mode.label}...") }
+            // Mode yang jalan = chip terpilih (audit 0.1.10):
+            // notice/log menyebut mode itu apa adanya, dan
+            // kalau beda dari mode konfig, user diperingatkan
+            // eksplisit — kredensial konfig dipakai apa adanya.
+            if (current.selectedMode != config.mode) {
+                appendLog(
+                    LogLine(
+                        "Peringatan: konfig ini mode ${config.mode.label}, " +
+                            "kamu memilih ${current.selectedMode.label} — " +
+                            "CONNECT memakai ${current.selectedMode.label} " +
+                            "dengan server/akun konfig apa adanya",
+                        LogKind.PINK
+                    )
+                )
+            }
+            if (!current.selectedMode.engineReady) {
+                appendLog(
+                    LogLine(
+                        "Mode ${current.selectedMode.label}: engine belum ada — CONNECT akan gagal jujur",
+                        LogKind.PINK
+                    )
+                )
+            }
+            _uiState.update { it.copy(notice = "Menghubungkan ${current.selectedMode.label}...") }
             NotificationStore.add(
                 "Menghubungkan",
-                "${config.mode.label} • ${config.serverHost}:${config.serverPort}"
+                "${current.selectedMode.label} • ${config.serverHost}:${config.serverPort}"
             )
             // Custom DNS BENARAN: toggle ON = VPN pakai 1.1.1.1
             // (Cloudflare), toggle OFF = pakai DNS dari config impor;
@@ -198,8 +255,15 @@ class HomeViewModel : ViewModel() {
     }
 
     fun selectMode(mode: TunnelMode) {
+        // Saat terhubung, ganti chip tidak mengubah tunnel
+        // yang jalan — tolak dengan penjelasan, jangan
+        // tampilkan mode baru seolah itu koneksi aktif.
+        if (_uiState.value.isConnected) {
+            notice("Putuskan dulu untuk ganti mode — tunnel aktif tidak berubah")
+            return
+        }
         _uiState.update { it.copy(selectedMode = mode, notice = "Mode: ${mode.label}") }
-        appendLog(LogLine("Mode changed: ${mode.engineName}", LogKind.NORMAL))
+        appendLog(LogLine("Mode dipilih: ${mode.engineName}", LogKind.NORMAL))
     }
     fun selectV2RayProtocol(p: V2RayProtocol) {
         _uiState.update { it.copy(v2rayProtocol = p, notice = "V2Ray: ${p.label}") }
@@ -209,7 +273,6 @@ class HomeViewModel : ViewModel() {
     }
     fun toggleTls() { _uiState.update { it.copy(tlsEnabled = !it.tlsEnabled, notice = "TLS: ${if (!it.tlsEnabled) "ON" else "OFF"}") } }
     fun toggleReality() { _uiState.update { it.copy(realityEnabled = !it.realityEnabled, notice = "REALITY: ${if (!it.realityEnabled) "ON" else "OFF"}") } }
-    fun toggleCustomIp() { _uiState.update { it.copy(customIpEnabled = !it.customIpEnabled) } }
     fun toggleAutoScroll() { _uiState.update { it.copy(autoScrollEnabled = !it.autoScrollEnabled, notice = if (!it.autoScrollEnabled) "Auto-scroll ON" else "Auto-scroll OFF") } }
     fun toggleCustomDns() {
         val on = !_uiState.value.customDnsEnabled
@@ -235,13 +298,13 @@ class HomeViewModel : ViewModel() {
     fun shareText(): String? {
         val config = activeConfig
         if (config == null) {
-            notice("Belum ada config")
+            notice("Belum ada konfig")
             return null
         }
-        val text = "Luwaklieuk config: ${config.displayName}\n" +
+        val text = "Luwaklieuk konfig: ${config.displayName}\n" +
             "Mode: ${config.mode.label}\n" +
             "Server: ${config.serverHost}:${config.serverPort}"
-        appendLog(LogLine("Share config: ${config.displayName}", LogKind.NORMAL))
+        appendLog(LogLine("Bagikan ringkasan konfig (tanpa password): ${config.displayName}", LogKind.NORMAL))
         return text
     }
 
@@ -266,12 +329,12 @@ class HomeViewModel : ViewModel() {
     fun exportConfig(): Pair<String, String>? {
         val config = activeConfig
         if (config == null || !config.isValid) {
-            notice("Belum ada config aktif — import config dulu sebelum ekspor")
+            notice("Belum ada konfig aktif — impor konfig dulu sebelum ekspor")
             return null
         }
         appendLog(
             LogLine(
-                "Ekspor config ${config.displayName}: file .lwk berisi kredensial — simpan & bagikan hati-hati",
+                "Ekspor konfig ${config.displayName}: file .lwk berisi kredensial — simpan & bagikan hati-hati",
                 LogKind.PINK
             )
         )
@@ -282,10 +345,10 @@ class HomeViewModel : ViewModel() {
     /** Hasil penulisan file ekspor dari MainActivity. */
     fun onExportResult(success: Boolean, fileName: String) {
         if (success) {
-            appendLog(LogLine("Config diekspor: $fileName", LogKind.NORMAL))
-            notice("Config diekspor: $fileName")
+            appendLog(LogLine("Konfig diekspor: $fileName", LogKind.NORMAL))
+            notice("Konfig diekspor: $fileName")
         } else {
-            appendLog(LogLine("Ekspor config gagal ditulis: $fileName", LogKind.PINK))
+            appendLog(LogLine("Ekspor konfig gagal ditulis: $fileName", LogKind.PINK))
             notice("Ekspor gagal — file tidak tertulis")
         }
     }

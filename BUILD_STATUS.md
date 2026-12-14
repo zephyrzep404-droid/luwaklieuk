@@ -1,4 +1,4 @@
-# Status build APK (diperbarui 2026-12-13)
+# Status build APK (diperbarui 2026-12-14)
 
 **APK debug ADA dan sudah dites di HP user.** Jalur build yang
 terbukti adalah **GitHub Actions** (`.github/workflows/build-apk.yml`):
@@ -77,3 +77,22 @@ tidak bisa lewat push snapshot teks ke GitHub.
 - File workflow tidak bisa diubah lewat API GitHub (integrasi
   tidak punya izin Workflows); perubahan workflow harus lewat
   web UI GitHub.
+
+
+## Audit menyeluruh 0.1.10 (2026-12-14)
+
+Audit menu/mode/kegunaan dari kode: drawer dideduplikasi
+(Luwak Cloud/Pencari IP/Share Net dihapus — duplikat/menyesatkan),
+label jujur (DNS Cloudflare 1.1.1.1, Panel Log Mini, Hotspot
+Lokal), chip 5 mode kerangka bertanda titik, ringkasan konfig
+adaptif per mode, toggle Custom IP mati-fungsi dihapus (field
+tetap tersimpan, berlabel belum dipakai engine), peringatan
+mode chip vs mode konfig saat CONNECT, chip terkunci saat
+terhubung, dialog konfirmasi ekspor (kredensial) + hapus
+konfig, banner hasil tidak basi, istilah "Konfig" diseragamkan.
+7 engine nyata, 5 kerangka gagal jujur. Build 0.1.10 belum
+terverifikasi sampai CI hijau; belum dites di perangkat.
+Antrean besar (sengaja tidak dikerjakan batch ini): engine
+Hysteria2/SlowDNS/UDP Custom/OpenVPN/Psiphon, UDP ASSOCIATE
+SSH, verifikasi loop TUN/protect(), status connecting,
+field mati (proxy/payloadEnhanced/mux) diimplementasikan.

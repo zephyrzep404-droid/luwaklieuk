@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Dns
@@ -26,9 +25,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Wifi
@@ -58,15 +55,16 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Isi drawer:
  * - Header: logo + LUWAKLIEUK + VPN Tunneling +
  *   "2026 © bhod team" + versi BuildConfig.
- * - MENU: Luwak Cloud, Daftar Server, Buat/Edit Konfig,
- *   Impor Konfig, Ekspor Konfig.
- * - PENGATURAN: Custom DNS (toggle), Log Panel Overlay
- *   (toggle), Per-app VPN, Hotspot.
- * - UTILITAS: Pencari IP, Auto Ping, Share Net, Ping,
- *   Check IP, Test DNS, Clear Cache.
- * Semua item bekerja: toggle mengubah state Home yang sama
- * seperti dulu, item lain membuka Config/Tools dan langsung
- * menjalankan alatnya (MainActivity + ToolsAction).
+ * - MENU: Daftar Server, Buat/Edit Konfig, Impor Konfig,
+ *   Ekspor Konfig.
+ * - PENGATURAN: DNS Cloudflare 1.1.1.1 (toggle), Panel Log
+ *   Mini (toggle), Per-app VPN, Hotspot Lokal.
+ * - UTILITAS: Auto Ping Server, Ping Host, Cek IP Publik,
+ *   Tes DNS, Bersihkan Cache Aplikasi.
+ * Audit 0.1.10: item duplikat/menyesatkan dihapus (Luwak
+ * Cloud = halaman Config biasa, Pencari IP = Cek IP,
+ * Share Net = hotspot lokal tanpa internet). Setiap baris
+ * sekarang satu fungsi unik dengan label jujur.
  */
 @Composable
 fun LuwakDrawerContent(
@@ -74,7 +72,6 @@ fun LuwakDrawerContent(
     onToggleCustomDns: () -> Unit,
     logOverlayEnabled: Boolean,
     onToggleLogOverlay: () -> Unit,
-    onLuwakCloudClick: () -> Unit,
     onServerListClick: () -> Unit,
     onCreateEditConfigClick: () -> Unit,
     onImportClick: () -> Unit,
@@ -83,7 +80,6 @@ fun LuwakDrawerContent(
     onHotspotClick: () -> Unit,
     onCheckIpClick: () -> Unit,
     onAutoPingClick: () -> Unit,
-    onShareNetClick: () -> Unit,
     onPingClick: () -> Unit,
     onTestDnsClick: () -> Unit,
     onClearCacheClick: () -> Unit,
@@ -121,7 +117,6 @@ fun LuwakDrawerContent(
         Spacer(Modifier.height(12.dp))
 
         DrawerSectionTitle("MENU")
-        DrawerRow(Icons.Filled.Cloud, "Luwak Cloud", onLuwakCloudClick)
         DrawerRow(Icons.Filled.List, "Daftar Server", onServerListClick)
         // Editor config manual ada di layar Config (0.1.5);
         // item ini jalan masuknya sejak navigasi bawah dihapus.
@@ -136,31 +131,29 @@ fun LuwakDrawerContent(
         DrawerSectionTitle("PENGATURAN")
         DrawerToggleRow(
             icon = Icons.Filled.Language,
-            label = "Custom DNS",
+            label = "DNS Cloudflare 1.1.1.1",
             checked = customDnsEnabled,
             onToggle = onToggleCustomDns
         )
         DrawerToggleRow(
             icon = Icons.Filled.Description,
-            label = "Log Panel Overlay",
+            label = "Panel Log Mini",
             checked = logOverlayEnabled,
             onToggle = onToggleLogOverlay
         )
         DrawerRow(Icons.Filled.Apps, "Per-app VPN", onPerAppVpnClick)
-        DrawerRow(Icons.Filled.Wifi, "Hotspot", onHotspotClick)
+        DrawerRow(Icons.Filled.Wifi, "Hotspot Lokal", onHotspotClick)
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(12.dp))
 
         DrawerSectionTitle("UTILITAS")
-        DrawerRow(Icons.Filled.MyLocation, "Pencari IP", onCheckIpClick)
-        DrawerRow(Icons.Filled.ShowChart, "Auto Ping", onAutoPingClick)
-        DrawerRow(Icons.Filled.Share, "Share Net", onShareNetClick)
-        DrawerRow(Icons.Filled.Speed, "Ping", onPingClick)
-        DrawerRow(Icons.Filled.Public, "Check IP", onCheckIpClick)
-        DrawerRow(Icons.Filled.Dns, "Test DNS", onTestDnsClick)
-        DrawerRow(Icons.Filled.Delete, "Clear Cache", onClearCacheClick)
+        DrawerRow(Icons.Filled.ShowChart, "Auto Ping Server", onAutoPingClick)
+        DrawerRow(Icons.Filled.Speed, "Ping Host", onPingClick)
+        DrawerRow(Icons.Filled.Public, "Cek IP Publik", onCheckIpClick)
+        DrawerRow(Icons.Filled.Dns, "Tes DNS", onTestDnsClick)
+        DrawerRow(Icons.Filled.Delete, "Bersihkan Cache Aplikasi", onClearCacheClick)
     }
 }
 

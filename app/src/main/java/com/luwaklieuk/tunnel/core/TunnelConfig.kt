@@ -24,7 +24,12 @@ data class TunnelConfig(
     val serverHost: String = "",
     val serverPort: Int = 443,
     val payload: String = "",
-    val sni: String = ""
+    val sni: String = "",
+    // Field ringkasan adaptif per mode (audit 0.1.10):
+    val detailLabel: String = "",
+    val detailValue: String = "",
+    val detail2Label: String = "",
+    val detail2Value: String = ""
 ) {
     val currentTunnelModeText: String
         get() = "Current Tunnel Mode: ${mode.engineName} • Port: $serverPort"
@@ -75,17 +80,17 @@ fun initialLogs(config: TunnelConfig?): List<LogLine> {
     )
     if (config == null) {
         lines += LogLine(
-            "Belum ada config — import file .lwk/.hc/.dark atau isi manual di Config",
+            "Belum ada konfig — impor file .lwk/.hc/.dark atau isi manual di Konfig",
             LogKind.CYAN
         )
     } else {
         lines += LogLine(
-            "Config aktif: ${config.fileName} • ${config.mode.label} • " +
+            "Konfig aktif: ${config.fileName} • ${config.mode.label} • " +
                 "${config.serverHost}:${config.serverPort}",
             LogKind.CYAN
         )
     }
-    lines += LogLine("Status: Idle • Waiting for user action...", LogKind.CYAN)
-    lines += LogLine("Tap CONNECT to start the tunnel", LogKind.PINK)
+    lines += LogLine("Status: diam • menunggu CONNECT", LogKind.CYAN)
+    lines += LogLine("Ketuk CONNECT untuk mulai tunnel", LogKind.PINK)
     return lines
 }
