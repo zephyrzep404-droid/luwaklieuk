@@ -9,6 +9,18 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Logo/launcher PNG disimpan sebagai teks Base64 di
+// src/main/logo-b64/**.png.b64 (pola debug.keystore.b64):
+// snapshot push GitHub hanya membawa UTF-8, jadi PNG biner
+// di res/ tidak pernah sampai GitHub dan AAPT2 gagal
+// (run #51: drawable/luwak_logo not found). Task
+// decodeLogoResources di bawah men-decode-nya ke
+// build/generated/logoRes yang didaftarkan sebagai res
+// source dir. JANGAN taruh PNG biner lagi di res/.
+val logoB64Dir = layout.projectDirectory.dir("src/main/logo-b64").asFile
+val generatedLogoResDir =
+    File(layout.buildDirectory.get().asFile, "generated/logoRes")
+
 android {
     namespace = "com.luwaklieuk.tunnel"
     compileSdk = 34
@@ -128,6 +140,9 @@ android {
 
     sourceSets {
         getByName("main") {
+            // PNG logo/launcher hasil decode Base64 (task
+            // decodeLogoResources) — MENAMBAH res bawaan.
+            res.srcDir(generatedLogoResDir)
             // libhysteria.so hasil unduhan (build/generated,
             // di-gitignore lewat app/build/) — JANGAN commit
             // binernya ke repo. srcDir ini MENAMBAH, bukan
@@ -159,6 +174,50 @@ android {
     }
 
     ndkVersion = "27.2.12479018"
+}
+
+val decodeLogoResources by tasks.registering {
+    description =
+        "Decodes Base64 logo/launcher PNGs (src/main/logo-b64) into generated res"
+    inputs.dir(logoB64Dir)
+    outputs.dir(generatedLogoResDir)
+    doLast {
+        generatedLogoResDir.deleteRecursively()
+        var decoded = 0
+        logoB64Dir.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".png.b64") }
+            .forEach { b64File ->
+                val relative = b64File.relativeTo(logoB64Dir).path
+                    .removeSuffix(".b64")
+                val outFile = File(generatedLogoResDir, relative)
+                outFile.parentFile.mkdirs()
+                val bytes = Base64.getMimeDecoder()
+                    .decode(b64File.readText())
+                // Tanda tangan PNG: gagal jujur kalau .b64 rusak,
+                // jangan biarkan AAPT2 yang menebak.
+                val pngMagic = byteArrayOf(
+                    0x89.toByte(), 0x50, 0x4E, 0x47,
+                    0x0D, 0x0A, 0x1A, 0x0A
+                )
+                if (bytes.size < pngMagic.size ||
+                    !bytes.copyOfRange(0, pngMagic.size)
+                        .contentEquals(pngMagic)
+                ) {
+                    throw GradleException(
+                        "${b64File.path} hasil decode bukan PNG valid"
+                    )
+                }
+                outFile.writeBytes(bytes)
+                decoded++
+            }
+        if (decoded == 0) {
+            throw GradleException(
+                "Tidak ada *.png.b64 di ${logoB64Dir.absolutePath} — " +
+                    "logo/launcher tidak bisa dibuat"
+            )
+        }
+        println("decodeLogoResources: $decoded PNG -> $generatedLogoResDir")
+    }
 }
 
 // libv2ray (Xray-core, dipakai engine V2Ray) — DIUNDUH SAAT BUILD.
@@ -844,8 +903,19 @@ val buildOpenVpn3 by tasks.registering {
 // preBuild jalan sebelum semua task kompilasi — jadi AAR pasti
 // sudah ada saat compileKotlin / mergeNativeLibs membutuhkannya.
 tasks.named("preBuild") {
-    dependsOn(downloadLibV2ray, downloadHysteria, buildDnstt, buildOpenVpn3)
+    dependsOn(
+        decodeLogoResources, downloadLibV2ray, downloadHysteria,
+        buildDnstt, buildOpenVpn3
+    )
 }
+
+// merge*/process*Resources membaca res source dir generated
+// logo — pastikan decode selesai sebelum merge/link AAPT2,
+// jangan hanya mengandalkan preBuild.
+tasks.matching {
+    (it.name.startsWith("merge") || it.name.startsWith("process")) &&
+        it.name.contains("Resources")
+}.configureEach { dependsOn(decodeLogoResources) }
 
 // merge*JniLibFolders membaca sourceSets jniLibs (termasuk dir
 // generated Hysteria + dnstt + OpenVPN) — pastikan unduhan/build selesai
