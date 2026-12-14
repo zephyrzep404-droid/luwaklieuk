@@ -3,6 +3,25 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan dan cara kerja mode sendiri khas Luwaklieuk.
 
+## Tentang proyek
+
+Luwaklieuk adalah aplikasi VPN tunneling dengan 12 mode (SSH Direct,
+SSH Websocket, SSH TLS/SNI, SSH Payload, V2Ray, UDP Custom, SlowDNS,
+OpenVPN, Psiphon, Shadowsocks, WireGuard, Hysteria2), metode gabungan
+Payload/Enhanced/TLS/SlowDNS, impor ekspor terbuka JSON / link URI / tempel
+teks / profil `.ovpn` / format `.lwk`, editor manual per mode, Auto Ping,
+dan Tools. Android 7 ke atas, ARM. Status jujur per mode ada di bawah dan
+di `BUILD_STATUS.md` — mode yang belum ada engine-nya gagal dengan pesan
+jelas, tidak pura-pura connect.
+
+## 📣 Dicari kontributor!
+
+Proyek ini terbuka untuk bantuan lewat **pull request**: perbaikan bug,
+tes CONNECT di perangkat asli, mode/metode yang masih mangkrak, dan
+dokumentasi. Mulai dari [CONTRIBUTING.md](CONTRIBUTING.md), buka Issue
+memakai template, atau langsung fork dan kirim PR satu fokus. Kritik dan
+saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
+
 > **Status: v0.1.29 (30), debug.** UX chip-ke-editor: ketuk chip mode di Home langsung membuka editor manual mode itu (mode sama dengan config aktif = edit config aktif; beda = editor config baru mode chip, config aktif tidak diubah diam-diam, simpan = entri baru dan jadi aktif hanya sesuai toggle editor; terkunci saat connecting/connected). SNI tampil jelas: chip SSH TLS/SNI, mode SSH + SSL/TLS (SNI), metode TLS/SNI, field SNI di bagian inti editor bila mode/metode TLS aktif (tidak terkubur di Lanjutan), panduan singkat di Home/editor/Panduan. Anti fake-connect dipertahankan: CONNECT selalu mode config aktif, chip beda ditolak. Di atasnya v0.1.28 (29): Perbaikan tes perangkat: socket SSH di-bind sebelum protect() (akar protect gagal + TLS reset) dan protect gagal menggagalkan CONNECT jujur; CONNECT selalu mode config aktif (chip beda ditolak + diarahkan buat/pilih config mode itu) + validasi kredensial per mode sebelum engine; disconnect dikonfirmasi cepat (TUN ditutup dulu, engine stop dibatasi); editor manual bertahap (inti dulu, Metode/Proxy/DNS di Lanjutan yang dilipat); splash neon menyambung dari splash sistem hitam+logo dan Home sesuai mock. Di atasnya v0.1.27 (28): Diet ukuran: R8 minify+shrinkResources debug/release (keep-rules JNI/libv2ray/JSch), dependensi tak terpakai dibuang; baseline terukur APK arm64 0.1.23 = 53.886.408 B (dex 16,5 MB, geo 8,7 MB, core native 27 MB terkompresi), hasil diet diukur dari artifact CI. Di atasnya v0.1.26: sapu teks netral lanjutan. Di atasnya v0.1.25: Teks penjelasan di
 > app + repo netral: format resmi yang disebut hanya
 > Luwaklieuk (.lwk, ekspor terbuka JSON, link URI,
