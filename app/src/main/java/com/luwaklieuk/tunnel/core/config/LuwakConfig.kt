@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.core.config
 
+import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -180,8 +182,89 @@ data class LuwakConfig(
     // field tersimpan apa adanya, CONNECT gagal presisi.
     val psiphonUsePayload: Boolean = false,
     val psiphonUseTls: Boolean = false,
-    val psiphonUseSlowDns: Boolean = false
+    val psiphonUseSlowDns: Boolean = false,
+    // --- Metode gabungan 0.1.23 (ekor) ---
+    // Metode bisa DIGABUNG per config (pola HTTP Custom,
+    // tampilan gaya Luwaklieuk): Payload/Enhanced/TLS/SlowDNS
+    // bukan lagi mode yang saling meniadakan. Default DITURUNKAN
+    // dari mode lama + field lama, jadi config lama (daftar
+    // server/.lwk tanpa key ini) berperilaku persis seperti
+    // sebelumnya: SSH_SSL_TLS -> useTls, SSH_PAYLOAD/
+    // SSH_WEBSOCKET -> usePayload, SLOW_DNS -> useSlowDns,
+    // payloadEnhanced -> useEnhanced, psiphonUse* -> metode
+    // Psiphon, V2Ray v2rayTls -> useTls. Nilai eksplisit dari
+    // editor/importer selalu menang atas default ini.
+    val usePayload: Boolean = mode == TunnelMode.SSH_PAYLOAD ||
+        mode == TunnelMode.SSH_WEBSOCKET || psiphonUsePayload,
+    // Enhanced: semantiknya belum terverifikasi — tersimpan +
+    // dilabeli "belum dipakai engine", TIDAK fake (lihat
+    // BaseTunnelEngine.logInit).
+    val useEnhanced: Boolean = payloadEnhanced,
+    val useTls: Boolean = mode == TunnelMode.SSH_SSL_TLS ||
+        psiphonUseTls ||
+        (mode == TunnelMode.V2RAY && v2rayTls),
+    val useSlowDns: Boolean = mode == TunnelMode.SLOW_DNS ||
+        psiphonUseSlowDns,
+    // SSH Standard vs HCR (HTTP CONNECT ke host:port akun).
+    val sshMode: SshMode = SshMode.STANDARD,
+    // Versi TLS untuk SNI: "" = otomatis (negosiasi sistem),
+    // "TLSv1.2" / "TLSv1.3" = paksa protokol itu saja.
+    val sniVersion: String = "",
+    // Lewati verifikasi sertifikat TLS (SSH TLS + V2Ray TLS).
+    // Berbahaya (MITM) — hanya bila config/user memintanya;
+    // engine me-log peringatan setiap CONNECT.
+    val allowInsecure: Boolean = false,
+    // Resolver SlowDNS: jenis + nilai bentuknya (UDP/DoT =
+    // host:port, DoH = URL https://.../dns-query). Kosong =
+    // fallback field lama dnsttUdpDnsHost:dnsttUdpDnsPort,
+    // lalu default UDP 8.8.8.8:53.
+    val slowDnsType: SlowDnsType = SlowDnsType.AUTO,
+    val slowDnsResolver: String = "",
+    // Skema remote proxy: "" (= http), http, https, socks4,
+    // socks4a, socks5. Lihat RemoteProxy.
+    val proxyScheme: String = ""
 ) {
+    /** Port proxy efektif: terisi, else default skema/TLS. */
+    val effectiveProxyPort: Int
+        get() = if (proxyPort in 1..65535) {
+            proxyPort
+        } else {
+            RemoteProxy.defaultPort(proxyScheme, useTls)
+        }
+
+    /** Label metode aktif untuk ringkasan/log, mis. "Payload+TLS". */
+    val methodText: String
+        get() = listOfNotNull(
+            if (usePayload) "Payload" else null,
+            if (useEnhanced) "Enhanced" else null,
+            if (useTls) "TLS" else null,
+            if (useSlowDns) "SlowDNS" else null
+        ).joinToString("+").ifBlank { "Standar" }
+
+    /** Jenis resolver SlowDNS efektif (AUTO ditebak dari bentuk). */
+    val effectiveSlowDnsType: SlowDnsType
+        get() = if (slowDnsType != SlowDnsType.AUTO) {
+            slowDnsType
+        } else {
+            val resolver = slowDnsResolver.trim().lowercase()
+            when {
+                resolver.startsWith("https://") -> SlowDnsType.DOH
+                resolver.endsWith(":853") -> SlowDnsType.DOT
+                else -> SlowDnsType.UDP
+            }
+        }
+
+    /** Resolver SlowDNS efektif: field baru, else field lama. */
+    val effectiveSlowDnsResolver: String
+        get() = slowDnsResolver.trim().ifBlank {
+            val host = dnsttUdpDnsHost.trim()
+            when {
+                host.isBlank() -> ""
+                dnsttUdpDnsPort in 1..65535 -> "$host:$dnsttUdpDnsPort"
+                else -> host
+            }
+        }
+
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String
         get() = sourceFileName

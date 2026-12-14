@@ -102,6 +102,17 @@ object ConfigExporter {
         json.put("psiphon_use_payload", config.psiphonUsePayload)
         json.put("psiphon_use_tls", config.psiphonUseTls)
         json.put("psiphon_use_slowdns", config.psiphonUseSlowDns)
+        // Metode gabungan 0.1.23.
+        json.put("use_payload", config.usePayload)
+        json.put("use_enhanced", config.useEnhanced)
+        json.put("use_tls", config.useTls)
+        json.put("use_slowdns", config.useSlowDns)
+        json.put("ssh_mode", config.sshMode.name)
+        json.put("sni_version", config.sniVersion)
+        json.put("allow_insecure", config.allowInsecure)
+        json.put("slowdns_type", config.slowDnsType.name)
+        json.put("slowdns_resolver", config.slowDnsResolver)
+        json.put("proxy_scheme", config.proxyScheme)
 
         // Field 0.1.5 — key sama dengan yang dibaca LuwakImporter.
         json.put("dnstt_server_name", config.dnsttServerName)
@@ -113,7 +124,7 @@ object ConfigExporter {
         json.put("raw_v2ray_json", config.rawV2rayJson)
         json.put("udp_gw_port", config.udpGwPort)
         json.put("local_http_port", config.localHttpPort)
-        json.put("payload_enhanced", config.payloadEnhanced)
+        json.put("payload_enhanced", config.payloadEnhanced || config.useEnhanced)
         json.put("v2ray_mux", config.v2rayMux)
         json.put("import_note", config.importNote)
 

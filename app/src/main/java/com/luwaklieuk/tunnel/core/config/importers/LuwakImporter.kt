@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
+import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -83,7 +85,7 @@ class LuwakImporter : ConfigImporter {
                 v2?.hysteriaPortRange?.substringBefore('-')
                     ?.toIntOrNull()?.takeIf { it in 1..65535 } ?: 443
             }
-            val config = LuwakConfig(
+            val baseConfig = LuwakConfig(
                 name = json.optString("name", fileName.substringBeforeLast('.')),
                 mode = mode,
                 serverHost = json.optString("server_host"),
@@ -184,6 +186,40 @@ class LuwakImporter : ConfigImporter {
                 psiphonUsePayload = json.optBoolean("psiphon_use_payload", false),
                 psiphonUseTls = json.optBoolean("psiphon_use_tls", false),
                 psiphonUseSlowDns = json.optBoolean("psiphon_use_slowdns", false)
+            )
+            // .lwk lama tanpa key metode: default turunan mode
+            // dipertahankan; key baru menang bila ada.
+            val config = baseConfig.copy(
+                usePayload = if (json.has("use_payload")) {
+                    json.optBoolean("use_payload")
+                } else {
+                    baseConfig.usePayload
+                },
+                useEnhanced = if (json.has("use_enhanced")) {
+                    json.optBoolean("use_enhanced")
+                } else {
+                    baseConfig.useEnhanced
+                },
+                useTls = if (json.has("use_tls")) {
+                    json.optBoolean("use_tls")
+                } else {
+                    baseConfig.useTls
+                },
+                useSlowDns = if (json.has("use_slowdns")) {
+                    json.optBoolean("use_slowdns")
+                } else {
+                    baseConfig.useSlowDns
+                },
+                sshMode = runCatching {
+                    SshMode.valueOf(json.optString("ssh_mode", "STANDARD"))
+                }.getOrDefault(SshMode.STANDARD),
+                sniVersion = json.optString("sni_version"),
+                allowInsecure = json.optBoolean("allow_insecure", false),
+                slowDnsType = runCatching {
+                    SlowDnsType.valueOf(json.optString("slowdns_type", "AUTO"))
+                }.getOrDefault(SlowDnsType.AUTO),
+                slowDnsResolver = json.optString("slowdns_resolver"),
+                proxyScheme = json.optString("proxy_scheme")
             )
             if (!config.isValid) {
                 ImportResult.Failure(

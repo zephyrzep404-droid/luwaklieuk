@@ -1,10 +1,13 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
+import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.RemoteProxy
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONArray
 import org.json.JSONObject
@@ -76,8 +79,17 @@ internal object FlatJsonMapper {
         )
         val slowResolverRaw = JsonLenient.firstString(
             slowObjects, "dns", "resolver", "dnsResolver",
-            "udpDnsHost", "dnsttUdpDnsHost", "resolverAddr"
+            "udpDnsHost", "dnsttUdpDnsHost", "resolverAddr",
+            "dohUrl", "doh", "dotAddr", "dot"
         )
+        val slowTypeRaw = JsonLenient.firstString(
+            slowObjects, "type", "resolverType", "dnsType", "mode"
+        ).ifBlank {
+            JsonLenient.firstString(
+                objects, "slowDnsType", "slowdns_type",
+                "dnsttType", "resolverType"
+            )
+        }
         if (slowSettings == null &&
             JsonLenient.hasNormalized(objects, "slowDnsSettings")
         ) {
@@ -302,23 +314,34 @@ internal object FlatJsonMapper {
             objects, "remoteProxy", "remote_proxy", "proxy",
             "proxyServer", "proxy_server", "proxyAddress"
         )
+        var proxyScheme = RemoteProxy.normalizeScheme(
+            JsonLenient.firstString(
+                objects, "proxyScheme", "proxy_scheme",
+                "remoteProxyScheme"
+            )
+        )
         if (proxyRaw.isNotBlank()) {
-            val endpoint = JsonLenient.parseProxy(proxyRaw)
-            if (endpoint.unsupportedScheme.isNotBlank()) {
+            // Format utuh: skema://user:pass@host:port,
+            // IPv6 kurung, port default per skema.
+            val endpoint = RemoteProxy.parse(proxyRaw)
+            if (endpoint.scheme.isNotBlank()) {
+                proxyScheme = endpoint.scheme
+            }
+            if (!endpoint.isSupported) {
                 notes.add(
-                    "Remote proxy skema ${endpoint.unsupportedScheme} " +
-                        "tidak didukung (Luwaklieuk memakai HTTP " +
-                        "CONNECT) — proxy tidak dipasang"
+                    "Remote proxy skema ${endpoint.scheme} tidak " +
+                        "didukung (http/https/socks4/socks4a/" +
+                        "socks5 yang jalan) — CONNECT akan gagal " +
+                        "presisi menyebut skema ini"
                 )
-            } else {
-                if (proxyHost.isBlank()) proxyHost = endpoint.host
-                if (proxyPort == 0) proxyPort = endpoint.port
-                if (proxyUsername.isBlank()) {
-                    proxyUsername = endpoint.username
-                }
-                if (proxyPassword.isEmpty()) {
-                    proxyPassword = endpoint.password
-                }
+            }
+            if (proxyHost.isBlank()) proxyHost = endpoint.host
+            if (proxyPort == 0) proxyPort = endpoint.port
+            if (proxyUsername.isBlank()) {
+                proxyUsername = endpoint.username
+            }
+            if (proxyPassword.isEmpty()) {
+                proxyPassword = endpoint.password
             }
         }
 
@@ -485,6 +508,83 @@ internal object FlatJsonMapper {
             else -> v2.wireguardAddress
         }
 
+        // Metode gabungan 0.1.23: methods[] skema A +
+        // boolean eksplisit + slowDnsSettings dipetakan.
+        // Tanpa sinyal metode, default turunan mode dipakai
+        // (dihitung sama seperti default LuwakConfig).
+        val methodTokens = methodTokens(objects)
+        fun methodFlag(vararg names: String): Boolean? {
+            if (methodTokens.isEmpty()) return null
+            return methodTokens.any { token ->
+                names.any { token.contains(it) }
+            }
+        }
+        val usePayload = JsonLenient.firstBoolean(
+            objects, "usePayload", "use_payload",
+            "psiphonUsePayload"
+        ) ?: methodFlag("payload", "inject")
+            ?: (mode == TunnelMode.SSH_PAYLOAD ||
+                mode == TunnelMode.SSH_WEBSOCKET)
+        val useEnhanced = JsonLenient.firstBoolean(
+            objects, "useEnhanced", "use_enhanced",
+            "payloadEnhanced", "enhanced"
+        ) ?: methodFlag("enhanced") ?: false
+        val useTls = JsonLenient.firstBoolean(
+            objects, "useTls", "use_tls", "psiphonUseTls"
+        ) ?: methodFlag("tls", "ssl")
+            ?: (mode == TunnelMode.SSH_SSL_TLS ||
+                (mode == TunnelMode.V2RAY && (v2?.tls ?: true)))
+        val useSlowDns = JsonLenient.firstBoolean(
+            objects, "useSlowDns", "use_slowdns", "useSlowDNS",
+            "psiphonUseSlowDns"
+        ) ?: methodFlag("slowdns", "dnstt")
+            ?: (mode == TunnelMode.SLOW_DNS ||
+                (slowEnabled == true && slowSettings != null))
+        val sshMode = if (
+            JsonLenient.firstString(
+                objects, "sshMode", "ssh_mode", "sshTransportMode"
+            ).trim().equals("HCR", ignoreCase = true)
+        ) {
+            SshMode.HCR
+        } else {
+            SshMode.STANDARD
+        }
+        val slowDnsType = when (
+            slowTypeRaw.lowercase().filter { it.isLetterOrDigit() }
+        ) {
+            "doh", "dnsoverhttps", "https" -> SlowDnsType.DOH
+            "dot", "dnsovertls", "tls" -> SlowDnsType.DOT
+            "udp", "dns", "plain" -> SlowDnsType.UDP
+            else -> SlowDnsType.AUTO
+        }
+        // Resolver bentuk utuh (URL DoH tidak boleh dipotong
+        // splitHostPort): field baru slowDnsResolver, else
+        // resolverRaw apa adanya, else host:port lama.
+        val slowDnsResolver = JsonLenient.firstString(
+            objects, "slowDnsResolver", "slowdns_resolver"
+        ).ifBlank { resolverRaw }
+            .ifBlank {
+                if (effectiveResolverHost.isNotBlank() &&
+                    effectiveResolverPort in 1..65535
+                ) {
+                    "$effectiveResolverHost:$effectiveResolverPort"
+                } else {
+                    effectiveResolverHost
+                }
+            }
+        if (methodTokens.isNotEmpty()) {
+            notes.add(
+                "Metode gabungan terbaca: " +
+                    listOfNotNull(
+                        if (usePayload) "Payload" else null,
+                        if (useEnhanced) "Enhanced (tersimpan, " +
+                            "belum dipakai engine)" else null,
+                        if (useTls) "TLS" else null,
+                        if (useSlowDns) "SlowDNS" else null
+                    ).joinToString("+").ifBlank { "Standar" }
+            )
+        }
+
         return LuwakConfig(
             name = name,
             mode = mode,
@@ -574,26 +674,31 @@ internal object FlatJsonMapper {
             ).trim().uppercase(),
             psiphonServerEntry = psiphonEntry,
             psiphonServerEntryJson = psiphonEntryJson,
-            psiphonUsePayload = JsonLenient.firstBoolean(
-                objects, "psiphonUsePayload", "usePayload"
+            psiphonUsePayload = usePayload,
+            psiphonUseTls = useTls,
+            psiphonUseSlowDns = useSlowDns,
+            usePayload = usePayload,
+            useEnhanced = useEnhanced,
+            payloadEnhanced = useEnhanced,
+            useTls = useTls,
+            useSlowDns = useSlowDns,
+            sshMode = sshMode,
+            sniVersion = JsonLenient.firstString(
+                objects, "sniVersion", "sni_version",
+                "tlsVersion", "tls_version"
+            ).trim(),
+            allowInsecure = JsonLenient.firstBoolean(
+                objects, "allowInsecure", "allow_insecure"
             ) ?: false,
-            psiphonUseTls = JsonLenient.firstBoolean(
-                objects, "psiphonUseTls", "useTls"
-            ) ?: false,
-            psiphonUseSlowDns = JsonLenient.firstBoolean(
-                objects, "psiphonUseSlowDns", "useSlowDns",
-                "useSlowDNS"
-            ) ?: false
+            slowDnsType = slowDnsType,
+            slowDnsResolver = slowDnsResolver,
+            proxyScheme = proxyScheme
         )
     }
 
-    private fun explicitMode(
-        objects: List<JSONObject>,
-        hasUuid: Boolean
-    ): Pair<TunnelMode, V2RayProtocol?>? {
+    /** Token methods[] skema A, ternormalisasi alfanumerik. */
+    private fun methodTokens(objects: List<JSONObject>): List<String> {
         val tokens = mutableListOf<String>()
-        // methods (skema A) menang atas protocol generik
-        // "ssh": methods ["SlowDns"] adalah mode sebenarnya.
         for (obj in objects) {
             val raw = JsonLenient.optNormalized(obj, "methods")
                 ?: continue
@@ -602,9 +707,26 @@ internal object FlatJsonMapper {
                     raw.optString(i).takeIf { it.isNotBlank() }
                         ?.let { tokens.add(it) }
                 }
-                is String -> tokens.add(raw)
+                is String -> tokens.addAll(
+                    raw.split(',', '+', ' ', ';')
+                        .filter { it.isNotBlank() }
+                )
             }
         }
+        return tokens.map {
+            it.lowercase().filter { c -> c.isLetterOrDigit() }
+        }
+    }
+
+    private fun explicitMode(
+        objects: List<JSONObject>,
+        hasUuid: Boolean
+    ): Pair<TunnelMode, V2RayProtocol?>? {
+        val tokens = mutableListOf<String>()
+        // Protokol/mode eksplisit menang; methods[] adalah
+        // METODE gabungan (Payload/TLS/SlowDNS), bukan mode —
+        // hanya dipakai menebak mode bila tidak ada protokol
+        // sama sekali (mis. methods ["SlowDns"] sendirian).
         for (key in listOf(
             "protocol", "mode", "tunnelMode", "tunnel_mode",
             "sshTransport", "methodType"
@@ -619,6 +741,9 @@ internal object FlatJsonMapper {
             tokens.add(type)
         }
         for (token in tokens) {
+            modeForToken(token)?.let { return it }
+        }
+        for (token in methodTokens(objects)) {
             modeForToken(token)?.let { return it }
         }
         return null

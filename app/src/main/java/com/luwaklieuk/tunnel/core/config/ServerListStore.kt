@@ -2,6 +2,8 @@ package com.luwaklieuk.tunnel.core.config
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -192,6 +194,17 @@ object ServerListStore {
             obj.put("psiphon_use_payload", config.psiphonUsePayload)
             obj.put("psiphon_use_tls", config.psiphonUseTls)
             obj.put("psiphon_use_slowdns", config.psiphonUseSlowDns)
+            // Metode gabungan 0.1.23.
+            obj.put("use_payload", config.usePayload)
+            obj.put("use_enhanced", config.useEnhanced)
+            obj.put("use_tls", config.useTls)
+            obj.put("use_slowdns", config.useSlowDns)
+            obj.put("ssh_mode", config.sshMode.name)
+            obj.put("sni_version", config.sniVersion)
+            obj.put("allow_insecure", config.allowInsecure)
+            obj.put("slowdns_type", config.slowDnsType.name)
+            obj.put("slowdns_resolver", config.slowDnsResolver)
+            obj.put("proxy_scheme", config.proxyScheme)
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
@@ -206,7 +219,7 @@ object ServerListStore {
             obj.put("raw_v2ray_json", config.rawV2rayJson)
             obj.put("udp_gw_port", config.udpGwPort)
             obj.put("local_http_port", config.localHttpPort)
-            obj.put("payload_enhanced", config.payloadEnhanced)
+            obj.put("payload_enhanced", config.payloadEnhanced || config.useEnhanced)
             obj.put("v2ray_mux", config.v2rayMux)
             obj.put("import_note", config.importNote)
             obj.put("source_format", config.sourceFormat.name)
@@ -247,7 +260,7 @@ object ServerListStore {
             val sourceFileName = obj.optString("source_file_name").ifBlank {
                 obj.optString("name", "config.lwk")
             }
-            val config = LuwakConfig(
+            val baseConfig = LuwakConfig(
                 name = obj.optString("name", sourceFileName.substringBeforeLast('.')),
                 mode = mode,
                 serverHost = obj.optString("server_host"),
@@ -326,6 +339,40 @@ object ServerListStore {
                 psiphonUsePayload = obj.optBoolean("psiphon_use_payload", false),
                 psiphonUseTls = obj.optBoolean("psiphon_use_tls", false),
                 psiphonUseSlowDns = obj.optBoolean("psiphon_use_slowdns", false)
+            )
+            // Entri lama tanpa key metode: default turunan mode
+            // dari baseConfig dipertahankan (migrasi aman).
+            val config = baseConfig.copy(
+                usePayload = if (obj.has("use_payload")) {
+                    obj.optBoolean("use_payload")
+                } else {
+                    baseConfig.usePayload
+                },
+                useEnhanced = if (obj.has("use_enhanced")) {
+                    obj.optBoolean("use_enhanced")
+                } else {
+                    baseConfig.useEnhanced
+                },
+                useTls = if (obj.has("use_tls")) {
+                    obj.optBoolean("use_tls")
+                } else {
+                    baseConfig.useTls
+                },
+                useSlowDns = if (obj.has("use_slowdns")) {
+                    obj.optBoolean("use_slowdns")
+                } else {
+                    baseConfig.useSlowDns
+                },
+                sshMode = runCatching {
+                    SshMode.valueOf(obj.optString("ssh_mode", "STANDARD"))
+                }.getOrDefault(SshMode.STANDARD),
+                sniVersion = obj.optString("sni_version"),
+                allowInsecure = obj.optBoolean("allow_insecure", false),
+                slowDnsType = runCatching {
+                    SlowDnsType.valueOf(obj.optString("slowdns_type", "AUTO"))
+                }.getOrDefault(SlowDnsType.AUTO),
+                slowDnsResolver = obj.optString("slowdns_resolver"),
+                proxyScheme = obj.optString("proxy_scheme")
             )
             StoredServer(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },

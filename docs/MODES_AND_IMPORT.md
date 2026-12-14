@@ -44,7 +44,7 @@ Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
 | 4 | SSH + Payload | `SshPayloadEngine` | 80 |
 | 5 | V2Ray | `V2RayEngine` — **REAL** (Xray-core libv2ray, lihat `docs/V2RAY_CORE.md`) | 443 |
 | 6 | UDP Custom | `UdpCustomEngine` | 443 |
-| 7 | SlowDNS | `SlowDnsEngine` — **REAL** (SSH over DNSTT, UDP saja) | 53 (fallback impor; port SSH info akun) |
+| 7 | SlowDNS | `SlowDnsEngine` — **REAL** (SSH over DNSTT, UDP/DoH/DoT) | 53 (fallback impor; port SSH info akun) |
 | 8 | OpenVPN | `OpenVpnEngine` — **REAL native** (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, lihat `docs/OPENVPN_CORE.md`) | 1194 |
 | 9 | Psiphon | `PsiphonEngine` — fondasi region/entry/metode 0.1.21, engine belum jalan (GPL+channel, `docs/PSIPHON.md`) | 443 |
 | 10 | Shadowsocks | `ShadowsocksEngine` | 8388 |
@@ -75,7 +75,7 @@ Shadowsocks tidak didukung), **Hysteria2 standalone**
 (engine QUIC terpisah, field config di §3.1), dan sejak
 0.1.13 **SlowDNS** (SSH over DNSTT: dnstt-client CC0
 dibangun dari source terpin saat build, subprocess +
-SSH JSch ke listener lokalnya; resolver UDP saja, tujuan
+SSH JSch ke listener lokalnya; resolver UDP/DoH/DoT, tujuan
 SSH ditentukan server DNSTT), dan sejak 0.1.20
 **OpenVPN native** (OpenVPN3 MPL-2.0, jalur non-hev).
 2 mode lain (UDP Custom, Psiphon) masih skeleton dan
@@ -237,3 +237,33 @@ atau menampilkan notice (Snackbar). Tidak ada lagi `onClick = {}`.
   yang tidak bisa dibaca.
 - Jangan menambah mode baru tanpa engine + tanpa log langkah
   yang sama di atas, dan tanpa tombol yang bekerja.
+
+## Metode gabungan 0.1.23 — nyata vs tersimpan
+
+- **SSH (4 mode + SlowDNS) nyata**: metode Payload/Enhanced/
+  TLS/SlowDNS bisa digabung per config; SSH Mode Standard/
+  HCR (HTTP CONNECT ke host:port akun + TLS opsional).
+  Urutan: SlowDNS DNSTT / TCP+proxy -> HCR -> TLS
+  (SNI=sni/host, Versi SNI TLS 1.2/1.3, allowInsecure
+  melewati verifikasi + log peringatan) -> Payload inject
+  -> SSH. Proxy http/https/socks4/socks4a/socks5 nyata.
+  Kombinasi mustahil (HCR+proxy, SlowDNS+proxy, Websocket
+  tanpa Payload) gagal presisi.
+- **Enhanced tersimpan saja** (semantik belum terverifikasi),
+  dilabeli di editor/log, tidak fake.
+- **SlowDNS resolver Otomatis/UDP/DoH/DoT nyata**:
+  dnstt-client terpin mendukung -udp/-dot/-doh.
+- **Token payload**: server/per-protokol/proxy/SNI/request
+  ([ua] [auth] [ws_key] [method] [protocol]), [crlf*2],
+  escape \r \n, case-insensitive, [split]/[delay] benar-benar
+  memecah write (delay 1 detik), [rotate=a;b]/[random=a;b].
+  [raw]/[real_raw]/[realData]/[netData] belum terverifikasi
+  -> kosong + log. Panduan di drawer > Panduan Token & Proxy.
+- **V2Ray**: TLS/SNI/allowInsecure nyata via security Xray;
+  Payload/SlowDNS di atas Xray tersimpan, belum dipakai.
+- **OpenVPN/Psiphon/UDP Custom**: metode tersimpan + editor +
+  ringkasan; OpenVPN memakai TLS profil .ovpn, Psiphon/UDP
+  engine belum ada. SNI UDP kosong = otomatis pakai host.
+- Config lama: default metode diturunkan dari mode lama
+  (SSH_SSL_TLS->TLS, SSH_PAYLOAD/Websocket->Payload,
+  SLOW_DNS->SlowDNS), migrasi tidak merusak.

@@ -169,36 +169,27 @@ class HomeViewModel : ViewModel() {
                     }
                     TunnelMode.SHADOWSOCKS -> config.ssPlugin.ifBlank { "—" }
                     TunnelMode.WIREGUARD -> config.wireguardAllowedIps.ifBlank { "0.0.0.0/0" }
-                    TunnelMode.SLOW_DNS -> {
-                        val resolverHost = config.dnsttUdpDnsHost.trim()
-                            .ifBlank { SlowDnsEngine.DEFAULT_RESOLVER_HOST }
-                        val resolverPort =
-                            if (config.dnsttUdpDnsPort in 1..65535) {
-                                config.dnsttUdpDnsPort
-                            } else {
-                                SlowDnsEngine.DEFAULT_RESOLVER_PORT
+                    TunnelMode.SLOW_DNS ->
+                        config.effectiveSlowDnsType.label + " " +
+                            config.effectiveSlowDnsResolver.ifBlank {
+                                "${SlowDnsEngine.DEFAULT_RESOLVER_HOST}:" +
+                                    SlowDnsEngine.DEFAULT_RESOLVER_PORT +
+                                    " (default)"
                             }
-                        "$resolverHost:$resolverPort" +
-                            if (config.dnsttUdpDnsHost.isBlank()) {
-                                " (default)"
-                            } else {
-                                ""
-                            }
-                    }
                     TunnelMode.SSH_DIRECT -> config.sshUsername.ifBlank { "—" }
                     TunnelMode.HYSTERIA2 -> config.hysteriaObfsType.ifBlank { "—" }
                     TunnelMode.UDP_CUSTOM ->
                         config.udpPortRange.ifBlank {
-                            config.sni.ifBlank { "—" }
+                            config.sni.ifBlank {
+                                config.serverHost + " (otomatis)"
+                            }
                         }
                     TunnelMode.OPEN_VPN -> ""
-                    TunnelMode.PSIPHON -> listOfNotNull(
-                        if (config.psiphonUsePayload) "Payload" else null,
-                        if (config.psiphonUseTls) "TLS" else null,
-                        if (config.psiphonUseSlowDns) "SlowDNS" else null
-                    ).joinToString("+").ifBlank { "Standar" }
+                    TunnelMode.PSIPHON -> config.methodText
                     else -> config.payload.ifBlank { "—" }
-                }
+                },
+                methodText = config.methodText,
+                sshModeText = config.sshMode.label
             )
             _uiState.update { state ->
                 state.copy(

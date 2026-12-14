@@ -135,7 +135,8 @@ object V2RayConfigBuilder {
             return "REALITY butuh public key — impor config yang berisi " +
                 "reality_public_key (pbk) + short_id"
         }
-        if (config.v2rayFlow.isNotBlank() && !config.v2rayTls) {
+        if (config.v2rayFlow.isNotBlank() &&
+            !config.v2rayTls && !config.useTls) {
             return "Flow ${config.v2rayFlow} butuh TLS — nyalakan TLS di Home"
         }
         return null
@@ -366,9 +367,11 @@ object V2RayConfigBuilder {
     private fun buildStreamSettings(config: LuwakConfig): JSONObject {
         val ss = JSONObject()
         ss.put("network", networkName(config.v2rayTransport))
+        // Metode TLS gabungan (useTls) = security tls yang
+        // sama; allowInsecure diteruskan apa adanya.
         val security = when {
             config.v2rayReality -> "reality"
-            config.v2rayTls -> "tls"
+            config.v2rayTls || config.useTls -> "tls"
             else -> "none"
         }
         ss.put("security", security)
@@ -379,10 +382,10 @@ object V2RayConfigBuilder {
             reality.put("shortId", config.v2rayRealityShortId)
             reality.put("fingerprint", config.v2rayRealityFingerprint.ifBlank { "chrome" })
             ss.put("realitySettings", reality)
-        } else if (config.v2rayTls) {
+        } else if (config.v2rayTls || config.useTls) {
             val tls = JSONObject()
             tls.put("serverName", config.sni.ifBlank { config.serverHost })
-            tls.put("allowInsecure", false)
+            tls.put("allowInsecure", config.allowInsecure)
             tls.put("fingerprint", "chrome")
             ss.put("tlsSettings", tls)
         }

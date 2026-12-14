@@ -3,7 +3,11 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.22 (23), debug.** Engine OpenVPN native
+> **Status: v0.1.23 (24), debug.** Metode gabungan
+> Payload/Enhanced/TLS/SlowDNS + SSH Standard/HCR +
+> SlowDNS UDP/DoH/DoT + token payload/proxy skema +
+> halaman Panduan (detail di akhir file). Di atasnya
+> v0.1.22: Engine OpenVPN native
 > (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, dibangun dari
 > source terpin saat build; jalur TUN/protect/DNS push/
 > statistik tersambung penuh di kode, native ter-compile
@@ -123,8 +127,8 @@ Yang mesinnya **beneran**:
   dan auth ke sshd upstream yang ditentukan server DNSTT
   — field SSH host/port config hanya info akun, bukan
   alamat yang di-dial. Started hanya setelah auth SSH +
-  SOCKS5 lokal jalan. Resolver UDP saja (DoH/DoT belum
-  didukung); resolver kosong memakai default 8.8.8.8:53
+  SOCKS5 lokal jalan. Resolver Otomatis/UDP/DoH/DoT (0.1.23); resolver
+  kosong memakai default UDP 8.8.8.8:53
   dengan log eksplisit; hostname resolver diresolusi
   sebelum TUN naik dan IP resolver dikecualikan dari
   route TUN (prefix splitting, anti-loop UDP proses
@@ -355,3 +359,33 @@ commit saat build, biner tidak di-commit; dependensi
 Go-nya berlisensi permisif), Xray-core/libv2ray
 (MPL-2.0), JSch (mwiede fork), AndroidX/Compose
 (Apache-2.0).
+
+## Metode gabungan 0.1.23 — nyata vs tersimpan
+
+- **SSH (4 mode + SlowDNS) nyata**: metode Payload/Enhanced/
+  TLS/SlowDNS bisa digabung per config; SSH Mode Standard/
+  HCR (HTTP CONNECT ke host:port akun + TLS opsional).
+  Urutan: SlowDNS DNSTT / TCP+proxy -> HCR -> TLS
+  (SNI=sni/host, Versi SNI TLS 1.2/1.3, allowInsecure
+  melewati verifikasi + log peringatan) -> Payload inject
+  -> SSH. Proxy http/https/socks4/socks4a/socks5 nyata.
+  Kombinasi mustahil (HCR+proxy, SlowDNS+proxy, Websocket
+  tanpa Payload) gagal presisi.
+- **Enhanced tersimpan saja** (semantik belum terverifikasi),
+  dilabeli di editor/log, tidak fake.
+- **SlowDNS resolver Otomatis/UDP/DoH/DoT nyata**:
+  dnstt-client terpin mendukung -udp/-dot/-doh.
+- **Token payload**: server/per-protokol/proxy/SNI/request
+  ([ua] [auth] [ws_key] [method] [protocol]), [crlf*2],
+  escape \r \n, case-insensitive, [split]/[delay] benar-benar
+  memecah write (delay 1 detik), [rotate=a;b]/[random=a;b].
+  [raw]/[real_raw]/[realData]/[netData] belum terverifikasi
+  -> kosong + log. Panduan di drawer > Panduan Token & Proxy.
+- **V2Ray**: TLS/SNI/allowInsecure nyata via security Xray;
+  Payload/SlowDNS di atas Xray tersimpan, belum dipakai.
+- **OpenVPN/Psiphon/UDP Custom**: metode tersimpan + editor +
+  ringkasan; OpenVPN memakai TLS profil .ovpn, Psiphon/UDP
+  engine belum ada. SNI UDP kosong = otomatis pakai host.
+- Config lama: default metode diturunkan dari mode lama
+  (SSH_SSL_TLS->TLS, SSH_PAYLOAD/Websocket->Payload,
+  SLOW_DNS->SlowDNS), migrasi tidak merusak.

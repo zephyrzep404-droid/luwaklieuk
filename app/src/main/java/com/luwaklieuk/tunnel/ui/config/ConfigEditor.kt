@@ -51,12 +51,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
+import com.luwaklieuk.tunnel.core.config.RemoteProxy
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
@@ -186,7 +189,19 @@ data class ConfigDraft(
     val psiphonServerEntryJson: String = "",
     val psiphonUsePayload: Boolean = false,
     val psiphonUseTls: Boolean = false,
-    val psiphonUseSlowDns: Boolean = false
+    val psiphonUseSlowDns: Boolean = false,
+    // Metode gabungan 0.1.23. Default mengikuti mode awal
+    // draft (SSH Websocket = Payload).
+    val usePayload: Boolean = true,
+    val useEnhanced: Boolean = false,
+    val useTls: Boolean = false,
+    val useSlowDns: Boolean = false,
+    val sshMode: SshMode = SshMode.STANDARD,
+    val sniVersion: String = "",
+    val allowInsecure: Boolean = false,
+    val slowDnsType: SlowDnsType = SlowDnsType.AUTO,
+    val slowDnsResolver: String = "",
+    val proxyScheme: String = ""
 ) {
     companion object {
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
@@ -266,7 +281,17 @@ data class ConfigDraft(
             psiphonServerEntryJson = config.psiphonServerEntryJson,
             psiphonUsePayload = config.psiphonUsePayload,
             psiphonUseTls = config.psiphonUseTls,
-            psiphonUseSlowDns = config.psiphonUseSlowDns
+            psiphonUseSlowDns = config.psiphonUseSlowDns,
+            usePayload = config.usePayload,
+            useEnhanced = config.useEnhanced,
+            useTls = config.useTls,
+            useSlowDns = config.useSlowDns,
+            sshMode = config.sshMode,
+            sniVersion = config.sniVersion,
+            allowInsecure = config.allowInsecure,
+            slowDnsType = config.slowDnsType,
+            slowDnsResolver = config.slowDnsResolver,
+            proxyScheme = config.proxyScheme
         )
     }
 }
@@ -443,6 +468,57 @@ fun validateDraft(draft: ConfigDraft): String? {
             return "AlterId harus angka 0 atau lebih, atau kosongkan."
         }
     }
+    // Metode gabungan: kombinasi mustahil ditolak di editor,
+    // bukan baru gagal saat CONNECT.
+    val isSshDraft = draft.mode in setOf(
+        TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
+        TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD
+    )
+    if (isSshDraft && draft.sshMode == SshMode.HCR &&
+        draft.proxyHost.isNotBlank()
+    ) {
+        return "SSH HCR + Proxy Host ambigu: HCR mengirim HTTP " +
+            "CONNECT ke host:port akun. Kosongkan Proxy Host " +
+            "atau pakai SSH Standard."
+    }
+    if (draft.mode == TunnelMode.SSH_WEBSOCKET && !draft.usePayload) {
+        return "SSH + Websocket butuh metode Payload — nyalakan " +
+            "Payload atau ganti mode."
+    }
+    if ((isSshDraft || draft.mode == TunnelMode.SLOW_DNS) &&
+        draft.useSlowDns && draft.proxyHost.isNotBlank()
+    ) {
+        return "SlowDNS + Proxy Host tidak bisa digabung — " +
+            "kosongkan Proxy Host atau matikan SlowDNS."
+    }
+    if ((isSshDraft && draft.useSlowDns) ||
+        draft.mode == TunnelMode.SLOW_DNS
+    ) {
+        if (!SlowDnsEngine.isValidNameserver(draft.dnsttServerName)) {
+            return "Metode SlowDNS butuh nameserver DNSTT valid " +
+                "(mis. t.example.com)."
+        }
+        if (!SlowDnsEngine.isValidPublicKey(draft.dnsttPublicKey)) {
+            return "Metode SlowDNS butuh public key DNSTT " +
+                "tepat 64 karakter hex."
+        }
+        val resolver = draft.slowDnsResolver.trim()
+        if (draft.slowDnsType == SlowDnsType.DOH &&
+            !resolver.startsWith("https://", ignoreCase = true)
+        ) {
+            return "SlowDNS DoH: resolver harus URL https " +
+                "(mis. https://dns.example/dns-query)."
+        }
+        if (draft.slowDnsType == SlowDnsType.DOT &&
+            resolver.isBlank()
+        ) {
+            return "SlowDNS DoT: isi resolver host:853, atau " +
+                "pilih Otomatis/UDP."
+        }
+        if (resolver.any { it.isWhitespace() }) {
+            return "Resolver SlowDNS tidak boleh mengandung spasi."
+        }
+    }
     when (draft.mode) {
         TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
         TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD -> {
@@ -584,6 +660,15 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
     } else {
         null
     }
+    // Proxy Host boleh format utuh skema://user:pass@host:port
+    // — di-parse saat simpan, field terpisah menang bila terisi.
+    val parsedProxy = if (
+        draft.proxyHost.contains("://") || draft.proxyHost.contains('@')
+    ) {
+        RemoteProxy.parse(draft.proxyHost, draft.useTls)
+    } else {
+        null
+    }
     return LuwakConfig(
         name = name,
         mode = draft.mode,
@@ -599,8 +684,9 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         sshPassword = if (isProxyAuth) draft.proxyAuthPassword else draft.sshPassword,
         payload = draft.payload,
         sni = draft.sni.trim(),
-        proxyHost = draft.proxyHost.trim(),
-        proxyPort = draft.proxyPort.trim().toIntOrNull() ?: 0,
+        proxyHost = parsedProxy?.host ?: draft.proxyHost.trim(),
+        proxyPort = draft.proxyPort.trim().toIntOrNull()
+            ?: parsedProxy?.port ?: 0,
         customIp = draft.customIp.trim(),
         dnsServer = draft.dnsServer.trim().ifBlank { "1.1.1.1" },
         wsUseFraming = base?.wsUseFraming ?: true,
@@ -652,7 +738,6 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         rawV2rayJson = draft.rawV2rayJson,
         udpGwPort = base?.udpGwPort ?: 0,
         localHttpPort = base?.localHttpPort ?: 0,
-        payloadEnhanced = draft.payloadEnhanced,
         v2rayMux = draft.v2rayMux,
         importNote = base?.importNote ?: "",
         ssPlugin = draft.ssPlugin.trim(),
@@ -676,14 +761,36 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         udpPortRange = UdpCustom.normalizePortRange(draft.udpPortRange),
         rawOvpnConfig = draft.rawOvpnConfig,
         dnsServer2 = draft.dnsServer2.trim(),
-        proxyUsername = draft.remoteProxyUsername.trim(),
-        proxyPassword = draft.remoteProxyPassword,
+        proxyUsername = draft.remoteProxyUsername.trim()
+            .ifBlank { parsedProxy?.username ?: "" },
+        proxyPassword = draft.remoteProxyPassword
+            .ifEmpty { parsedProxy?.password ?: "" },
         psiphonRegion = draft.psiphonRegion.trim().uppercase(),
         psiphonServerEntry = draft.psiphonServerEntry.trim(),
         psiphonServerEntryJson = draft.psiphonServerEntryJson.trim(),
-        psiphonUsePayload = draft.psiphonUsePayload,
-        psiphonUseTls = draft.psiphonUseTls,
-        psiphonUseSlowDns = draft.psiphonUseSlowDns
+        // Field psiphonUse* lama disinkronkan dari metode
+        // gabungan supaya pembaca lama tetap cocok.
+        psiphonUsePayload = draft.usePayload,
+        psiphonUseTls = draft.useTls,
+        psiphonUseSlowDns = draft.useSlowDns ||
+            draft.mode == TunnelMode.SLOW_DNS,
+        usePayload = draft.usePayload,
+        useEnhanced = draft.useEnhanced,
+        payloadEnhanced = draft.useEnhanced,
+        useTls = if (draft.mode == TunnelMode.V2RAY) {
+            draft.useTls || draft.v2rayTls
+        } else {
+            draft.useTls
+        },
+        useSlowDns = draft.useSlowDns ||
+            draft.mode == TunnelMode.SLOW_DNS,
+        sshMode = draft.sshMode,
+        sniVersion = draft.sniVersion.trim(),
+        allowInsecure = draft.allowInsecure,
+        slowDnsType = draft.slowDnsType,
+        slowDnsResolver = draft.slowDnsResolver.trim(),
+        proxyScheme = parsedProxy?.scheme?.ifBlank { draft.proxyScheme }
+            ?: draft.proxyScheme
     )
 }
 
@@ -795,11 +902,21 @@ private fun configDraftSaver(
                 it.psiphonServerEntryJson,
                 it.psiphonUsePayload,
                 it.psiphonUseTls,
-                it.psiphonUseSlowDns
+                it.psiphonUseSlowDns,
+                it.usePayload,
+                it.useEnhanced,
+                it.useTls,
+                it.useSlowDns,
+                it.sshMode.name,
+                it.sniVersion,
+                it.allowInsecure,
+                it.slowDnsType.name,
+                it.slowDnsResolver,
+                it.proxyScheme
             )
         },
         restore = { list ->
-            if ((list.size != 54 && list.size != 57 && list.size != 63) || list[0] != identityKey) {
+            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73) || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -864,7 +981,27 @@ private fun configDraftSaver(
                 psiphonServerEntryJson = if (list.size > 59) list[59] as String else "",
                 psiphonUsePayload = if (list.size > 60) list[60] as Boolean else false,
                 psiphonUseTls = if (list.size > 61) list[61] as Boolean else false,
-                psiphonUseSlowDns = if (list.size > 62) list[62] as Boolean else false
+                psiphonUseSlowDns = if (list.size > 62) list[62] as Boolean else false,
+                usePayload = if (list.size > 63) list[63] as Boolean else fresh.usePayload,
+                useEnhanced = if (list.size > 64) list[64] as Boolean else fresh.useEnhanced,
+                useTls = if (list.size > 65) list[65] as Boolean else fresh.useTls,
+                useSlowDns = if (list.size > 66) list[66] as Boolean else fresh.useSlowDns,
+                sshMode = if (list.size > 67) {
+                    runCatching { SshMode.valueOf(list[67] as String) }
+                        .getOrDefault(SshMode.STANDARD)
+                } else {
+                    fresh.sshMode
+                },
+                sniVersion = if (list.size > 68) list[68] as String else fresh.sniVersion,
+                allowInsecure = if (list.size > 69) list[69] as Boolean else fresh.allowInsecure,
+                slowDnsType = if (list.size > 70) {
+                    runCatching { SlowDnsType.valueOf(list[70] as String) }
+                        .getOrDefault(SlowDnsType.AUTO)
+                } else {
+                    fresh.slowDnsType
+                },
+                slowDnsResolver = if (list.size > 71) list[71] as String else fresh.slowDnsResolver,
+                proxyScheme = if (list.size > 72) list[72] as String else fresh.proxyScheme
                 )
             }
         }
@@ -938,7 +1075,20 @@ fun ConfigEditorForm(
                 } else {
                     draft.serverPort
                 }
-                draft = draft.copy(mode = newMode, serverPort = port)
+                draft = draft.copy(
+                    mode = newMode,
+                    serverPort = port,
+                    // Metode kanonis mode baru dinyalakan;
+                    // metode lain yang sudah dipilih tetap
+                    // (gabungan, tidak dimatikan diam-diam).
+                    usePayload = draft.usePayload ||
+                        newMode == TunnelMode.SSH_PAYLOAD ||
+                        newMode == TunnelMode.SSH_WEBSOCKET,
+                    useTls = draft.useTls ||
+                        newMode == TunnelMode.SSH_SSL_TLS,
+                    useSlowDns = draft.useSlowDns ||
+                        newMode == TunnelMode.SLOW_DNS
+                )
             }
         )
 
@@ -1012,32 +1162,39 @@ fun ConfigEditorForm(
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) }
                 )
-                if (draft.mode.needsPayload) {
-                    EditorField(
-                        label = "Payload (opsional)",
-                        value = draft.payload,
-                        onValueChange = { draft = draft.copy(payload = it) },
-                        placeholder = "GET / HTTP/1.1[crlf]Host: [host][crlf]...",
-                        singleLine = false,
-                        minLines = 3
-                    )
-                    ToggleRow(
-                        label = "Payload Enhanced (tersimpan, belum dipakai engine)",
-                        checked = draft.payloadEnhanced,
-                        onCheckedChange = {
-                            draft = draft.copy(payloadEnhanced = it)
-                        }
-                    )
-                }
-                EditorField(
-                    label = "SNI / Bug Host (opsional)",
-                    value = draft.sni,
-                    onValueChange = { draft = draft.copy(sni = it) },
-                    placeholder = "kosong = pakai server host"
+                MethodSection(
+                    draft = draft,
+                    onDraftChange = { draft = it },
+                    showSshMode = true,
+                    note = "Urutan nyata: SlowDNS (bila ON) / TCP+proxy " +
+                        "-> HCR -> TLS -> Payload -> SSH. Enhanced " +
+                        "tersimpan, belum dipakai engine."
+                )
+                Text(
+                    "Remote Proxy (skema)",
+                    color = LuwakTokens.Muted,
+                    fontSize = 13.sp
+                )
+                val proxySchemes = listOf(
+                    "", "http", "https", "socks5", "socks4a", "socks4"
+                )
+                ChipGrid(
+                    labels = listOf(
+                        "Auto", "HTTP", "HTTPS", "SOCKS5",
+                        "SOCKS4a", "SOCKS4"
+                    ),
+                    selectedIndex = proxySchemes.indexOf(
+                        draft.proxyScheme.lowercase()
+                    ),
+                    onSelect = {
+                        draft = draft.copy(
+                            proxyScheme = proxySchemes[it]
+                        )
+                    }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     EditorField(
-                        label = "Proxy Host (HTTP CONNECT, mode SSH)",
+                        label = "Proxy Host / format utuh skema://user:pass@host:port",
                         value = draft.proxyHost,
                         onValueChange = { draft = draft.copy(proxyHost = it) },
                         modifier = Modifier.weight(2f)
@@ -1073,6 +1230,14 @@ fun ConfigEditorForm(
                 V2RayFields(
                     draft = draft,
                     onDraftChange = { draft = it }
+                )
+                MethodSection(
+                    draft = draft,
+                    onDraftChange = { draft = it },
+                    showSniField = false,
+                    note = "TLS/SNI/allowInsecure nyata lewat security " +
+                        "Xray. Payload & SlowDNS di atas Xray belum " +
+                        "dipakai engine — tersimpan saja."
                 )
             }
             TunnelMode.SHADOWSOCKS -> {
@@ -1259,6 +1424,13 @@ fun ConfigEditorForm(
                         "cipher BF-CBC, dev tap, atau cert/key " +
                         "file eksternal ditolak jujur saat CONNECT."
                 )
+                MethodSection(
+                    draft = draft,
+                    onDraftChange = { draft = it },
+                    note = "Payload/TLS/SlowDNS tersimpan; OpenVPN " +
+                        "memakai TLS dari profil .ovpn-nya sendiri, " +
+                        "metode ini belum dipakai engine."
+                )
             }
             TunnelMode.UDP_CUSTOM -> {
                 SectionLabel("UDP Custom")
@@ -1287,18 +1459,12 @@ fun ConfigEditorForm(
                     },
                     placeholder = "mis. 1-65535, kosong = port tunggal"
                 )
-                EditorField(
-                    label = "Payload (opsional, tersimpan — belum dipakai engine)",
-                    value = draft.payload,
-                    onValueChange = { draft = draft.copy(payload = it) },
-                    placeholder = "payload UDP custom",
-                    singleLine = false,
-                    minLines = 3
-                )
-                EditorField(
-                    label = "SNI / Bug Host (opsional, tersimpan — belum dipakai engine)",
-                    value = draft.sni,
-                    onValueChange = { draft = draft.copy(sni = it) }
+                MethodSection(
+                    draft = draft,
+                    onDraftChange = { draft = it },
+                    note = "SNI kosong = otomatis pakai server host. " +
+                        "Semua metode tersimpan — engine UDP Custom " +
+                        "belum ada."
                 )
                 ModeNote(
                     "UDP Custom",
@@ -1315,8 +1481,8 @@ fun ConfigEditorForm(
                     "SlowDNS menjalankan SSH lewat tunnel DNS (dnstt). " +
                         "SSH Host/Port di atas hanya info akun — tujuan " +
                         "SSH ditentukan server DNSTT, bukan di-dial " +
-                        "langsung. Resolver UDP saja (DoH/DoT belum " +
-                        "didukung); kecepatan tunnel DNS memang lambat.",
+                        "langsung. Resolver Otomatis/UDP/DoH/DoT; " +
+                        "kecepatan tunnel DNS memang lambat.",
                     color = LuwakTokens.Muted,
                     fontSize = 12.sp
                 )
@@ -1342,23 +1508,18 @@ fun ConfigEditorForm(
                     onValueChange = { draft = draft.copy(dnsttPublicKey = it) },
                     placeholder = "64 karakter hex dari server DNSTT"
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EditorField(
-                        label = "Resolver UDP Host",
-                        value = draft.dnsttUdpDnsHost,
-                        onValueChange = { draft = draft.copy(dnsttUdpDnsHost = it) },
-                        placeholder = "kosong = 8.8.8.8",
-                        modifier = Modifier.weight(2f)
-                    )
-                    EditorField(
-                        label = "Resolver Port",
-                        value = draft.dnsttUdpDnsPort,
-                        onValueChange = { draft = draft.copy(dnsttUdpDnsPort = it) },
-                        placeholder = "53",
-                        keyboardType = KeyboardType.Number,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                SlowDnsResolverFields(
+                    draft = draft,
+                    onDraftChange = { draft = it }
+                )
+                MethodSection(
+                    draft = draft,
+                    onDraftChange = { draft = it },
+                    showSshMode = true,
+                    showSlowDnsFields = false,
+                    note = "TLS/Payload/HCR di atas stream DNSTT " +
+                        "nyata; Enhanced tersimpan, belum dipakai."
+                )
             }
             TunnelMode.PSIPHON -> {
                 SectionLabel("Psiphon — Region & Server Entry")
@@ -1399,74 +1560,32 @@ fun ConfigEditorForm(
                     singleLine = false,
                     minLines = 4
                 )
-                SectionLabel("Metode (bisa digabung)")
-                ToggleRow(
-                    label = "Payload",
-                    checked = draft.psiphonUsePayload,
-                    onCheckedChange = {
-                        draft = draft.copy(psiphonUsePayload = it)
-                    }
+                MethodSection(
+                    draft = draft,
+                    onDraftChange = { draft = it },
+                    note = "Metode tersimpan apa adanya; engine " +
+                        "Psiphon belum aktif (GPL+channel)."
                 )
-                if (draft.psiphonUsePayload) {
-                    EditorField(
-                        label = "Payload kustom",
-                        value = draft.payload,
-                        onValueChange = {
-                            draft = draft.copy(payload = it)
-                        },
-                        placeholder = "GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]",
-                        singleLine = false,
-                        minLines = 3
-                    )
-                    EditorField(
-                        label = "Proxy jarak jauh (host:port, opsional)",
-                        value = draft.proxyHost,
-                        onValueChange = {
-                            draft = draft.copy(proxyHost = it)
-                        },
-                        placeholder = "mis. proxy.example.com"
-                    )
-                }
-                ToggleRow(
-                    label = "TLS / SNI",
-                    checked = draft.psiphonUseTls,
-                    onCheckedChange = {
-                        draft = draft.copy(psiphonUseTls = it)
+                if (draft.usePayload) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        EditorField(
+                            label = "Proxy Host (opsional)",
+                            value = draft.proxyHost,
+                            onValueChange = {
+                                draft = draft.copy(proxyHost = it)
+                            },
+                            modifier = Modifier.weight(2f)
+                        )
+                        EditorField(
+                            label = "Proxy Port",
+                            value = draft.proxyPort,
+                            onValueChange = {
+                                draft = draft.copy(proxyPort = it)
+                            },
+                            keyboardType = KeyboardType.Number,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                )
-                if (draft.psiphonUseTls) {
-                    EditorField(
-                        label = "SNI (Server Name Indication)",
-                        value = draft.sni,
-                        onValueChange = {
-                            draft = draft.copy(sni = it)
-                        },
-                        placeholder = "mis. bug.example.com"
-                    )
-                }
-                ToggleRow(
-                    label = "SlowDNS",
-                    checked = draft.psiphonUseSlowDns,
-                    onCheckedChange = {
-                        draft = draft.copy(psiphonUseSlowDns = it)
-                    }
-                )
-                if (draft.psiphonUseSlowDns) {
-                    EditorField(
-                        label = "NS (Nameserver DNSTT)",
-                        value = draft.dnsttServerName,
-                        onValueChange = {
-                            draft = draft.copy(dnsttServerName = it)
-                        },
-                        placeholder = "mis. t.example.com"
-                    )
-                    EditorField(
-                        label = "Kunci publik DNSTT (hex64)",
-                        value = draft.dnsttPublicKey,
-                        onValueChange = {
-                            draft = draft.copy(dnsttPublicKey = it)
-                        }
-                    )
                 }
                 ModeNote(
                     "Psiphon",
@@ -1557,6 +1676,245 @@ fun ConfigEditorForm(
         }
         Spacer(modifier = Modifier.height(8.dp))
     }
+}
+
+/**
+ * Seksi Metode Gabungan (0.1.23) gaya Luwaklieuk: chip
+ * Payload/Enhanced/TLS/SlowDNS bisa digabung, field adaptif
+ * muncul mengikuti metode yang ON. [note] menyebut jujur
+ * mana yang nyata dipakai engine mode ini.
+ */
+@Composable
+private fun MethodSection(
+    draft: ConfigDraft,
+    onDraftChange: (ConfigDraft) -> Unit,
+    showSshMode: Boolean = false,
+    showSniField: Boolean = true,
+    showSlowDnsFields: Boolean = true,
+    note: String
+) {
+    SectionLabel("Metode Gabungan")
+    if (showSshMode) {
+        Text(
+            "SSH Mode",
+            color = LuwakTokens.Muted,
+            fontSize = 13.sp
+        )
+        ChipGrid(
+            labels = SshMode.entries.map { it.label },
+            selectedIndex = SshMode.entries.indexOf(draft.sshMode),
+            onSelect = {
+                onDraftChange(draft.copy(sshMode = SshMode.entries[it]))
+            }
+        )
+        if (draft.sshMode == SshMode.HCR) {
+            Text(
+                "HCR: HTTP CONNECT ke host:port akun, lalu TLS " +
+                    "opsional + payload di atasnya. Proxy Host " +
+                    "harus kosong.",
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MethodChip("Payload", draft.usePayload, Modifier.weight(1f)) {
+            onDraftChange(
+                draft.copy(
+                    usePayload = it,
+                    psiphonUsePayload = it
+                )
+            )
+        }
+        MethodChip("Enhanced", draft.useEnhanced, Modifier.weight(1f)) {
+            onDraftChange(
+                draft.copy(useEnhanced = it, payloadEnhanced = it)
+            )
+        }
+        MethodChip("TLS", draft.useTls, Modifier.weight(1f)) {
+            onDraftChange(
+                draft.copy(
+                    useTls = it,
+                    psiphonUseTls = it,
+                    v2rayTls = if (draft.mode == TunnelMode.V2RAY) {
+                        it
+                    } else {
+                        draft.v2rayTls
+                    }
+                )
+            )
+        }
+        MethodChip("SlowDNS", draft.useSlowDns, Modifier.weight(1f)) {
+            onDraftChange(
+                draft.copy(useSlowDns = it, psiphonUseSlowDns = it)
+            )
+        }
+    }
+    if (draft.usePayload) {
+        EditorField(
+            label = "Payload (opsional)",
+            value = draft.payload,
+            onValueChange = { onDraftChange(draft.copy(payload = it)) },
+            placeholder = "GET / HTTP/1.1[crlf]Host: [host][crlf]" +
+                "User-Agent: [ua][crlf][crlf]",
+            singleLine = false,
+            minLines = 3
+        )
+        Text(
+            "Token: [host] [port] [sni] [ua] [auth] [crlf] " +
+                "[split] [delay] [rotate=a;b] — lengkap di " +
+                "drawer > Panduan Token & Proxy.",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
+    }
+    if (draft.useEnhanced) {
+        Text(
+            "Enhanced tersimpan, belum dipakai engine " +
+                "(semantiknya belum terverifikasi).",
+            color = LuwakTokens.Danger,
+            fontSize = 12.sp
+        )
+    }
+    if (draft.useTls) {
+        if (showSniField) {
+            EditorField(
+                label = "SNI / Bug Host (opsional)",
+                value = draft.sni,
+                onValueChange = { onDraftChange(draft.copy(sni = it)) },
+                placeholder = "kosong = pakai server host"
+            )
+        }
+        Text(
+            "Versi SNI / TLS",
+            color = LuwakTokens.Muted,
+            fontSize = 13.sp
+        )
+        val versions = listOf("", "TLSv1.2", "TLSv1.3")
+        ChipGrid(
+            labels = listOf("Otomatis", "TLS 1.2", "TLS 1.3"),
+            selectedIndex = versions.indexOf(draft.sniVersion),
+            onSelect = {
+                onDraftChange(draft.copy(sniVersion = versions[it]))
+            }
+        )
+        ToggleRow(
+            label = "allowInsecure — lewati verifikasi sertifikat (tidak aman)",
+            checked = draft.allowInsecure,
+            onCheckedChange = {
+                onDraftChange(draft.copy(allowInsecure = it))
+            }
+        )
+        if (draft.allowInsecure) {
+            Text(
+                "Sertifikat server tidak diverifikasi — koneksi " +
+                    "bisa di-MITM. Hanya untuk server self-signed.",
+                color = LuwakTokens.Danger,
+                fontSize = 12.sp
+            )
+        }
+    }
+    if (draft.useSlowDns && showSlowDnsFields) {
+        EditorField(
+            label = "NS (Nameserver DNSTT)",
+            value = draft.dnsttServerName,
+            onValueChange = {
+                onDraftChange(draft.copy(dnsttServerName = it))
+            },
+            placeholder = "mis. t.example.com"
+        )
+        EditorField(
+            label = "Kunci Publik DNSTT (64 hex)",
+            value = draft.dnsttPublicKey,
+            onValueChange = {
+                onDraftChange(draft.copy(dnsttPublicKey = it))
+            },
+            placeholder = "64 karakter hex dari server DNSTT"
+        )
+        SlowDnsResolverFields(draft, onDraftChange)
+    }
+    Text(note, color = LuwakTokens.Muted, fontSize = 12.sp)
+}
+
+@Composable
+private fun MethodChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onToggle: (Boolean) -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(LuwakTokens.ChipHeight)
+            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .background(
+                if (selected) LuwakTokens.Cyan else LuwakTokens.InnerCard
+            )
+            .border(
+                1.dp,
+                if (selected) LuwakTokens.Cyan else LuwakTokens.CardBorder,
+                RoundedCornerShape(LuwakTokens.ChipRadius)
+            )
+            .clickable { onToggle(!selected) }
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) LuwakTokens.OnCyan else LuwakTokens.White,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/** Jenis + nilai resolver SlowDNS (Otomatis/UDP/DoH/DoT). */
+@Composable
+private fun SlowDnsResolverFields(
+    draft: ConfigDraft,
+    onDraftChange: (ConfigDraft) -> Unit
+) {
+    Text(
+        "Jenis SlowDNS",
+        color = LuwakTokens.Muted,
+        fontSize = 13.sp
+    )
+    ChipGrid(
+        labels = SlowDnsType.entries.map { it.label },
+        selectedIndex = SlowDnsType.entries.indexOf(draft.slowDnsType),
+        onSelect = {
+            onDraftChange(
+                draft.copy(slowDnsType = SlowDnsType.entries[it])
+            )
+        }
+    )
+    EditorField(
+        label = when (draft.slowDnsType) {
+            SlowDnsType.DOH -> "Resolver DoH (URL https)"
+            SlowDnsType.DOT -> "Resolver DoT (host:853)"
+            SlowDnsType.UDP -> "Resolver DNS UDP (host:53)"
+            SlowDnsType.AUTO -> "Resolver (otomatis dari bentuk)"
+        },
+        value = draft.slowDnsResolver,
+        onValueChange = {
+            onDraftChange(draft.copy(slowDnsResolver = it))
+        },
+        placeholder = when (draft.slowDnsType) {
+            SlowDnsType.DOH -> "https://dns.example/dns-query"
+            SlowDnsType.DOT -> "dns.example:853"
+            else -> "kosong = 8.8.8.8:53 (UDP)"
+        }
+    )
+    Text(
+        "Otomatis: URL https = DoH, akhiran :853 = DoT, " +
+            "selain itu UDP. Kosong = UDP default 8.8.8.8:53.",
+        color = LuwakTokens.Muted,
+        fontSize = 12.sp
+    )
 }
 
 /** Field khusus mode V2Ray: protokol, kredensial, transport, TLS/REALITY. */
@@ -1714,7 +2072,9 @@ private fun V2RayFields(
     ToggleRow(
         label = "TLS",
         checked = draft.v2rayTls,
-        onCheckedChange = { onDraftChange(draft.copy(v2rayTls = it)) }
+        onCheckedChange = {
+            onDraftChange(draft.copy(v2rayTls = it, useTls = it))
+        }
     )
     ToggleRow(
         label = "REALITY",

@@ -63,6 +63,7 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
+import com.luwaklieuk.tunnel.ui.about.GuideScreen
 import com.luwaklieuk.tunnel.ui.about.LicensesScreen
 import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
@@ -101,7 +102,7 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
  * Back Android / tombol kembali di layar selain HOME selalu
  * kembali ke HOME.
  */
-enum class Screen { HOME, CONFIG, CONFIG_EDITOR_NEW, TOOLS, NOTIFICATIONS, LICENSES }
+enum class Screen { HOME, CONFIG, CONFIG_EDITOR_NEW, TOOLS, NOTIFICATIONS, LICENSES, GUIDE }
 
 /**
  * MainActivity — wiring SEMUA tombol. Tanpa navigasi bawah
@@ -546,6 +547,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenTools = { screen = Screen.TOOLS },
                             onLicensesClick = { screen = Screen.LICENSES },
+                            onGuideClick = { screen = Screen.GUIDE },
                             modifier = modifier
                         )
                         // Config + Tools dibungkus header kembali
@@ -613,6 +615,10 @@ class MainActivity : ComponentActivity() {
                         // Lisensi & Tentang dari drawer TENTANG
                         // (atribusi OpenVPN3 MPL-2.0 dll).
                         Screen.LICENSES -> LicensesScreen(
+                            onBackClick = { screen = Screen.HOME },
+                            modifier = modifier
+                        )
+                        Screen.GUIDE -> GuideScreen(
                             onBackClick = { screen = Screen.HOME },
                             modifier = modifier
                         )

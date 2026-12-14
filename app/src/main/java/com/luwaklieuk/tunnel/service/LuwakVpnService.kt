@@ -14,6 +14,8 @@ import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -33,6 +35,11 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicInteger
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
+
+private val SSH_MODES = setOf(
+    TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
+    TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD
+)
 
 /**
  * VpnService Luwaklieuk — BENERAN, untuk semua mode ber-engine.
@@ -149,6 +156,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 putExtra("psiphonUsePayload", config.psiphonUsePayload)
                 putExtra("psiphonUseTls", config.psiphonUseTls)
                 putExtra("psiphonUseSlowDns", config.psiphonUseSlowDns)
+                // Metode gabungan 0.1.23.
+                putExtra("usePayload", config.usePayload)
+                putExtra("useEnhanced", config.useEnhanced)
+                putExtra("useTls", config.useTls)
+                putExtra("useSlowDns", config.useSlowDns)
+                putExtra("sshMode", config.sshMode.name)
+                putExtra("sniVersion", config.sniVersion)
+                putExtra("allowInsecure", config.allowInsecure)
+                putExtra("slowDnsType", config.slowDnsType.name)
+                putExtra("slowDnsResolver", config.slowDnsResolver)
+                putExtra("proxyScheme", config.proxyScheme)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -250,6 +268,28 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     intent.getBooleanExtra("psiphonUseTls", false),
                 psiphonUseSlowDns =
                     intent.getBooleanExtra("psiphonUseSlowDns", false),
+                usePayload = intent.getBooleanExtra("usePayload", false),
+                useEnhanced =
+                    intent.getBooleanExtra("useEnhanced", false),
+                useTls = intent.getBooleanExtra("useTls", false),
+                useSlowDns =
+                    intent.getBooleanExtra("useSlowDns", false),
+                sshMode = runCatching {
+                    SshMode.valueOf(
+                        intent.getStringExtra("sshMode") ?: "STANDARD"
+                    )
+                }.getOrDefault(SshMode.STANDARD),
+                sniVersion = intent.getStringExtra("sniVersion") ?: "",
+                allowInsecure =
+                    intent.getBooleanExtra("allowInsecure", false),
+                slowDnsType = runCatching {
+                    SlowDnsType.valueOf(
+                        intent.getStringExtra("slowDnsType") ?: "AUTO"
+                    )
+                }.getOrDefault(SlowDnsType.AUTO),
+                slowDnsResolver =
+                    intent.getStringExtra("slowDnsResolver") ?: "",
+                proxyScheme = intent.getStringExtra("proxyScheme") ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
@@ -258,6 +298,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     private var tunFd: ParcelFileDescriptor? = null
     private var currentMode: TunnelMode = TunnelMode.SSH_WEBSOCKET
+
 
     // Generasi + startId connect yang sedang berjalan dan
     // allowedApps per-app VPN-nya: callback sesi OpenVPN
@@ -474,7 +515,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // IP RESOLVER dikecualikan dari route TUN dan hostname
         // resolver diresolusi sebelum TUN naik. Engine menerima
         // resolver IP efektif lewat config salinan ini.
-        if (config.mode == TunnelMode.SLOW_DNS) {
+        if (config.mode == TunnelMode.SLOW_DNS ||
+            (config.useSlowDns && config.mode in SSH_MODES)
+        ) {
             val resolved = resolveSlowDnsResolver(config)
             if (resolved == null) {
                 failConnect(
@@ -1599,7 +1642,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 // (Builder.excludeRoute baru ada API 33;
                 // minSdk 24, jadi pecah prefix manual.)
                 addRoutesExcluding(builder, excludedServerIps)
-                val excludedWhat = if (config.mode == TunnelMode.SLOW_DNS) {
+                val excludedWhat = if (
+                    config.mode == TunnelMode.SLOW_DNS ||
+                    (config.useSlowDns && config.mode in SSH_MODES)
+                ) {
                     "IP resolver SlowDNS"
                 } else {
                     "IP server Hysteria2"
@@ -1741,43 +1787,104 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     private fun resolveSlowDnsResolver(
         config: LuwakConfig
     ): Pair<LuwakConfig, List<String>>? {
-        if (config.dnsttUdpDnsPort != 0 &&
-            config.dnsttUdpDnsPort !in 1..65535
-        ) {
+        val type = config.effectiveSlowDnsType
+        val resolverRaw = config.effectiveSlowDnsResolver
+        // Host resolver untuk resolusi + pengecualian route.
+        // DoH: host dari URL; DoT/UDP: host dari host[:port].
+        val host: String
+        val port: Int
+        when (type) {
+            SlowDnsType.DOH -> {
+                host = Uri.parse(resolverRaw).host ?: ""
+                port = 443
+                if (!resolverRaw.startsWith("https://", true) ||
+                    host.isBlank()
+                ) {
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Connection failed: SlowDNS DoH: resolver " +
+                                "harus URL https (mis. " +
+                                "https://dns.example/dns-query)",
+                            LogKind.PINK
+                        )
+                    )
+                    return null
+                }
+            }
+            SlowDnsType.DOT, SlowDnsType.UDP, SlowDnsType.AUTO -> {
+                val (h, p) = splitResolverHostPort(resolverRaw)
+                host = h.ifBlank {
+                    if (type == SlowDnsType.UDP) {
+                        SlowDnsEngine.DEFAULT_RESOLVER_HOST
+                    } else {
+                        ""
+                    }
+                }
+                port = if (p != 0) {
+                    p
+                } else if (type == SlowDnsType.DOT) {
+                    SlowDnsEngine.DEFAULT_DOT_PORT
+                } else {
+                    SlowDnsEngine.DEFAULT_RESOLVER_PORT
+                }
+                if (host.isBlank()) {
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Connection failed: SlowDNS DoT: resolver " +
+                                "kosong — isi host:853 atau ganti " +
+                                "jenis ke Otomatis/UDP",
+                            LogKind.PINK
+                        )
+                    )
+                    return null
+                }
+                if (resolverRaw.isBlank() &&
+                    type == SlowDnsType.UDP
+                ) {
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "SlowDNS: resolver UDP kosong di config — " +
+                                "memakai default " +
+                                "${SlowDnsEngine.DEFAULT_RESOLVER_HOST}:" +
+                                SlowDnsEngine.DEFAULT_RESOLVER_PORT,
+                            LogKind.PINK
+                        )
+                    )
+                }
+            }
+        }
+        if (port !in 1..65535) {
             TunnelLogBus.emit(
                 LogLine(
-                    "Connection failed: SlowDNS: port resolver UDP " +
-                        "tidak valid (${config.dnsttUdpDnsPort}) — " +
-                        "harus 1-65535 atau 0 (default 53)",
+                    "Connection failed: SlowDNS: port resolver " +
+                        "tidak valid ($port) — harus 1-65535",
                     LogKind.PINK
                 )
             )
             return null
         }
-        val hostRaw = config.dnsttUdpDnsHost.trim()
-        val host = hostRaw.ifBlank { SlowDnsEngine.DEFAULT_RESOLVER_HOST }
-        if (hostRaw.isBlank()) {
-            TunnelLogBus.emit(
-                LogLine(
-                    "SlowDNS: resolver UDP kosong di config — memakai " +
-                        "default ${SlowDnsEngine.DEFAULT_RESOLVER_HOST}:" +
-                        "${SlowDnsEngine.DEFAULT_RESOLVER_PORT}",
-                    LogKind.PINK
-                )
-            )
-        }
         if (parseIpv4(host) != null) {
-            return config.copy(dnsttUdpDnsHost = host) to listOf(host)
+            val effective = if (type == SlowDnsType.UDP) {
+                config.copy(
+                    dnsttUdpDnsHost = host,
+                    dnsttUdpDnsPort = port,
+                    slowDnsResolver = "$host:$port"
+                )
+            } else {
+                config
+            }
+            return effective to listOf(host)
         }
         if (host.contains(":")) {
             TunnelLogBus.emit(
                 LogLine(
                     "SlowDNS: resolver IPv6 literal — TUN hanya IPv4, " +
-                        "trafik IPv6 tidak masuk TUN (tidak perlu pengecualian route)",
+                        "trafik IPv6 tidak masuk TUN (tidak perlu " +
+                        "pengecualian route)",
                     LogKind.NORMAL
                 )
             )
-            return config.copy(dnsttUdpDnsHost = host) to emptyList()
+            return config to emptyList()
         }
         val addresses = try {
             InetAddress.getAllByName(host).toList()
@@ -1815,16 +1922,50 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     LogKind.NORMAL
                 )
             )
-            return config.copy(dnsttUdpDnsHost = ipv6) to emptyList()
+            return config to emptyList()
         }
         TunnelLogBus.emit(
             LogLine(
                 "SlowDNS: resolver $host -> ${ipv4.joinToString(", ")} " +
-                    "(diresolusi sebelum TUN naik)",
+                    "(diresolusi sebelum TUN naik; IP dikecualikan " +
+                    "dari route TUN)",
                 LogKind.NORMAL
             )
         )
-        return config.copy(dnsttUdpDnsHost = ipv4.first()) to ipv4
+        // UDP: engine diumpan IP efektif (perilaku lama, tidak
+        // perlu DNS sesudah TUN naik). DoH/DoT: hostname/URL
+        // asli dipertahankan untuk verifikasi TLS dnstt;
+        // IP hasil resolusi dikecualikan dari route.
+        val effective = if (type == SlowDnsType.UDP) {
+            config.copy(
+                dnsttUdpDnsHost = ipv4.first(),
+                dnsttUdpDnsPort = port,
+                slowDnsResolver = "${ipv4.first()}:$port"
+            )
+        } else {
+            config
+        }
+        return effective to ipv4
+    }
+
+    /** Pisah resolver host[:port]; IPv6 boleh [::1]:53 / ::1. */
+    private fun splitResolverHostPort(raw: String): Pair<String, Int> {
+        val text = raw.trim()
+        if (text.startsWith("[")) {
+            val close = text.indexOf(']')
+            if (close > 0) {
+                val host = text.substring(1, close)
+                val port = text.substring(close + 1)
+                    .removePrefix(":").toIntOrNull() ?: 0
+                return host to port
+            }
+        }
+        val colon = text.lastIndexOf(':')
+        if (colon > 0 && text.count { it == ':' } == 1) {
+            val port = text.substring(colon + 1).toIntOrNull()
+            if (port != null) return text.substring(0, colon) to port
+        }
+        return text.removePrefix("[").removeSuffix("]") to 0
     }
 
     /** Tambahkan route yang mencakup 0.0.0.0/0 kecuali IP di [excludedIps]. */

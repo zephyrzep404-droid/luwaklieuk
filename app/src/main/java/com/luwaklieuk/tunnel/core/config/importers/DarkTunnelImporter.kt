@@ -8,6 +8,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
+import com.luwaklieuk.tunnel.core.config.RemoteProxy
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONObject
@@ -173,23 +174,24 @@ class DarkTunnelImporter : ConfigImporter {
         var proxyPassword = JsonLenient.firstString(
             objects, "proxyPassword", "proxyPass", "proxy_password"
         )
+        var proxyScheme = ""
         var proxyUnsupportedScheme = ""
         val proxyText = JsonLenient.firstString(
             objects, "proxy", "remoteProxy", "remote_proxy"
         )
         if (proxyText.isNotBlank()) {
-            val endpoint = JsonLenient.parseProxy(proxyText)
-            if (endpoint.unsupportedScheme.isNotBlank()) {
-                proxyUnsupportedScheme = endpoint.unsupportedScheme
-            } else {
-                if (proxyHost.isBlank()) proxyHost = endpoint.host
-                if (proxyPort == 0) proxyPort = endpoint.port
-                if (proxyUsername.isBlank()) {
-                    proxyUsername = endpoint.username
-                }
-                if (proxyPassword.isEmpty()) {
-                    proxyPassword = endpoint.password
-                }
+            val endpoint = RemoteProxy.parse(proxyText)
+            proxyScheme = endpoint.scheme
+            if (!endpoint.isSupported) {
+                proxyUnsupportedScheme = endpoint.scheme
+            }
+            if (proxyHost.isBlank()) proxyHost = endpoint.host
+            if (proxyPort == 0) proxyPort = endpoint.port
+            if (proxyUsername.isBlank()) {
+                proxyUsername = endpoint.username
+            }
+            if (proxyPassword.isEmpty()) {
+                proxyPassword = endpoint.password
             }
         }
         val socks5Port = JsonLenient.firstInt(objects, 0, "socks5Port", "socksPort")
@@ -404,7 +406,8 @@ class DarkTunnelImporter : ConfigImporter {
         if (proxyUnsupportedScheme.isNotBlank()) {
             notes.add(
                 "Remote proxy skema $proxyUnsupportedScheme tidak " +
-                    "didukung (HTTP CONNECT saja) — proxy tidak dipasang."
+                    "didukung (http/https/socks4/socks4a/socks5 " +
+                    "yang jalan) — CONNECT gagal presisi."
             )
         }
         // Field DarkTunnel terbaca yang tidak dipakai
@@ -565,6 +568,7 @@ class DarkTunnelImporter : ConfigImporter {
             udpGwPort = JsonLenient.firstInt(objects, 0, "udpgwPort", "udpGwPort"),
             localHttpPort = JsonLenient.firstInt(objects, 0, "httpPort"),
             payloadEnhanced = payloadEnhanced,
+            proxyScheme = proxyScheme,
             v2rayMux = v2?.mux ?: false,
             importNote = notes.joinToString(" "),
             rawOvpnConfig = rawOvpnConfig,

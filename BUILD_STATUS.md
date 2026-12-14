@@ -26,7 +26,10 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.22 (versionCode 23)** —
+- Versi sekarang di kode: **0.1.23 (versionCode 24)** —
+  metode gabungan + token/proxy/panduan (detail akhir
+  file); build CI + tes perangkat BELUM terverifikasi
+  sampai run hijau. Di atas 0.1.22 (versionCode 23) —
   Psiphon intent service/summary/logInit entry-only
   dilengkapi. Di atas 0.1.21 (versionCode 22) —
   fondasi Psiphon (region/entry kustom .dat+JSON/metode
@@ -333,3 +336,33 @@ strip arm64 2.276.000 B / armv7 1.430.716 B, gzip
 + task Gradle di CI (Java lokal tidak ada), APK terpasang,
 connect server OpenVPN asli di HP user. Kerangka tersisa
 2 mode: UDP Custom, Psiphon (10 engine nyata).
+
+## Metode gabungan 0.1.23 — nyata vs tersimpan
+
+- **SSH (4 mode + SlowDNS) nyata**: metode Payload/Enhanced/
+  TLS/SlowDNS bisa digabung per config; SSH Mode Standard/
+  HCR (HTTP CONNECT ke host:port akun + TLS opsional).
+  Urutan: SlowDNS DNSTT / TCP+proxy -> HCR -> TLS
+  (SNI=sni/host, Versi SNI TLS 1.2/1.3, allowInsecure
+  melewati verifikasi + log peringatan) -> Payload inject
+  -> SSH. Proxy http/https/socks4/socks4a/socks5 nyata.
+  Kombinasi mustahil (HCR+proxy, SlowDNS+proxy, Websocket
+  tanpa Payload) gagal presisi.
+- **Enhanced tersimpan saja** (semantik belum terverifikasi),
+  dilabeli di editor/log, tidak fake.
+- **SlowDNS resolver Otomatis/UDP/DoH/DoT nyata**:
+  dnstt-client terpin mendukung -udp/-dot/-doh.
+- **Token payload**: server/per-protokol/proxy/SNI/request
+  ([ua] [auth] [ws_key] [method] [protocol]), [crlf*2],
+  escape \r \n, case-insensitive, [split]/[delay] benar-benar
+  memecah write (delay 1 detik), [rotate=a;b]/[random=a;b].
+  [raw]/[real_raw]/[realData]/[netData] belum terverifikasi
+  -> kosong + log. Panduan di drawer > Panduan Token & Proxy.
+- **V2Ray**: TLS/SNI/allowInsecure nyata via security Xray;
+  Payload/SlowDNS di atas Xray tersimpan, belum dipakai.
+- **OpenVPN/Psiphon/UDP Custom**: metode tersimpan + editor +
+  ringkasan; OpenVPN memakai TLS profil .ovpn, Psiphon/UDP
+  engine belum ada. SNI UDP kosong = otomatis pakai host.
+- Config lama: default metode diturunkan dari mode lama
+  (SSH_SSL_TLS->TLS, SSH_PAYLOAD/Websocket->Payload,
+  SLOW_DNS->SlowDNS), migrasi tidak merusak.

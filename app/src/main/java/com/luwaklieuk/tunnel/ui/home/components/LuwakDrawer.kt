@@ -91,6 +91,7 @@ fun LuwakDrawerContent(
     onTestDnsClick: () -> Unit,
     onClearCacheClick: () -> Unit,
     onLicensesClick: () -> Unit,
+    onGuideClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -173,6 +174,11 @@ fun LuwakDrawerContent(
         Spacer(Modifier.height(12.dp))
 
         DrawerSectionTitle("TENTANG")
+        DrawerRow(
+            Icons.Filled.Description,
+            "Panduan Token & Proxy",
+            onGuideClick
+        )
         DrawerRow(Icons.Filled.Info, "Lisensi & Tentang", onLicensesClick)
     }
 }

@@ -7,6 +7,8 @@ import com.jcraft.jsch.Session
 import com.jcraft.jsch.SocketFactory
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SshMode
+import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.BaseTunnelEngine
 import com.luwaklieuk.tunnel.core.mode.EngineResult
@@ -62,6 +64,19 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
      */
     @Volatile
     private var vpnServiceRef: WeakReference<VpnService>? = null
+
+    /**
+     * Port listener dnstt lokal bila runner ini jalan di atas
+     * SlowDNS (diisi SlowDnsEngine sebelum start, dibersihkan
+     * stop). Terisi = jalur dasar socket adalah stream DNSTT,
+     * lapisan HCR/TLS/payload/WS tetap di atasnya.
+     */
+    @Volatile
+    private var slowDnsListenerPort: Int? = null
+
+    internal fun setSlowDnsListenerPort(port: Int?) {
+        slowDnsListenerPort = port
+    }
 
     override fun init(context: Context) {
         vpnServiceRef = (context as? VpnService)?.let { WeakReference(it) }
@@ -130,6 +145,10 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             return EngineResult.Failed(reason)
         }
         if (logInitOnStart) logInit(config, onLog)
+        combinationProblem(config)?.let { reason ->
+            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+            return EngineResult.Failed(reason)
+        }
         beforeConnect(config, onLog)
         val t0 = System.currentTimeMillis()
         return try {
@@ -147,7 +166,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                     onLog = onLog
                 )
             }
-            s.setSocketFactory(socketFactory(config, onLog, openSocket))
+            s.setSocketFactory(
+                effectiveSocketFactory(config, onLog, openSocket)
+            )
             s.connect(connectTimeoutMs)
             session = s
             val proxy = SocksProxyServer(s, config.socksPort, onLog)
@@ -175,6 +196,81 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         // Lepas referensi service; start berikutnya selalu
         // didahului init() dari TunnelEngineManager.
         vpnServiceRef = null
+        slowDnsListenerPort = null
+    }
+
+    /** Kombinasi metode yang mustahil/ambigu -> pesan presisi. */
+    private fun combinationProblem(config: LuwakConfig): String? = when {
+        config.sshMode == SshMode.HCR &&
+            config.proxyHost.isNotBlank() ->
+            "SSH HCR + Proxy Host ambigu: HCR mengirim HTTP " +
+                "CONNECT ke host:port akun itu sendiri. Kosongkan " +
+                "Proxy Host, atau pakai SSH Standard + proxy."
+        config.mode == TunnelMode.SSH_WEBSOCKET &&
+            !config.usePayload ->
+            "SSH + Websocket butuh metode Payload (handshake " +
+                "WebSocket adalah payload-nya) — nyalakan Payload " +
+                "atau ganti mode."
+        config.sniVersion.isNotBlank() &&
+            config.sniVersion !in setOf("TLSv1.2", "TLSv1.3") ->
+            "Versi SNI/TLS '${config.sniVersion}' tidak dikenal — " +
+                "kosongkan (otomatis), TLSv1.2, atau TLSv1.3."
+        else -> null
+    }
+
+    /**
+     * Factory efektif: kombinasi metode di luar kanonis mode
+     * (atau jalur dasar SlowDNS) memakai lapisan gabungan;
+     * kanonis lama memakai factory mode apa adanya supaya
+     * perilaku config lama tidak berubah.
+     */
+    private fun effectiveSocketFactory(
+        config: LuwakConfig,
+        onLog: (LogLine) -> Unit,
+        openSocket: (host: String, port: Int) -> Socket
+    ): SocketFactory {
+        val listenerPort = slowDnsListenerPort
+        val canonicalTls = config.mode == TunnelMode.SSH_SSL_TLS
+        val canonicalPayload =
+            config.mode == TunnelMode.SSH_PAYLOAD ||
+                config.mode == TunnelMode.SSH_WEBSOCKET
+        val combined = listenerPort != null ||
+            config.sshMode == SshMode.HCR ||
+            config.useTls != canonicalTls ||
+            config.usePayload != canonicalPayload
+        if (!combined) return socketFactory(config, onLog, openSocket)
+        val protect: (Socket) -> Boolean = { socket ->
+            vpnServiceRef?.get()?.protect(socket) ?: true
+        }
+        return CombinedSshSocketFactory(
+            config = config,
+            onLog = onLog,
+            openSocket = openSocket,
+            openDirectTcp = { host, port ->
+                SshSocketConnector.openDirectTcp(
+                    config, host, port, protect, onLog
+                )
+            },
+            openSlowDnsStream = listenerPort?.let { port ->
+                {
+                    onLog(
+                        LogLine(
+                            "Menghubungkan SSH ke listener dnstt " +
+                                "lokal 127.0.0.1:$port",
+                            LogKind.CYAN
+                        )
+                    )
+                    // Socket loopback ke listener dnstt; proxy/
+                    // customIp tidak dipakai di jalur ini
+                    // (SlowDnsEngine menolak proxy+SlowDNS).
+                    SshSocketConnector.openDirectTcp(
+                        config.copy(proxyHost = "", proxyPort = 0,
+                            customIp = ""),
+                        "127.0.0.1", port, protect, onLog
+                    )
+                }
+            }
+        )
     }
 }
 

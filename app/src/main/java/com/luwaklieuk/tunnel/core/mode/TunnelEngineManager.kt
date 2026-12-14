@@ -41,7 +41,17 @@ object TunnelEngineManager {
         context: Context,
         onLog: (LogLine) -> Unit
     ): EngineResult {
-        val engine = engineFor(config.mode)
+        // Metode SlowDNS pada mode SSH (0.1.23): jalur dasar
+        // DNSTT dari SlowDnsEngine, lapisan TLS/payload/HCR
+        // di atasnya. Mode non-SSH tidak dialihkan (metode
+        // SlowDNS di sana tersimpan, log jujur di logInit).
+        val engine = if (
+            config.useSlowDns && config.mode in SSH_MODES
+        ) {
+            engineFor(TunnelMode.SLOW_DNS)
+        } else {
+            engineFor(config.mode)
+        }
         // Beri Context dulu (Hysteria2 + SlowDNS membutuhkannya
         // untuk nativeLibraryDir); engine lain mengabaikannya.
         engine.init(context)
@@ -50,5 +60,16 @@ object TunnelEngineManager {
 
     fun stop(mode: TunnelMode) {
         engineFor(mode).stop()
+        // SSH + metode SlowDNS jalan di SlowDnsEngine (lihat
+        // start) — hentikan juga supaya proses dnstt tidak
+        // tertinggal. stop() idempoten.
+        if (mode in SSH_MODES) {
+            engineFor(TunnelMode.SLOW_DNS).stop()
+        }
     }
+
+    private val SSH_MODES = setOf(
+        TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
+        TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD
+    )
 }

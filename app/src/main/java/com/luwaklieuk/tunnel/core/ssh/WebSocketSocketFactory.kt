@@ -43,17 +43,28 @@ class WebSocketSocketFactory(
             ByteArray(16).also { SecureRandom().nextBytes(it) },
             Base64.NO_WRAP
         )
-        val expanded = PayloadExpander.expand(config.payload, config)
-        val request = if (expanded.isBlank()) {
-            PayloadExpander.defaultRequest(config, wsKey)
+        val expanded = PayloadExpander.expandParts(
+            config.payload, config, wsKey
+        )
+        if (expanded.isBlank) {
+            val request = PayloadExpander.defaultRequest(config, wsKey)
+            socket.getOutputStream()
+                .write(request.toByteArray(Charsets.UTF_8))
+            socket.getOutputStream().flush()
         } else {
-            if (!expanded.contains("Upgrade", ignoreCase = true)) {
+            if (!expanded.text.contains("Upgrade", ignoreCase = true)) {
                 onLog(LogLine("Warning: payload tidak berisi header Upgrade websocket", LogKind.PINK))
             }
-            if (expanded.endsWith("\r\n\r\n")) expanded else expanded + "\r\n\r\n"
+            val parts = if (expanded.text.endsWith("\r\n\r\n")) {
+                expanded
+            } else {
+                expanded.copy(
+                    parts = expanded.parts +
+                        PayloadExpander.Part("\r\n\r\n")
+                )
+            }
+            PayloadExpander.writeParts(socket, parts, onLog)
         }
-        socket.getOutputStream().write(request.toByteArray(Charsets.UTF_8))
-        socket.getOutputStream().flush()
         val header = readHttpHeaderBlock(socket.getInputStream())
         val statusLine = header.lineSequence().firstOrNull() ?: ""
         if (!statusLine.contains("101")) {

@@ -43,6 +43,21 @@ enum class TunnelMode(
     HYSTERIA2("Hysteria2", "Hysteria2", 443, false)
 }
 
+/** Cara SSH membuka jalur ke server (0.1.23, pola HTTP Custom).
+ * STANDARD: TCP langsung / lewat proxy HTTP CONNECT bila proxy
+ * terisi. HCR: kirim HTTP CONNECT ke host:port akun itu sendiri,
+ * lalu TLS opsional (useTls) + payload opsional di atasnya. */
+enum class SshMode(val label: String) {
+    STANDARD("Standard"), HCR("HCR")
+}
+
+/** Jenis resolver SlowDNS/DNSTT (0.1.23). AUTO ditebak dari
+ * bentuk slowDnsResolver: URL https = DoH, akhiran :853 = DoT,
+ * selain itu UDP (kosong = UDP default 8.8.8.8:53). */
+enum class SlowDnsType(val label: String) {
+    AUTO("Otomatis"), UDP("DNS (UDP)"), DOH("DoH"), DOT("DoT")
+}
+
 enum class V2RayProtocol(val label: String) {
     VMESS("VMess"), VLESS("VLESS"), TROJAN("Trojan"),
     SHADOWSOCKS("Shadowsocks"), WIREGUARD("WireGuard"),

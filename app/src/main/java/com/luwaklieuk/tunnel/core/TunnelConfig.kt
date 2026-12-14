@@ -34,7 +34,11 @@ data class TunnelConfig(
     val detailLabel: String = "",
     val detailValue: String = "",
     val detail2Label: String = "",
-    val detail2Value: String = ""
+    val detail2Value: String = "",
+    // Metode gabungan 0.1.23 untuk baris ringkasan Home:
+    // mis. "Payload+TLS" / "Standar", plus SSH Standard/HCR.
+    val methodText: String = "",
+    val sshModeText: String = ""
 ) {
     val currentTunnelModeText: String
         get() = "Current Tunnel Mode: ${mode.engineName} • Port: $serverPort"

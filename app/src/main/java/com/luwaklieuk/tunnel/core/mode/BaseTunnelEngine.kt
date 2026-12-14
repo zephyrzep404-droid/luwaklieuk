@@ -24,42 +24,94 @@ abstract class BaseTunnelEngine : TunnelEngine {
     protected fun logInit(config: LuwakConfig, onLog: (LogLine) -> Unit) {
         onLog(LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} Tunnel", LogKind.NORMAL))
         onLog(LogLine("Core initialized • Mode: $modeName", LogKind.NORMAL))
-        if (config.payload.isNotBlank() &&
-            (config.mode == TunnelMode.SLOW_DNS ||
-                config.mode == TunnelMode.UDP_CUSTOM ||
-                config.mode == TunnelMode.OPEN_VPN ||
-                config.mode == TunnelMode.PSIPHON)
-        ) {
-            // SlowDNS tidak mengirim payload HTTP, engine
-            // UDP Custom belum ada, dan OpenVPN tidak memakai
-            // payload HTTP — jangan tulis "Payload
-            // loaded" seolah payload itu dipakai.
+        // Metode gabungan 0.1.23: sebut apa adanya, termasuk
+        // mana yang nyata dipakai engine ini dan mana yang
+        // hanya tersimpan.
+        val isSsh = config.mode in SSH_MODES
+        val slowDnsPath = config.mode == TunnelMode.SLOW_DNS ||
+            (isSsh && config.useSlowDns)
+        onLog(
+            LogLine(
+                "Metode: ${config.methodText}" +
+                    if (isSsh || config.mode == TunnelMode.SLOW_DNS) {
+                        " • SSH ${config.sshMode.label}"
+                    } else {
+                        ""
+                    },
+                LogKind.NORMAL
+            )
+        )
+        val payloadUsed = (isSsh || slowDnsPath) && config.usePayload
+        if (config.payload.isNotBlank() && !payloadUsed) {
             onLog(
                 LogLine(
                     "Payload tersimpan di config tapi mode $modeName " +
-                        "tidak memakainya — diabaikan",
+                        "tidak memakainya — diabaikan" +
+                        if (config.usePayload) {
+                            " (metode Payload di mode ini belum " +
+                                "dipakai engine)"
+                        } else {
+                            ""
+                        },
                     LogKind.PINK
                 )
             )
-        } else if (config.payload.isNotBlank()) {
-            onLog(LogLine("Payload loaded: Custom HTTP Header (${config.sni.ifBlank { "—" }})", LogKind.CYAN))
+        } else if (payloadUsed) {
+            onLog(
+                LogLine(
+                    "Payload loaded: Custom HTTP Header " +
+                        "(${config.sni.ifBlank { "—" }})",
+                    LogKind.CYAN
+                )
+            )
         }
-        if (config.mode == TunnelMode.SLOW_DNS) {
+        if (config.useSlowDns && !slowDnsPath) {
+            onLog(
+                LogLine(
+                    "Metode SlowDNS tersimpan tapi mode $modeName " +
+                        "belum memakainya — koneksi jalan tanpa " +
+                        "DNSTT (SlowDNS nyata hanya jalur SSH)",
+                    LogKind.PINK
+                )
+            )
+        }
+        if (config.useTls && config.mode == TunnelMode.OPEN_VPN) {
+            onLog(
+                LogLine(
+                    "Metode TLS/SNI tersimpan tapi OpenVPN memakai " +
+                        "TLS dari profil .ovpn-nya sendiri — SNI/" +
+                        "allowInsecure config tidak dipakai",
+                    LogKind.PINK
+                )
+            )
+        }
+        if (config.allowInsecure && !config.useTls &&
+            config.mode != TunnelMode.V2RAY
+        ) {
+            onLog(
+                LogLine(
+                    "allowInsecure ON tapi metode TLS mati — " +
+                        "tidak berpengaruh",
+                    LogKind.PINK
+                )
+            )
+        }
+        if (slowDnsPath) {
             // Tujuan nyata SlowDNS adalah nameserver DNSTT via
-            // resolver UDP; serverHost:serverPort hanya info
-            // akun SSH (upstream ditentukan server DNSTT).
-            val resolverHost = config.dnsttUdpDnsHost.trim()
-                .ifBlank { SlowDnsEngine.DEFAULT_RESOLVER_HOST }
-            val resolverPort = if (config.dnsttUdpDnsPort in 1..65535) {
-                config.dnsttUdpDnsPort
-            } else {
-                SlowDnsEngine.DEFAULT_RESOLVER_PORT
-            }
+            // resolver; serverHost:serverPort hanya info akun
+            // SSH (upstream ditentukan server DNSTT).
+            val resolver = config.effectiveSlowDnsResolver
+                .ifBlank {
+                    "${SlowDnsEngine.DEFAULT_RESOLVER_HOST}:" +
+                        SlowDnsEngine.DEFAULT_RESOLVER_PORT +
+                        " (default)"
+                }
             onLog(
                 LogLine(
                     "Ready to connect via DNSTT nameserver " +
                         "${config.dnsttServerName.ifBlank { "—" }} " +
-                        "(resolver UDP $resolverHost:$resolverPort)",
+                        "(resolver ${config.effectiveSlowDnsType.label} " +
+                        "$resolver)",
                     LogKind.CYAN
                 )
             )
@@ -75,38 +127,27 @@ abstract class BaseTunnelEngine : TunnelEngine {
         } else {
             onLog(LogLine("Ready to connect to ${config.serverHost} (${config.serverPort})", LogKind.CYAN))
         }
-        // Field config yang TIDAK dipakai mode ini harus disebut
-        // terus terang di log, bukan diam-diam diabaikan (audit
-        // field mati 0.1.12). Proxy HTTP CONNECT + Custom IP
-        // hanya jalan di 4 mode SSH (SshSocketConnector) —
-        // connector sendiri yang me-log pemakaiannya di sana.
-        // Payload Enhanced: semantiknya di DarkTunnel/HTTP
-        // Custom tidak terverifikasi dari bedah (hanya nama
-        // toggle-nya yang terbaca), jadi tidak dikarang —
-        // payload biasa yang dikirim, dan itu dikatakan.
-        val isSsh = config.mode in SSH_MODES
-        if (config.payloadEnhanced) {
+        // Enhanced: semantiknya belum terverifikasi — tersimpan
+        // saja, payload biasa yang dikirim, dan itu dikatakan.
+        if (config.useEnhanced || config.payloadEnhanced) {
             onLog(
                 LogLine(
-                    if (config.mode == TunnelMode.SLOW_DNS) {
-                        "Payload Enhanced ON di config — mode SlowDNS " +
-                            "tidak memakai payload sama sekali, diabaikan"
-                    } else {
-                        "Payload Enhanced ON di config — belum dipakai engine " +
-                            "(semantiknya belum terverifikasi), payload biasa yang dikirim"
-                    },
+                    "Enhanced ON di config — belum dipakai engine " +
+                        "(semantiknya belum terverifikasi), " +
+                        "payload biasa yang dikirim",
                     LogKind.PINK
                 )
             )
         }
-        if (!isSsh && config.mode != TunnelMode.OPEN_VPN &&
+        if (!isSsh && !slowDnsPath &&
+            config.mode != TunnelMode.OPEN_VPN &&
             config.proxyHost.isNotBlank()
         ) {
             onLog(
                 LogLine(
                     "Proxy ${config.proxyHost}:${config.proxyPort} tersimpan di config " +
                         "tapi mode $modeName tidak memakai proxy HTTP CONNECT " +
-                        "(hanya 4 mode SSH langsung) — koneksi jalan langsung",
+                        "(hanya mode SSH) — koneksi jalan langsung",
                     LogKind.PINK
                 )
             )
@@ -115,7 +156,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
             onLog(
                 LogLine(
                     "Custom IP ${config.customIp} tersimpan di config tapi " +
-                        "mode $modeName tidak memakainya (hanya 4 mode SSH langsung)",
+                        "mode $modeName tidak memakainya (hanya mode SSH)",
                     LogKind.PINK
                 )
             )

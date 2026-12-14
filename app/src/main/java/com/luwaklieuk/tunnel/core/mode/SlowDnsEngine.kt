@@ -5,6 +5,7 @@ import android.os.Build
 import com.jcraft.jsch.SocketFactory
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
 import java.io.File
@@ -43,9 +44,12 @@ import java.util.concurrent.atomic.AtomicInteger
  *    lokal jalan. Listener dnstt yang terbuka BUKAN bukti
  *    tunnel tersambung.
  *
- * v1 UDP saja: resolver berupa IP:port (hostname diresolusi
- * LuwakVpnService sebelum TUN naik). DoH/DoT belum
- * dimodelkan di config, jadi tidak dikarang di sini.
+ * Resolver UDP/DoH/DoT (0.1.23): dnstt-client terpin memang
+ * mendukung -udp ADDR / -dot ADDR / -doh URL (usage upstream
+ * dnstt-client), jadi ketiganya disambungkan apa adanya.
+ * Hostname resolver diresolusi LuwakVpnService sebelum TUN
+ * naik untuk pengecualian route; nilai yang diumpan ke
+ * dnstt tetap hostname/URL asli (verifikasi TLS DoH/DoT).
  * Kecepatan lambat itu wajar untuk tunnel DNS.
  *
  * Loop TUN: socket UDP proses anak tidak bisa di-protect()
@@ -120,19 +124,37 @@ class SlowDnsEngine : BaseTunnelEngine() {
 
         val nameserver = config.dnsttServerName.trim().removeSuffix(".")
         val publicKey = config.dnsttPublicKey.trim().lowercase()
-        val resolverHostRaw = config.dnsttUdpDnsHost.trim()
-        // IPv6 boleh ditulis [::1] di config; bracket dipasang
-        // lagi sekali saat membentuk argumen -udp di bawah.
-        val resolverHost = resolverHostRaw
-            .removePrefix("[").removeSuffix("]")
-            .ifBlank { DEFAULT_RESOLVER_HOST }
-        val resolverPort = if (config.dnsttUdpDnsPort == 0) {
-            DEFAULT_RESOLVER_PORT
+        val resolverType = config.effectiveSlowDnsType
+        val resolverRaw = config.effectiveSlowDnsResolver
+        // Bentuk resolver per jenis: DoH = URL https, DoT/UDP =
+        // host[:port] (port default 853/53). Field lama
+        // dnsttUdpDnsHost/Port sudah dilipat ke
+        // effectiveSlowDnsResolver oleh model.
+        val resolverHost: String
+        val resolverPort: Int
+        if (resolverType == SlowDnsType.DOH) {
+            resolverHost = resolverRaw
+            resolverPort = 443
         } else {
-            config.dnsttUdpDnsPort
+            val (h, p) = splitResolverHostPort(resolverRaw)
+            resolverHost = h.ifBlank {
+                if (resolverType == SlowDnsType.UDP) {
+                    DEFAULT_RESOLVER_HOST
+                } else {
+                    ""
+                }
+            }
+            resolverPort = if (p != 0) {
+                p
+            } else if (resolverType == SlowDnsType.DOT) {
+                DEFAULT_DOT_PORT
+            } else {
+                DEFAULT_RESOLVER_PORT
+            }
         }
         val problem = validate(
-            config, nameserver, publicKey, resolverHost, resolverPort
+            config, nameserver, publicKey, resolverType,
+            resolverHost, resolverPort
         )
         if (problem != null) {
             onLog(LogLine("Connection failed: $problem", LogKind.PINK))
@@ -140,7 +162,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         }
 
         logInit(config, onLog)
-        if (resolverHostRaw.isBlank()) {
+        if (resolverRaw.isBlank() && resolverType == SlowDnsType.UDP) {
             onLog(
                 LogLine(
                     "SlowDNS: resolver UDP kosong di config — memakai " +
@@ -149,7 +171,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 )
             )
         }
-        if (!isIpLiteral(resolverHost)) {
+        if (resolverType == SlowDnsType.UDP && !isIpLiteral(resolverHost)) {
             // Service seharusnya sudah meresolusi hostname
             // menjadi IP sebelum TUN naik; kalau sampai sini
             // masih hostname, dnstt-client yang meresolusinya
@@ -166,7 +188,12 @@ class SlowDnsEngine : BaseTunnelEngine() {
         onLog(
             LogLine(
                 "SlowDNS: SSH over DNSTT • nameserver $nameserver • " +
-                    "resolver UDP $resolverHost:$resolverPort • " +
+                    "resolver ${resolverType.label} " +
+                    (if (resolverType == SlowDnsType.DOH) {
+                        resolverHost
+                    } else {
+                        "$resolverHost:$resolverPort"
+                    }) + " • " +
                     "SSH host/port config (${config.serverHost}:" +
                     "${config.serverPort}) hanya info akun — tujuan SSH " +
                     "ditentukan server DNSTT, bukan di-dial langsung",
@@ -208,10 +235,18 @@ class SlowDnsEngine : BaseTunnelEngine() {
             return EngineResult.Failed(reason)
         }
 
-        val resolverArg = if (resolverHost.contains(":")) {
-            "[$resolverHost]:$resolverPort"
-        } else {
-            "$resolverHost:$resolverPort"
+        // Flag dnstt-client terpin: -udp ADDR / -dot ADDR /
+        // -doh URL (usage upstream). Satu flag saja.
+        val resolverFlag = when (resolverType) {
+            SlowDnsType.DOH -> "-doh"
+            SlowDnsType.DOT -> "-dot"
+            else -> "-udp"
+        }
+        val resolverArg = when {
+            resolverType == SlowDnsType.DOH -> resolverHost
+            resolverHost.contains(":") ->
+                "[$resolverHost]:$resolverPort"
+            else -> "$resolverHost:$resolverPort"
         }
         val proc: Process = try {
             onLog(
@@ -223,7 +258,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             )
             ProcessBuilder(
                 binary.absolutePath,
-                "-udp", resolverArg,
+                resolverFlag, resolverArg,
                 "-pubkey", publicKey,
                 nameserver,
                 "127.0.0.1:$localPort"
@@ -279,20 +314,29 @@ class SlowDnsEngine : BaseTunnelEngine() {
             )
         )
 
-        // SSH diarahkan ke listener lokal dnstt. Salinan
-        // internal mengosongkan proxy/customIp/payload/SNI:
-        // field itu tidak dipakai SlowDNS (logInit sudah
-        // memperingatkan bila terisi) dan tidak boleh
-        // membelokkan socket loopback ini.
+        // SSH diarahkan ke listener lokal dnstt lewat
+        // setSlowDnsListenerPort: config asli dipertahankan
+        // (host/port akun untuk payload [host]/HCR, SNI,
+        // metode TLS/payload di atas stream DNSTT).
+        // Proxy+SlowDNS sudah ditolak validate; customIp
+        // tidak relevan (tidak ada dial TCP ke server).
+        if (config.customIp.isNotBlank()) {
+            onLog(
+                LogLine(
+                    "Custom IP ${config.customIp} tersimpan tapi " +
+                        "jalur SlowDNS tidak men-dial TCP ke server " +
+                        "— diabaikan",
+                    LogKind.PINK
+                )
+            )
+        }
         val sshConfig = config.copy(
-            serverHost = "127.0.0.1",
-            serverPort = localPort,
-            payload = "",
-            sni = "",
             proxyHost = "",
             proxyPort = 0,
-            customIp = ""
+            customIp = "",
+            useSlowDns = true
         )
+        sshEngine.setSlowDnsListenerPort(localPort)
         val sshResult = sshEngine.start(sshConfig, onLog)
         if (sshResult is EngineResult.Failed) {
             cleanupAfterFailure(procState)
@@ -300,7 +344,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             onLog(
                 LogLine(
                     "SlowDNS gagal: SSH lewat DNSTT tidak terbentuk — " +
-                        "periksa nameserver, public key, resolver UDP, " +
+                        "periksa nameserver, public key, resolver, " +
                         "dan akun SSH" +
                         (if (detail != null) " — terakhir dari dnstt-client: $detail" else ""),
                     LogKind.PINK
@@ -468,9 +512,29 @@ class SlowDnsEngine : BaseTunnelEngine() {
         config: LuwakConfig,
         nameserver: String,
         publicKey: String,
+        resolverType: SlowDnsType,
         resolverHost: String,
         resolverPort: Int
     ): String? {
+        if (config.proxyHost.isNotBlank()) {
+            return "SlowDNS + Proxy Host tidak bisa digabung: " +
+                "stream DNSTT sudah menuju server SSH upstream, " +
+                "tidak ada jalur dial ke proxy. Kosongkan Proxy " +
+                "Host atau matikan metode SlowDNS."
+        }
+        if (resolverType == SlowDnsType.DOH &&
+            !resolverHost.startsWith("https://", ignoreCase = true)
+        ) {
+            return "SlowDNS DoH: resolver harus URL https " +
+                "(mis. https://dns.example/dns-query), bukan " +
+                "\"$resolverHost\" — perbaiki resolver atau " +
+                "ganti jenis ke UDP/DoT"
+        }
+        if (resolverType == SlowDnsType.DOT && resolverHost.isBlank()) {
+            return "SlowDNS DoT: resolver kosong — isi host:853 " +
+                "resolver DoT, atau ganti jenis ke Otomatis/UDP " +
+                "untuk default UDP"
+        }
         if (!isValidNameserver(nameserver)) {
             return "SlowDNS: nameserver DNSTT tidak valid " +
                 "(\"${config.dnsttServerName.trim()}\") — isi domain " +
@@ -481,13 +545,12 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 "(32 byte) — periksa field public key config"
         }
         if (resolverHost.any { it.isWhitespace() }) {
-            return "SlowDNS: resolver UDP tidak valid " +
-                "(\"$resolverHost\") — isi IP/hostname resolver, " +
-                "mis. 8.8.8.8, atau kosongkan untuk default"
+            return "SlowDNS: resolver ${resolverType.label} tidak " +
+                "valid (\"$resolverHost\") — periksa field resolver"
         }
         if (resolverPort !in 1..65535) {
-            return "SlowDNS: port resolver UDP tidak valid " +
-                "(${config.dnsttUdpDnsPort}) — harus 1-65535 atau 0 (default 53)"
+            return "SlowDNS: port resolver tidak valid " +
+                "($resolverPort) — harus 1-65535"
         }
         if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
             return "SlowDNS: username/password SSH kosong — SlowDNS " +
@@ -497,6 +560,26 @@ class SlowDnsEngine : BaseTunnelEngine() {
             return "SlowDNS: SOCKS port lokal tidak valid (${config.socksPort})"
         }
         return null
+    }
+
+    /** Pisah resolver host[:port]; IPv6 boleh [::1]:53 / ::1. */
+    private fun splitResolverHostPort(raw: String): Pair<String, Int> {
+        val text = raw.trim()
+        if (text.startsWith("[")) {
+            val close = text.indexOf(']')
+            if (close > 0) {
+                val host = text.substring(1, close)
+                val port = text.substring(close + 1)
+                    .removePrefix(":").toIntOrNull() ?: 0
+                return host to port
+            }
+        }
+        val colon = text.lastIndexOf(':')
+        if (colon > 0 && text.count { it == ':' } == 1) {
+            val port = text.substring(colon + 1).toIntOrNull()
+            if (port != null) return text.substring(0, colon) to port
+        }
+        return text.removePrefix("[").removeSuffix("]") to 0
     }
 
     /** IP literal IPv4/IPv6 (bukan hostname)? */
@@ -520,6 +603,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         /** Resolver default bila config kosong (di-log eksplisit). */
         const val DEFAULT_RESOLVER_HOST = "8.8.8.8"
         const val DEFAULT_RESOLVER_PORT = 53
+        const val DEFAULT_DOT_PORT = 853
 
         private const val LISTENER_TIMEOUT_MS = 20_000L
         private const val POLL_INTERVAL_MS = 250L

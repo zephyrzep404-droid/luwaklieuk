@@ -185,7 +185,8 @@ class V2RayEngine : XrayCoreEngine() {
     override fun modeLog(config: LuwakConfig): String =
         "V2Ray: ${config.v2rayProtocol.label} • " +
             "${config.v2rayTransport.label} • " +
-            "TLS ${if (config.v2rayTls) "ON" else "OFF"}" +
+            "TLS ${if (config.v2rayTls || config.useTls) "ON" else "OFF"}" +
+            (if (config.allowInsecure) " • allowInsecure ON (tanpa verifikasi sertifikat)" else "") +
             (if (config.v2rayReality) " • REALITY ON" else "") +
             muxLog(config)
 
@@ -295,15 +296,16 @@ class UdpCustomEngine : BaseTunnelEngine() {
                 )
             )
         }
-        if (config.sni.isNotBlank()) {
-            onLog(
-                LogLine(
-                    "SNI ${config.sni} tersimpan di config tapi " +
-                        "engine UDP Custom belum ada — tidak dipakai",
-                    LogKind.PINK
-                )
+        // SNI otomatis UDP: kosong = pakai server host.
+        onLog(
+            LogLine(
+                "SNI UDP: " + config.sni.ifBlank {
+                    "${config.serverHost} (otomatis dari host)"
+                } + " • metode ${config.methodText} tersimpan — " +
+                    "engine UDP Custom belum ada, tidak dipakai",
+                LogKind.PINK
             )
-        }
+        )
         onLog(LogLine(UdpCustom.ENGINE_FAIL_REASON, LogKind.PINK))
         return EngineResult.Failed(UdpCustom.ENGINE_FAIL_REASON)
     }
@@ -324,11 +326,7 @@ class PsiphonEngine : BaseTunnelEngine() {
     override val modeName = "Psiphon"
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         logInit(config, onLog)
-        val methods = listOfNotNull(
-            if (config.psiphonUsePayload) "Payload" else null,
-            if (config.psiphonUseTls) "TLS" else null,
-            if (config.psiphonUseSlowDns) "SlowDNS" else null
-        )
+        val methods = config.methodText
         onLog(
             LogLine(
                 "Psiphon config terbaca: region " +
@@ -345,8 +343,8 @@ class PsiphonEngine : BaseTunnelEngine() {
                     } else {
                         "kosong"
                     }) +
-                    " • metode " +
-                    methods.joinToString("+").ifBlank { "standar" },
+                    " • metode " + methods + " (tersimpan, " +
+                    "belum dipakai engine Psiphon)",
                 LogKind.CYAN
             )
         )

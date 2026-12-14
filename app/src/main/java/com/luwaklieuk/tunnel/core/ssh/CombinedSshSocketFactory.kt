@@ -1,0 +1,351 @@
+package com.luwaklieuk.tunnel.core.ssh
+
+import android.util.Base64
+import com.jcraft.jsch.SocketFactory
+import com.luwaklieuk.tunnel.core.LogKind
+import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SshMode
+import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.Socket
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.TrustManager
+import javax.net.ssl.X509TrustManager
+
+/**
+ * Lapisan socket SSH gabungan (0.1.23) — urutan NYATA:
+ *
+ *  1. Jalur dasar: SlowDNS (stream DNSTT dari listener lokal,
+ *     bila useSlowDns/mode SlowDNS) ATAU TCP ke server
+ *     (SshSocketConnector: Custom IP + proxy HTTP CONNECT
+ *     Standard) ATAU TCP polos untuk HCR.
+ *  2. HCR: HTTP CONNECT ke host:port akun di atas jalur dasar.
+ *  3. TLS (useTls): SSLSocket SNI = sni config / host,
+ *     allowInsecure melewati verifikasi sertifikat (log
+ *     peringatan), sniVersion memaksa TLSv1.2/TLSv1.3.
+ *  4. Payload (usePayload): inject payload HTTP, respons
+ *     harus 101/200. Mode Websocket: handshake + framing WS
+ *     (payload adalah handshake-nya).
+ *  5. SSH (JSch) di atas hasil akhir.
+ *
+ * Enhanced tidak punya lapisan di sini: semantiknya belum
+ * terverifikasi, hanya tersimpan + dilabeli belum dipakai
+ * engine (logInit) — tidak dikarang jadi perilaku.
+ */
+internal class CombinedSshSocketFactory(
+    private val config: LuwakConfig,
+    private val onLog: (LogLine) -> Unit,
+    private val openSocket: (host: String, port: Int) -> Socket,
+    private val openDirectTcp: (host: String, port: Int) -> Socket,
+    /** Dial stream SlowDNS (listener dnstt lokal); null = TCP. */
+    private val openSlowDnsStream: (() -> Socket)? = null
+) : SocketFactory {
+
+    private var wsFactory: WebSocketSocketFactory? = null
+
+    override fun createSocket(host: String, port: Int): Socket {
+        onLog(
+            LogLine(
+                "Metode gabungan: SSH ${config.sshMode.label} • " +
+                    config.methodText +
+                    if (openSlowDnsStream != null) {
+                        " • jalur dasar SlowDNS (DNSTT)"
+                    } else {
+                        ""
+                    },
+                LogKind.CYAN
+            )
+        )
+        var socket: Socket = when {
+            openSlowDnsStream != null -> openSlowDnsStream.invoke()
+            config.sshMode == SshMode.HCR -> {
+                onLog(
+                    LogLine(
+                        "HCR: TCP ke $host:$port lalu HTTP CONNECT " +
+                            "ke akun itu sendiri",
+                        LogKind.CYAN
+                    )
+                )
+                openDirectTcp(host, port)
+            }
+            else -> openSocket(host, port)
+        }
+        try {
+            if (config.sshMode == SshMode.HCR) {
+                socket = sendHttpConnect(socket, config, host, port, onLog)
+            }
+            if (config.useTls) {
+                socket = wrapTls(socket, config, host, port, onLog)
+            }
+            socket = when {
+                config.mode == TunnelMode.SSH_WEBSOCKET -> {
+                    val layered = socket
+                    val factory = WebSocketSocketFactory(
+                        config, onLog
+                    ) { _, _ -> layered }
+                    wsFactory = factory
+                    factory.createSocket(host, port)
+                }
+                config.usePayload -> injectPayload(socket, config, onLog)
+                else -> socket
+            }
+            return socket
+        } catch (e: Exception) {
+            try { socket.close() } catch (_: Exception) { }
+            throw e
+        }
+    }
+
+    override fun getInputStream(socket: Socket): InputStream =
+        wsFactory?.getInputStream(socket) ?: socket.getInputStream()
+
+    override fun getOutputStream(socket: Socket): OutputStream =
+        wsFactory?.getOutputStream(socket) ?: socket.getOutputStream()
+}
+
+/** HTTP CONNECT (HCR) di atas socket yang sudah terbuka. */
+internal fun sendHttpConnect(
+    socket: Socket,
+    config: LuwakConfig,
+    host: String,
+    port: Int,
+    onLog: (LogLine) -> Unit
+): Socket {
+    val authority = if (':' in host && !host.startsWith("[")) {
+        "[$host]:$port"
+    } else {
+        "$host:$port"
+    }
+    val authHeader = if (
+        config.proxyUsername.isNotBlank() ||
+        config.proxyPassword.isNotEmpty()
+    ) {
+        val token = Base64.encodeToString(
+            "${config.proxyUsername}:${config.proxyPassword}"
+                .toByteArray(Charsets.UTF_8),
+            Base64.NO_WRAP
+        )
+        "Proxy-Authorization: Basic $token\r\n"
+    } else {
+        ""
+    }
+    val request = "CONNECT $authority HTTP/1.1\r\n" +
+        "Host: $authority\r\n" +
+        authHeader +
+        "User-Agent: ${PayloadExpander.USER_AGENT}\r\n" +
+        "Proxy-Connection: keep-alive\r\n" +
+        "\r\n"
+    socket.soTimeout = 15_000
+    socket.getOutputStream().write(request.toByteArray(Charsets.UTF_8))
+    socket.getOutputStream().flush()
+    val header = readHttpHeaderBlock(socket.getInputStream())
+    val statusLine = header.lineSequence().firstOrNull()?.trim() ?: ""
+    val statusCode = Regex("""^HTTP/\S+\s+(\d{3})""")
+        .find(statusLine)?.groupValues?.get(1)?.toIntOrNull()
+    if (statusCode == null || statusCode !in 200..299) {
+        throw IOException(
+            "HCR HTTP CONNECT ke $authority ditolak: " +
+                statusLine.ifBlank { "tidak ada respons HTTP" }.take(120)
+        )
+    }
+    onLog(LogLine("HCR CONNECT OK: $statusLine", LogKind.CYAN))
+    socket.soTimeout = 30_000
+    return socket
+}
+
+/**
+ * Bungkus socket jadi TLS. SNI = config.sni / host.
+ * allowInsecure = trust manager terima-semua (verifikasi
+ * sertifikat dilewati, log peringatan keras). Tanpa itu
+ * trust manager sistem; verifikasi hostname terhadap SNI
+ * tetap OFF (SNI sering bug-host — lihat SshSslEngine).
+ * sniVersion "TLSv1.2"/"TLSv1.3" memaksa protokol itu.
+ */
+internal fun wrapTls(
+    plain: Socket,
+    config: LuwakConfig,
+    host: String,
+    port: Int,
+    onLog: (LogLine) -> Unit
+): Socket {
+    val sni = config.sni.ifBlank { host }
+    val sniSource = if (config.sni.isBlank()) {
+        "SNI kosong di config, pakai host"
+    } else {
+        "SNI dari config"
+    }
+    onLog(
+        LogLine(
+            "Menghubungkan TLS ke $host:$port • SNI: $sni ($sniSource)" +
+                if (config.sniVersion.isNotBlank()) {
+                    " • versi ${config.sniVersion}"
+                } else {
+                    ""
+                },
+            LogKind.CYAN
+        )
+    )
+    val context = if (config.allowInsecure) {
+        onLog(
+            LogLine(
+                "PERINGATAN allowInsecure ON: verifikasi sertifikat " +
+                    "TLS DILEWATI — koneksi bisa di-MITM",
+                LogKind.PINK
+            )
+        )
+        SSLContext.getInstance("TLS").apply {
+            init(null, arrayOf<TrustManager>(TrustAllManager), SecureRandom())
+        }
+    } else {
+        SSLContext.getDefault()
+    }
+    val ssl = try {
+        context.socketFactory
+            .createSocket(plain, host, port, true) as SSLSocket
+    } catch (e: Exception) {
+        throw IOException("TLS gagal dibuat ke $host:$port: ${e.message}", e)
+    }
+    ssl.soTimeout = 30_000
+    if (config.sniVersion.isNotBlank()) {
+        try {
+            ssl.enabledProtocols = arrayOf(config.sniVersion)
+        } catch (e: IllegalArgumentException) {
+            throw IOException(
+                "Versi SNI/TLS '${config.sniVersion}' tidak didukung " +
+                    "perangkat ini — kosongkan (otomatis) atau pilih " +
+                    "TLSv1.2: ${e.message}",
+                e
+            )
+        }
+    }
+    try {
+        val params = ssl.sslParameters
+        params.serverNames = listOf(SNIHostName(sni))
+        ssl.sslParameters = params
+    } catch (e: IllegalArgumentException) {
+        onLog(
+            LogLine(
+                "SNI '$sni' bukan hostname valid — handshake TLS tanpa SNI",
+                LogKind.PINK
+            )
+        )
+    }
+    onLog(
+        LogLine(
+            if (config.allowInsecure) {
+                "Trust manager: allowInsecure (tanpa verifikasi) • " +
+                    "verifikasi hostname terhadap SNI: OFF"
+            } else {
+                "Trust manager sistem • verifikasi hostname " +
+                    "terhadap SNI: OFF"
+            },
+            LogKind.NORMAL
+        )
+    )
+    try {
+        ssl.startHandshake()
+    } catch (e: SSLHandshakeException) {
+        try { ssl.close() } catch (_: Exception) { }
+        throw IOException(
+            "TLS handshake gagal ke $host:$port (SNI: $sni) — " +
+                "sertifikat server tidak dipercaya sistem atau " +
+                "server bukan TLS: ${e.message}",
+            e
+        )
+    } catch (e: IOException) {
+        try { ssl.close() } catch (_: Exception) { }
+        throw IOException(
+            "TLS handshake gagal ke $host:$port (SNI: $sni): ${e.message}",
+            e
+        )
+    }
+    val session = ssl.session
+    onLog(
+        LogLine(
+            "TLS handshake OK • ${session.protocol} • " +
+                "cipher: ${session.cipherSuite}",
+            LogKind.CYAN
+        )
+    )
+    return ssl
+}
+
+private object TrustAllManager : X509TrustManager {
+    override fun checkClientTrusted(
+        chain: Array<out X509Certificate>?,
+        authType: String?
+    ) = Unit
+
+    override fun checkServerTrusted(
+        chain: Array<out X509Certificate>?,
+        authType: String?
+    ) = Unit
+
+    override fun getAcceptedIssuers(): Array<X509Certificate> =
+        emptyArray()
+}
+
+/**
+ * Inject payload HTTP di atas socket terbuka; respons harus
+ * 101/200 (perilaku SshPayloadEngine lama). Payload kosong =
+ * default WebSocket GET.
+ */
+internal fun injectPayload(
+    socket: Socket,
+    config: LuwakConfig,
+    onLog: (LogLine) -> Unit
+): Socket {
+    val wsKey = Base64.encodeToString(
+        ByteArray(16).also { SecureRandom().nextBytes(it) },
+        Base64.NO_WRAP
+    )
+    val expanded = PayloadExpander.expandParts(
+        config.payload, config, wsKey
+    )
+    if (expanded.isBlank) {
+        val request = PayloadExpander.defaultRequest(config, wsKey)
+        socket.getOutputStream().write(request.toByteArray(Charsets.UTF_8))
+        socket.getOutputStream().flush()
+    } else {
+        // Tambah penutup header bila payload belum berakhir
+        // baris kosong (perilaku lama).
+        val parts = if (expanded.text.endsWith("\r\n\r\n")) {
+            expanded
+        } else {
+            expanded.copy(
+                parts = expanded.parts + PayloadExpander.Part("\r\n\r\n")
+            )
+        }
+        PayloadExpander.writeParts(socket, parts, onLog)
+    }
+    val header = readHttpHeaderBlock(socket.getInputStream())
+    val statusLine = header.lineSequence().firstOrNull()?.trim() ?: ""
+    val statusCode = Regex("""^HTTP/\S+\s+(\d{3})""")
+        .find(statusLine)?.groupValues?.get(1)?.toIntOrNull()
+    onLog(
+        LogLine(
+            "Payload terkirim • respons server: " +
+                statusLine.ifBlank { "(kosong)" },
+            if (statusCode == 101 || statusCode == 200) {
+                LogKind.CYAN
+            } else {
+                LogKind.PINK
+            }
+        )
+    )
+    if (statusCode != 101 && statusCode != 200) {
+        throw IOException(
+            "Payload ditolak server: " +
+                statusLine.ifBlank { "tidak ada respons HTTP" }
+        )
+    }
+    return socket
+}

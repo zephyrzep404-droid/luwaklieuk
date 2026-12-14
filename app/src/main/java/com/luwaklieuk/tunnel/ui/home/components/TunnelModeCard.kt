@@ -180,6 +180,27 @@ fun ConfigSummary(
             )
         } else {
             SummaryRow("Mode konfig", config.mode.label, valueColor = LuwakTokens.Cyan)
+            if (config.methodText.isNotBlank()) {
+                SummaryDivider()
+                SummaryRow(
+                    "Metode",
+                    config.methodText +
+                        if (config.sshModeText.isNotBlank() &&
+                            config.mode in setOf(
+                                TunnelMode.SSH_DIRECT,
+                                TunnelMode.SSH_WEBSOCKET,
+                                TunnelMode.SSH_SSL_TLS,
+                                TunnelMode.SSH_PAYLOAD,
+                                TunnelMode.SLOW_DNS
+                            )
+                        ) {
+                            " • SSH " + config.sshModeText
+                        } else {
+                            ""
+                        },
+                    maxLines = 2
+                )
+            }
             SummaryDivider()
             SummaryRow(
                 "Server",
