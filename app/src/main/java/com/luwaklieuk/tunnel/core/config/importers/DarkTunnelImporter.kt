@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
 /**
@@ -110,7 +111,8 @@ class DarkTunnelImporter : ConfigImporter {
             objects,
             "password", "pass", "sshPassword", "ssh_password"
         )
-        JsonLenient.findCombinedAccount(objects)?.let { combined ->
+        val combinedAccount = JsonLenient.findCombinedAccount(objects)
+        combinedAccount?.let { combined ->
             if (serverHost.isBlank()) {
                 serverHost = combined.host
                 if (serverPort == 0) serverPort = combined.port
@@ -172,6 +174,12 @@ class DarkTunnelImporter : ConfigImporter {
         var protocolHint: V2RayProtocol? = null
         var rawV2rayJson = ""
         val mode: TunnelMode = when {
+            // Akun ber-range host:1-65535@username:password
+            // adalah akun UDP Custom yang khas.
+            combinedAccount?.portRange?.isNotBlank() == true -> {
+                notes.add(UdpCustom.ENGINE_NOTE)
+                TunnelMode.UDP_CUSTOM
+            }
             typeRaw == "SSH_DNSTT" || typeRaw == "DNSTT" -> {
                 notes.add(
                     "Config SSH lewat DNSTT: engine SlowDNS nyata " +
@@ -217,6 +225,11 @@ class DarkTunnelImporter : ConfigImporter {
             }
             typeRaw == "SSH" -> sshMode(injectMode, injectEnabled, payload, proxyHost, notes)
             else -> legacyKeywordMode(typeRaw, injectMode, payload)
+        }
+        if (mode == TunnelMode.UDP_CUSTOM &&
+            UdpCustom.ENGINE_NOTE !in notes
+        ) {
+            notes.add(UdpCustom.ENGINE_NOTE)
         }
         // Raw JSON juga dicari untuk tipe V2Ray lain kalau
         // field server tidak terbaca (config custom yang
@@ -309,7 +322,17 @@ class DarkTunnelImporter : ConfigImporter {
             localHttpPort = JsonLenient.firstInt(objects, 0, "httpPort"),
             payloadEnhanced = payloadEnhanced,
             v2rayMux = v2?.mux ?: false,
-            importNote = notes.joinToString(" ")
+            importNote = notes.joinToString(" "),
+            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
+                UdpCustom.normalizePortRange(
+                    JsonLenient.firstString(
+                        objects, "udpPortRange", "udp_port_range",
+                        "portRange"
+                    )
+                ).ifBlank { combinedAccount?.portRange ?: "" }
+            } else {
+                ""
+            }
         )
         return when {
             config.serverHost.isBlank() && config.rawV2rayJson.isBlank() && locked ->

@@ -121,7 +121,17 @@ data class LuwakConfig(
     val hysteriaDownMbps: Int = 0,
     // Port hopping, mis. "20000-50000"; kosong = serverPort.
     val hysteriaPortRange: String = "",
-    val hysteriaPinSha256: String = ""
+    val hysteriaPinSha256: String = "",
+    // --- UDP Custom (ekor, persiapan jujur 0.1.14) ---
+    // Range port UDP akun, mis. "1-65535" (format akun
+    // host:1-65535@username:password; username/password
+    // memakai sshUsername/sshPassword). Kosong = bentuk
+    // host:port tunggal. Engine UDP Custom BELUM ada —
+    // client resminya tertutup (lihat UdpCustom.kt) — field
+    // ini hanya menyimpan config apa adanya, bukan tanda
+    // mode bisa connect. serverPort = awal range / port
+    // tunggal supaya daftar server + dedup tetap masuk akal.
+    val udpPortRange: String = ""
 ) {
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String

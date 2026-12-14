@@ -106,6 +106,7 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.SHADOWSOCKS -> "Method"
                     TunnelMode.WIREGUARD -> "Address"
                     TunnelMode.SLOW_DNS -> "Nameserver"
+                    TunnelMode.UDP_CUSTOM -> "Akun"
                     else -> "SNI"
                 },
                 detailValue = when (config.mode) {
@@ -114,6 +115,7 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.SHADOWSOCKS -> config.v2rayMethod
                     TunnelMode.WIREGUARD -> config.wireguardAddress.ifBlank { "10.0.0.2/32" }
                     TunnelMode.SLOW_DNS -> config.dnsttServerName.ifBlank { "—" }
+                    TunnelMode.UDP_CUSTOM -> config.sshUsername.ifBlank { "—" }
                     else -> config.sni.ifBlank { "—" }
                 },
                 detail2Label = when (config.mode) {
@@ -123,6 +125,14 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.SLOW_DNS -> "Resolver"
                     TunnelMode.SSH_DIRECT -> "Akun"
                     TunnelMode.HYSTERIA2 -> "Obfs"
+                    // Range Port hanya bila ada; tanpa range
+                    // tampilkan SNI tersimpan apa adanya.
+                    TunnelMode.UDP_CUSTOM ->
+                        if (config.udpPortRange.isNotBlank()) {
+                            "Range Port"
+                        } else {
+                            "SNI"
+                        }
                     else -> "Payload"
                 },
                 detail2Value = when (config.mode) {
@@ -147,6 +157,10 @@ class HomeViewModel : ViewModel() {
                     }
                     TunnelMode.SSH_DIRECT -> config.sshUsername.ifBlank { "—" }
                     TunnelMode.HYSTERIA2 -> config.hysteriaObfsType.ifBlank { "—" }
+                    TunnelMode.UDP_CUSTOM ->
+                        config.udpPortRange.ifBlank {
+                            config.sni.ifBlank { "—" }
+                        }
                     else -> config.payload.ifBlank { "—" }
                 }
             )

@@ -113,6 +113,9 @@ class LuwakVpnService : VpnService() {
                 putExtra("dnsttPublicKey", config.dnsttPublicKey)
                 putExtra("dnsttUdpDnsHost", config.dnsttUdpDnsHost)
                 putExtra("dnsttUdpDnsPort", config.dnsttUdpDnsPort)
+                // UDP Custom (persiapan jujur; engine gagal
+                // presisi, log range tanpa password).
+                putExtra("udpPortRange", config.udpPortRange)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -174,6 +177,7 @@ class LuwakVpnService : VpnService() {
                 dnsttPublicKey = intent.getStringExtra("dnsttPublicKey") ?: "",
                 dnsttUdpDnsHost = intent.getStringExtra("dnsttUdpDnsHost") ?: "",
                 dnsttUdpDnsPort = intent.getIntExtra("dnsttUdpDnsPort", 0),
+                udpPortRange = intent.getStringExtra("udpPortRange") ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )

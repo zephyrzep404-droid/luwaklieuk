@@ -6,6 +6,7 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -147,7 +148,11 @@ object OpenJsonImporter {
 
         var protocolHint: V2RayProtocol? = null
         val notes = mutableListOf<String>()
+        // Akun gabungan ber-range = akun UDP Custom yang khas.
+        val combinedAccount = JsonLenient.findCombinedAccount(objects)
         val mode: TunnelMode = when {
+            combinedAccount?.portRange?.isNotBlank() == true ->
+                TunnelMode.UDP_CUSTOM
             "slowdns" in methodsText || "dnstt" in methodsText ||
                 "slowdns" in protocol -> TunnelMode.SLOW_DNS
             "hysteria" in protocol || "hysteria" in methodsText -> {
@@ -185,8 +190,10 @@ object OpenJsonImporter {
             payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
             else -> TunnelMode.SSH_DIRECT
         }
-        if (mode == TunnelMode.OPEN_VPN || mode == TunnelMode.PSIPHON ||
-            mode == TunnelMode.UDP_CUSTOM
+        if (mode == TunnelMode.UDP_CUSTOM) {
+            notes.add(UdpCustom.ENGINE_NOTE)
+        } else if (mode == TunnelMode.OPEN_VPN ||
+            mode == TunnelMode.PSIPHON
         ) {
             notes.add(
                 "Mode ${mode.label} tersimpan, tapi engine-nya di " +
@@ -219,6 +226,12 @@ object OpenJsonImporter {
                 val split = JsonLenient.splitHostPort(address)
                 if (serverHost.isBlank()) serverHost = split.first
                 if (serverPort == 0) serverPort = split.second
+            }
+        }
+        combinedAccount?.let { combined ->
+            if (serverHost.isBlank()) {
+                serverHost = combined.host
+                if (serverPort == 0) serverPort = combined.port
             }
         }
         // Port 0 diisi setelah parse V2Ray/Hysteria2 di bawah:
@@ -277,8 +290,10 @@ object OpenJsonImporter {
             mode = mode,
             serverHost = serverHost,
             serverPort = serverPort,
-            sshUsername = JsonLenient.firstString(objects, "username", "user"),
-            sshPassword = JsonLenient.firstString(objects, "password"),
+            sshUsername = JsonLenient.firstString(objects, "username", "user")
+                .ifBlank { combinedAccount?.username ?: "" },
+            sshPassword = JsonLenient.firstString(objects, "password")
+                .ifBlank { combinedAccount?.password ?: "" },
             payload = payload,
             sni = sni,
             proxyHost = proxyHost,
@@ -328,7 +343,17 @@ object OpenJsonImporter {
             dnsttUdpDnsHost = dns.takeIf { mode == TunnelMode.SLOW_DNS } ?: "",
             configMessage = JsonLenient.firstString(objects, "note"),
             v2rayMux = v2?.mux ?: false,
-            importNote = notes.joinToString(" ")
+            importNote = notes.joinToString(" "),
+            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
+                UdpCustom.normalizePortRange(
+                    JsonLenient.firstString(
+                        objects, "udpPortRange", "udp_port_range",
+                        "portRange"
+                    )
+                ).ifBlank { combinedAccount?.portRange ?: "" }
+            } else {
+                ""
+            }
         )
     }
 
@@ -349,10 +374,14 @@ object OpenJsonImporter {
         val notes = mutableListOf<String>()
         val protocol = JsonLenient.firstString(objects, "protocol", "mode")
             .lowercase()
+        val combinedAccount = JsonLenient.findCombinedAccount(objects)
         val mode = when {
+            combinedAccount?.portRange?.isNotBlank() == true ->
+                TunnelMode.UDP_CUSTOM
             // JSON flat berprotokol hysteria2/hysteria ->
             // mode HYSTERIA2 standalone, bukan SSH/V2Ray.
             "hysteria" in protocol -> TunnelMode.HYSTERIA2
+            "udp" in protocol -> TunnelMode.UDP_CUSTOM
             dnsttNs.isNotBlank() || dnsttKey.isNotBlank() -> TunnelMode.SLOW_DNS
             isWebsocketPayload(payload) -> TunnelMode.SSH_WEBSOCKET
             payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
@@ -383,6 +412,9 @@ object OpenJsonImporter {
                     "resolver kosong memakai default 8.8.8.8:53."
             )
         }
+        if (mode == TunnelMode.UDP_CUSTOM) {
+            notes.add(UdpCustom.ENGINE_NOTE)
+        }
         var proxyHost = ""
         var proxyPort = 0
         val proxyText = JsonLenient.firstString(objects, "remoteProxy")
@@ -404,14 +436,18 @@ object OpenJsonImporter {
             name = JsonLenient.firstString(objects, "name", "configName")
                 .ifBlank { fileName.substringBeforeLast('.') },
             mode = mode,
-            serverHost = JsonLenient.firstString(objects, "host"),
+            serverHost = JsonLenient.firstString(objects, "host")
+                .ifBlank { combinedAccount?.host ?: "" },
             serverPort = JsonLenient.firstInt(objects, 0, "port")
                 .takeIf { it != 0 }
+                ?: combinedAccount?.port?.takeIf { it in 1..65535 }
                 ?: v2?.hysteriaPortRange?.substringBefore('-')
                     ?.toIntOrNull()?.takeIf { it in 1..65535 }
                 ?: mode.defaultPort,
-            sshUsername = JsonLenient.firstString(objects, "user", "username"),
-            sshPassword = JsonLenient.firstString(objects, "password"),
+            sshUsername = JsonLenient.firstString(objects, "user", "username")
+                .ifBlank { combinedAccount?.username ?: "" },
+            sshPassword = JsonLenient.firstString(objects, "password")
+                .ifBlank { combinedAccount?.password ?: "" },
             payload = payload,
             sni = sni,
             proxyHost = proxyHost,
@@ -439,7 +475,17 @@ object OpenJsonImporter {
             dnsttPublicKey = dnsttKey,
             dnsttUdpDnsHost = resolverSplit.first,
             dnsttUdpDnsPort = resolverSplit.second,
-            importNote = notes.joinToString(" ")
+            importNote = notes.joinToString(" "),
+            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
+                UdpCustom.normalizePortRange(
+                    JsonLenient.firstString(
+                        objects, "udpPortRange", "udp_port_range",
+                        "portRange"
+                    )
+                ).ifBlank { combinedAccount?.portRange ?: "" }
+            } else {
+                ""
+            }
         )
         return finish(fileName, config, "export JSON HTTP Injector")
     }
@@ -519,7 +565,14 @@ object OpenJsonImporter {
             }
         }
 
+        val combinedAccount = JsonLenient.findCombinedAccount(objects)
+        val protocolText = plainString(
+            objects, "protocol", "mode", "tunnelMode"
+        ).lowercase()
         val mode = when {
+            combinedAccount?.portRange?.isNotBlank() == true ->
+                TunnelMode.UDP_CUSTOM
+            "udp" in protocolText -> TunnelMode.UDP_CUSTOM
             dnsttNs.isNotBlank() || dnsttKey.isNotBlank() -> TunnelMode.SLOW_DNS
             isWebsocketPayload(payload) -> TunnelMode.SSH_WEBSOCKET
             payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
@@ -533,6 +586,9 @@ object OpenJsonImporter {
                     "resolver kosong memakai default 8.8.8.8:53."
             )
         }
+        if (mode == TunnelMode.UDP_CUSTOM) {
+            notes.add(UdpCustom.ENGINE_NOTE)
+        }
         val proxyHost = plainString(objects, "EncryptedProxyHost")
         val proxyPort = JsonLenient.firstInt(objects, 0, "EncryptedProxyPort")
         if (proxyHost.isNotBlank()) {
@@ -545,12 +601,16 @@ object OpenJsonImporter {
             name = plainString(objects, "name", "Name")
                 .ifBlank { fileName.substringBeforeLast('.') },
             mode = mode,
-            serverHost = host,
+            serverHost = host.ifBlank { combinedAccount?.host ?: "" },
             serverPort = JsonLenient.firstInt(
-                objects, mode.defaultPort, "EncryptedPort", "port"
-            ),
-            sshUsername = plainString(objects, "EncryptedUsername", "username"),
-            sshPassword = plainString(objects, "EncryptedPassword", "password"),
+                objects, 0, "EncryptedPort", "port"
+            ).takeIf { it in 1..65535 }
+                ?: combinedAccount?.port?.takeIf { it in 1..65535 }
+                ?: mode.defaultPort,
+            sshUsername = plainString(objects, "EncryptedUsername", "username")
+                .ifBlank { combinedAccount?.username ?: "" },
+            sshPassword = plainString(objects, "EncryptedPassword", "password")
+                .ifBlank { combinedAccount?.password ?: "" },
             payload = payload,
             sni = sni,
             proxyHost = proxyHost,
@@ -563,7 +623,17 @@ object OpenJsonImporter {
             dnsttUdpDnsPort = JsonLenient.firstInt(
                 objects, 0, "EncryptedDnsttDnsPort"
             ),
-            importNote = notes.joinToString(" ")
+            importNote = notes.joinToString(" "),
+            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
+                UdpCustom.normalizePortRange(
+                    plainString(
+                        objects, "udpPortRange", "udp_port_range",
+                        "portRange", "EncryptedUdpPortRange"
+                    )
+                ).ifBlank { combinedAccount?.portRange ?: "" }
+            } else {
+                ""
+            }
         )
         return finish(fileName, config, "JSON skema Encrypted*")
     }

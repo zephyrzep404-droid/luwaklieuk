@@ -49,6 +49,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
@@ -75,8 +76,12 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *   hex64, resolver UDP DNS) — SSH over DNSTT, engine nyata
  *   0.1.13. SSH host/port di atas hanya info akun; tujuan
  *   SSH ditentukan server DNSTT.
- * - Mode yang engine-nya masih skeleton tetap bisa disimpan;
- *   form menuliskannya apa adanya, tidak pura-pura bisa connect.
+ * - UDP Custom: akun username/password + range port UDP
+ *   (persiapan jujur 0.1.14) + payload/SNI opsional berlabel
+ *   tersimpan; engine belum ada karena client resmi tertutup
+ *   (lihat UdpCustom.kt), form mengatakannya apa adanya.
+ * - Mode skeleton lain tetap bisa disimpan; form
+ *   menuliskannya apa adanya, tidak pura-pura bisa connect.
  *
  * Semua field draft disimpan walau tidak tampil untuk mode
  * terpilih, jadi pindah mode di tengah edit tidak menghapus
@@ -91,7 +96,8 @@ data class ConfigDraft(
     val serverPort: String = TunnelMode.SSH_WEBSOCKET.defaultPort.toString(),
     val dnsServer: String = "1.1.1.1",
     val customIp: String = "",
-    // SSH + OpenVPN (username/password) + UDP Custom (payload/SNI)
+    // SSH + OpenVPN + UDP Custom (username/password akun;
+    // payload/SNI opsional tersimpan untuk UDP Custom)
     val sshUsername: String = "",
     val sshPassword: String = "",
     val payload: String = "",
@@ -149,7 +155,10 @@ data class ConfigDraft(
     val hysteriaUpMbps: String = "",
     val hysteriaDownMbps: String = "",
     val hysteriaPortRange: String = "",
-    val hysteriaPinSha256: String = ""
+    val hysteriaPinSha256: String = "",
+    // UDP Custom: range port UDP akun, mis. "1-65535";
+    // kosong = bentuk host:port tunggal.
+    val udpPortRange: String = ""
 ) {
     companion object {
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
@@ -218,7 +227,8 @@ data class ConfigDraft(
                 config.hysteriaDownMbps.toString()
             },
             hysteriaPortRange = config.hysteriaPortRange,
-            hysteriaPinSha256 = config.hysteriaPinSha256
+            hysteriaPinSha256 = config.hysteriaPinSha256,
+            udpPortRange = config.udpPortRange
         )
     }
 }
@@ -338,6 +348,11 @@ fun validateDraft(draft: ConfigDraft): String? {
         if (proxyPort == null || proxyPort !in 1..65535) {
             return "Proxy port harus angka 1–65535, atau kosongkan."
         }
+    }
+    if (!UdpCustom.isValidPortRangeOrBlank(draft.udpPortRange)) {
+        return "Range Port UDP harus format awal-akhir (mis. " +
+            "1-65535, keduanya 1–65535 dan awal <= akhir), " +
+            "atau kosongkan untuk port tunggal."
     }
     if (draft.dnsttUdpDnsPort.isNotBlank()) {
         val udpDnsPort = draft.dnsttUdpDnsPort.trim().toIntOrNull()
@@ -530,7 +545,8 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         hysteriaPortRange = parseHysteriaPortRange(draft.hysteriaPortRange)
             ?.let { "${it.first}-${it.second}" }
             ?: draft.hysteriaPortRange.trim(),
-        hysteriaPinSha256 = draft.hysteriaPinSha256.trim()
+        hysteriaPinSha256 = draft.hysteriaPinSha256.trim(),
+        udpPortRange = UdpCustom.normalizePortRange(draft.udpPortRange)
     )
 }
 
@@ -631,11 +647,12 @@ private fun configDraftSaver(
                 it.hysteriaUpMbps,
                 it.hysteriaDownMbps,
                 it.hysteriaPortRange,
-                it.hysteriaPinSha256
+                it.hysteriaPinSha256,
+                it.udpPortRange
             )
         },
         restore = { list ->
-            if (list.size != 52 || list[0] != identityKey) {
+            if (list.size != 53 || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -689,7 +706,8 @@ private fun configDraftSaver(
                 hysteriaUpMbps = list[48] as String,
                 hysteriaDownMbps = list[49] as String,
                 hysteriaPortRange = list[50] as String,
-                hysteriaPinSha256 = list[51] as String
+                hysteriaPinSha256 = list[51] as String,
+                udpPortRange = list[52] as String
                 )
             }
         }
@@ -1034,8 +1052,33 @@ fun ConfigEditorForm(
             }
             TunnelMode.UDP_CUSTOM -> {
                 SectionLabel("UDP Custom")
+                Text(
+                    "Akun UDP Custom memakai username/password " +
+                        "akun SSH dan range port UDP server " +
+                        "(format akun host:1-65535@username:password).",
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp
+                )
                 EditorField(
-                    label = "Payload (opsional)",
+                    label = "Username",
+                    value = draft.sshUsername,
+                    onValueChange = { draft = draft.copy(sshUsername = it) }
+                )
+                PasswordField(
+                    label = "Password",
+                    value = draft.sshPassword,
+                    onValueChange = { draft = draft.copy(sshPassword = it) }
+                )
+                EditorField(
+                    label = "Range Port UDP (opsional)",
+                    value = draft.udpPortRange,
+                    onValueChange = {
+                        draft = draft.copy(udpPortRange = it)
+                    },
+                    placeholder = "mis. 1-65535, kosong = port tunggal"
+                )
+                EditorField(
+                    label = "Payload (opsional, tersimpan — belum dipakai engine)",
                     value = draft.payload,
                     onValueChange = { draft = draft.copy(payload = it) },
                     placeholder = "payload UDP custom",
@@ -1043,11 +1086,18 @@ fun ConfigEditorForm(
                     minLines = 3
                 )
                 EditorField(
-                    label = "SNI / Bug Host (opsional)",
+                    label = "SNI / Bug Host (opsional, tersimpan — belum dipakai engine)",
                     value = draft.sni,
                     onValueChange = { draft = draft.copy(sni = it) }
                 )
-                SkeletonNote("UDP Custom")
+                SkeletonNote(
+                    "UDP Custom",
+                    "Engine UDP Custom belum aktif — client resmi " +
+                        "tertutup, jadi belum bisa dibuat tanpa " +
+                        "source/izin ePro atau server uji. Config " +
+                        "tetap bisa disimpan; CONNECT akan gagal " +
+                        "dengan pesan jelas."
+                )
             }
             TunnelMode.SLOW_DNS -> {
                 SectionLabel("SlowDNS / DNSTT (SSH over DNSTT)")
@@ -1417,10 +1467,13 @@ private val SS_METHOD_CHIPS = listOf(
 )
 
 @Composable
-private fun SkeletonNote(modeLabel: String) {
+private fun SkeletonNote(modeLabel: String, text: String? = null) {
     Text(
-        "Engine $modeLabel belum aktif — config tetap bisa disimpan, " +
-            "tapi CONNECT akan gagal dengan pesan jelas sampai engine-nya jadi.",
+        text ?: (
+            "Engine $modeLabel belum aktif — config tetap bisa " +
+                "disimpan, tapi CONNECT akan gagal dengan pesan " +
+                "jelas sampai engine-nya jadi."
+            ),
         color = LuwakTokens.Muted,
         fontSize = 13.sp
     )

@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.13 (14), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.14 (15), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -31,7 +31,10 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > Payload Enhanced tetap berlabel belum dipakai (semantik
 > belum terverifikasi). v0.1.13 = engine SlowDNS nyata
 > (SSH over DNSTT, UDP saja; belum dites ke server DNSTT
-> asli). Belum rilis Play Store.
+> asli). v0.1.14 = persiapan jujur UDP Custom (model/
+> editor/importer/ringkasan/log akun + range port; engine
+> BELUM ada — client resmi tertutup, lihat di bawah).
+> Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
 > emulator x86 tidak).
@@ -99,6 +102,29 @@ Yang mesinnya **beneran**:
 Yang masih **kerangka** (3 mode): UDP Custom, OpenVPN,
 Psiphon. CONNECT di mode ini gagal
 dengan pesan jelas — tidak pura-pura terhubung.
+
+**UDP Custom (persiapan jujur 0.1.14, engine belum ada):**
+riset menemukan UDP Custom HTTP Custom adalah fork
+tertutup Hysteria v1 (ePro) — auth PAM username/password
+akun SSH, format akun `host:1-65535@username:password`
+(range port UDP di-redirect server ke port layanannya),
+obfs + sertifikat hard-coded di client tertutup, dan
+control message login yang diubah sehingga client
+Hysteria stok lolos handshake QUIC tapi macet di login.
+Tidak ada source/lisensi/biner Android yang bisa dipakai,
+jadi Luwaklieuk tidak membuat engine palsu, tidak
+mengekstrak kunci obfs, dan tidak melabeli Hysteria stok
+sebagai UDP Custom. Yang sudah jalan: field
+`udpPortRange` di model/daftar server/ekspor-impor `.lwk`,
+editor mode UDP Custom (Username, Password, Range Port
+UDP tervalidasi, Payload/SNI opsional berlabel tersimpan),
+impor akun polos `host:1-65535@username:password` /
+`host:port@username:password` dari teks dan key JSON
+`portRange`/`udpPortRange`, ringkasan Home (Server/Akun/
+Range Port), dan log CONNECT yang menyebut field terbaca
+(host, range, username — tanpa password) lalu gagal
+presisi. Engine baru bisa dibuat bila ada source/izin
+ePro atau akun/server uji dari user (lewat file config).
 
 Traffic semua aplikasi lewat TUN → tun2socks native
 (hev-socks5-tunnel) → SOCKS engine. Detail: `docs/TUN2SOCKS.md`.

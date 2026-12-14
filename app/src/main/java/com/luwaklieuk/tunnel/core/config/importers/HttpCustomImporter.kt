@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
 /**
@@ -53,6 +54,22 @@ class HttpCustomImporter : ConfigImporter {
             return when (val result = UriImporter.parseUri(fileName, uri)) {
                 is ImportResult.Success -> ImportResult.Success(
                     result.config.copy(sourceFormat = ConfigFormat.HTTP_CUSTOM),
+                    result.note
+                )
+                is ImportResult.Failure -> result
+            }
+        }
+
+        // Akun UDP Custom polos di file teks .hc/.oc
+        // (host:1-65535@username:password) — bentuk akun
+        // resmi mode itu, bukan JSON.
+        UdpCustom.findAccount(text)?.let { account ->
+            val result = UriImporter.udpAccountResult(fileName, account)
+            return when (result) {
+                is ImportResult.Success -> ImportResult.Success(
+                    result.config.copy(
+                        sourceFormat = ConfigFormat.HTTP_CUSTOM
+                    ),
                     result.note
                 )
                 is ImportResult.Failure -> result
@@ -114,7 +131,13 @@ class HttpCustomImporter : ConfigImporter {
 
         var protocolHint: V2RayProtocol? = null
         val notes = mutableListOf<String>()
+        // Akun gabungan dicari sebelum mode: bentuk range
+        // host:1-65535@username:password adalah akun UDP
+        // Custom yang khas, apa pun string mode-nya.
+        val combinedAccount = JsonLenient.findCombinedAccount(objects)
         val mode: TunnelMode = when {
+            combinedAccount?.portRange?.isNotBlank() == true ->
+                TunnelMode.UDP_CUSTOM
             "hysteria" in modeRaw -> {
                 protocolHint = V2RayProtocol.HYSTERIA2
                 TunnelMode.HYSTERIA2
@@ -158,9 +181,10 @@ class HttpCustomImporter : ConfigImporter {
             // Tanpa mode terbaca: perilaku lama SSH+Websocket.
             else -> TunnelMode.SSH_WEBSOCKET
         }
-        if (mode == TunnelMode.OPEN_VPN ||
-            mode == TunnelMode.PSIPHON ||
-            mode == TunnelMode.UDP_CUSTOM
+        if (mode == TunnelMode.UDP_CUSTOM) {
+            notes.add(UdpCustom.ENGINE_NOTE)
+        } else if (mode == TunnelMode.OPEN_VPN ||
+            mode == TunnelMode.PSIPHON
         ) {
             notes.add(
                 "Mode ${mode.label} tersimpan, tapi engine-nya di " +
@@ -190,7 +214,7 @@ class HttpCustomImporter : ConfigImporter {
         var sshPassword = JsonLenient.firstString(
             objects, "password", "pass", "ssh_password", "sshPassword"
         )
-        JsonLenient.findCombinedAccount(objects)?.let { combined ->
+        combinedAccount?.let { combined ->
             if (serverHost.isBlank()) {
                 serverHost = combined.host
                 if (serverPort == 0) serverPort = combined.port
@@ -315,7 +339,20 @@ class HttpCustomImporter : ConfigImporter {
             udpGwPort = JsonLenient.firstInt(objects, 0, "udpgwPort", "udpgw_port", "udpGwPort"),
             localHttpPort = JsonLenient.firstInt(objects, 0, "httpPort", "http_port"),
             v2rayMux = v2?.mux ?: false,
-            importNote = notes.joinToString(" ")
+            importNote = notes.joinToString(" "),
+            // Range UDP dari key JSON (portRange hanya untuk
+            // mode UDP — di Hysteria2 key itu port hopping)
+            // atau dari akun gabungan ber-range.
+            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
+                UdpCustom.normalizePortRange(
+                    JsonLenient.firstString(
+                        objects, "udpPortRange", "udp_port_range",
+                        "portRange"
+                    )
+                ).ifBlank { combinedAccount?.portRange ?: "" }
+            } else {
+                ""
+            }
         )
         return when {
             config.serverHost.isBlank() -> ImportResult.Failure(

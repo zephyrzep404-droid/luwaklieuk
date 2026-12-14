@@ -57,6 +57,18 @@ object ConfigDetector {
         if (UriImporter.findUri(text) != null && !trimmed.startsWith("{")) {
             return importerFor(ConfigFormat.URI_LINK).import(fileName, bytes)
         }
+        // 2b. Akun UDP Custom polos di teks
+        //     (host:1-65535@username:password atau
+        //     host:port@username:password) — sebelum ekstensi
+        //     supaya file .txt/akun apa pun terbaca; JSON
+        //     dikecualikan (akun gabungan di dalam JSON urusan
+        //     importer JSON-nya). Engine belum jalan, catatan
+        //     impor mengatakannya (UdpCustom.ENGINE_NOTE).
+        if (!trimmed.startsWith("{") &&
+            UdpCustom.findAccount(text) != null
+        ) {
+            return importerFor(ConfigFormat.URI_LINK).import(fileName, bytes)
+        }
         // 3. Ekstensi dikenal -> importer-nya langsung.
         ConfigFormat.fromFileName(fileName)?.let { format ->
             return importerFor(format).import(fileName, bytes)
@@ -101,8 +113,10 @@ object ConfigDetector {
             fileName,
             "Format tidak dikenali. Luwaklieuk menerima .lwk, .hc/.oc, " +
                 ".dark/.dtunnel/.dt, file .ehi/.enc/.bin/.ehil (terkunci — " +
-                "akan dijelaskan), dan link vmess://, vless://, trojan://, " +
-                "ss://, ssh://. Periksa file-nya atau isi manual di Config."
+                "akan dijelaskan), link vmess://, vless://, trojan://, " +
+                "ss://, ssh://, hysteria2://, dan akun UDP Custom " +
+                "host:1-65535@username:password. Periksa file-nya atau " +
+                "isi manual di Config."
         )
     }
 

@@ -24,13 +24,17 @@ abstract class BaseTunnelEngine : TunnelEngine {
     protected fun logInit(config: LuwakConfig, onLog: (LogLine) -> Unit) {
         onLog(LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} Tunnel", LogKind.NORMAL))
         onLog(LogLine("Core initialized • Mode: $modeName", LogKind.NORMAL))
-        if (config.payload.isNotBlank() && config.mode == TunnelMode.SLOW_DNS) {
-            // SlowDNS tidak mengirim payload HTTP — jangan tulis
-            // "Payload loaded" seolah payload itu dipakai.
+        if (config.payload.isNotBlank() &&
+            (config.mode == TunnelMode.SLOW_DNS ||
+                config.mode == TunnelMode.UDP_CUSTOM)
+        ) {
+            // SlowDNS tidak mengirim payload HTTP dan engine
+            // UDP Custom belum ada — jangan tulis "Payload
+            // loaded" seolah payload itu dipakai.
             onLog(
                 LogLine(
-                    "Payload tersimpan di config tapi mode SlowDNS " +
-                        "tidak memakai payload HTTP — diabaikan",
+                    "Payload tersimpan di config tapi mode $modeName " +
+                        "tidak memakainya — diabaikan",
                     LogKind.PINK
                 )
             )
@@ -93,9 +97,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 )
             )
         }
-        if (!isSsh && config.mode != TunnelMode.UDP_CUSTOM &&
-            config.customIp.isNotBlank()
-        ) {
+        if (!isSsh && config.customIp.isNotBlank()) {
             onLog(
                 LogLine(
                     "Custom IP ${config.customIp} tersimpan di config tapi " +

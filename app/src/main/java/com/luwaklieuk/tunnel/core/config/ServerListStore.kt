@@ -180,6 +180,7 @@ object ServerListStore {
             obj.put("hysteria_down_mbps", config.hysteriaDownMbps)
             obj.put("hysteria_port_range", config.hysteriaPortRange)
             obj.put("hysteria_pin_sha256", config.hysteriaPinSha256)
+            obj.put("udp_port_range", config.udpPortRange)
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
@@ -301,7 +302,9 @@ object ServerListStore {
                 hysteriaUpMbps = obj.optInt("hysteria_up_mbps", 0),
                 hysteriaDownMbps = obj.optInt("hysteria_down_mbps", 0),
                 hysteriaPortRange = obj.optString("hysteria_port_range"),
-                hysteriaPinSha256 = obj.optString("hysteria_pin_sha256")
+                hysteriaPinSha256 = obj.optString("hysteria_pin_sha256"),
+                // Entri lama tanpa key ini -> default kosong.
+                udpPortRange = obj.optString("udp_port_range")
             )
             StoredServer(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },

@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
 import android.util.Base64
+import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -122,19 +123,23 @@ internal object JsonLenient {
 
     data class CombinedAccount(
         val host: String,
+        /** Port tunggal, atau awal range bila [portRange] ada. */
         val port: Int,
         val username: String,
-        val password: String
+        val password: String,
+        /** Range port UDP "awal-akhir" (akun UDP Custom). */
+        val portRange: String = ""
     )
 
     /**
-     * Akun SSH gabungan "server:port@username:password" dalam
-     * satu string, dicari di nilai string mana pun. Host yang
-     * mengandung spasi ditolak — itu payload/teks bebas.
+     * Akun gabungan dalam satu string, dicari di nilai string
+     * mana pun: "server:port@username:password" (SSH) atau
+     * "server:1-65535@username:password" (UDP Custom — range
+     * port UDP, port = awal range). Host yang mengandung
+     * spasi ditolak — itu payload/teks bebas.
      * encryptedLockedConfig tidak pernah di-parse.
      */
     fun findCombinedAccount(objects: List<JSONObject>): CombinedAccount? {
-        val pattern = Regex("""^(.+):(\d{1,5})@([^:@\s]+):(.+)$""")
         for (obj in objects) {
             val keys = obj.keys()
             while (keys.hasNext()) {
@@ -142,16 +147,17 @@ internal object JsonLenient {
                 if (key == "encryptedLockedConfig") continue
                 val value = obj.opt(key)
                 if (value !is String) continue
-                val match = pattern.matchEntire(value.trim()) ?: continue
-                val (host, portText, username, password) = match.destructured
-                val port = portText.toIntOrNull() ?: continue
-                if (host.isBlank() || host.any { it.isWhitespace() }) continue
-                if (port !in 1..65535) continue
+                val account = UdpCustom.parseAccountLine(
+                    value,
+                    allowWhitespaceInPassword = true
+                )
+                    ?: continue
                 return CombinedAccount(
-                    host = host.trim(),
-                    port = port,
-                    username = username.trim(),
-                    password = password.trim()
+                    host = account.host,
+                    port = account.port,
+                    username = account.username,
+                    password = account.password,
+                    portRange = account.portRange
                 )
             }
         }

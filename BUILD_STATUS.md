@@ -26,9 +26,10 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.13 (versionCode 14)** —
-  engine SlowDNS nyata (SSH over DNSTT; lihat batch di
-  bawah) di atas basis 0.1.12: status CONNECTING/
+- Versi sekarang di kode: **0.1.14 (versionCode 15)** —
+  persiapan jujur UDP Custom (lihat batch di bawah;
+  engine UDP Custom BELUM ada) di atas basis 0.1.13
+  engine SlowDNS nyata (SSH over DNSTT) dan 0.1.12: status CONNECTING/
   DISCONNECTING anti dobel-ketuk + batal nyata,
   persistensi toggle drawer, Buat Konfig Baru langsung
   editor, BackHandler editor/AppPicker, draft editor
@@ -172,3 +173,48 @@ buildDnstt butuh git + tar + jaringan di runner untuk
 unduh Go/source/modul Go), APK terinspeksi
 (libdnstt.so per ABI), dan CONNECT ke server DNSTT asli
 dites di perangkat. Kecepatan tunnel DNS memang lambat.
+
+## Batch persiapan jujur UDP Custom 0.1.14 (2026-12-14)
+
+UDP Custom TIDAK jadi engine di batch ini — dan itu
+keputusan jujurnya. Temuan riset: UDP Custom HTTP Custom
+adalah fork tertutup Hysteria v1 (ePro), auth PAM
+username/password akun SSH, format akun
+`host:1-65535@username:password` (range port UDP
+di-redirect server ke port layanannya), obfs +
+sertifikat hard-coded di client tertutup, control
+message login diubah — client Hysteria stok handshake
+QUIC lolos tapi login macet. Tidak ada source/lisensi/
+biner Android. Luwaklieuk tidak membuat engine palsu,
+tidak mengekstrak kunci obfs, dan tidak melabeli
+Hysteria stok sebagai UDP Custom.
+
+Yang dikerjakan (persiapan supaya config tidak hilang
+dan siap bila syaratnya ada): field `udpPortRange`
+(String) di `LuwakConfig` + `ServerListStore` +
+`ConfigExporter`/`LuwakImporter` (`.lwk`, key
+`udp_port_range`, alias `udpPortRange`/`portRange`
+khusus mode UDP) + Intent extras service; editor mode
+UDP Custom menampilkan Username, Password (ikon mata),
+Range Port UDP (validasi format awal-akhir 1-65535 bila
+terisi), Payload/SNI opsional berlabel tersimpan-belum-
+dipakai, dan catatan skeleton jujur beralasan; importer
+memparse akun polos `host:1-65535@username:password`
+dan `host:port@username:password` di jalur teks/URI
+(termasuk file .hc teks dan akun gabungan ber-range di
+JSON .hc/.dark/OpenJson A/B/C) menjadi mode UDP_CUSTOM
+dengan host/range/username/password + key JSON
+`portRange`/`udpPortRange`, catatan impor jujur engine
+belum jalan; engine skeleton gagal presisi (bukan
+generik) sambil me-log field terbaca (host, range,
+username — tanpa password); ringkasan Home mode UDP
+menampilkan Server, Akun, dan Range Port bila ada.
+Helper bersama: `core/config/UdpCustom.kt`.
+
+Kebutuhan untuk engine sungguhan: source/izin ePro,
+atau akun/server uji dari user lewat file config untuk
+verifikasi perilaku. Kerangka tersisa tetap 3 mode:
+UDP Custom, OpenVPN, Psiphon (9 engine nyata). Belum
+terverifikasi sampai CI hijau dan user mengetes impor
+akun UDP + CONNECT (yang harus gagal presisi) di
+perangkat.

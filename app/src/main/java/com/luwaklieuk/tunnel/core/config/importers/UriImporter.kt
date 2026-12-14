@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
 /**
@@ -33,6 +34,12 @@ import org.json.JSONObject
  *   apa adanya sebagai auth), port bisa range hopping
  *   host:20000-30000 (serverPort = awal range,
  *   hysteriaPortRange = "20000-30000"), alias hy2:// sama.
+ * - Akun UDP Custom polos (tanpa skema) di teks:
+ *   host:1-65535@username:password atau
+ *   host:port@username:password -> mode UDP_CUSTOM
+ *   (persiapan jujur 0.1.14: tersimpan apa adanya, engine
+ *   belum jalan karena client resmi tertutup — catatan
+ *   impor mengatakannya, lihat UdpCustom.kt).
  *
  * Percent-encoding di-decode manual (%XX saja; '+' TIDAK
  * diubah jadi spasi — itu aturan form, bukan URI, dan
@@ -43,13 +50,20 @@ class UriImporter : ConfigImporter {
 
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
         val text = bytes.decodeToString()
-        val uri = findUri(text) ?: return ImportResult.Failure(
+        findUri(text)?.let { return parseUri(fileName, it) }
+        // Bukan URI: akun UDP Custom polos di teks
+        // (host:1-65535@username:password / host:port@...).
+        UdpCustom.findAccount(text)?.let { account ->
+            return udpAccountResult(fileName, account)
+        }
+        return ImportResult.Failure(
             fileName,
             "Tidak ada link vmess://, vless://, trojan://, ss://, ssh://, " +
-                "atau hysteria2:// yang terbaca di file ini. Tempel satu " +
-                "link config yang utuh, atau impor file .lwk/.hc/.dark."
+                "hysteria2://, atau akun UDP Custom " +
+                "(host:1-65535@username:password) yang terbaca di file " +
+                "ini. Tempel satu link/akun config yang utuh, atau " +
+                "impor file .lwk/.hc/.dark."
         )
-        return parseUri(fileName, uri)
     }
 
     companion object {
@@ -78,6 +92,26 @@ class UriImporter : ConfigImporter {
                 return trimmed.substringBefore(' ').substringBefore('\t')
             }
             return null
+        }
+
+        /** Akun UDP Custom polos -> config mode UDP_CUSTOM. */
+        fun udpAccountResult(
+            fileName: String,
+            account: UdpCustom.Account
+        ): ImportResult {
+            val config = LuwakConfig(
+                name = account.host,
+                mode = TunnelMode.UDP_CUSTOM,
+                serverHost = account.host,
+                serverPort = account.port,
+                sshUsername = account.username,
+                sshPassword = account.password,
+                udpPortRange = account.portRange,
+                sourceFormat = ConfigFormat.URI_LINK,
+                sourceFileName = fileName,
+                importNote = UdpCustom.ENGINE_NOTE
+            )
+            return ImportResult.Success(config, config.importNote)
         }
 
         fun parseUri(fileName: String, uri: String): ImportResult {

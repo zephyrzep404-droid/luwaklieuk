@@ -75,7 +75,13 @@ dibangun dari source terpin saat build, subprocess +
 SSH JSch ke listener lokalnya; resolver UDP saja, tujuan
 SSH ditentukan server DNSTT). 3 mode lain (UDP Custom,
 OpenVPN, Psiphon) masih skeleton dan gagal jujur saat
-CONNECT. `LuwakVpnService` sudah membuat TUN + routing
+CONNECT. UDP Custom sejak 0.1.14 punya persiapan jujur
+(field `udpPortRange`, editor akun + range port, impor
+akun `host:1-65535@username:password`, ringkasan/log
+presisi) tapi engine-nya belum bisa dibuat: client
+resmi tertutup (fork Hysteria v1 ePro, obfs/sertifikat
+hard-coded, login diubah) — butuh source/izin ePro atau
+akun/server uji dari user. `LuwakVpnService` sudah membuat TUN + routing
 paket (hev-socks5-tunnel), tapi belum pernah teruji di
 perangkat nyata — begitu juga V2Ray core, engine
 Hysteria2, dan SlowDNS-nya. Jangan mengira semua mode

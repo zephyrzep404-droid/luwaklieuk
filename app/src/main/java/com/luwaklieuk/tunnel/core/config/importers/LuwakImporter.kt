@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
 /**
@@ -37,6 +38,13 @@ import org.json.JSONObject
  * "hysteria_down_mbps" (0 = otomatis BBR),
  * "hysteria_port_range" ("20000-30000", kosong = port
  * tunggal), "hysteria_pin_sha256". SNI tetap kunci "sni".
+ * Field UDP Custom (mode "UDP_CUSTOM", persiapan jujur
+ * 0.1.14 — engine belum ada, client resmi tertutup):
+ * "udp_port_range" (yang ditulis ConfigExporter) atau alias
+ * "udpPortRange"; "portRange" hanya dibaca sebagai range
+ * UDP bila mode memang UDP_CUSTOM (di mode Hysteria2 key
+ * itu milik port hopping Hysteria2). Username/password
+ * akun memakai "ssh_username"/"ssh_password".
  */
 class LuwakImporter : ConfigImporter {
     override val format = ConfigFormat.LUWAK
@@ -138,7 +146,24 @@ class LuwakImporter : ConfigImporter {
                 localHttpPort = json.optInt("local_http_port", 0),
                 payloadEnhanced = json.optBoolean("payload_enhanced", false),
                 v2rayMux = json.optBoolean("v2ray_mux", v2?.mux ?: false),
-                importNote = json.optString("import_note")
+                importNote = json.optString("import_note").ifBlank {
+                    if (mode == TunnelMode.UDP_CUSTOM) {
+                        UdpCustom.ENGINE_NOTE
+                    } else {
+                        ""
+                    }
+                },
+                udpPortRange = UdpCustom.normalizePortRange(
+                    json.optString("udp_port_range")
+                        .ifBlank { json.optString("udpPortRange") }
+                        .ifBlank {
+                            if (mode == TunnelMode.UDP_CUSTOM) {
+                                json.optString("portRange")
+                            } else {
+                                ""
+                            }
+                        }
+                )
             )
             if (!config.isValid) {
                 ImportResult.Failure(

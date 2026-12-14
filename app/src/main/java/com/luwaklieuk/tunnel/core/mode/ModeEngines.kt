@@ -4,6 +4,7 @@ import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 import libv2ray.CoreController
@@ -188,13 +189,56 @@ class WireGuardEngine : XrayCoreEngine() {
  * dengan pesan jelas — bukan Started + log "Connected" palsu.
  */
 
+/**
+ * UDP Custom — SKELETON JUJUR, bukan engine palsu.
+ * Client resmi UDP Custom tertutup (fork Hysteria v1 ePro,
+ * obfs + sertifikat hard-coded, login diubah; Hysteria stok
+ * macet di login) dan tidak ada source/lisensi/biner yang
+ * bisa dipakai — lihat UdpCustom.kt. start() hanya me-log
+ * field akun yang terbaca (host, range port, username —
+ * TANPA password) lalu gagal presisi. Jangan labeli
+ * Hysteria stok sebagai UDP Custom.
+ */
 class UdpCustomEngine : BaseTunnelEngine() {
     override val modeName = "UDP Custom"
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         logInit(config, onLog)
-        onLog(LogLine("Custom IP: ${config.customIp.ifBlank { "auto" }}", LogKind.CYAN))
-        // TODO: tunnel UDP custom, pakai Custom IP dari Home.
-        return notImplemented(onLog)
+        val range = config.udpPortRange.trim()
+        onLog(
+            LogLine(
+                "UDP Custom config terbaca: server " +
+                    "${config.serverHost.ifBlank { "—" }}" +
+                    (if (range.isNotBlank()) {
+                        " • range port UDP $range"
+                    } else {
+                        " • port ${config.serverPort}"
+                    }) +
+                    " • akun ${config.sshUsername.ifBlank { "—" }}",
+                LogKind.CYAN
+            )
+        )
+        if (range.isNotBlank() &&
+            UdpCustom.parsePortRange(range) == null
+        ) {
+            onLog(
+                LogLine(
+                    "Range Port UDP '$range' tidak valid (format " +
+                        "awal-akhir, mis. 1-65535) — perbaiki di editor",
+                    LogKind.PINK
+                )
+            )
+        }
+        if (config.sni.isNotBlank()) {
+            onLog(
+                LogLine(
+                    "SNI ${config.sni} tersimpan di config tapi " +
+                        "engine UDP Custom belum ada — tidak dipakai",
+                    LogKind.PINK
+                )
+            )
+        }
+        onLog(LogLine(UdpCustom.ENGINE_FAIL_REASON, LogKind.PINK))
+        return EngineResult.Failed(UdpCustom.ENGINE_FAIL_REASON)
     }
 }
 

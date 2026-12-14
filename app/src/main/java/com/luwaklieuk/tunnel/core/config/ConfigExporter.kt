@@ -86,6 +86,9 @@ object ConfigExporter {
         json.put("hysteria_down_mbps", config.hysteriaDownMbps)
         json.put("hysteria_port_range", config.hysteriaPortRange)
         json.put("hysteria_pin_sha256", config.hysteriaPinSha256)
+        // UDP Custom: range port UDP akun (engine belum ada,
+        // lihat UdpCustom.kt) — ikut ekspor supaya tidak hilang.
+        json.put("udp_port_range", config.udpPortRange)
 
         // Field 0.1.5 — key sama dengan yang dibaca LuwakImporter.
         json.put("dnstt_server_name", config.dnsttServerName)
