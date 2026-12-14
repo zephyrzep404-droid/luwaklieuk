@@ -30,7 +30,9 @@ import java.net.Socket
  *  4. SOCKS5 lokal 127.0.0.1:{socksPort} via SocksProxyServer:
  *     JSch tidak punya setPortForwardingD (dicek via javap),
  *     jadi tiap koneksi SOCKS dibuka sebagai channel
- *     "direct-tcpip". UDP associate belum didukung (TCP saja).
+ *     "direct-tcpip". UDP ASSOCIATE: DNS via DNS-over-TCP,
+ *     UDP non-DNS via UDPGW/BadVPN bila server mendukung
+ *     (0.1.32, bukan protokol UDP Custom).
  *  5. Latensi ASLI terukur dari mulai connect sampai session
  *     terhubung + SOCKS jalan.
  *
@@ -200,7 +202,11 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             // jadi batal di tengah tidak menyentuh apa pun.
             session = s
             s.connect(connectTimeoutMs)
-            val proxy = SocksProxyServer(s, config.socksPort, onLog)
+            val proxy = SocksProxyServer(
+                s, config.socksPort, onLog,
+                udpGwHost = config.effectiveUdpGwHost,
+                udpGwPort = config.effectiveUdpGwPort
+            )
             proxy.start()
             socksProxy = proxy
             val ms = System.currentTimeMillis() - t0
@@ -272,10 +278,18 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         val canonicalPayload =
             config.mode == TunnelMode.SSH_PAYLOAD ||
                 config.mode == TunnelMode.SSH_WEBSOCKET
+        // Enhanced (0.1.32) di luar payload kanonis memakai
+        // lapisan gabungan supaya drain banner-nya satu
+        // jalur; payload kanonis menanganinya sendiri di
+        // PayloadSocketFactory.
+        val enhancedNeedsCombined =
+            (config.useEnhanced || config.payloadEnhanced) &&
+                config.mode != TunnelMode.SSH_PAYLOAD
         val combined = listenerPort != null ||
             config.sshMode == SshMode.HCR ||
             config.useTls != canonicalTls ||
-            config.usePayload != canonicalPayload
+            config.usePayload != canonicalPayload ||
+            enhancedNeedsCombined
         if (!combined) return socketFactory(config, onLog, openSocket)
         val protect: (Socket) -> Boolean = { socket ->
             protectSocket(socket)

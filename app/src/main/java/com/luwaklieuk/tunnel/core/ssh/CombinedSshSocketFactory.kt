@@ -34,11 +34,13 @@ import javax.net.ssl.X509TrustManager
  *  4. Payload (usePayload): inject payload HTTP, respons
  *     harus 101/200. Mode Websocket: handshake + framing WS
  *     (payload adalah handshake-nya).
- *  5. SSH (JSch) di atas hasil akhir.
- *
- * Enhanced tidak punya lapisan di sini: semantiknya belum
- * terverifikasi, hanya tersimpan + dilabeli belum dipakai
- * engine (logInit) — tidak dikarang jadi perilaku.
+ *  5. Enhanced (useEnhanced, 0.1.32): banner SSH server
+ *     dibaca & dilepas sebelum handshake JSch, lalu
+ *     disajikan kembali di depan stream JSch
+ *     (EnhancedBanner.kt) — untuk server yang macet di
+ *     banner setelah payload. Framing WS aktif = banner
+ *     di dalam frame, tidak dilepas terpisah (di-log).
+ *  6. SSH (JSch) di atas hasil akhir.
  */
 internal class CombinedSshSocketFactory(
     private val config: LuwakConfig,
@@ -50,6 +52,11 @@ internal class CombinedSshSocketFactory(
 ) : SocketFactory {
 
     private var wsFactory: WebSocketSocketFactory? = null
+
+    // Banner hasil drain Enhanced untuk socket ini; di-
+    // prepend ke stream yang dibaca JSch (getInputStream).
+    private var enhancedSocket: Socket? = null
+    private var enhancedPrefix: ByteArray? = null
 
     override fun createSocket(host: String, port: Int): Socket {
         onLog(
@@ -97,6 +104,24 @@ internal class CombinedSshSocketFactory(
                 config.usePayload -> injectPayload(socket, config, onLog)
                 else -> socket
             }
+            if (config.useEnhanced || config.payloadEnhanced) {
+                if (config.mode == TunnelMode.SSH_WEBSOCKET &&
+                    config.wsUseFraming
+                ) {
+                    onLog(
+                        LogLine(
+                            "Enhanced ON tapi framing WebSocket " +
+                                "aktif — banner SSH ada di dalam " +
+                                "frame WS, tidak dilepas terpisah; " +
+                                "JSch membacanya dari stream WS",
+                            LogKind.PINK
+                        )
+                    )
+                } else {
+                    enhancedPrefix = drainSshBanner(socket, onLog)
+                    enhancedSocket = socket
+                }
+            }
             return socket
         } catch (e: Exception) {
             try { socket.close() } catch (_: Exception) { }
@@ -104,8 +129,15 @@ internal class CombinedSshSocketFactory(
         }
     }
 
-    override fun getInputStream(socket: Socket): InputStream =
-        wsFactory?.getInputStream(socket) ?: socket.getInputStream()
+    override fun getInputStream(socket: Socket): InputStream {
+        val real = wsFactory?.getInputStream(socket)
+            ?: socket.getInputStream()
+        return if (socket === enhancedSocket) {
+            prependStream(enhancedPrefix, real)
+        } else {
+            real
+        }
+    }
 
     override fun getOutputStream(socket: Socket): OutputStream =
         wsFactory?.getOutputStream(socket) ?: socket.getOutputStream()

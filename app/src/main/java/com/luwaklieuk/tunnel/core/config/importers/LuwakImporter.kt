@@ -154,6 +154,7 @@ class LuwakImporter : ConfigImporter {
                 configConnectedMessage = json.optString("config_connected_message"),
                 rawV2rayJson = json.optString("raw_v2ray_json"),
                 udpGwPort = json.optInt("udp_gw_port", 0),
+                udpGwHost = json.optString("udp_gw_host"),
                 localHttpPort = json.optInt("local_http_port", 0),
                 payloadEnhanced = json.optBoolean("payload_enhanced", false),
                 v2rayMux = json.optBoolean("v2ray_mux", v2?.mux ?: false),

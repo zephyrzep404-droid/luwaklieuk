@@ -16,6 +16,10 @@ import java.net.Socket
  * Inject-nya bersama metode gabungan (injectPayload di
  * CombinedSshSocketFactory.kt): payload kosong -> default
  * WebSocket GET, respons diterima hanya 101/200.
+ * Enhanced ON (0.1.32): sesudah payload, banner SSH
+ * server dibaca & dilepas sebelum handshake JSch lalu
+ * disajikan kembali di depan stream JSch
+ * (EnhancedBanner.kt) — untuk server yang macet di banner.
  */
 class SshPayloadEngine : SshTunnelEngine() {
     override val modeName = "SSH Custom Payload"
@@ -33,6 +37,11 @@ private class PayloadSocketFactory(
     private val openSocket: (host: String, port: Int) -> Socket
 ) : SocketFactory {
 
+    // Banner hasil drain Enhanced; di-prepend ke stream
+    // yang dibaca JSch (getInputStream).
+    private var enhancedSocket: Socket? = null
+    private var enhancedPrefix: ByteArray? = null
+
     override fun createSocket(host: String, port: Int): Socket {
         onLog(
             LogLine(
@@ -46,6 +55,11 @@ private class PayloadSocketFactory(
         val socket = openSocket(host, port)
         return try {
             injectPayload(socket, config, onLog)
+            if (config.useEnhanced || config.payloadEnhanced) {
+                enhancedPrefix = drainSshBanner(socket, onLog)
+                enhancedSocket = socket
+            }
+            socket
         } catch (e: Exception) {
             try { socket.close() } catch (_: Exception) { }
             throw e
@@ -53,7 +67,11 @@ private class PayloadSocketFactory(
     }
 
     override fun getInputStream(socket: Socket): InputStream =
-        socket.getInputStream()
+        if (socket === enhancedSocket) {
+            prependStream(enhancedPrefix, socket.getInputStream())
+        } else {
+            socket.getInputStream()
+        }
 
     override fun getOutputStream(socket: Socket): OutputStream =
         socket.getOutputStream()

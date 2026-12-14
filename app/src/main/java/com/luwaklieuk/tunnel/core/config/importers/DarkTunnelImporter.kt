@@ -642,6 +642,7 @@ class DarkTunnelImporter : ConfigImporter {
             configConnectedMessage = configConnectedMessage,
             rawV2rayJson = rawV2rayJson,
             udpGwPort = JsonLenient.firstInt(objects, 0, "udpgwPort", "udpGwPort"),
+            udpGwHost = JsonLenient.firstString(objects, "udpgwHost", "udpGwHost"),
             localHttpPort = JsonLenient.firstInt(objects, 0, "httpPort"),
             payloadEnhanced = payloadEnhanced,
             proxyScheme = proxyScheme,

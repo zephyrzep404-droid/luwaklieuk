@@ -666,8 +666,8 @@ internal object FlatJsonMapper {
                 "Metode gabungan terbaca: " +
                     listOfNotNull(
                         if (usePayload) "Payload" else null,
-                        if (useEnhanced) "Enhanced (tersimpan, " +
-                            "belum dipakai engine)" else null,
+                        if (useEnhanced) "Enhanced (banner SSH " +
+                            "dilepas sebelum handshake)" else null,
                         if (useTls) "TLS" else null,
                         if (useSlowDns) "SlowDNS" else null
                     ).joinToString("+").ifBlank { "Standar" }
@@ -727,6 +727,9 @@ internal object FlatJsonMapper {
             ),
             udpGwPort = JsonLenient.firstInt(
                 objects, 0, "udpgwPort", "udpGwPort", "udpgw_port"
+            ),
+            udpGwHost = JsonLenient.firstString(
+                objects, "udpgwHost", "udpGwHost", "udpgw_host"
             ),
             localHttpPort = JsonLenient.firstInt(
                 objects, 0, "httpPort", "localHttpPort"

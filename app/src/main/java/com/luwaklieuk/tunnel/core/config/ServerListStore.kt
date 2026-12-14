@@ -259,6 +259,7 @@ object ServerListStore {
             obj.put("config_connected_message", config.configConnectedMessage)
             obj.put("raw_v2ray_json", config.rawV2rayJson)
             obj.put("udp_gw_port", config.udpGwPort)
+            obj.put("udp_gw_host", config.udpGwHost)
             obj.put("local_http_port", config.localHttpPort)
             obj.put("payload_enhanced", config.payloadEnhanced || config.useEnhanced)
             obj.put("v2ray_mux", config.v2rayMux)
@@ -358,6 +359,7 @@ object ServerListStore {
                 configConnectedMessage = obj.optString("config_connected_message"),
                 rawV2rayJson = obj.optString("raw_v2ray_json"),
                 udpGwPort = obj.optInt("udp_gw_port", 0),
+                udpGwHost = obj.optString("udp_gw_host"),
                 localHttpPort = obj.optInt("local_http_port", 0),
                 payloadEnhanced = obj.optBoolean("payload_enhanced", false),
                 v2rayMux = obj.optBoolean("v2ray_mux", false),

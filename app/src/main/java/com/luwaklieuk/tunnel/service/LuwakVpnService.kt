@@ -178,6 +178,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 putExtra("slowDnsResolver", config.slowDnsResolver)
                 putExtra("proxyScheme", config.proxyScheme)
                 putExtra("v2rayAlpn", config.v2rayAlpn)
+                putExtra("udpGwHost", config.udpGwHost)
+                putExtra("udpGwPort", config.udpGwPort)
                 // JSON Xray mentah (0.1.28): dulu TIDAK dibawa
                 // Intent, jadi config V2Ray raw JSON sampai di
                 // service tanpa JSON-nya dan engine memvalidasi
@@ -310,6 +312,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     intent.getStringExtra("slowDnsResolver") ?: "",
                 proxyScheme = intent.getStringExtra("proxyScheme") ?: "",
                 v2rayAlpn = intent.getStringExtra("v2rayAlpn") ?: "",
+                udpGwHost = intent.getStringExtra("udpGwHost") ?: "",
+                udpGwPort = intent.getIntExtra("udpGwPort", 0),
                 rawV2rayJson = intent.getStringExtra("rawV2rayJson") ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"

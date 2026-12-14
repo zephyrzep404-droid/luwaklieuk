@@ -86,9 +86,12 @@ data class LuwakConfig(
     // + log mengatakannya); kosongkan raw untuk memakai
     // field.
     val rawV2rayJson: String = "",
-    // Port lokal tambahan dari config impor: UDPGW (UDP lewat
-    // SSH) dan HTTP proxy lokal. 0 = tidak diatur config.
-    // (socks5Port semi-terbaca dipetakan ke socksPort di atas.)
+    // Port UDPGW (UDP lewat SSH, badvpn udpgw di server)
+    // dari config impor/editor. 0 = tidak diatur, engine
+    // memakai default 7300 (effectiveUdpGwPort). Host-nya
+    // di ekor (udpGwHost, 0.1.32). HTTP proxy lokal di
+    // bawahnya. (socks5Port semi-terbaca dipetakan ke
+    // socksPort di atas.)
     val udpGwPort: Int = 0,
     val localHttpPort: Int = 0,
     // Payload "enhanced" semi-terbaca (toggle) + mux V2Ray.
@@ -196,9 +199,10 @@ data class LuwakConfig(
     // editor/importer selalu menang atas default ini.
     val usePayload: Boolean = mode == TunnelMode.SSH_PAYLOAD ||
         mode == TunnelMode.SSH_WEBSOCKET || psiphonUsePayload,
-    // Enhanced: semantiknya belum terverifikasi — tersimpan +
-    // dilabeli "belum dipakai engine", TIDAK fake (lihat
-    // BaseTunnelEngine.logInit).
+    // Enhanced (nyata sejak 0.1.32): sesudah payload,
+    // banner SSH server dibaca & dilepas sebelum handshake
+    // JSch (EnhancedBanner.kt) — dicentang bila server
+    // macet di banner SSH-2.0-dropbear/OpenSSH.
     val useEnhanced: Boolean = payloadEnhanced,
     val useTls: Boolean = mode == TunnelMode.SSH_SSL_TLS ||
         psiphonUseTls ||
@@ -228,8 +232,21 @@ data class LuwakConfig(
     // xray+slowdns xray.alpn, query alpn=): koma-terpisah,
     // diteruskan ke tlsSettings.alpn Xray apa adanya.
     // Kosong = default core.
-    val v2rayAlpn: String = ""
+    val v2rayAlpn: String = "",
+    // --- UDPGW 0.1.32 (ekor) ---
+    // Host badvpn-udpgw di sisi server SSH, dijangkau lewat
+    // channel direct-tcpip. Kosong = default 127.0.0.1
+    // (udpgw yang listen di localhost server). Ini BUKAN
+    // protokol UDP Custom; akun UDP Custom tidak kompatibel.
+    val udpGwHost: String = ""
 ) {
+    /** Host UDPGW efektif: terisi, else 127.0.0.1. */
+    val effectiveUdpGwHost: String
+        get() = udpGwHost.trim().ifBlank { "127.0.0.1" }
+
+    /** Port UDPGW efektif: terisi valid, else 7300. */
+    val effectiveUdpGwPort: Int
+        get() = if (udpGwPort in 1..65535) udpGwPort else 7300
     /** Port proxy efektif: terisi, else default skema/TLS. */
     val effectiveProxyPort: Int
         get() = if (proxyPort in 1..65535) {

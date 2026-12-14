@@ -127,17 +127,31 @@ abstract class BaseTunnelEngine : TunnelEngine {
         } else {
             onLog(LogLine("Ready to connect to ${config.serverHost} (${config.serverPort})", LogKind.CYAN))
         }
-        // Enhanced: semantiknya belum terverifikasi — tersimpan
-        // saja, payload biasa yang dikirim, dan itu dikatakan.
+        // Enhanced (nyata sejak 0.1.32): banner SSH dilepas
+        // sebelum handshake. Hanya jalur SSH yang punya
+        // banner; mode lain dikatakan apa adanya.
         if (config.useEnhanced || config.payloadEnhanced) {
-            onLog(
-                LogLine(
-                    "Enhanced ON di config — belum dipakai engine " +
-                        "(semantiknya belum terverifikasi), " +
-                        "payload biasa yang dikirim",
-                    LogKind.PINK
+            if (isSsh || slowDnsPath) {
+                onLog(
+                    LogLine(
+                        "Enhanced ON: banner SSH server dibaca " +
+                            "& dilepas sebelum handshake (untuk " +
+                            "server yang macet di banner " +
+                            "SSH-2.0-dropbear/OpenSSH setelah " +
+                            "payload)",
+                        LogKind.CYAN
+                    )
                 )
-            )
+            } else {
+                onLog(
+                    LogLine(
+                        "Enhanced ON tapi mode $modeName bukan " +
+                            "SSH — tidak dipakai (Enhanced hanya " +
+                            "melepas banner SSH)",
+                        LogKind.PINK
+                    )
+                )
+            }
         }
         if (!isSsh && !slowDnsPath &&
             config.mode != TunnelMode.OPEN_VPN &&

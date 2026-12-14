@@ -48,8 +48,15 @@ private val GUIDE_ENTRIES = listOf(
             "Mode Standard atau HCR (HTTP CONNECT ke host:port " +
             "akun, lalu TLS opsional). Urutan nyata SSH: " +
             "SlowDNS/TCP+proxy -> HCR -> TLS/SNI -> Payload -> " +
-            "SSH. Enhanced tersimpan, belum dipakai engine " +
-            "(semantik belum terverifikasi).",
+            "Enhanced -> SSH. Enhanced: sesudah payload, " +
+            "banner SSH server (SSH-2.0-dropbear/OpenSSH) " +
+            "dibaca & dilepas sebelum handshake — centang " +
+            "bila server macet di banner. UDP non-DNS di mode " +
+            "SSH diteruskan via UDPGW/BadVPN bila server " +
+            "menjalankan badvpn-udpgw (editor > Lanjutan, " +
+            "default 127.0.0.1:7300 di server); itu bukan " +
+            "protokol UDP Custom dan akun UDP Custom tidak " +
+            "kompatibel dengannya.",
         true
     ),
     GuideEntry(

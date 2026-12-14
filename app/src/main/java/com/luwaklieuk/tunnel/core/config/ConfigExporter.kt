@@ -124,6 +124,7 @@ object ConfigExporter {
         json.put("config_connected_message", config.configConnectedMessage)
         json.put("raw_v2ray_json", config.rawV2rayJson)
         json.put("udp_gw_port", config.udpGwPort)
+        json.put("udp_gw_host", config.udpGwHost)
         json.put("local_http_port", config.localHttpPort)
         json.put("payload_enhanced", config.payloadEnhanced || config.useEnhanced)
         json.put("v2ray_mux", config.v2rayMux)

@@ -12,8 +12,10 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -40,12 +42,23 @@ import java.util.concurrent.atomic.AtomicLong
  *   hev -> SOCKS) mati total dan aplikasi tidak bisa
  *   internetan walau SSH auth + status Connected.
  *
- * Batasan jujur: SSH tidak punya forwarding UDP umum, jadi
- * UDP non-DNS (QUIC/HTTP3, game, VoIP) TIDAK bisa lewat
- * proxy ini — paketnya dibuang, dihitung, dan di-log sekali.
- * Aplikasi yang patuh akan jatuh ke TCP (mis. browser dari
- * QUIC ke HTTPS/TCP). Mode V2Ray/Hysteria2 memakai SOCKS
- * core masing-masing yang mendukung UDP penuh.
+ * - UDP non-DNS (0.1.32): diteruskan via UDPGW (protokol
+ *   badvpn udpgw, UdpGwClient) bila server SSH menjalankan
+ *   badvpn-udpgw — channel direct-tcpip ke
+ *   [udpGwHost]:[udpGwPort] (default 127.0.0.1:7300),
+ *   dibuka malas saat paket UDP non-DNS pertama datang.
+ *   Tanpa udpgw di server, paket dibuang + dihitung dan
+ *   kegagalannya di-log jelas (percobaan ulang otomatis
+ *   berjeda 30 dtk). Tujuan domain dibuang: protokol
+ *   udpgw hanya membawa alamat IP, dan resolve lokal akan
+ *   membocorkan DNS di luar tunnel.
+ *
+ * Batas jujur: UDPGW BUKAN protokol UDP Custom dan akun
+ * UDP Custom tidak kompatibel dengannya. Tanpa udpgw di
+ * server, UDP non-DNS (QUIC/game/VoIP) tetap tidak jalan
+ * di mode SSH — aplikasi yang patuh jatuh ke TCP. Mode
+ * V2Ray/Hysteria2 memakai SOCKS core masing-masing yang
+ * mendukung UDP penuh.
  *
  * start() tidak blocking (accept jalan di thread sendiri).
  * stop() menutup server socket + semua koneksi aktif.
@@ -53,7 +66,9 @@ import java.util.concurrent.atomic.AtomicLong
 class SocksProxyServer(
     private val session: Session,
     private val port: Int,
-    private val onLog: (LogLine) -> Unit
+    private val onLog: (LogLine) -> Unit,
+    private val udpGwHost: String = "127.0.0.1",
+    private val udpGwPort: Int = 7300
 ) {
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
@@ -70,11 +85,39 @@ class SocksProxyServer(
     private val dnsOkCount = AtomicLong(0)
     private val dnsFailCount = AtomicLong(0)
     private val udpDroppedCount = AtomicLong(0)
-    private val udpDropLogged = AtomicBoolean(false)
+    private val udpGwUpCount = AtomicLong(0)
+    private val udpGwDownCount = AtomicLong(0)
+    private val udpDomainDropLogged = AtomicBoolean(false)
+
+    // --- UDPGW (0.1.32) ---
+    // Client dibuka malas; null = belum/gagal tersambung.
+    @Volatile
+    private var udpGw: UdpGwClient? = null
+    private val udpGwConnecting = AtomicBoolean(false)
+
+    @Volatile
+    private var udpGwLastFailMs: Long = 0L
+
+    // Flow UDP -> conid udpgw, dan conid -> klien SOCKS
+    // tujuan balasan. nextConid monoton (tidak direset saat
+    // map dibersihkan) supaya conid tidak menabrak flow
+    // yang masih hidup di server; paket pertama tiap conid
+    // baru selalu memakai flag rebind.
+    private val udpGwConidByFlow = ConcurrentHashMap<String, Int>()
+    private val udpGwFlowByConid =
+        ConcurrentHashMap<Int, UdpGwFlow>()
+    private val udpGwNextConid = AtomicInteger(1)
+
+    private class UdpGwFlow(
+        val udp: DatagramSocket,
+        val clientAddress: InetAddress,
+        val clientPort: Int
+    )
 
     fun countersText(): String =
         "SOCKS TCP ↑${tcpUpBytes.get()}B ↓${tcpDownBytes.get()}B • " +
             "DNS UDP ok ${dnsOkCount.get()} gagal ${dnsFailCount.get()} • " +
+            "UDPGW ↑${udpGwUpCount.get()} ↓${udpGwDownCount.get()} paket • " +
             "UDP non-DNS dibuang ${udpDroppedCount.get()}"
 
     fun start() {
@@ -106,6 +149,10 @@ class SocksProxyServer(
 
     fun stop() {
         running.set(false)
+        try { udpGw?.close() } catch (_: Exception) { }
+        udpGw = null
+        udpGwConidByFlow.clear()
+        udpGwFlowByConid.clear()
         try { serverSocket?.close() } catch (_: Exception) { }
         serverSocket = null
         acceptThread = null
@@ -296,7 +343,8 @@ class SocksProxyServer(
      * Loop terima paket UDP SOCKS:
      * RSV(2) FRAG(1) ATYP ADDR PORT DATA. FRAG != 0 dibuang
      * (fragmentasi SOCKS tidak didukung). Port 53 diteruskan
-     * sebagai DNS-over-TCP; selain itu dibuang + dihitung.
+     * sebagai DNS-over-TCP; selain itu via UDPGW (0.1.32)
+     * atau dibuang + dihitung bila server tidak mendukung.
      */
     private fun udpRelayLoop(udp: DatagramSocket) {
         val buf = ByteArray(65535)
@@ -360,18 +408,28 @@ class SocksProxyServer(
         offset += 2
         val payload = data.copyOfRange(offset, length)
         if (destPort != 53) {
-            udpDroppedCount.incrementAndGet()
-            if (udpDropLogged.compareAndSet(false, true)) {
-                onLog(
-                    LogLine(
-                        "UDP non-DNS (mis. port $destPort) tidak bisa " +
-                            "lewat SSH — paket dibuang; aplikasi " +
-                            "biasanya jatuh ke TCP (QUIC/game UDP " +
-                            "tidak jalan di mode SSH)",
-                        LogKind.PINK
+            // UDP non-DNS (0.1.32): via UDPGW bila server
+            // mendukung; selain itu dibuang + dihitung.
+            if (atyp == 0x03) {
+                udpDroppedCount.incrementAndGet()
+                if (udpDomainDropLogged.compareAndSet(false, true)) {
+                    onLog(
+                        LogLine(
+                            "UDP non-DNS ke nama domain ($host) " +
+                                "dibuang — protokol UDPGW hanya " +
+                                "membawa alamat IP dan resolve " +
+                                "lokal akan membocorkan DNS di " +
+                                "luar tunnel",
+                            LogKind.PINK
+                        )
                     )
-                )
+                }
+                return
             }
+            forwardUdpGw(
+                udp, packet.address, packet.port,
+                addrBytes, host, destPort, payload
+            )
             return
         }
         // DNS: satu thread per query supaya query lambat tidak
@@ -404,6 +462,168 @@ class SocksProxyServer(
             isDaemon = true
             start()
         }
+    }
+
+    /**
+     * Teruskan satu datagram UDP non-DNS via UDPGW.
+     * Client belum tersambung = mulai connect di thread
+     * sendiri (paket ini dibuang + dihitung; aplikasi UDP
+     * akan mengirim ulang) — loop relay tidak boleh
+     * terblokir connect channel sampai 10 dtk karena DNS
+     * ikut antre di loop yang sama.
+     */
+    private fun forwardUdpGw(
+        udp: DatagramSocket,
+        clientAddress: InetAddress,
+        clientPort: Int,
+        destIp: ByteArray,
+        destHost: String,
+        destPort: Int,
+        payload: ByteArray
+    ) {
+        val client = udpGw
+        if (client == null) {
+            udpDroppedCount.incrementAndGet()
+            startUdpGwConnect()
+            return
+        }
+        val flowKey = "$clientAddress:$clientPort|" +
+            "$destHost:$destPort"
+        var rebind = false
+        val conid = udpGwConidByFlow.getOrPut(flowKey) {
+            rebind = true
+            if (udpGwConidByFlow.size >= MAX_UDPGW_FLOWS) {
+                udpGwConidByFlow.clear()
+                udpGwFlowByConid.clear()
+            }
+            udpGwNextConid.getAndUpdate { next ->
+                if (next >= 0xFFFF) 1 else next + 1
+            }
+        }
+        udpGwFlowByConid[conid] =
+            UdpGwFlow(udp, clientAddress, clientPort)
+        if (client.send(conid, destIp, destPort, payload, rebind)) {
+            udpGwUpCount.incrementAndGet()
+        } else {
+            udpDroppedCount.incrementAndGet()
+            // Koneksi mati; reader memanggil onUdpGwClosed
+            // yang me-log + menjadwalkan percobaan ulang.
+            try { client.close() } catch (_: Exception) { }
+            if (udpGw === client) {
+                udpGw = null
+                udpGwLastFailMs = System.currentTimeMillis()
+            }
+        }
+    }
+
+    /**
+     * Mulai connect UDPGW (sekali jalan, berjeda
+     * [UDPGW_RETRY_COOLDOWN_MS] sesudah kegagalan supaya
+     * server tanpa udpgw tidak dihujani percobaan channel
+     * tiap paket UDP). Kegagalan di-log jelas setiap
+     * percobaan yang benar-benar jalan.
+     */
+    private fun startUdpGwConnect() {
+        if (!running.get()) return
+        val now = System.currentTimeMillis()
+        if (now - udpGwLastFailMs < UDPGW_RETRY_COOLDOWN_MS) {
+            return
+        }
+        if (!udpGwConnecting.compareAndSet(false, true)) return
+        Thread({
+            try {
+                val client = UdpGwClient(
+                    session = session,
+                    host = udpGwHost,
+                    port = udpGwPort,
+                    onPacket = { conid, srcIp, srcPort, data ->
+                        onUdpGwPacket(conid, srcIp, srcPort, data)
+                    },
+                    onClosed = { reason -> onUdpGwClosed(reason) }
+                )
+                client.connect()
+                if (!running.get()) {
+                    client.close()
+                    return@Thread
+                }
+                udpGw = client
+                onLog(
+                    LogLine(
+                        "UDPGW tersambung via SSH channel ke " +
+                            "$udpGwHost:$udpGwPort (badvpn " +
+                            "udpgw) — UDP non-DNS diteruskan " +
+                            "ke sana. Ini bukan protokol UDP " +
+                            "Custom; akun UDP Custom tidak " +
+                            "kompatibel dengan jalur ini",
+                        LogKind.CYAN
+                    )
+                )
+            } catch (e: Exception) {
+                udpGwLastFailMs = System.currentTimeMillis()
+                onLog(
+                    LogLine(
+                        "UDPGW tidak tersedia: channel SSH ke " +
+                            "$udpGwHost:$udpGwPort gagal " +
+                            "(${e.message}) — server SSH " +
+                            "mungkin tidak menjalankan " +
+                            "badvpn-udpgw. UDP non-DNS dibuang " +
+                            "(TCP + DNS tetap jalan); ini " +
+                            "bukan protokol UDP Custom. " +
+                            "Percobaan ulang otomatis berjeda " +
+                            "${UDPGW_RETRY_COOLDOWN_MS / 1000} dtk",
+                        LogKind.PINK
+                    )
+                )
+            } finally {
+                udpGwConnecting.set(false)
+            }
+        }, "luwak-udpgw-connect").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    /** Balasan UDPGW -> bungkus header SOCKS -> klien. */
+    private fun onUdpGwPacket(
+        conid: Int,
+        srcIp: ByteArray,
+        srcPort: Int,
+        data: ByteArray
+    ) {
+        val flow = udpGwFlowByConid[conid] ?: return
+        val atyp = if (srcIp.size == 16) 0x04 else 0x01
+        val header = ByteArray(4 + srcIp.size + 2)
+        header[3] = atyp.toByte()
+        srcIp.copyInto(header, 4)
+        header[4 + srcIp.size] = (srcPort shr 8).toByte()
+        header[4 + srcIp.size + 1] = srcPort.toByte()
+        val out = header + data
+        try {
+            flow.udp.send(
+                DatagramPacket(
+                    out, out.size,
+                    flow.clientAddress, flow.clientPort
+                )
+            )
+            udpGwDownCount.incrementAndGet()
+        } catch (_: Exception) {
+            // Asosiasi SOCKS sudah tutup — abaikan.
+        }
+    }
+
+    private fun onUdpGwClosed(reason: String) {
+        udpGw = null
+        udpGwLastFailMs = System.currentTimeMillis()
+        if (!running.get()) return
+        onLog(
+            LogLine(
+                "$reason — UDP non-DNS dibuang sampai UDPGW " +
+                    "tersambung lagi (percobaan ulang otomatis " +
+                    "saat paket UDP berikutnya, jeda " +
+                    "${UDPGW_RETRY_COOLDOWN_MS / 1000} dtk)",
+                LogKind.PINK
+            )
+        )
     }
 
     /**
@@ -497,5 +717,10 @@ class SocksProxyServer(
         } catch (_: Exception) {
             // Sisi lain menutup — pump berhenti.
         }
+    }
+
+    private companion object {
+        const val MAX_UDPGW_FLOWS = 2048
+        const val UDPGW_RETRY_COOLDOWN_MS = 30_000L
     }
 }

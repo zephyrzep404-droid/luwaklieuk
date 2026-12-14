@@ -202,7 +202,11 @@ data class ConfigDraft(
     val slowDnsType: SlowDnsType = SlowDnsType.AUTO,
     val slowDnsResolver: String = "",
     val proxyScheme: String = "",
-    val v2rayAlpn: String = ""
+    val v2rayAlpn: String = "",
+    // UDPGW 0.1.32: host/port badvpn-udpgw di server SSH.
+    // Kosong = default 127.0.0.1:7300.
+    val udpGwHost: String = "",
+    val udpGwPort: String = ""
 ) {
     companion object {
         /**
@@ -312,7 +316,13 @@ data class ConfigDraft(
             slowDnsType = config.slowDnsType,
             slowDnsResolver = config.slowDnsResolver,
             proxyScheme = config.proxyScheme,
-            v2rayAlpn = config.v2rayAlpn
+            v2rayAlpn = config.v2rayAlpn,
+            udpGwHost = config.udpGwHost,
+            udpGwPort = if (config.udpGwPort == 0) {
+                ""
+            } else {
+                config.udpGwPort.toString()
+            }
         )
     }
 }
@@ -470,6 +480,13 @@ fun validateDraft(draft: ConfigDraft): String? {
         val proxyPort = draft.proxyPort.trim().toIntOrNull()
         if (proxyPort == null || proxyPort !in 1..65535) {
             return "Proxy port harus angka 1–65535, atau kosongkan."
+        }
+    }
+    if (draft.udpGwPort.isNotBlank()) {
+        val udpGwPort = draft.udpGwPort.trim().toIntOrNull()
+        if (udpGwPort == null || udpGwPort !in 1..65535) {
+            return "Port UDPGW harus angka 1–65535, atau " +
+                "kosongkan (default 7300)."
         }
     }
     if (!UdpCustom.isValidPortRangeOrBlank(draft.udpPortRange)) {
@@ -757,7 +774,8 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         configMessage = base?.configMessage ?: "",
         configConnectedMessage = base?.configConnectedMessage ?: "",
         rawV2rayJson = draft.rawV2rayJson,
-        udpGwPort = base?.udpGwPort ?: 0,
+        udpGwPort = draft.udpGwPort.trim().toIntOrNull() ?: 0,
+        udpGwHost = draft.udpGwHost.trim(),
         localHttpPort = base?.localHttpPort ?: 0,
         v2rayMux = draft.v2rayMux,
         importNote = base?.importNote ?: "",
@@ -940,11 +958,13 @@ private fun configDraftSaver(
                 it.slowDnsType.name,
                 it.slowDnsResolver,
                 it.proxyScheme,
-                it.v2rayAlpn
+                it.v2rayAlpn,
+                it.udpGwHost,
+                it.udpGwPort
             )
         },
         restore = { list ->
-            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73 && list.size != 74) || list[0] != identityKey) {
+            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73 && list.size != 74 && list.size != 76) || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -1030,7 +1050,9 @@ private fun configDraftSaver(
                 },
                 slowDnsResolver = if (list.size > 71) list[71] as String else fresh.slowDnsResolver,
                 proxyScheme = if (list.size > 72) list[72] as String else fresh.proxyScheme,
-                v2rayAlpn = if (list.size > 73) list[73] as String else fresh.v2rayAlpn
+                v2rayAlpn = if (list.size > 73) list[73] as String else fresh.v2rayAlpn,
+                udpGwHost = if (list.size > 74) list[74] as String else fresh.udpGwHost,
+                udpGwPort = if (list.size > 75) list[75] as String else fresh.udpGwPort
                 )
             }
         }
@@ -1281,8 +1303,8 @@ fun ConfigEditorForm(
                         showSshMode = true,
                         showSniField = false,
                         note = "Urutan nyata: SlowDNS (bila ON) / TCP+proxy " +
-                            "-> HCR -> TLS/SNI -> Payload -> SSH. Enhanced " +
-                            "tersimpan, belum dipakai engine."
+                            "-> HCR -> TLS/SNI -> Payload -> " +
+                            "Enhanced (banner SSH dilepas) -> SSH."
                     )
                     Text(
                         "Proxy Jarak Jauh / Remote Proxy (opsional)",
@@ -1339,6 +1361,10 @@ fun ConfigEditorForm(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    UdpGwFields(
+                        draft = draft,
+                        onDraftChange = { draft = it }
+                    )
                 }
             }
             TunnelMode.V2RAY -> {
@@ -1648,8 +1674,12 @@ fun ConfigEditorForm(
                         showSshMode = true,
                         showSniField = false,
                         showSlowDnsFields = false,
-                        note = "TLS/Payload/HCR di atas stream DNSTT " +
-                            "nyata; Enhanced tersimpan, belum dipakai."
+                        note = "TLS/Payload/HCR/Enhanced di atas " +
+                            "stream DNSTT nyata."
+                    )
+                    UdpGwFields(
+                        draft = draft,
+                        onDraftChange = { draft = it }
                     )
                 }
             }
@@ -1852,6 +1882,56 @@ private fun SniCoreField(
 }
 
 /**
+ * Field UDPGW (0.1.32) di bagian Lanjutan mode SSH/
+ * SlowDNS: alamat badvpn-udpgw di sisi server SSH untuk
+ * UDP non-DNS lewat tunnel. Label jujur: bukan protokol
+ * UDP Custom, akun UDP Custom tidak kompatibel.
+ */
+@Composable
+private fun UdpGwFields(
+    draft: ConfigDraft,
+    onDraftChange: (ConfigDraft) -> Unit
+) {
+    Text(
+        "UDP lewat SSH — UDPGW/BadVPN (opsional)",
+        color = LuwakTokens.Muted,
+        fontSize = 13.sp
+    )
+    Text(
+        "UDP non-DNS (QUIC/game/VoIP) diteruskan ke " +
+            "badvpn-udpgw di server SSH lewat channel SSH, " +
+            "bila server menjalankannya. Kosong = default " +
+            "127.0.0.1:7300. Ini bukan protokol UDP Custom — " +
+            "akun UDP Custom tidak kompatibel dengan jalur " +
+            "ini. Tanpa udpgw di server, UDP non-DNS " +
+            "dibuang dan kegagalannya ditulis di log.",
+        color = LuwakTokens.Muted,
+        fontSize = 12.sp
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        EditorField(
+            label = "Host UDPGW (di server)",
+            value = draft.udpGwHost,
+            onValueChange = {
+                onDraftChange(draft.copy(udpGwHost = it))
+            },
+            placeholder = "127.0.0.1",
+            modifier = Modifier.weight(2f)
+        )
+        EditorField(
+            label = "Port UDPGW",
+            value = draft.udpGwPort,
+            onValueChange = {
+                onDraftChange(draft.copy(udpGwPort = it))
+            },
+            placeholder = "7300",
+            keyboardType = KeyboardType.Number,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/**
  * Seksi Metode Gabungan (0.1.23) gaya Luwaklieuk: chip
  * Payload/Enhanced/TLS/SlowDNS bisa digabung, field adaptif
  * muncul mengikuti metode yang ON. [note] menyebut jujur
@@ -1943,9 +2023,14 @@ private fun MethodSection(
     }
     if (draft.useEnhanced) {
         Text(
-            "Enhanced tersimpan, belum dipakai engine " +
-                "(semantiknya belum terverifikasi).",
-            color = LuwakTokens.Danger,
+            "Enhanced: sesudah payload, banner SSH server " +
+                "(SSH-2.0-dropbear/OpenSSH) dibaca & dilepas " +
+                "sebelum handshake. Centang bila server macet " +
+                "di banner; banner tidak datang dalam 5 dtk " +
+                "= lanjut seperti biasa (terlambat 5 dtk). " +
+                "Hanya jalur SSH; framing WebSocket aktif = " +
+                "banner tidak dilepas terpisah.",
+            color = LuwakTokens.Muted,
             fontSize = 12.sp
         )
     }
