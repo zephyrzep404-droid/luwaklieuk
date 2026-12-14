@@ -1,0 +1,354 @@
+package com.luwaklieuk.tunnel.core.config
+
+/**
+ * Fondasi config OpenVPN (batch 1, 0.1.15) — BUKAN engine.
+ *
+ * Keputusan riset lisensi: OpenVPN3 kini dual-license
+ * AGPLv3 ATAU MPL-2.0 (sejak Sep 2024). Jalur bersih untuk
+ * Luwaklieuk closed-source adalah memilih MPL-2.0: engine
+ * batch berikutnya dibangun dari source OpenVPN3 terpin +
+ * JNI sendiri. Kode ics-openvpn (GPL) TIDAK dipakai dan
+ * TIDAK disalin.
+ *
+ * Batch ini hanya: field `rawOvpnConfig`, importer `.ovpn`,
+ * editor paste/edit, ringkasan, dan log skeleton presisi.
+ * Teks .ovpn TIDAK pernah dieksekusi di batch ini.
+ *
+ * Sanitasi: direktif yang bisa menjalankan perintah /
+ * membuka kanal kontrol di client OpenVPN klasik
+ * (script-security, up, down, route-up, ipchange, plugin,
+ * management, tls-verify, auth-user-pass-verify,
+ * client-connect, client-disconnect) tidak boleh sampai
+ * ke engine. Importer `.ovpn` membuang baris itu dan
+ * mencatatnya; teks utuh dari DarkTunnel/editor hanya
+ * ditandai di sini — engine batch native WAJIB menjalankan
+ * [sanitize] sebelum teks diserahkan ke OpenVPN3.
+ */
+object OpenVpn {
+
+    /** Catatan impor/editor: engine menyusul + jalurnya. */
+    const val ENGINE_NOTE: String =
+        "Config OpenVPN tersimpan, tapi engine OpenVPN " +
+            "belum jalan: engine native OpenVPN3 (lisensi " +
+            "MPL-2.0, dibangun dari source terpin + JNI " +
+            "sendiri) menyusul di batch berikutnya — " +
+            "CONNECT akan gagal jujur."
+
+    /** Pesan gagal presisi engine skeleton OpenVPN. */
+    const val ENGINE_FAIL_REASON: String =
+        "OpenVPN engine belum ada: batch ini baru fondasi " +
+            "config (.ovpn tersimpan apa adanya). Engine " +
+            "native OpenVPN3 jalur MPL-2.0 (source terpin + " +
+            "JNI sendiri, tanpa kode ics-openvpn/GPL) " +
+            "menyusul di batch berikutnya — config tetap " +
+            "tersimpan."
+
+    /** Port default OpenVPN bila baris remote tanpa port. */
+    const val DEFAULT_PORT: Int = 1194
+
+    /** Direktif berbahaya: menjalankan script/plugin/kanal kontrol. */
+    private val DANGEROUS_DIRECTIVES = setOf(
+        "script-security", "up", "down", "route-up",
+        "route-pre-down", "ipchange", "plugin", "management",
+        "tls-verify", "auth-user-pass-verify",
+        "client-connect", "client-disconnect", "learn-address"
+    )
+
+    /** Direktif yang bisa menunjuk file eksternal (tidak ikut .ovpn). */
+    private val FILE_REF_DIRECTIVES = setOf(
+        "cert", "key", "pkcs12", "tls-auth", "tls-crypt",
+        "tls-crypt-v2", "extra-certs", "crl-verify"
+    )
+
+    /**
+     * Hasil parse ringan teks .ovpn — hanya yang dibutuhkan
+     * importer/editor/ringkasan/log. Bukan parser OpenVPN
+     * penuh; validasi config sesungguhnya urusan OpenVPN3
+     * di batch engine.
+     */
+    data class Parsed(
+        /** Host remote pertama; kosong bila tidak ada remote. */
+        val remoteHost: String = "",
+        /** Port remote pertama (default 1194 bila tak ditulis). */
+        val remotePort: Int = DEFAULT_PORT,
+        /** True bila port remote tertulis tapi bukan 1-65535. */
+        val remotePortInvalid: Boolean = false,
+        /** Jumlah baris remote (yang dipakai ringkasan: pertama). */
+        val remoteCount: Int = 0,
+        /** "udp"/"tcp" eksplisit; null = tidak ditulis. */
+        val proto: String? = null,
+        /** Nilai proto tertulis yang tidak dikenal, bila ada. */
+        val invalidProto: String = "",
+        /** dev/dev-type tap (L2) — Android VpnService hanya TUN. */
+        val isTap: Boolean = false,
+        /** Blok <ca>...</ca> inline tidak kosong. */
+        val hasInlineCa: Boolean = false,
+        /** Direktif `ca <file>` eksternal (file tidak ikut). */
+        val hasExternalCa: Boolean = false,
+        /** Direktif auth-user-pass ada (butuh username/password). */
+        val hasAuthUserPass: Boolean = false,
+        /** auth-user-pass menunjuk file kredensial eksternal. */
+        val authUserPassFile: Boolean = false,
+        /** Direktif berbahaya yang ditemukan (nama saja). */
+        val dangerousDirectives: List<String> = emptyList(),
+        /** Direktif file eksternal lain (cert/key/dll). */
+        val externalFileRefs: List<String> = emptyList()
+    ) {
+        /** Proto efektif: tertulis, atau default OpenVPN udp. */
+        val effectiveProto: String
+            get() = proto ?: "udp"
+
+        val hasRemote: Boolean
+            get() = remoteHost.isNotBlank()
+    }
+
+    /** Hasil sanitasi: teks bersih + apa yang dibuang/diubah. */
+    data class Sanitized(
+        val text: String,
+        val removedDirectives: List<String>,
+        val authFileRemoved: Boolean
+    )
+
+    private fun normalizeProto(raw: String): String? {
+        val value = raw.trim().lowercase()
+        return when {
+            value == "udp" || value.startsWith("udp4") ||
+                value.startsWith("udp6") -> "udp"
+            value == "tcp" || value.startsWith("tcp4") ||
+                value.startsWith("tcp6") ||
+                value.startsWith("tcp-client") ||
+                value.startsWith("tcp-server") -> "tcp"
+            else -> null
+        }
+    }
+
+    /** Token direktif satu baris; kosong untuk komentar/kosong. */
+    private fun directiveTokens(line: String): List<String> {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty() || trimmed.startsWith("#") ||
+            trimmed.startsWith(";")
+        ) {
+            return emptyList()
+        }
+        return trimmed.split(Regex("\\s+"))
+            .map { it.trim('"', '\'') }
+            .filter { it.isNotEmpty() }
+    }
+
+    private fun directiveName(tokens: List<String>): String =
+        tokens.firstOrNull()?.lowercase()?.removePrefix("--") ?: ""
+
+    /**
+     * Parse ringan. Isi blok inline (<ca>, <cert>, <key>,
+     * <tls-auth>, ...) dilewati — baris Base64 sertifikat
+     * tidak boleh terbaca sebagai direktif.
+     */
+    fun parse(text: String): Parsed {
+        var remoteHost = ""
+        var remotePort = DEFAULT_PORT
+        var remotePortInvalid = false
+        var remoteCount = 0
+        var proto: String? = null
+        var invalidProto = ""
+        var isTap = false
+        var hasInlineCa = false
+        var hasExternalCa = false
+        var hasAuthUserPass = false
+        var authUserPassFile = false
+        val dangerous = mutableListOf<String>()
+        val externalRefs = mutableListOf<String>()
+        var inlineBlock: String? = null
+        var inlineHasContent = false
+
+        for (rawLine in text.removePrefix("\uFEFF").lineSequence()) {
+            val trimmed = rawLine.trim()
+            val openTag = Regex("""^<([a-z0-9-]+)>$""")
+                .matchEntire(trimmed.lowercase())?.groupValues?.get(1)
+            val closeTag = Regex("""^</([a-z0-9-]+)>$""")
+                .matchEntire(trimmed.lowercase())?.groupValues?.get(1)
+            if (inlineBlock != null) {
+                if (closeTag == inlineBlock) {
+                    if (inlineBlock == "ca" && inlineHasContent) {
+                        hasInlineCa = true
+                    }
+                    inlineBlock = null
+                    inlineHasContent = false
+                } else if (trimmed.isNotEmpty()) {
+                    inlineHasContent = true
+                }
+                continue
+            }
+            if (openTag != null) {
+                inlineBlock = openTag
+                inlineHasContent = false
+                continue
+            }
+            val tokens = directiveTokens(rawLine)
+            if (tokens.isEmpty()) continue
+            val name = directiveName(tokens)
+            val arg = tokens.getOrNull(1) ?: ""
+            when {
+                name in DANGEROUS_DIRECTIVES -> {
+                    if (name !in dangerous) dangerous.add(name)
+                }
+                name == "remote" && arg.isNotBlank() -> {
+                    remoteCount++
+                    if (remoteCount == 1) {
+                        remoteHost = arg
+                        val portToken = tokens.getOrNull(2) ?: ""
+                        val protoToken = tokens.getOrNull(3) ?: ""
+                        when {
+                            portToken.isEmpty() -> Unit
+                            normalizeProto(portToken) != null -> {
+                                // remote host udp (tanpa port)
+                                proto = normalizeProto(portToken)
+                            }
+                            else -> {
+                                val port = portToken.toIntOrNull()
+                                if (port == null || port !in 1..65535) {
+                                    remotePortInvalid = true
+                                } else {
+                                    remotePort = port
+                                }
+                            }
+                        }
+                        if (protoToken.isNotEmpty()) {
+                            val normalized = normalizeProto(protoToken)
+                            if (normalized != null) {
+                                proto = normalized
+                            } else if (invalidProto.isEmpty()) {
+                                invalidProto = protoToken
+                            }
+                        }
+                    }
+                }
+                name == "proto" && arg.isNotBlank() -> {
+                    val normalized = normalizeProto(arg)
+                    if (normalized != null) {
+                        // Proto di baris remote pertama menang;
+                        // proto global hanya mengisi bila kosong.
+                        if (proto == null) proto = normalized
+                    } else if (invalidProto.isEmpty()) {
+                        invalidProto = arg
+                    }
+                }
+                name == "dev" || name == "dev-type" -> {
+                    if (arg.lowercase().startsWith("tap")) isTap = true
+                }
+                name == "ca" -> hasExternalCa = true
+                name == "auth-user-pass" -> {
+                    hasAuthUserPass = true
+                    if (arg.isNotBlank()) authUserPassFile = true
+                }
+                name in FILE_REF_DIRECTIVES && arg.isNotBlank() -> {
+                    if (name !in externalRefs) externalRefs.add(name)
+                }
+            }
+        }
+        return Parsed(
+            remoteHost = remoteHost,
+            remotePort = remotePort,
+            remotePortInvalid = remotePortInvalid,
+            remoteCount = remoteCount,
+            proto = proto,
+            invalidProto = invalidProto,
+            isTap = isTap,
+            hasInlineCa = hasInlineCa,
+            hasExternalCa = hasExternalCa,
+            hasAuthUserPass = hasAuthUserPass,
+            authUserPassFile = authUserPassFile,
+            dangerousDirectives = dangerous,
+            externalFileRefs = externalRefs
+        )
+    }
+
+    /**
+     * Teks ini terlihat seperti profil .ovpn? Syarat: ada
+     * baris remote DAN penanda profil client (client/dev/
+     * dev-type/proto/ca/<ca>). Payload/teks bebas yang
+     * kebetulan mengandung kata remote tidak ikut teralihkan.
+     */
+    fun looksLikeOvpn(text: String): Boolean {
+        if (text.trimStart().startsWith("{")) return false
+        val parsed = parse(text)
+        if (!parsed.hasRemote) return false
+        if (parsed.hasInlineCa || parsed.hasExternalCa ||
+            parsed.proto != null
+        ) {
+            return true
+        }
+        var inlineBlock: String? = null
+        for (rawLine in text.lineSequence()) {
+            val trimmed = rawLine.trim().lowercase()
+            if (inlineBlock != null) {
+                if (trimmed == "</$inlineBlock>") inlineBlock = null
+                continue
+            }
+            val openTag = Regex("""^<([a-z0-9-]+)>$""")
+                .matchEntire(trimmed)?.groupValues?.get(1)
+            if (openTag != null) {
+                inlineBlock = openTag
+                continue
+            }
+            val name = directiveName(directiveTokens(rawLine))
+            if (name == "client" || name == "dev" ||
+                name == "dev-type" || name == "tls-client" ||
+                name == "auth-user-pass" || name == "cert" ||
+                name == "key" || name == "tls-auth" ||
+                name == "resolv-retry" || name == "nobind" ||
+                name == "persist-key" || name == "persist-tun"
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * Buang baris direktif berbahaya dan ubah
+     * `auth-user-pass <file>` menjadi `auth-user-pass`
+     * polos (file kredensial eksternal tidak ikut; username/
+     * password diisi di editor). Isi blok inline tidak
+     * disentuh. Yang dibuang dicatat untuk catatan impor/log.
+     */
+    fun sanitize(text: String): Sanitized {
+        val removed = mutableListOf<String>()
+        var authFileRemoved = false
+        var inlineBlock: String? = null
+        val kept = mutableListOf<String>()
+        for (rawLine in text.removePrefix("\uFEFF").lineSequence()) {
+            val trimmed = rawLine.trim()
+            val openTag = Regex("""^<([a-z0-9-]+)>$""")
+                .matchEntire(trimmed.lowercase())?.groupValues?.get(1)
+            val closeTag = Regex("""^</([a-z0-9-]+)>$""")
+                .matchEntire(trimmed.lowercase())?.groupValues?.get(1)
+            if (inlineBlock != null) {
+                kept.add(rawLine)
+                if (closeTag == inlineBlock) inlineBlock = null
+                continue
+            }
+            if (openTag != null) {
+                inlineBlock = openTag
+                kept.add(rawLine)
+                continue
+            }
+            val tokens = directiveTokens(rawLine)
+            val name = directiveName(tokens)
+            when {
+                name in DANGEROUS_DIRECTIVES -> {
+                    if (name !in removed) removed.add(name)
+                }
+                name == "auth-user-pass" && tokens.size > 1 -> {
+                    authFileRemoved = true
+                    kept.add("auth-user-pass")
+                }
+                else -> kept.add(rawLine)
+            }
+        }
+        return Sanitized(
+            text = kept.joinToString("\n").trim() + "\n",
+            removedDirectives = removed,
+            authFileRemoved = authFileRemoved
+        )
+    }
+}

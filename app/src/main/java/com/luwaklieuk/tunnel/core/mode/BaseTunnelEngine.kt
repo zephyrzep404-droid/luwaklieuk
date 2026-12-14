@@ -26,10 +26,12 @@ abstract class BaseTunnelEngine : TunnelEngine {
         onLog(LogLine("Core initialized • Mode: $modeName", LogKind.NORMAL))
         if (config.payload.isNotBlank() &&
             (config.mode == TunnelMode.SLOW_DNS ||
-                config.mode == TunnelMode.UDP_CUSTOM)
+                config.mode == TunnelMode.UDP_CUSTOM ||
+                config.mode == TunnelMode.OPEN_VPN)
         ) {
-            // SlowDNS tidak mengirim payload HTTP dan engine
-            // UDP Custom belum ada — jangan tulis "Payload
+            // SlowDNS tidak mengirim payload HTTP, engine
+            // UDP Custom belum ada, dan OpenVPN tidak memakai
+            // payload HTTP — jangan tulis "Payload
             // loaded" seolah payload itu dipakai.
             onLog(
                 LogLine(

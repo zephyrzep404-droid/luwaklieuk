@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.14 (15), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.15 (16), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -34,6 +34,10 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > asli). v0.1.14 = persiapan jujur UDP Custom (model/
 > editor/importer/ringkasan/log akun + range port; engine
 > BELUM ada — client resmi tertutup, lihat di bawah).
+> v0.1.15 = fondasi config OpenVPN batch 1 (field
+> rawOvpnConfig, importer .ovpn, editor paste/edit,
+> ringkasan Server/Proto, log skeleton presisi; engine
+> native OpenVPN3 MPL-2.0 menyusul, lihat di bawah).
 > Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
@@ -126,6 +130,35 @@ Range Port), dan log CONNECT yang menyebut field terbaca
 presisi. Engine baru bisa dibuat bila ada source/izin
 ePro atau akun/server uji dari user (lewat file config).
 
+**OpenVPN (fondasi config 0.1.15, engine menyusul):**
+riset lisensi menemukan OpenVPN3 kini dual-license
+AGPLv3 ATAU MPL-2.0 (sejak Sep 2024) — jalur bersih
+untuk Luwaklieuk closed-source adalah memilih MPL-2.0:
+engine batch berikutnya dibangun dari source OpenVPN3
+terpin + JNI sendiri, TANPA kode ics-openvpn (GPL).
+Batch ini fondasinya: field `rawOvpnConfig` di model/
+daftar server/ekspor-impor `.lwk` (key
+`raw_ovpn_config`) + Intent extras service; importer
+`.ovpn` (ekstensi + ketuk file + sniffing isi) yang
+memparse remote pertama (host/port) dan proto udp/tcp,
+mewajibkan CA inline `<ca>`, menolak `dev tap` jujur
+(Android hanya TUN), dan membuang + mencatat direktif
+berbahaya (script-security/up/down/plugin/management
+dst — tidak dieksekusi); DarkTunnel tipe OPENVPN kini
+menyimpan teks .ovpn utuh (tidak dibuang lagi, direktif
+berbahaya ditandai); editor mode OpenVPN (paste/edit
+profil multi-baris + username/password auth-user-pass +
+info remote/proto/CA hasil parse + peringatan); ringkasan
+Home Server + Proto; log CONNECT skeleton presisi
+(remote/proto/CA/auth terbaca, tanpa password/isi
+sertifikat) lalu gagal menyebut engine OpenVPN3
+menyusul. Username/password auth-user-pass tidak ada di
+file .ovpn — diisi di editor. Batas jujur: BELUM bisa
+connect OpenVPN; validasi profil sesungguhnya dan
+sanitasi wajib sebelum OpenVPN3 adalah pekerjaan batch
+engine native (spike build C++ OpenVPN3 + JNI + TUN/
+protect + callback kredensial).
+
 Traffic semua aplikasi lewat TUN → tun2socks native
 (hev-socks5-tunnel) → SOCKS engine. Detail: `docs/TUN2SOCKS.md`.
 Catatan jujur: jalur SOCKS SSH saat ini TCP saja (UDP belum
@@ -147,6 +180,10 @@ model ini sebelum connect. Format yang diterima:
 - `.ehi` — HTTP Injector: terenkripsi/proprietary, **tidak bisa
   dibaca langsung**. Isi manual server/username/password/payload
   di Config.
+- `.ovpn` — profil OpenVPN (fondasi 0.1.15): remote/proto
+  terbaca, CA inline wajib, `dev tap` ditolak, direktif
+  berbahaya dibuang + dicatat. Engine OpenVPN3 (MPL-2.0)
+  menyusul — CONNECT masih gagal jujur.
 
 Config tersimpan di Daftar Server (lokal di HP): tap untuk
 mengaktifkan, bintang favorit, hapus, Auto Ping semua server
@@ -235,7 +272,11 @@ cloud backup (`allowBackup=false`).
 
 ## Lisensi
 
-MIT — lihat `LICENSE`. Komponen pihak ketiga: hev-socks5-tunnel
+MIT — lihat `LICENSE`. OpenVPN3 (rencana engine batch
+berikutnya, belum masuk APK): dual-license AGPLv3/MPL-2.0,
+Luwaklieuk memilih MPL-2.0 dan akan membangunnya dari
+source terpin + JNI sendiri; kode ics-openvpn (GPL)
+tidak dipakai. Komponen pihak ketiga: hev-socks5-tunnel
 (MIT), Hysteria client v2.14.0 (MIT, HyNetworks/hysteria —
 biner resmi diunduh saat build, tidak di-commit),
 dnstt (CC0-1.0/public domain, David Fifield — dibangun dari

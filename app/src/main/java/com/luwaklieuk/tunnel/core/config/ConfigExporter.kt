@@ -13,7 +13,8 @@ import org.json.JSONObject
  *
  * PERINGATAN KREDENSIAL: file hasil ekspor berisi username +
  * password SSH / UUID / password V2Ray / private key
- * WireGuard / auth + obfs password Hysteria2 apa adanya
+ * WireGuard / auth + obfs password Hysteria2 / profil
+ * .ovpn utuh (termasuk kunci inline bila ada) apa adanya
  * (itu tujuan backup/share config,
  * sama seperti app tunneling sejenis). UI WAJIB memberi
  * peringatan jelas sebelum file dibuat — lihat
@@ -89,6 +90,9 @@ object ConfigExporter {
         // UDP Custom: range port UDP akun (engine belum ada,
         // lihat UdpCustom.kt) — ikut ekspor supaya tidak hilang.
         json.put("udp_port_range", config.udpPortRange)
+        // OpenVPN: teks profil .ovpn utuh (engine menyusul,
+        // lihat OpenVpn.kt) — ikut ekspor supaya tidak hilang.
+        json.put("raw_ovpn_config", config.rawOvpnConfig)
 
         // Field 0.1.5 — key sama dengan yang dibaca LuwakImporter.
         json.put("dnstt_server_name", config.dnsttServerName)

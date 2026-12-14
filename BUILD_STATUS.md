@@ -26,9 +26,10 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.14 (versionCode 15)** —
-  persiapan jujur UDP Custom (lihat batch di bawah;
-  engine UDP Custom BELUM ada) di atas basis 0.1.13
+- Versi sekarang di kode: **0.1.15 (versionCode 16)** —
+  fondasi config OpenVPN batch 1 (lihat batch di bawah;
+  engine OpenVPN BELUM ada, OpenVPN3 MPL-2.0 menyusul)
+  di atas basis 0.1.14 persiapan jujur UDP Custom dan 0.1.13
   engine SlowDNS nyata (SSH over DNSTT) dan 0.1.12: status CONNECTING/
   DISCONNECTING anti dobel-ketuk + batal nyata,
   persistensi toggle drawer, Buat Konfig Baru langsung
@@ -218,3 +219,52 @@ UDP Custom, OpenVPN, Psiphon (9 engine nyata). Belum
 terverifikasi sampai CI hijau dan user mengetes impor
 akun UDP + CONNECT (yang harus gagal presisi) di
 perangkat.
+
+## Batch fondasi config OpenVPN 0.1.15 (2026-12-14)
+
+Keputusan riset lisensi: OpenVPN3 kini dual-license
+AGPLv3 ATAU MPL-2.0 (sejak Sep 2024). Jalur bersih
+closed-source = pilih MPL-2.0, bangun dari source
+OpenVPN3 terpin + JNI sendiri, TANPA kode ics-openvpn
+(GPL). Engine native adalah batch berikutnya (spike
+build C++); batch ini fondasi config saja dan CONNECT
+OpenVPN tetap gagal jujur (engineReady tetap false).
+
+Yang dikerjakan: field `rawOvpnConfig` di `LuwakConfig`
++ `ServerListStore` + `ConfigExporter`/`LuwakImporter`
+(`.lwk`, key `raw_ovpn_config`, alias `rawOvpnConfig`)
++ Intent extras `LuwakVpnService`; format/importer
+`.ovpn` baru (`ConfigFormat.OPEN_VPN`, ekstensi + ketuk
+file di manifest + sniffing isi di `ConfigDetector`)
+memparse remote pertama (host/port), proto udp/tcp
+(tcp-client dinormalisasi, kosong = default udp
+dicatat), mewajibkan CA inline `<ca>` (`ca <file>`
+eksternal ditolak jujur), menolak `dev tap` (Android
+hanya TUN), membuang + mencatat direktif berbahaya
+(script-security/up/down/route-up/ipchange/plugin/
+management/tls-verify/auth-user-pass-verify/
+client-connect/client-disconnect/learn-address) dan
+mengubah `auth-user-pass <file>` jadi polos —
+username/password diisi di editor; DarkTunnel OPENVPN
+menyimpan teks .ovpn UTUH ke `rawOvpnConfig` (dulu
+dibuang; direktif berbahaya/tap/tanpa-CA ditandai di
+catatan, sanitasi wajib di engine nanti); editor
+OpenVPN paste/edit profil multi-baris + username/
+password + info remote/proto/CA/auth hasil parse +
+peringatan + catatan skeleton beralasan MPL (host/port
+disamakan ke remote profil saat simpan, draft ikut
+rememberSaveable); ringkasan Home OpenVPN Server +
+Proto; engine skeleton presisi me-log remote/proto/
+CA inline/auth-user-pass/akun (tanpa password, tanpa
+isi sertifikat) lalu gagal menyebut engine OpenVPN3
+menyusul. Helper bersama: `core/config/OpenVpn.kt`
+(parser ringan + sanitasi; bukan parser OpenVPN penuh).
+
+Batas jujur: belum bisa connect OpenVPN; validasi
+profil sesungguhnya, sanitasi wajib sebelum teks masuk
+OpenVPN3, callback TUN/protect/kredensial, dan ukuran
+APK tambahan adalah pekerjaan batch engine native.
+Kerangka tersisa tetap 3 mode: UDP Custom, OpenVPN,
+Psiphon (9 engine nyata). Belum terverifikasi sampai CI
+hijau dan user mengetes impor .ovpn + editor + CONNECT
+(yang harus gagal presisi) di perangkat.

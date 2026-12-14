@@ -131,7 +131,15 @@ data class LuwakConfig(
     // ini hanya menyimpan config apa adanya, bukan tanda
     // mode bisa connect. serverPort = awal range / port
     // tunggal supaya daftar server + dedup tetap masuk akal.
-    val udpPortRange: String = ""
+    val udpPortRange: String = "",
+    // --- OpenVPN (ekor, fondasi config 0.1.15) ---
+    // Teks profil .ovpn utuh (remote/proto/CA inline/dll).
+    // Username/password auth-user-pass memakai
+    // sshUsername/sshPassword. Engine native OpenVPN3
+    // (MPL-2.0) BELUM ada — field ini menyimpan profil apa
+    // adanya supaya tidak hilang (lihat OpenVpn.kt);
+    // serverHost/serverPort = remote pertama hasil parse.
+    val rawOvpnConfig: String = ""
 ) {
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String
@@ -145,5 +153,6 @@ data class LuwakConfig(
      */
     val isValid: Boolean
         get() = name.isNotBlank() && serverPort in 1..65535 &&
-            (serverHost.isNotBlank() || rawV2rayJson.isNotBlank())
+            (serverHost.isNotBlank() || rawV2rayJson.isNotBlank() ||
+                rawOvpnConfig.isNotBlank())
 }

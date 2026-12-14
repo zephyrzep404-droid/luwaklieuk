@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
@@ -31,7 +32,10 @@ import org.json.JSONObject
  *   payload lain -> SSH+Payload, tanpa payload -> SSH Direct.
  * - SSH_DNSTT -> SlowDNS + field dnstt* tersimpan
  *   (engine SlowDNS nyata 0.1.13, SSH over DNSTT UDP).
- * - OPENVPN -> OpenVPN + host/port (engine belum ada).
+ * - OPENVPN -> OpenVPN + teks .ovpn UTUH ke rawOvpnConfig
+ *   (fondasi 0.1.15; engine OpenVPN3 MPL-2.0 menyusul).
+ *   Teks tidak dibuang lagi; direktif berbahaya di dalamnya
+ *   ditandai di catatan (sanitasi wajib di engine nanti).
  * - VMESS/VLESS/TROJAN/SHADOWSOCKS -> V2Ray + protokolnya.
  * - V2Ray Custom -> V2Ray + rawV2rayJson tersimpan
  *   (engine belum membaca JSON mentah — catatan jujur).
@@ -120,12 +124,19 @@ class DarkTunnelImporter : ConfigImporter {
             if (sshUsername.isBlank()) sshUsername = combined.username
             if (sshPassword.isBlank()) sshPassword = combined.password
         }
-        // OpenVPN: host/port bisa hanya ada di teks .ovpn
-        // ("remote host port").
-        if (serverHost.isBlank()) {
-            parseOvpnRemote(objects)?.let { (host, port) ->
-                serverHost = host
-                if (serverPort == 0) serverPort = port
+        // OpenVPN: teks .ovpn utuh dicari di string terbaca
+        // (kunci openvpn/ovpn didahulukan); host/port bisa
+        // hanya ada di baris remote teks itu.
+        val rawOvpnText = extractRawOvpn(objects)
+        val ovpnParsed = if (rawOvpnText.isNotBlank()) {
+            OpenVpn.parse(rawOvpnText)
+        } else {
+            null
+        }
+        if (serverHost.isBlank() && ovpnParsed?.hasRemote == true) {
+            serverHost = ovpnParsed.remoteHost
+            if (serverPort == 0 && !ovpnParsed.remotePortInvalid) {
+                serverPort = ovpnParsed.remotePort
             }
         }
 
@@ -190,10 +201,7 @@ class DarkTunnelImporter : ConfigImporter {
                 TunnelMode.SLOW_DNS
             }
             typeRaw == "OPENVPN" -> {
-                notes.add(
-                    "Config OpenVPN tersimpan, tapi engine OpenVPN " +
-                        "Luwaklieuk belum ada — CONNECT akan gagal jujur."
-                )
+                notes.add(OpenVpn.ENGINE_NOTE)
                 TunnelMode.OPEN_VPN
             }
             typeRaw == "VMESS" -> {
@@ -230,6 +238,63 @@ class DarkTunnelImporter : ConfigImporter {
             UdpCustom.ENGINE_NOTE !in notes
         ) {
             notes.add(UdpCustom.ENGINE_NOTE)
+        }
+        // OpenVPN (termasuk jalur kata kunci lama): raw .ovpn
+        // utuh disimpan; keadaan profilnya dicatat jujur —
+        // impor tidak ditolak hanya karena profil belum
+        // sempurna, config tidak boleh hilang.
+        val rawOvpnConfig = if (mode == TunnelMode.OPEN_VPN) {
+            rawOvpnText
+        } else {
+            ""
+        }
+        if (mode == TunnelMode.OPEN_VPN) {
+            if (OpenVpn.ENGINE_NOTE !in notes) {
+                notes.add(OpenVpn.ENGINE_NOTE)
+            }
+            when {
+                rawOvpnConfig.isBlank() -> notes.add(
+                    "Teks profil .ovpn tidak terbaca di file " +
+                        "DarkTunnel ini (mungkin terkunci) — hanya " +
+                        "host/port/akun yang tersimpan; paste profil " +
+                        ".ovpn di editor OpenVPN untuk melengkapinya."
+                )
+                ovpnParsed != null -> {
+                    if (ovpnParsed.dangerousDirectives.isNotEmpty()) {
+                        notes.add(
+                            "Profil .ovpn mengandung direktif " +
+                                "berbahaya (" +
+                                ovpnParsed.dangerousDirectives
+                                    .joinToString(", ") +
+                                ") — tersimpan utuh apa adanya, " +
+                                "tidak dieksekusi, dan wajib " +
+                                "dibuang engine sebelum dipakai."
+                        )
+                    }
+                    if (ovpnParsed.isTap) {
+                        notes.add(
+                            "Profil memakai dev tap (layer 2) — " +
+                                "Android hanya mendukung TUN, profil " +
+                                "ini tidak akan bisa connect apa adanya."
+                        )
+                    }
+                    if (!ovpnParsed.hasInlineCa) {
+                        notes.add(
+                            "Profil tidak punya CA inline <ca> — " +
+                                "engine nanti butuh profil versi " +
+                                "inline/embedded."
+                        )
+                    }
+                    if (ovpnParsed.hasAuthUserPass &&
+                        sshUsername.isBlank()
+                    ) {
+                        notes.add(
+                            "Profil memakai auth-user-pass — isi " +
+                                "username/password di editor OpenVPN."
+                        )
+                    }
+                }
+            }
         }
         // Raw JSON juga dicari untuk tipe V2Ray lain kalau
         // field server tidak terbaca (config custom yang
@@ -323,6 +388,7 @@ class DarkTunnelImporter : ConfigImporter {
             payloadEnhanced = payloadEnhanced,
             v2rayMux = v2?.mux ?: false,
             importNote = notes.joinToString(" "),
+            rawOvpnConfig = rawOvpnConfig,
             udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
                 UdpCustom.normalizePortRange(
                     JsonLenient.firstString(
@@ -335,7 +401,8 @@ class DarkTunnelImporter : ConfigImporter {
             }
         )
         return when {
-            config.serverHost.isBlank() && config.rawV2rayJson.isBlank() && locked ->
+            config.serverHost.isBlank() && config.rawV2rayJson.isBlank() &&
+                config.rawOvpnConfig.isBlank() && locked ->
                 ImportResult.Failure(
                     fileName,
                     "Config DarkTunnel '${config.name}' terkunci oleh pembuatnya — " +
@@ -347,7 +414,8 @@ class DarkTunnelImporter : ConfigImporter {
                         }) +
                         " Minta versi unlock ke pembuatnya, atau isi manual di Config."
                 )
-            config.serverHost.isBlank() && config.rawV2rayJson.isBlank() ->
+            config.serverHost.isBlank() && config.rawV2rayJson.isBlank() &&
+                config.rawOvpnConfig.isBlank() ->
                 ImportResult.Failure(
                     fileName,
                     "File DarkTunnel terbaca sebagai JSON, tapi field server " +
@@ -494,22 +562,36 @@ class DarkTunnelImporter : ConfigImporter {
         }
     }
 
-    /** Baris "remote host port" dari teks .ovpn bila ada. */
-    private fun parseOvpnRemote(objects: List<JSONObject>): Pair<String, Int>? {
-        val pattern = Regex("""(?m)^\s*remote\s+(\S+)\s+(\d{1,5})""")
+    /**
+     * Teks profil .ovpn utuh dari string terbaca mana pun
+     * (selain encryptedLockedConfig yang tidak pernah
+     * disentuh). Kunci yang menyebut openvpn/ovpn/profile
+     * didahulukan; syarat isi: terlihat seperti profil
+     * (OpenVpn.looksLikeOvpn) supaya payload/teks lain yang
+     * kebetulan mengandung kata remote tidak salah ambil.
+     * Kosong bila tidak ada — pemanggil mencatatnya jujur.
+     */
+    private fun extractRawOvpn(objects: List<JSONObject>): String {
+        var fallback = ""
         for (obj in objects) {
             val keys = obj.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
                 if (key == "encryptedLockedConfig") continue
                 val value = obj.opt(key)
-                if (value !is String || "remote" !in value) continue
-                val match = pattern.find(value) ?: continue
-                val port = match.groupValues[2].toIntOrNull() ?: continue
-                if (port in 1..65535) return match.groupValues[1] to port
+                if (value !is String || !OpenVpn.looksLikeOvpn(value)) {
+                    continue
+                }
+                val keyLower = key.lowercase()
+                if ("openvpn" in keyLower || "ovpn" in keyLower ||
+                    "profile" in keyLower
+                ) {
+                    return value
+                }
+                if (fallback.isEmpty()) fallback = value
             }
         }
-        return null
+        return fallback
     }
 
     /**

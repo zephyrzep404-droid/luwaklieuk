@@ -49,6 +49,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
@@ -80,6 +81,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *   (persiapan jujur 0.1.14) + payload/SNI opsional berlabel
  *   tersimpan; engine belum ada karena client resmi tertutup
  *   (lihat UdpCustom.kt), form mengatakannya apa adanya.
+ * - OpenVPN: paste/edit teks profil .ovpn utuh +
+ *   username/password auth-user-pass + info remote/proto
+ *   hasil parse (fondasi 0.1.15; engine OpenVPN3 MPL-2.0
+ *   menyusul, form mengatakannya apa adanya).
  * - Mode skeleton lain tetap bisa disimpan; form
  *   menuliskannya apa adanya, tidak pura-pura bisa connect.
  *
@@ -158,7 +163,9 @@ data class ConfigDraft(
     val hysteriaPinSha256: String = "",
     // UDP Custom: range port UDP akun, mis. "1-65535";
     // kosong = bentuk host:port tunggal.
-    val udpPortRange: String = ""
+    val udpPortRange: String = "",
+    // OpenVPN: teks profil .ovpn utuh (paste/edit).
+    val rawOvpnConfig: String = ""
 ) {
     companion object {
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
@@ -228,7 +235,8 @@ data class ConfigDraft(
             },
             hysteriaPortRange = config.hysteriaPortRange,
             hysteriaPinSha256 = config.hysteriaPinSha256,
-            udpPortRange = config.udpPortRange
+            udpPortRange = config.udpPortRange,
+            rawOvpnConfig = config.rawOvpnConfig
         )
     }
 }
@@ -338,9 +346,25 @@ private fun validateHysteriaDraft(draft: ConfigDraft): String? {
 
 fun validateDraft(draft: ConfigDraft): String? {
     if (draft.name.isBlank()) return "Nama config tidak boleh kosong."
-    if (draft.serverHost.isBlank()) return "Server host tidak boleh kosong."
+    // OpenVPN: host/port diambil dari baris remote profil
+    // .ovpn saat simpan, jadi kolom host boleh kosong
+    // selama profilnya punya remote terbaca.
+    val ovpnRemote = if (draft.mode == TunnelMode.OPEN_VPN &&
+        draft.rawOvpnConfig.isNotBlank()
+    ) {
+        OpenVpn.parse(draft.rawOvpnConfig).takeIf { it.hasRemote }
+    } else {
+        null
+    }
+    if (draft.serverHost.isBlank() && ovpnRemote == null) {
+        return "Server host tidak boleh kosong."
+    }
     val port = draft.serverPort.trim().toIntOrNull()
-    if (port == null || port !in 1..65535) {
+    // Port kolom diabaikan bila remote profil valid
+    // (disamakan saat simpan), jadi tidak divalidasi.
+    if ((ovpnRemote == null || ovpnRemote.remotePortInvalid) &&
+        (port == null || port !in 1..65535)
+    ) {
         return "Port harus angka 1–65535."
     }
     if (draft.proxyPort.isNotBlank()) {
@@ -462,11 +486,24 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
     } else {
         null
     }
+    // OpenVPN: baris remote profil adalah alamat tujuan
+    // sebenarnya — host/port ringkasan disamakan ke situ
+    // saat simpan (form memberitahu user lewat info parse).
+    val ovpnParsed = if (draft.mode == TunnelMode.OPEN_VPN &&
+        draft.rawOvpnConfig.isNotBlank()
+    ) {
+        OpenVpn.parse(draft.rawOvpnConfig).takeIf {
+            it.hasRemote && !it.remotePortInvalid
+        }
+    } else {
+        null
+    }
     return LuwakConfig(
         name = name,
         mode = draft.mode,
-        serverHost = draft.serverHost.trim(),
-        serverPort = hysteriaRange?.first
+        serverHost = ovpnParsed?.remoteHost ?: draft.serverHost.trim(),
+        serverPort = ovpnParsed?.remotePort
+            ?: hysteriaRange?.first
             ?: draft.serverPort.trim().toInt(),
         sshUsername = draft.sshUsername.trim(),
         sshPassword = if (isProxyAuth) draft.proxyAuthPassword else draft.sshPassword,
@@ -546,7 +583,8 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
             ?.let { "${it.first}-${it.second}" }
             ?: draft.hysteriaPortRange.trim(),
         hysteriaPinSha256 = draft.hysteriaPinSha256.trim(),
-        udpPortRange = UdpCustom.normalizePortRange(draft.udpPortRange)
+        udpPortRange = UdpCustom.normalizePortRange(draft.udpPortRange),
+        rawOvpnConfig = draft.rawOvpnConfig
     )
 }
 
@@ -648,11 +686,12 @@ private fun configDraftSaver(
                 it.hysteriaDownMbps,
                 it.hysteriaPortRange,
                 it.hysteriaPinSha256,
-                it.udpPortRange
+                it.udpPortRange,
+                it.rawOvpnConfig
             )
         },
         restore = { list ->
-            if (list.size != 53 || list[0] != identityKey) {
+            if (list.size != 54 || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -707,7 +746,8 @@ private fun configDraftSaver(
                 hysteriaDownMbps = list[49] as String,
                 hysteriaPortRange = list[50] as String,
                 hysteriaPinSha256 = list[51] as String,
-                udpPortRange = list[52] as String
+                udpPortRange = list[52] as String,
+                rawOvpnConfig = list[53] as String
                 )
             }
         }
@@ -1038,17 +1078,45 @@ fun ConfigEditorForm(
             }
             TunnelMode.OPEN_VPN -> {
                 SectionLabel("OpenVPN")
+                Text(
+                    "Paste profil .ovpn utuh dari penyedia server " +
+                        "(remote, proto, CA inline <ca>). Username/" +
+                        "password di bawah untuk auth-user-pass — " +
+                        "keduanya tidak ada di dalam file .ovpn.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp
+                )
                 EditorField(
-                    label = "Username (opsional)",
+                    label = "Profil .ovpn (paste / edit)",
+                    value = draft.rawOvpnConfig,
+                    onValueChange = {
+                        draft = draft.copy(rawOvpnConfig = it)
+                    },
+                    placeholder = "client\ndev tun\nproto udp\n" +
+                        "remote host 1194\n<ca>...</ca>",
+                    singleLine = false,
+                    minLines = 8
+                )
+                OpenVpnParseInfo(draft.rawOvpnConfig)
+                EditorField(
+                    label = "Username (auth-user-pass, opsional)",
                     value = draft.sshUsername,
                     onValueChange = { draft = draft.copy(sshUsername = it) }
                 )
                 PasswordField(
-                    label = "Password (opsional)",
+                    label = "Password (auth-user-pass, opsional)",
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) }
                 )
-                SkeletonNote("OpenVPN")
+                SkeletonNote(
+                    "OpenVPN",
+                    "Engine OpenVPN belum aktif — batch ini baru " +
+                        "fondasi config. Engine native OpenVPN3 " +
+                        "(lisensi MPL-2.0, dibangun dari source " +
+                        "terpin + JNI sendiri) menyusul di batch " +
+                        "berikutnya. Config tetap bisa disimpan; " +
+                        "CONNECT akan gagal dengan pesan jelas."
+                )
             }
             TunnelMode.UDP_CUSTOM -> {
                 SectionLabel("UDP Custom")
@@ -1465,6 +1533,96 @@ private val SS_METHOD_CHIPS = listOf(
     "xchacha20-poly1305", "2022-blake3-aes-128-gcm",
     "2022-blake3-aes-256-gcm"
 )
+
+/**
+ * Info hasil parse profil .ovpn di editor: remote/proto/CA/
+ * auth-user-pass + peringatan jujur (tap, tanpa CA inline,
+ * direktif berbahaya, file eksternal). Hanya tampilan —
+ * config sebagian tetap boleh disimpan (engine belum ada),
+ * tapi user melihat persis apa yang kurang/berbahaya.
+ */
+@Composable
+private fun OpenVpnParseInfo(rawOvpnConfig: String) {
+    if (rawOvpnConfig.isBlank()) {
+        Text(
+            "Profil .ovpn belum diisi — impor file .ovpn atau " +
+                "paste isinya di atas. Tanpa profil, hanya " +
+                "host/port/akun yang tersimpan.",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
+        return
+    }
+    val parsed = OpenVpn.parse(rawOvpnConfig)
+    val remoteText = if (parsed.hasRemote) {
+        "Remote: ${parsed.remoteHost}:${parsed.remotePort}" +
+            if (parsed.remoteCount > 1) {
+                " (+${parsed.remoteCount - 1} remote lain)"
+            } else {
+                ""
+            }
+    } else {
+        "Remote: tidak terbaca (butuh baris remote host port)"
+    }
+    Text(
+        remoteText + " • Proto: " +
+            parsed.effectiveProto.uppercase() +
+            if (parsed.proto == null) " (default)" else "" +
+            " • CA inline: " +
+            if (parsed.hasInlineCa) "ada" else "TIDAK ADA" +
+            " • auth-user-pass: " +
+            if (parsed.hasAuthUserPass) "ada" else "tidak ada",
+        color = LuwakTokens.Muted,
+        fontSize = 12.sp
+    )
+    Text(
+        "Host/port di atas disamakan ke remote profil saat disimpan.",
+        color = LuwakTokens.Muted,
+        fontSize = 12.sp
+    )
+    val warnings = mutableListOf<String>()
+    if (parsed.isTap) {
+        warnings.add(
+            "dev tap (layer 2) tidak didukung Android — " +
+                "butuh profil dev tun."
+        )
+    }
+    if (!parsed.hasInlineCa) {
+        warnings.add(
+            if (parsed.hasExternalCa) {
+                "CA menunjuk file eksternal yang tidak ikut — " +
+                    "butuh CA inline <ca>...</ca>."
+            } else {
+                "Tidak ada CA inline <ca>...</ca> — server " +
+                    "tidak bisa diverifikasi."
+            }
+        )
+    }
+    if (parsed.dangerousDirectives.isNotEmpty()) {
+        warnings.add(
+            "Direktif berbahaya terdeteksi (" +
+                parsed.dangerousDirectives.joinToString(", ") +
+                ") — tidak akan dieksekusi; engine wajib " +
+                "membuangnya sebelum profil dipakai."
+        )
+    }
+    if (parsed.externalFileRefs.isNotEmpty()) {
+        warnings.add(
+            "Menunjuk file eksternal (" +
+                parsed.externalFileRefs.joinToString(", ") +
+                ") yang tidak ikut — butuh versi inline."
+        )
+    }
+    if (parsed.invalidProto.isNotEmpty()) {
+        warnings.add(
+            "Proto '${parsed.invalidProto}' tidak dikenal — " +
+                "OpenVPN hanya udp atau tcp."
+        )
+    }
+    for (warning in warnings) {
+        Text(warning, color = LuwakTokens.Danger, fontSize = 12.sp)
+    }
+}
 
 @Composable
 private fun SkeletonNote(modeLabel: String, text: String? = null) {

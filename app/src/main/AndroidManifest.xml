@@ -65,6 +65,8 @@
                 <data android:pathPattern=".*\\..*\\.hc" />
                 <data android:pathPattern=".*\\.lwk" />
                 <data android:pathPattern=".*\\..*\\.lwk" />
+                <data android:pathPattern=".*\\.ovpn" />
+                <data android:pathPattern=".*\\..*\\.ovpn" />
             </intent-filter>
         </activity>
 

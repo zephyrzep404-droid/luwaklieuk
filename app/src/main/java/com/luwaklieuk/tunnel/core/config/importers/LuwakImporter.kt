@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
@@ -45,6 +46,11 @@ import org.json.JSONObject
  * UDP bila mode memang UDP_CUSTOM (di mode Hysteria2 key
  * itu milik port hopping Hysteria2). Username/password
  * akun memakai "ssh_username"/"ssh_password".
+ * Field OpenVPN (mode "OPEN_VPN", fondasi 0.1.15 — engine
+ * OpenVPN3 MPL-2.0 menyusul): "raw_ovpn_config" (yang
+ * ditulis ConfigExporter) atau alias "rawOvpnConfig" berisi
+ * teks profil .ovpn utuh; username/password auth-user-pass
+ * memakai "ssh_username"/"ssh_password".
  */
 class LuwakImporter : ConfigImporter {
     override val format = ConfigFormat.LUWAK
@@ -147,10 +153,10 @@ class LuwakImporter : ConfigImporter {
                 payloadEnhanced = json.optBoolean("payload_enhanced", false),
                 v2rayMux = json.optBoolean("v2ray_mux", v2?.mux ?: false),
                 importNote = json.optString("import_note").ifBlank {
-                    if (mode == TunnelMode.UDP_CUSTOM) {
-                        UdpCustom.ENGINE_NOTE
-                    } else {
-                        ""
+                    when (mode) {
+                        TunnelMode.UDP_CUSTOM -> UdpCustom.ENGINE_NOTE
+                        TunnelMode.OPEN_VPN -> OpenVpn.ENGINE_NOTE
+                        else -> ""
                     }
                 },
                 udpPortRange = UdpCustom.normalizePortRange(
@@ -163,13 +169,16 @@ class LuwakImporter : ConfigImporter {
                                 ""
                             }
                         }
-                )
+                ),
+                rawOvpnConfig = json.optString("raw_ovpn_config")
+                    .ifBlank { json.optString("rawOvpnConfig") }
             )
             if (!config.isValid) {
                 ImportResult.Failure(
                     fileName,
                     "File .lwk tidak valid: server_host kosong (dan tidak ada " +
-                        "raw_v2ray_json) atau server_port di luar 1-65535"
+                        "raw_v2ray_json/raw_ovpn_config) atau server_port " +
+                        "di luar 1-65535"
                 )
             } else {
                 ImportResult.Success(config, config.importNote)

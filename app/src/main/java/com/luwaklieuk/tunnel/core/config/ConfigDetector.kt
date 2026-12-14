@@ -6,6 +6,7 @@ import com.luwaklieuk.tunnel.core.config.importers.HttpInjectorImporter
 import com.luwaklieuk.tunnel.core.config.importers.JsonLenient
 import com.luwaklieuk.tunnel.core.config.importers.LuwakImporter
 import com.luwaklieuk.tunnel.core.config.importers.OpenJsonImporter
+import com.luwaklieuk.tunnel.core.config.importers.OpenVpnImporter
 import com.luwaklieuk.tunnel.core.config.importers.UriImporter
 import org.json.JSONObject
 
@@ -37,6 +38,7 @@ object ConfigDetector {
         HttpCustomImporter(),
         HttpInjectorImporter(),
         DarkTunnelImporter(),
+        OpenVpnImporter(),
         UriImporter()
     )
 
@@ -68,6 +70,13 @@ object ConfigDetector {
             UdpCustom.findAccount(text) != null
         ) {
             return importerFor(ConfigFormat.URI_LINK).import(fileName, bytes)
+        }
+        // 2c. Profil OpenVPN di teks (remote + penanda
+        //     client/dev/proto/CA) — sebelum ekstensi supaya
+        //     .txt/tanpa ekstensi tetap terbaca. JSON
+        //     dikecualikan di looksLikeOvpn.
+        if (OpenVpn.looksLikeOvpn(text)) {
+            return importerFor(ConfigFormat.OPEN_VPN).import(fileName, bytes)
         }
         // 3. Ekstensi dikenal -> importer-nya langsung.
         ConfigFormat.fromFileName(fileName)?.let { format ->
@@ -114,7 +123,8 @@ object ConfigDetector {
             "Format tidak dikenali. Luwaklieuk menerima .lwk, .hc/.oc, " +
                 ".dark/.dtunnel/.dt, file .ehi/.enc/.bin/.ehil (terkunci — " +
                 "akan dijelaskan), link vmess://, vless://, trojan://, " +
-                "ss://, ssh://, hysteria2://, dan akun UDP Custom " +
+                "ss://, ssh://, hysteria2://, profil OpenVPN .ovpn, " +
+                "dan akun UDP Custom " +
                 "host:1-65535@username:password. Periksa file-nya atau " +
                 "isi manual di Config."
         )

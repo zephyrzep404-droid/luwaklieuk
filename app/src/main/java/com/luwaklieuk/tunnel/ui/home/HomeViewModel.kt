@@ -9,6 +9,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
@@ -107,6 +108,8 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.WIREGUARD -> "Address"
                     TunnelMode.SLOW_DNS -> "Nameserver"
                     TunnelMode.UDP_CUSTOM -> "Akun"
+                    // OpenVPN: Server (baris tetap) + Proto.
+                    TunnelMode.OPEN_VPN -> "Proto"
                     else -> "SNI"
                 },
                 detailValue = when (config.mode) {
@@ -116,6 +119,13 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.WIREGUARD -> config.wireguardAddress.ifBlank { "10.0.0.2/32" }
                     TunnelMode.SLOW_DNS -> config.dnsttServerName.ifBlank { "—" }
                     TunnelMode.UDP_CUSTOM -> config.sshUsername.ifBlank { "—" }
+                    TunnelMode.OPEN_VPN ->
+                        if (config.rawOvpnConfig.isBlank()) {
+                            "—"
+                        } else {
+                            OpenVpn.parse(config.rawOvpnConfig)
+                                .effectiveProto.uppercase()
+                        }
                     else -> config.sni.ifBlank { "—" }
                 },
                 detail2Label = when (config.mode) {
@@ -133,6 +143,9 @@ class HomeViewModel : ViewModel() {
                         } else {
                             "SNI"
                         }
+                    // OpenVPN cukup Server + Proto; baris
+                    // detail kedua disembunyikan (label kosong).
+                    TunnelMode.OPEN_VPN -> ""
                     else -> "Payload"
                 },
                 detail2Value = when (config.mode) {
@@ -161,6 +174,7 @@ class HomeViewModel : ViewModel() {
                         config.udpPortRange.ifBlank {
                             config.sni.ifBlank { "—" }
                         }
+                    TunnelMode.OPEN_VPN -> ""
                     else -> config.payload.ifBlank { "—" }
                 }
             )

@@ -181,6 +181,8 @@ object ServerListStore {
             obj.put("hysteria_port_range", config.hysteriaPortRange)
             obj.put("hysteria_pin_sha256", config.hysteriaPinSha256)
             obj.put("udp_port_range", config.udpPortRange)
+            // Profil .ovpn utuh (fondasi OpenVPN 0.1.15).
+            obj.put("raw_ovpn_config", config.rawOvpnConfig)
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
@@ -304,7 +306,8 @@ object ServerListStore {
                 hysteriaPortRange = obj.optString("hysteria_port_range"),
                 hysteriaPinSha256 = obj.optString("hysteria_pin_sha256"),
                 // Entri lama tanpa key ini -> default kosong.
-                udpPortRange = obj.optString("udp_port_range")
+                udpPortRange = obj.optString("udp_port_range"),
+                rawOvpnConfig = obj.optString("raw_ovpn_config")
             )
             StoredServer(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },

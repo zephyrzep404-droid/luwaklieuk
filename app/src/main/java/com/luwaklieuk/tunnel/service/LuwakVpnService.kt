@@ -116,6 +116,9 @@ class LuwakVpnService : VpnService() {
                 // UDP Custom (persiapan jujur; engine gagal
                 // presisi, log range tanpa password).
                 putExtra("udpPortRange", config.udpPortRange)
+                // OpenVPN (fondasi config; engine skeleton
+                // me-log remote/proto/raw tanpa password).
+                putExtra("rawOvpnConfig", config.rawOvpnConfig)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -178,6 +181,7 @@ class LuwakVpnService : VpnService() {
                 dnsttUdpDnsHost = intent.getStringExtra("dnsttUdpDnsHost") ?: "",
                 dnsttUdpDnsPort = intent.getIntExtra("dnsttUdpDnsPort", 0),
                 udpPortRange = intent.getStringExtra("udpPortRange") ?: "",
+                rawOvpnConfig = intent.getStringExtra("rawOvpnConfig") ?: "",
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )

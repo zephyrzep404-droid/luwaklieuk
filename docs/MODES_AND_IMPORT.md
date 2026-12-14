@@ -42,7 +42,7 @@ Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
 | 5 | V2Ray | `V2RayEngine` — **REAL** (Xray-core libv2ray, lihat `docs/V2RAY_CORE.md`) | 443 |
 | 6 | UDP Custom | `UdpCustomEngine` | 443 |
 | 7 | SlowDNS | `SlowDnsEngine` — **REAL** (SSH over DNSTT, UDP saja) | 53 (fallback impor; port SSH info akun) |
-| 8 | OpenVPN | `OpenVpnEngine` | 1194 |
+| 8 | OpenVPN | `OpenVpnEngine` — skeleton presisi (fondasi config 0.1.15, engine OpenVPN3 MPL-2.0 menyusul) | 1194 |
 | 9 | Psiphon | `PsiphonEngine` | 443 |
 | 10 | Shadowsocks | `ShadowsocksEngine` | 8388 |
 | 11 | WireGuard | `WireGuardEngine` | 51820 |
@@ -81,7 +81,14 @@ akun `host:1-65535@username:password`, ringkasan/log
 presisi) tapi engine-nya belum bisa dibuat: client
 resmi tertutup (fork Hysteria v1 ePro, obfs/sertifikat
 hard-coded, login diubah) — butuh source/izin ePro atau
-akun/server uji dari user. `LuwakVpnService` sudah membuat TUN + routing
+akun/server uji dari user. OpenVPN sejak 0.1.15 punya
+fondasi config batch 1 (field `rawOvpnConfig`, importer
+`.ovpn`, editor paste/edit, ringkasan Server/Proto, log
+presisi — §3.3) tapi engine-nya belum ada: OpenVPN3
+dual-license AGPLv3/MPL-2.0 sejak Sep 2024, jalur bersih
+closed-source memilih MPL-2.0 (source terpin + JNI
+sendiri, tanpa kode ics-openvpn/GPL) di batch native
+berikutnya. `LuwakVpnService` sudah membuat TUN + routing
 paket (hev-socks5-tunnel), tapi belum pernah teruji di
 perangkat nyata — begitu juga V2Ray core, engine
 Hysteria2, dan SlowDNS-nya. Jangan mengira semua mode
@@ -95,6 +102,7 @@ sudah bisa connect.
 | HTTP Injector | `.ehi` | **Tidak bisa dibaca langsung** — proprietary / terenkripsi | Salin server/user/password/payload dari HTTP Injector, isi manual di Config (tombol "Isi Manual"), simpan sebagai `.lwk` |
 | DarkTunnel | `.dark`, `.dtunnel`, `.dt` | `darktunnel://` + Base64 JSON (terverifikasi dari file asli); tidak terkunci: parse lenient + akun gabungan | Config terkunci (`encryptedLockedConfig`) tidak bisa dibaca di luar DarkTunnel — gagal dengan pesan spesifik itu |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
+| OpenVPN | `.ovpn` | Teks profil: remote pertama + proto terbaca, CA inline `<ca>` wajib, direktif berbahaya dibuang + dicatat | `dev tap` ditolak (Android hanya TUN); CA/file eksternal tidak ikut; engine OpenVPN3 MPL-2.0 menyusul, CONNECT gagal jujur |
 | Link URI | teks / clipboard-like | `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://` (`UriImporter.kt`) | Satu link pertama yang terbaca; auth kosong tetap diimpor dengan catatan, lengkapi manual |
 
 ### 3.1 Hysteria2 — editor, URI, JSON
@@ -139,6 +147,30 @@ supaya ekspor→impor utuh): `hysteria_auth`,
 
 Ringkasan Home mode Hysteria2 menampilkan Server, SNI, dan
 Obfs bila config memakainya.
+
+### 3.3 OpenVPN — fondasi config 0.1.15 (engine menyusul)
+
+Keputusan lisensi: OpenVPN3 dual-license AGPLv3 ATAU
+MPL-2.0 sejak Sep 2024; Luwaklieuk memilih MPL-2.0
+(source terpin + JNI sendiri, tanpa kode ics-openvpn
+yang GPL). Batch native berikutnya: spike build C++
+OpenVPN3 + JNI + callback TUN/protect + kredensial.
+
+Sudah jalan di 0.1.15: field `rawOvpnConfig` (model,
+daftar server, `.lwk` key `raw_ovpn_config`, Intent
+extras service); importer `.ovpn` (ekstensi, ketuk file,
+sniffing isi) — remote pertama jadi host/port, proto
+udp/tcp (kosong = default udp), CA inline `<ca>` wajib,
+`dev tap` ditolak jujur, direktif berbahaya
+(script-security/up/down/plugin/management dst) dibuang
++ dicatat dan tidak dieksekusi, `auth-user-pass <file>`
+jadi polos (username/password diisi di editor);
+DarkTunnel OPENVPN menyimpan teks .ovpn utuh (direktif
+berbahaya ditandai, sanitasi wajib di engine); editor
+paste/edit profil + akun + info parse + peringatan;
+ringkasan Home Server + Proto; log CONNECT presisi
+lalu gagal jujur. Batas: belum bisa connect, validasi
+profil penuh urusan OpenVPN3 nanti.
 
 ### 3.2 Field yang dulu mati — status 0.1.12
 

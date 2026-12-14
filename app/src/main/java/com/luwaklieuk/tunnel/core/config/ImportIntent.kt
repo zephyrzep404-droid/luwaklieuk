@@ -7,7 +7,7 @@ import android.net.Uri
  * Jembatan intent file-manager/share -> import config.
  *
  * Manifest mendaftarkan MainActivity sebagai handler VIEW
- * untuk file .dark, .hc, .lwk (content/file). UI memanggil
+ * untuk file .dark, .hc, .lwk, .ovpn (content/file). UI memanggil
  * [uriFrom] di onCreate/onNewIntent; kalau hasilnya tidak
  * null, baca bytes dari Uri itu (ContentResolver) lalu
  * serahkan ke ConfigDetector.import(namaFile, bytes).

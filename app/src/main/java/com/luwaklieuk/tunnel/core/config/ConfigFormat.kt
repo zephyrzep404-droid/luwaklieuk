@@ -28,6 +28,9 @@ enum class ConfigFormat(
     // VIBEACON.dark" ditolak karena ekstensi ini belum
     // dipetakan) — jadi .dark disebut paling depan.
     DARK_TUNNEL("DarkTunnel (.dark, .dtunnel, .dt)", listOf("dark", "dtunnel", "dt")),
+    // Profil OpenVPN (.ovpn) — fondasi config 0.1.15,
+    // engine OpenVPN3 MPL-2.0 menyusul (lihat OpenVpn.kt).
+    OPEN_VPN("OpenVPN (.ovpn)", listOf("ovpn")),
     // Link URI standar — dikenali dari awalan isi
     // (vmess:// dst), bukan ekstensi file.
     URI_LINK("Link URI (vmess/vless/trojan/ss/ssh)", emptyList());
