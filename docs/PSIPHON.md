@@ -1,4 +1,4 @@
-# Psiphon — riset lisensi/channel + fondasi 0.1.21
+# Psiphon — riset lisensi/channel + fondasi 0.1.21–0.1.22
 
 > Status jujur: **engine Psiphon BELUM jalan.** 0.1.21
 > menambah model/editor/impor region + server entry kustom
@@ -45,7 +45,7 @@
   tergantung channel/entry sah — app tidak menjanjikan
   daftar negara tertentu.
 
-## Yang masuk 0.1.21
+## Yang masuk 0.1.21–0.1.22
 
 - Field `psiphonRegion`, `psiphonServerEntry` (.dat),
   `psiphonServerEntryJson`, `psiphonUsePayload/Tls/SlowDns`

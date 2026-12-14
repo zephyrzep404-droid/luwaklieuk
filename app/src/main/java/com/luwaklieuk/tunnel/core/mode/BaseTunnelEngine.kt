@@ -27,7 +27,8 @@ abstract class BaseTunnelEngine : TunnelEngine {
         if (config.payload.isNotBlank() &&
             (config.mode == TunnelMode.SLOW_DNS ||
                 config.mode == TunnelMode.UDP_CUSTOM ||
-                config.mode == TunnelMode.OPEN_VPN)
+                config.mode == TunnelMode.OPEN_VPN ||
+                config.mode == TunnelMode.PSIPHON)
         ) {
             // SlowDNS tidak mengirim payload HTTP, engine
             // UDP Custom belum ada, dan OpenVPN tidak memakai
@@ -59,6 +60,15 @@ abstract class BaseTunnelEngine : TunnelEngine {
                     "Ready to connect via DNSTT nameserver " +
                         "${config.dnsttServerName.ifBlank { "—" }} " +
                         "(resolver UDP $resolverHost:$resolverPort)",
+                    LogKind.CYAN
+                )
+            )
+        } else if (config.mode == TunnelMode.PSIPHON) {
+            onLog(
+                LogLine(
+                    "Psiphon region " +
+                        config.psiphonRegion.ifBlank { "otomatis" } +
+                        " — engine belum aktif (GPL+channel)",
                     LogKind.CYAN
                 )
             )

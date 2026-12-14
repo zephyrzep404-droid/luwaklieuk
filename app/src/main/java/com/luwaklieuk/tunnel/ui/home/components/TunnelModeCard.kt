@@ -169,7 +169,10 @@ fun ConfigSummary(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(6.dp))
-        if (config == null || config.serverHost.isBlank()) {
+        if (config == null ||
+            (config.serverHost.isBlank() &&
+                config.mode != TunnelMode.PSIPHON)
+        ) {
             Text(
                 "Belum ada konfig aktif — impor atau buat manual lewat drawer",
                 color = LuwakTokens.Muted,
@@ -178,7 +181,14 @@ fun ConfigSummary(
         } else {
             SummaryRow("Mode konfig", config.mode.label, valueColor = LuwakTokens.Cyan)
             SummaryDivider()
-            SummaryRow("Server", "${config.serverHost}:${state.displayPort}")
+            SummaryRow(
+                "Server",
+                if (config.serverHost.isBlank()) {
+                    "server entry kustom"
+                } else {
+                    "${config.serverHost}:${state.displayPort}"
+                }
+            )
             if (config.mode == TunnelMode.HYSTERIA2) {
                 SummaryDivider()
                 SummaryRow("SNI", config.sni.ifBlank { "—" })

@@ -26,7 +26,9 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.21 (versionCode 22)** —
+- Versi sekarang di kode: **0.1.22 (versionCode 23)** —
+  Psiphon intent service/summary/logInit entry-only
+  dilengkapi. Di atas 0.1.21 (versionCode 22) —
   fondasi Psiphon (region/entry kustom .dat+JSON/metode
   Payload-TLS-SlowDNS end-to-end, engine tetap skeleton
   presisi: tunnel-core GPL-3.0 + channel/sponsor resmi

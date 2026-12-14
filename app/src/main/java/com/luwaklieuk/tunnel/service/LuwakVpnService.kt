@@ -140,6 +140,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 // vs Cloudflare di host TUN service).
                 putExtra("rawOvpnConfig", config.rawOvpnConfig)
                 putExtra("customDnsEnabled", config.customDnsEnabled)
+                putExtra("psiphonRegion", config.psiphonRegion)
+                putExtra("psiphonServerEntry", config.psiphonServerEntry)
+                putExtra(
+                    "psiphonServerEntryJson",
+                    config.psiphonServerEntryJson
+                )
+                putExtra("psiphonUsePayload", config.psiphonUsePayload)
+                putExtra("psiphonUseTls", config.psiphonUseTls)
+                putExtra("psiphonUseSlowDns", config.psiphonUseSlowDns)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -155,8 +164,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             // (engine preflight yang menolak profil kosong/
             // tanpa remote dengan pesan presisi). Mode lain
             // tetap wajib host.
+            val psiphonEntry =
+                intent.getStringExtra("psiphonServerEntry") ?: ""
+            val psiphonEntryJson =
+                intent.getStringExtra("psiphonServerEntryJson") ?: ""
             if (host.isBlank() &&
-                !(mode == TunnelMode.OPEN_VPN && rawOvpn.isNotBlank())
+                !(mode == TunnelMode.OPEN_VPN && rawOvpn.isNotBlank()) &&
+                !(mode == TunnelMode.PSIPHON &&
+                    (psiphonEntry.isNotBlank() ||
+                        psiphonEntryJson.isNotBlank()))
             ) {
                 return null
             }
@@ -224,6 +240,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 customDnsEnabled = intent.getBooleanExtra(
                     "customDnsEnabled", false
                 ),
+                psiphonRegion =
+                    intent.getStringExtra("psiphonRegion") ?: "",
+                psiphonServerEntry = psiphonEntry,
+                psiphonServerEntryJson = psiphonEntryJson,
+                psiphonUsePayload =
+                    intent.getBooleanExtra("psiphonUsePayload", false),
+                psiphonUseTls =
+                    intent.getBooleanExtra("psiphonUseTls", false),
+                psiphonUseSlowDns =
+                    intent.getBooleanExtra("psiphonUseSlowDns", false),
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )

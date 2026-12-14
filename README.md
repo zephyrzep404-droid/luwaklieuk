@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.21 (22), debug.** Engine OpenVPN native
+> **Status: v0.1.22 (23), debug.** Engine OpenVPN native
 > (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, dibangun dari
 > source terpin saat build; jalur TUN/protect/DNS push/
 > statistik tersambung penuh di kode, native ter-compile
@@ -152,7 +152,7 @@ Yang masih **kerangka** (2 mode): UDP Custom, Psiphon.
 CONNECT di mode ini gagal dengan pesan jelas — tidak
 pura-pura terhubung.
 
-**Psiphon (fondasi 0.1.21, engine belum jalan):** editor
+**Psiphon (fondasi 0.1.21–0.1.22, engine belum jalan):** editor
 region egress + server entry kustom (.dat/JSON) + metode
 Payload/TLS/SlowDNS, impor JSON flat, ringkasan Home.
 Engine belum dirilis karena psiphon-tunnel-core GPL-3.0
