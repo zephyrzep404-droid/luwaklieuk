@@ -33,7 +33,7 @@ fun NebulaBackground(modifier: Modifier = Modifier, content: @Composable () -> U
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .size(260.dp)
+                .size(300.dp)
                 .background(
                     Brush.radialGradient(
                         listOf(LuwakTokens.NebulaCyan, Color.Transparent)
@@ -43,7 +43,7 @@ fun NebulaBackground(modifier: Modifier = Modifier, content: @Composable () -> U
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .size(260.dp)
+                .size(300.dp)
                 .background(
                     Brush.radialGradient(
                         listOf(LuwakTokens.NebulaPink, Color.Transparent)

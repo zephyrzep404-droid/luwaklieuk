@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,7 +63,7 @@ fun ModeChipsGrid(
         TunnelMode.entries.chunked(3).forEach { rowModes ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 rowModes.forEach { mode ->
                     ModeChip(
@@ -97,22 +98,27 @@ private fun ModeChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Gaya mock: chip terpilih isi cyan + teks GELAP
+    // (OnCyan, kontras tinggi — bukan pink/putih di atas
+    // cyan); tidak terpilih slate InnerCard + teks putih.
+    // Tinggi seragam ChipHeight, radius ChipRadius.
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) LuwakTokens.Cyan else LuwakTokens.Card)
+            .height(LuwakTokens.ChipHeight)
+            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .background(if (selected) LuwakTokens.Cyan else LuwakTokens.InnerCard)
             .border(
                 1.dp,
                 if (selected) LuwakTokens.Cyan else LuwakTokens.CardBorder,
-                RoundedCornerShape(10.dp)
+                RoundedCornerShape(LuwakTokens.ChipRadius)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 10.dp),
+            .padding(horizontal = 2.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            if (engineReady) label else "• $label",
-            color = if (selected) Color(0xFF06222B) else LuwakTokens.White,
+            if (engineReady) label else "$label •",
+            color = if (selected) LuwakTokens.OnCyan else LuwakTokens.White,
             // 11sp (dulu 12sp): label terpanjang "SSH Websocket"
             // terpotong jadi "SSH Websock..." di HP user pada
             // 0.1.4. 11sp + padding horizontal 2dp + jarak antar
@@ -154,6 +160,15 @@ fun ConfigSummary(
             .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(LuwakTokens.CardRadius))
             .padding(LuwakTokens.CardPadding)
     ) {
+        Text(
+            "Ringkasan Konfig Aktif",
+            color = LuwakTokens.Cyan,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(6.dp))
         if (config == null || config.serverHost.isBlank()) {
             Text(
                 "Belum ada konfig aktif — impor atau buat manual lewat drawer",
@@ -161,7 +176,7 @@ fun ConfigSummary(
                 fontSize = 13.sp
             )
         } else {
-            SummaryRow("Mode konfig", config.mode.label)
+            SummaryRow("Mode konfig", config.mode.label, valueColor = LuwakTokens.Cyan)
             SummaryDivider()
             SummaryRow("Server", "${config.serverHost}:${state.displayPort}")
             if (config.mode == TunnelMode.HYSTERIA2) {
@@ -232,7 +247,12 @@ fun ConfigSummary(
 }
 
 @Composable
-private fun SummaryRow(label: String, value: String, maxLines: Int = 1) {
+private fun SummaryRow(
+    label: String,
+    value: String,
+    maxLines: Int = 1,
+    valueColor: Color = LuwakTokens.White
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -246,8 +266,9 @@ private fun SummaryRow(label: String, value: String, maxLines: Int = 1) {
         )
         Text(
             value,
-            color = LuwakTokens.White,
+            color = valueColor,
             fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.End,
@@ -288,12 +309,11 @@ fun V2RayOptions(
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             V2RayProtocol.entries.filter { it != V2RayProtocol.HYSTERIA2 }.forEach { p ->
-                OutlinedButton(
-                    onClick = { onSelectV2RayProtocol(p) },
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (p == state.v2rayProtocol) LuwakTokens.Cyan else LuwakTokens.White
-                    )
-                ) { Text(p.label, fontSize = 12.sp) }
+                OptionChip(
+                    label = p.label,
+                    selected = p == state.v2rayProtocol,
+                    onClick = { onSelectV2RayProtocol(p) }
+                )
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -301,23 +321,53 @@ fun V2RayOptions(
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             V2RayTransport.entries.forEach { t ->
-                OutlinedButton(
-                    onClick = { onSelectV2RayTransport(t) },
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (t == state.v2rayTransport) LuwakTokens.Cyan else LuwakTokens.White
-                    )
-                ) { Text(t.label, fontSize = 12.sp) }
+                OptionChip(
+                    label = t.label,
+                    selected = t == state.v2rayTransport,
+                    onClick = { onSelectV2RayTransport(t) }
+                )
             }
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onToggleTls) {
-                Text("TLS: ${if (state.tlsEnabled) "ON" else "OFF"}", fontSize = 12.sp)
-            }
-            OutlinedButton(onClick = onToggleReality) {
-                Text("REALITY: ${if (state.realityEnabled) "ON" else "OFF"}", fontSize = 12.sp)
-            }
+            OptionChip(
+                label = "TLS: ${if (state.tlsEnabled) "ON" else "OFF"}",
+                selected = state.tlsEnabled,
+                onClick = onToggleTls
+            )
+            OptionChip(
+                label = "REALITY: ${if (state.realityEnabled) "ON" else "OFF"}",
+                selected = state.realityEnabled,
+                onClick = onToggleReality
+            )
         }
+    }
+}
+
+/** Chip sub-pilihan V2Ray: terpilih isi cyan + teks
+ * gelap (sama seperti chip mode/editor), tidak terpilih
+ * slate + teks putih. Radius ChipRadius. */
+@Composable
+private fun OptionChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(LuwakTokens.ChipRadius),
+        border = BorderStroke(
+            1.dp,
+            if (selected) LuwakTokens.Cyan else LuwakTokens.CardBorder
+        ),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (selected) LuwakTokens.Cyan else LuwakTokens.InnerCard,
+            contentColor = if (selected) LuwakTokens.OnCyan else LuwakTokens.White
+        )
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,8 +65,8 @@ fun LogTabContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(LuwakTokens.LogGradientCyanToPink, RoundedCornerShape(12.dp))
-                .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(12.dp))
+                .background(LuwakTokens.LogGradientCyanToPink, RoundedCornerShape(LuwakTokens.CardRadius))
+                .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(LuwakTokens.CardRadius))
                 .padding(12.dp)
                 .verticalScroll(scrollState)
         ) {
@@ -99,16 +100,23 @@ fun LogTabContent(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = onCopyLogs,
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LuwakTokens.Cyan,
+                    contentColor = LuwakTokens.OnCyan
+                ),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
             ) { Text("Copy", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onClearLogs,
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
             ) { Text("Clear", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onToggleAutoScroll,
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 modifier = Modifier.weight(1.3f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
             ) {
@@ -124,6 +132,7 @@ fun LogTabContent(
         OutlinedButton(
             onClick = onExportLogs,
             enabled = logs.isNotEmpty(),
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
         ) {

@@ -49,9 +49,11 @@ fun SectionCard(
     ) {
         Text(
             text = title,
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.Cyan,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
         )
         Spacer(Modifier.height(8.dp))
         content()

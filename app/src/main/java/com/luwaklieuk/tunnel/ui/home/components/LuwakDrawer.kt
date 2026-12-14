@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -104,8 +103,8 @@ fun LuwakDrawerContent(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, Brush.linearGradient(listOf(LuwakTokens.Cyan, LuwakTokens.Pink)), RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .border(1.dp, LuwakTokens.AccentGradient, RoundedCornerShape(LuwakTokens.ChipRadius))
             )
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text("LUWAKLIEUK", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White, maxLines = 1, softWrap = false)
@@ -188,8 +187,9 @@ private fun DrawerRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp)
+            .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
         Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(24.dp))
         Text(label, color = LuwakTokens.White, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp))
@@ -209,8 +209,9 @@ private fun DrawerToggleRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
             .clickable(onClick = onToggle)
-            .padding(vertical = 4.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(24.dp))
         Text(
@@ -226,7 +227,10 @@ private fun DrawerToggleRow(
             onCheckedChange = { onToggle() },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = LuwakTokens.White,
-                checkedTrackColor = LuwakTokens.Cyan
+                checkedTrackColor = LuwakTokens.Cyan,
+                uncheckedThumbColor = LuwakTokens.Muted,
+                uncheckedTrackColor = LuwakTokens.InnerCard,
+                uncheckedBorderColor = LuwakTokens.CardBorder
             )
         )
     }

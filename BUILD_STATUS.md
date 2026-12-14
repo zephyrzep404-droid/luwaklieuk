@@ -26,10 +26,12 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.15 (versionCode 16)** —
-  fondasi config OpenVPN batch 1 (lihat batch di bawah;
-  engine OpenVPN BELUM ada, OpenVPN3 MPL-2.0 menyusul)
-  di atas basis 0.1.14 persiapan jujur UDP Custom dan 0.1.13
+- Versi sekarang di kode: **0.1.16 (versionCode 17)** —
+  splash baru emblem neon + poles tema mock (visual saja,
+  susunan menu/logika tidak berubah; perlu screenshot
+  perangkat) di atas basis 0.1.15 fondasi config OpenVPN
+  batch 1 (engine OpenVPN BELUM ada, OpenVPN3 MPL-2.0
+  menyusul) dan 0.1.14 persiapan jujur UDP Custom dan 0.1.13
   engine SlowDNS nyata (SSH over DNSTT) dan 0.1.12: status CONNECTING/
   DISCONNECTING anti dobel-ketuk + batal nyata,
   persistensi toggle drawer, Buat Konfig Baru langsung

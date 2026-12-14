@@ -153,7 +153,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
                 ) {
                     // CONNECT naik tepat di bawah tab (0.1.9):
                     // Impor/Ekspor hilang dari Home, tetap ada

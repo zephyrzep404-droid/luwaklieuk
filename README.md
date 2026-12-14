@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.15 (16), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.16 (17), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -38,6 +38,10 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > rawOvpnConfig, importer .ovpn, editor paste/edit,
 > ringkasan Server/Proto, log skeleton presisi; engine
 > native OpenVPN3 MPL-2.0 menyusul, lihat di bawah).
+> v0.1.16 = splash baru emblem luwak neon cyan-pink +
+> cincin, LUWAKLIEUK gradien di bawah logo (bukan
+> melingkar), poles tema konsisten mock (palet/radius/
+> kontras chip/editor) tanpa ubah susunan menu/logika.
 > Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,

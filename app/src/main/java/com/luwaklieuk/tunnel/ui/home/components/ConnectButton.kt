@@ -71,7 +71,7 @@ fun ConnectButton(
         // user teks CONNECT/"Tap to Tunnel" terpotong vertikal
         // pada 0.1.4 karena padding bawaan Button memakan ruang
         // dua baris teks di dalam tinggi 64dp.
-        modifier = modifier.height(76.dp),
+        modifier = modifier.height(LuwakTokens.ConnectHeight),
         contentPadding = PaddingValues(0.dp),
         shape = RoundedCornerShape(LuwakTokens.ConnectRadius),
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)
@@ -104,8 +104,8 @@ fun ConnectButton(
                     Text(
                         buttonText,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        lineHeight = 22.sp,
+                        fontSize = 20.sp,
+                        lineHeight = 24.sp,
                         maxLines = 1,
                         softWrap = false,
                         color = Color.White
@@ -121,7 +121,7 @@ fun ConnectButton(
                         lineHeight = 15.sp,
                         maxLines = 1,
                         softWrap = false,
-                        color = Color.White
+                        color = Color.White.copy(alpha = 0.92f)
                     )
                 }
             }

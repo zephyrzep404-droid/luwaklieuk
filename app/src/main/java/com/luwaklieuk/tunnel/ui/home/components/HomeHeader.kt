@@ -31,7 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -82,8 +82,8 @@ fun HomeHeader(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, Brush.linearGradient(listOf(LuwakTokens.Cyan, LuwakTokens.Pink)), RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, LuwakTokens.AccentGradient, RoundedCornerShape(12.dp))
             )
             Column(
                 modifier = Modifier
@@ -155,23 +155,30 @@ fun HomeHeader(
                 .padding(top = 8.dp),
             horizontalArrangement = Arrangement.End
         ) {
+            // Pill status terisi seperti mock (DISCONNECTED
+            // pink + teks putih): CONNECTED cyan + teks
+            // gelap, proses pink + teks putih.
+            val pillBackground: Color = when (state.connectionState) {
+                ConnectionState.CONNECTED -> LuwakTokens.Cyan
+                ConnectionState.CONNECTING,
+                ConnectionState.DISCONNECTING,
+                ConnectionState.DISCONNECTED -> LuwakTokens.Pink
+            }
             Text(
                 text = state.statusText,
-                // CONNECTING/DISCONNECTING pink: belum terhubung
-                // (bukan cyan) tapi juga bukan gagal/putus.
-                color = when (state.connectionState) {
-                    ConnectionState.CONNECTED -> LuwakTokens.Cyan
-                    ConnectionState.CONNECTING,
-                    ConnectionState.DISCONNECTING -> LuwakTokens.Pink
-                    ConnectionState.DISCONNECTED -> LuwakTokens.Danger
+                color = if (state.connectionState == ConnectionState.CONNECTED) {
+                    LuwakTokens.OnCyan
+                } else {
+                    LuwakTokens.OnPink
                 },
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
-                    .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(pillBackground)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
             )
         }
     }

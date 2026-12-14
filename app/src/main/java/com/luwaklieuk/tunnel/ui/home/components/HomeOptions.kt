@@ -41,7 +41,7 @@ fun SshLogTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(LuwakTokens.Card, RoundedCornerShape(12.dp))
+            .background(LuwakTokens.Card, RoundedCornerShape(LuwakTokens.ChipRadius))
             .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
         TabItem(
@@ -68,7 +68,7 @@ private fun TabItem(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(top = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally

@@ -2,14 +2,17 @@ package com.luwaklieuk.tunnel.ui.config
 
 import androidx.activity.compose.BackHandler
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -38,7 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -795,7 +802,7 @@ fun ConfigEditorForm(
     ) {
         Text(
             if (initial == null) "Buat Konfig Manual" else "Edit Konfig",
-            fontSize = 20.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = LuwakTokens.White
         )
@@ -1243,11 +1250,20 @@ fun ConfigEditorForm(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Mock editor: Batal outline pink, Simpan
+            // gradien cyan -> pink. Tinggi/radius seragam.
             OutlinedButton(
                 onClick = onCancel,
-                modifier = Modifier.weight(1f)
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Pink),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = LuwakTokens.Pink
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
             ) {
-                Text("Batal")
+                Text("Batal", fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = {
@@ -1261,9 +1277,33 @@ fun ConfigEditorForm(
                             "di daftar (mungkin sudah dihapus). Batal, lalu coba lagi."
                     }
                 },
-                modifier = Modifier.weight(1f)
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = LuwakTokens.White
+                ),
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
             ) {
-                Text("Simpan")
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            LuwakTokens.ConnectGradient,
+                            RoundedCornerShape(LuwakTokens.ButtonRadius)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "Simpan",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -1648,7 +1688,16 @@ private fun SectionLabel(text: String) {
     )
 }
 
-/** Grid chip 3 kolom (tanpa FlowRow supaya tidak bergantung API eksperimental). */
+/** Grid chip 3 kolom (tanpa FlowRow supaya tidak bergantung API eksperimental).
+ *
+ * Poles chip (temuan screenshot 0.1.13): label mode penuh
+ * "SSH + Websocket" dulu membungkus 2 baris dan tinggi chip
+ * tidak seragam. Sekarang label TAMPILAN dipersingkat
+ * ("SSH Websocket", data/index tidak berubah), font 11sp,
+ * maxLines 1 + ellipsis, tinggi seragam ChipHeight, radius
+ * ChipRadius. Terpilih = isi cyan + teks GELAP OnCyan
+ * (kontras tinggi, gaya mock editor); tidak terpilih =
+ * slate InnerCard + teks putih. */
 @Composable
 private fun ChipGrid(
     labels: List<String>,
@@ -1664,28 +1713,36 @@ private fun ChipGrid(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .height(LuwakTokens.ChipHeight)
+                            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                             .background(
-                                if (selected) LuwakTokens.InnerCardTintCyan
+                                if (selected) LuwakTokens.Cyan
                                 else LuwakTokens.InnerCard
                             )
                             .border(
                                 1.dp,
                                 if (selected) LuwakTokens.Cyan
                                 else LuwakTokens.CardBorder,
-                                RoundedCornerShape(10.dp)
+                                RoundedCornerShape(LuwakTokens.ChipRadius)
                             )
                             .clickable { onSelect(index) }
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                            .padding(horizontal = 2.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            label,
-                            color = if (selected) LuwakTokens.Cyan
+                            // Tampilan saja: "SSH + Websocket"
+                            // -> "SSH Websocket" supaya muat
+                            // 1 baris; label data tidak berubah.
+                            label.replace(" + ", " "),
+                            color = if (selected) LuwakTokens.OnCyan
                             else LuwakTokens.White,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.Bold
-                            else FontWeight.Normal
+                            else FontWeight.Normal,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -1725,7 +1782,10 @@ private fun ToggleRow(
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = LuwakTokens.White,
-                checkedTrackColor = LuwakTokens.Cyan
+                checkedTrackColor = LuwakTokens.Cyan,
+                uncheckedThumbColor = LuwakTokens.Muted,
+                uncheckedTrackColor = LuwakTokens.InnerCard,
+                uncheckedBorderColor = LuwakTokens.CardBorder
             )
         )
     }
@@ -1755,6 +1815,7 @@ private fun EditorField(
         minLines = minLines,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         colors = editorFieldColors(),
+        shape = RoundedCornerShape(LuwakTokens.FieldRadius),
         modifier = modifier.fillMaxWidth()
     )
 }
@@ -1796,6 +1857,7 @@ private fun PasswordField(
             }
         },
         colors = editorFieldColors(),
+        shape = RoundedCornerShape(LuwakTokens.FieldRadius),
         modifier = modifier.fillMaxWidth()
     )
 }

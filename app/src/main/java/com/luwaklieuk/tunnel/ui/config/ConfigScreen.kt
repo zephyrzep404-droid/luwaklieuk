@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.ui.config
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
@@ -164,15 +167,29 @@ fun ConfigScreen(
         ) {
             Button(
                 onClick = onImportClick,
-                modifier = Modifier.weight(1f)
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LuwakTokens.Cyan,
+                    contentColor = LuwakTokens.OnCyan
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
             ) {
-                Text("Impor Konfig")
+                Text("Impor Konfig", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             OutlinedButton(
                 onClick = { setEditorTarget(EditorTarget.New) },
-                modifier = Modifier.weight(1f)
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Cyan),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = LuwakTokens.Cyan
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
             ) {
-                Text("Buat Manual")
+                Text("Buat Manual", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
         Text(
@@ -191,7 +208,7 @@ fun ConfigScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                     .background(LuwakTokens.InnerCard)
                     .border(
                         1.dp,
@@ -200,7 +217,7 @@ fun ConfigScreen(
                             false -> LuwakTokens.Danger
                             null -> LuwakTokens.CardBorder
                         },
-                        RoundedCornerShape(12.dp)
+                        RoundedCornerShape(LuwakTokens.ChipRadius)
                     )
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -223,9 +240,16 @@ fun ConfigScreen(
                 if (ok == true) {
                     Button(
                         onClick = onBackToHome,
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = LuwakTokens.Cyan,
+                            contentColor = LuwakTokens.OnCyan
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
                     ) {
-                        Text("Ke Home — CONNECT")
+                        Text("Ke Home — CONNECT", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -252,7 +276,14 @@ fun ConfigScreen(
             Button(
                 onClick = { viewModel.autoPing() },
                 enabled = !state.autoPingRunning,
-                modifier = Modifier.fillMaxWidth()
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LuwakTokens.Cyan,
+                    contentColor = LuwakTokens.OnCyan
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
             ) {
                 Text(if (state.autoPingRunning) "Auto Ping berjalan..." else "Auto Ping Semua Server")
             }
@@ -267,7 +298,14 @@ fun ConfigScreen(
             if (fastest != null && fastest.id != state.activeConfigId) {
                 Button(
                     onClick = { viewModel.selectConfig(fastest.id) },
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LuwakTokens.Pink,
+                        contentColor = LuwakTokens.OnPink
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
                 ) {
                     Text("Pakai yang tercepat: ${fastest.config.name} (${fastest.lastPingMs}ms)")
                 }
@@ -316,17 +354,17 @@ private fun ServerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
             .background(
                 if (isActive) LuwakTokens.InnerCardTintCyan else LuwakTokens.InnerCard
             )
             .border(
                 1.dp,
                 if (isActive) LuwakTokens.Cyan else LuwakTokens.CardBorder,
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(LuwakTokens.ChipRadius)
             )
             .clickable(onClick = onSelect)
-            .padding(12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -347,10 +385,32 @@ private fun ServerRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (isActive) {
-                    Text("Aktif", color = LuwakTokens.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Aktif",
+                        color = LuwakTokens.OnCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(LuwakTokens.Cyan)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
                 }
                 if (isFastest) {
-                    Text("Tercepat", color = LuwakTokens.Pink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Tercepat",
+                        color = LuwakTokens.OnPink,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(LuwakTokens.Pink)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
                 }
             }
             Text("Mode: ${config.mode.label}", color = LuwakTokens.Muted, fontSize = 13.sp)

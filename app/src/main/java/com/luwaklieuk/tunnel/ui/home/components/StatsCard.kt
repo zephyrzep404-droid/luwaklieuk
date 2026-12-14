@@ -1,21 +1,32 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import java.util.Locale
 
 /**
- * Statistik kecil di bawah CONNECT (redesign 0.1.4): satu
- * baris kecepatan Download/Upload + satu baris total sesi,
- * rata tengah — dulu kartu STATISTIK DATA besar.
+ * Statistik kecil di bawah ringkasan config: kartu navy
+ * radius seragam, dua kolom Download (cyan) / Upload
+ * (pink) seperti mock + satu baris total sesi.
  *
  * JUJUR: kalau [stats] null (belum terhubung, atau
  * tun2socks native tidak jalan sehingga tidak ada counter),
@@ -28,22 +39,31 @@ fun StatsCard(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .background(LuwakTokens.Card, RoundedCornerShape(LuwakTokens.CardRadius))
+            .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(LuwakTokens.CardRadius))
+            .padding(horizontal = LuwakTokens.CardPadding, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = if (stats != null) {
-                "Download ${formatBytes(stats.downloadBytesPerSec)}/s • " +
-                    "Upload ${formatBytes(stats.uploadBytesPerSec)}/s"
-            } else {
-                "Download — • Upload —"
-            },
-            color = LuwakTokens.Muted,
-            fontSize = 13.sp,
-            maxLines = 1,
-            softWrap = false,
-            textAlign = TextAlign.Center
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StatColumn(
+                label = "↓ Download",
+                value = stats?.let { "${formatBytes(it.downloadBytesPerSec)}/s" } ?: "—",
+                accent = LuwakTokens.Cyan,
+                modifier = Modifier.weight(1f)
+            )
+            StatColumn(
+                label = "↑ Upload",
+                value = stats?.let { "${formatBytes(it.uploadBytesPerSec)}/s" } ?: "—",
+                accent = LuwakTokens.Pink,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
         Text(
             text = when {
                 stats != null ->
@@ -57,6 +77,36 @@ fun StatsCard(
             maxLines = 1,
             softWrap = false,
             textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun StatColumn(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            color = accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(
+            text = value,
+            color = LuwakTokens.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

@@ -1,26 +1,38 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
@@ -30,49 +42,73 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Splash screen Luwaklieuk — tampil saat aplikasi pertama
- * dibuka, sebelum Home (seperti splash HTTP Custom):
- * layar hitam, logo luwak asli di tengah, tulisan
- * "LUWAKLIEUK" huruf kapital geometris putih melingkari
- * logo ("LUWAK" melengkung di atas, "LIEUK" melengkung
- * di bawah, seperti mockup yang disetujui user).
- * Logo diambil dari LuwakLogoData (Base64 yang sama dengan
- * header), tanpa file PNG baru.
+ * Splash screen Luwaklieuk — tampil saat aplikasi pertama dibuka,
+ * sebelum Home. Desain mengikuti mockup neon yang disetujui user
+ * (2026-12-14): layar hitam pekat, emblem luwak di tengah di dalam
+ * cincin gradien cyan -> pink dengan glow halus, teks "LUWAKLIEUK"
+ * gradien cyan -> pink DI BAWAH logo (bukan melingkar seperti
+ * desain lama), subjudul "V P N   T U N N E L I N G" berjarak,
+ * dan "2026 © bhod team" di bawah.
  *
- * Teks melingkar digambar HURUF SATU PER SATU (bukan
- * drawTextOnPath): sudut tiap huruf dihitung sendiri, canvas
- * diputar, lalu huruf digambar terpusat di titik lingkaran.
- * Cara lama (drawTextOnPath + Align.CENTER + letterSpacing)
- * rusak di HP user pada tes 2026-12-12: huruf menumpuk dan
- * tumpang tindih di sisi kanan. Cara per-huruf ini
- * deterministik di semua versi Android.
- * - Busur atas "LUWAK": huruf tengah (W) tepat di atas,
- *   langkah sudut 26° — terbaca kiri-ke-kanan, puncak huruf
- *   menghadap keluar.
- * - Busur bawah "LIEUK": huruf tengah (E) tepat di bawah,
- *   langkah sudut 26° — terbaca kiri-ke-kanan, puncak huruf
- *   menghadap ke tengah (tegak, tidak terbalik).
+ * Logo memakai emblem existing dari LuwakLogoData (Base64 yang sama
+ * dengan header/drawer) — tidak ada file biner baru. Cincin, glow,
+ * dan titik-titik sirkuit kecil digambar dengan Canvas Compose.
  *
- * Revisi warna 2026-12-12: merah + cyan dibaur ke splash juga —
- * glow radial lembut cyan dari kiri dan pink/merah dari kanan di
- * belakang logo, plus cincin gradien samar (cyan <-> pink)
- * melingkari logo di antara logo dan teks. Logo + teks melingkar
- * tetap jelas: glow/cincin di belakang, alpha rendah.
+ * Durasi tampil ditentukan pemanggil (MainActivity, ~900ms);
+ * animasi internal di sini (fade + scale emblem, cincin tergambar
+ * memutar, teks menyusul fade) selesai dalam ~650ms supaya tidak
+ * terpotong dan tidak menghalangi masuk Home.
  */
 @Composable
 fun SplashScreen(modifier: Modifier = Modifier) {
     val logoBitmap = remember { LuwakLogoData.imageBitmap() }
+
+    // Satu progress 0f -> 1f menggerakkan semua animasi splash.
+    // Digambar per-frame dengan withFrameMillis (runtime Compose,
+    // tanpa dependensi animation tambahan) + easing ease-out cubic,
+    // selesai ~650ms — di dalam jatah tampil ~900ms dari pemanggil.
+    var p by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val durationMillis = 650f
+        var startMillis = -1L
+        while (p < 1f) {
+            withFrameMillis { frameMillis ->
+                if (startMillis < 0L) startMillis = frameMillis
+                val t = ((frameMillis - startMillis) / durationMillis)
+                    .coerceIn(0f, 1f)
+                val inv = 1f - t
+                p = 1f - inv * inv * inv
+            }
+        }
+    }
+    // Teks muncul menyusul setelah cincin/logo mulai terbentuk.
+    val textAlpha = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f)
+
+    // Sweep gradient mulai dari jam 3 searah jarum jam: pink di
+    // kanan, cyan di kiri, kembali pink — sesuai mockup.
+    val ringBrush = remember {
+        Brush.sweepGradient(
+            listOf(LuwakTokens.Pink, LuwakTokens.Cyan, LuwakTokens.Pink)
+        )
+    }
+    val textBrush = remember {
+        Brush.horizontalGradient(listOf(LuwakTokens.Cyan, LuwakTokens.Pink))
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
-        // Glow radial di belakang logo: cyan dari kiri, pink dari kanan.
+        // Glow radial lembut di belakang emblem: cyan dari kiri,
+        // pink dari kanan (offset ke posisi emblem, di atas tengah).
         Box(
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .size(300.dp)
+                .align(Alignment.Center)
+                .offset(x = (-100).dp, y = (-54).dp)
+                .size(340.dp)
+                .graphicsLayer { alpha = p }
                 .background(
                     Brush.radialGradient(
                         listOf(LuwakTokens.SplashGlowCyan, Color.Transparent)
@@ -81,78 +117,163 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         )
         Box(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .size(300.dp)
+                .align(Alignment.Center)
+                .offset(x = 100.dp, y = (-54).dp)
+                .size(340.dp)
+                .graphicsLayer { alpha = p }
                 .background(
                     Brush.radialGradient(
                         listOf(LuwakTokens.SplashGlowPink, Color.Transparent)
                     )
                 )
         )
-        Canvas(modifier = Modifier.size(340.dp)) {
-            val radius = size.minDimension / 2f - 44.dp.toPx()
-            val center = Offset(size.width / 2f, size.height / 2f)
-            // drawIntoCanvas memakai lambda BERPARAMETER (Canvas) -> Unit,
-            // BUKAN receiver lambda — jadi canvas harus disebut eksplisit
-            // (bentuk receiver `nativeCanvas` saja tidak resolve).
-            drawIntoCanvas { canvas ->
-                val paint = Paint().apply {
-                    color = android.graphics.Color.WHITE
-                    textSize = 32.sp.toPx()
-                    typeface = Typeface.DEFAULT_BOLD
-                    textAlign = Paint.Align.CENTER
-                    isAntiAlias = true
-                }
-                // Baseline digeser supaya huruf terpusat vertikal
-                // tepat di garis lingkaran.
-                val metrics = paint.fontMetrics
-                val baselineShift = -(metrics.ascent + metrics.descent) / 2f
-                val native = canvas.nativeCanvas
 
-                // Gambar satu kata melengkung, huruf per huruf.
-                // topArc=true: kata di busur atas, puncak huruf
-                // menghadap keluar. topArc=false: kata di busur
-                // bawah, puncak huruf menghadap ke tengah supaya
-                // tetap tegak dan terbaca kiri-ke-kanan.
-                fun drawArcWord(word: String, topArc: Boolean) {
-                    val stepDeg = 26f
-                    val mid = (word.length - 1) / 2f
-                    word.forEachIndexed { index, letter ->
-                        // Sudut dari titik tengah busur (atas/bawah),
-                        // positif = searah jarum jam (ke kanan).
-                        val angleDeg = (index - mid) * stepDeg
-                        val angleRad = angleDeg * PI.toFloat() / 180f
-                        val x = center.x + radius * sin(angleRad)
-                        val y = if (topArc) {
-                            center.y - radius * cos(angleRad)
-                        } else {
-                            center.y + radius * cos(angleRad)
-                        }
-                        native.save()
-                        native.translate(x, y)
-                        native.rotate(if (topArc) angleDeg else -angleDeg)
-                        native.drawText(letter.toString(), 0f, baselineShift, paint)
-                        native.restore()
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Emblem: logo existing di dalam cincin gradien Canvas.
+            Box(
+                modifier = Modifier
+                    .size(280.dp)
+                    .graphicsLayer {
+                        alpha = p
+                        val scale = 0.92f + 0.08f * p
+                        scaleX = scale
+                        scaleY = scale
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val ringRadius = size.minDimension / 2f - 14.dp.toPx()
+                    val ringTopLeft = Offset(
+                        center.x - ringRadius,
+                        center.y - ringRadius
+                    )
+                    val ringSize = Size(ringRadius * 2f, ringRadius * 2f)
+                    val sweep = 360f * p
+
+                    // Glow cincin: stroke lebar alpha rendah di bawah
+                    // cincin utama.
+                    drawArc(
+                        brush = ringBrush,
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = ringTopLeft,
+                        size = ringSize,
+                        alpha = 0.18f,
+                        style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    // Cincin utama gradien cyan <-> pink, tergambar
+                    // memutar dari atas mengikuti progress.
+                    drawArc(
+                        brush = ringBrush,
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = ringTopLeft,
+                        size = ringSize,
+                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    // Busur aksen tipis di dalam cincin (kesan sirkuit
+                    // mockup), cyan dan pink berlawanan sisi.
+                    val innerRadius = ringRadius - 12.dp.toPx()
+                    val innerTopLeft = Offset(
+                        center.x - innerRadius,
+                        center.y - innerRadius
+                    )
+                    val innerSize = Size(innerRadius * 2f, innerRadius * 2f)
+                    drawArc(
+                        color = LuwakTokens.Cyan,
+                        startAngle = 150f,
+                        sweepAngle = 130f * p,
+                        useCenter = false,
+                        topLeft = innerTopLeft,
+                        size = innerSize,
+                        alpha = 0.45f,
+                        style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = LuwakTokens.Pink,
+                        startAngle = -30f,
+                        sweepAngle = 130f * p,
+                        useCenter = false,
+                        topLeft = innerTopLeft,
+                        size = innerSize,
+                        alpha = 0.45f,
+                        style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    // Titik-titik kecil mengelilingi cincin, muncul
+                    // berurutan mengikuti progress.
+                    val dotCount = 24
+                    for (i in 0 until dotCount) {
+                        if (i.toFloat() / dotCount > p) break
+                        val angleRad = (i * 360f / dotCount - 90f) *
+                            PI.toFloat() / 180f
+                        val dotRadius = ringRadius +
+                            if (i % 2 == 0) 9.dp.toPx() else -9.dp.toPx()
+                        drawCircle(
+                            color = if (i % 2 == 0) {
+                                LuwakTokens.Cyan
+                            } else {
+                                LuwakTokens.Pink
+                            },
+                            radius = if (i % 3 == 0) 2.5.dp.toPx() else 1.5.dp.toPx(),
+                            center = Offset(
+                                center.x + dotRadius * cos(angleRad),
+                                center.y + dotRadius * sin(angleRad)
+                            ),
+                            alpha = 0.55f
+                        )
                     }
                 }
-                drawArcWord("LUWAK", topArc = true)
-                drawArcWord("LIEUK", topArc = false)
+                Image(
+                    bitmap = logoBitmap,
+                    contentDescription = "Logo Luwaklieuk",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(216.dp)
+                        .clip(CircleShape)
+                )
             }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Text(
+                text = "LUWAKLIEUK",
+                style = TextStyle(
+                    brush = textBrush,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.graphicsLayer { alpha = textAlpha }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "V P N   T U N N E L I N G",
+                style = TextStyle(
+                    brush = textBrush,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.graphicsLayer { alpha = textAlpha * 0.9f }
+            )
         }
-        // Cincin gradien samar (cyan <-> pink) melingkari logo,
-        // di antara logo (160dp) dan teks melingkar (252dp).
-        Box(
+
+        Text(
+            text = "2026 © bhod team",
+            color = LuwakTokens.Muted.copy(alpha = 0.75f),
+            fontSize = 12.sp,
             modifier = Modifier
-                .size(196.dp)
-                .border(2.dp, LuwakTokens.SplashRingGradient, CircleShape)
-        )
-        Image(
-            bitmap = logoBitmap,
-            contentDescription = "Logo Luwaklieuk",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(160.dp)
-                .clip(CircleShape)
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 36.dp)
+                .graphicsLayer { alpha = textAlpha }
         )
     }
 }
