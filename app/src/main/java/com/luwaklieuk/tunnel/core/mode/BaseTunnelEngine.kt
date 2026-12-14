@@ -8,10 +8,10 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
  * Langkah umum ala HTTP Custom. Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks +
- * WireGuard + Hysteria2) memanggil logInit() lalu menghubungkan socket/core
+ * WireGuard + Hysteria2 + SlowDNS) memanggil logInit() lalu menghubungkan socket/core
  * sungguhan.
  *
- * Engine SKELETON (4 mode lain) TIDAK BOLEH mengklaim sukses:
+ * Engine SKELETON (3 mode lain) TIDAK BOLEH mengklaim sukses:
  * dulu logHandshake() menulis "TLS handshake completed" dan
  * "Route established • latency: 28ms" padahal tidak ada koneksi,
  * lalu start() mengembalikan Started sehingga VpnService menulis
@@ -24,10 +24,41 @@ abstract class BaseTunnelEngine : TunnelEngine {
     protected fun logInit(config: LuwakConfig, onLog: (LogLine) -> Unit) {
         onLog(LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} Tunnel", LogKind.NORMAL))
         onLog(LogLine("Core initialized • Mode: $modeName", LogKind.NORMAL))
-        if (config.payload.isNotBlank()) {
+        if (config.payload.isNotBlank() && config.mode == TunnelMode.SLOW_DNS) {
+            // SlowDNS tidak mengirim payload HTTP — jangan tulis
+            // "Payload loaded" seolah payload itu dipakai.
+            onLog(
+                LogLine(
+                    "Payload tersimpan di config tapi mode SlowDNS " +
+                        "tidak memakai payload HTTP — diabaikan",
+                    LogKind.PINK
+                )
+            )
+        } else if (config.payload.isNotBlank()) {
             onLog(LogLine("Payload loaded: Custom HTTP Header (${config.sni.ifBlank { "—" }})", LogKind.CYAN))
         }
-        onLog(LogLine("Ready to connect to ${config.serverHost} (${config.serverPort})", LogKind.CYAN))
+        if (config.mode == TunnelMode.SLOW_DNS) {
+            // Tujuan nyata SlowDNS adalah nameserver DNSTT via
+            // resolver UDP; serverHost:serverPort hanya info
+            // akun SSH (upstream ditentukan server DNSTT).
+            val resolverHost = config.dnsttUdpDnsHost.trim()
+                .ifBlank { SlowDnsEngine.DEFAULT_RESOLVER_HOST }
+            val resolverPort = if (config.dnsttUdpDnsPort in 1..65535) {
+                config.dnsttUdpDnsPort
+            } else {
+                SlowDnsEngine.DEFAULT_RESOLVER_PORT
+            }
+            onLog(
+                LogLine(
+                    "Ready to connect via DNSTT nameserver " +
+                        "${config.dnsttServerName.ifBlank { "—" }} " +
+                        "(resolver UDP $resolverHost:$resolverPort)",
+                    LogKind.CYAN
+                )
+            )
+        } else {
+            onLog(LogLine("Ready to connect to ${config.serverHost} (${config.serverPort})", LogKind.CYAN))
+        }
         // Field config yang TIDAK dipakai mode ini harus disebut
         // terus terang di log, bukan diam-diam diabaikan (audit
         // field mati 0.1.12). Proxy HTTP CONNECT + Custom IP
@@ -41,8 +72,13 @@ abstract class BaseTunnelEngine : TunnelEngine {
         if (config.payloadEnhanced) {
             onLog(
                 LogLine(
-                    "Payload Enhanced ON di config — belum dipakai engine " +
-                        "(semantiknya belum terverifikasi), payload biasa yang dikirim",
+                    if (config.mode == TunnelMode.SLOW_DNS) {
+                        "Payload Enhanced ON di config — mode SlowDNS " +
+                            "tidak memakai payload sama sekali, diabaikan"
+                    } else {
+                        "Payload Enhanced ON di config — belum dipakai engine " +
+                            "(semantiknya belum terverifikasi), payload biasa yang dikirim"
+                    },
                     LogKind.PINK
                 )
             )
@@ -52,7 +88,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 LogLine(
                     "Proxy ${config.proxyHost}:${config.proxyPort} tersimpan di config " +
                         "tapi mode $modeName tidak memakai proxy HTTP CONNECT " +
-                        "(hanya mode SSH) — koneksi jalan langsung",
+                        "(hanya 4 mode SSH langsung) — koneksi jalan langsung",
                     LogKind.PINK
                 )
             )
@@ -63,7 +99,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
             onLog(
                 LogLine(
                     "Custom IP ${config.customIp} tersimpan di config tapi " +
-                        "mode $modeName belum memakainya (hanya mode SSH)",
+                        "mode $modeName tidak memakainya (hanya 4 mode SSH langsung)",
                     LogKind.PINK
                 )
             )

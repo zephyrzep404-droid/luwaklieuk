@@ -17,7 +17,7 @@ enum class TunnelMode(
     val engineName: String,
     val defaultPort: Int,
     val needsPayload: Boolean,
-    /** Engine nyata sudah ada (8 mode) vs kerangka (4 mode):
+    /** Engine nyata sudah ada (9 mode) vs kerangka (3 mode):
      * chip Home memberi tanda, CONNECT kerangka gagal jujur. */
     val engineReady: Boolean = true
 ) {
@@ -27,7 +27,12 @@ enum class TunnelMode(
     SSH_PAYLOAD("SSH + Payload", "SSH Custom Payload", 80, true),
     V2RAY("V2Ray", "V2Ray", 443, false),
     UDP_CUSTOM("UDP Custom", "UDP Custom", 443, false, engineReady = false),
-    SLOW_DNS("SlowDNS", "SlowDNS", 53, false, engineReady = false),
+    // SlowDNS: SSH over DNSTT (engine nyata 0.1.13).
+    // defaultPort tetap 53 sebagai fallback impor lama bila
+    // port SSH akun tidak terbaca — engine TIDAK men-dial
+    // serverHost:serverPort (tujuan SSH ditentukan server
+    // DNSTT), field itu hanya info akun/kompatibilitas.
+    SLOW_DNS("SlowDNS", "SlowDNS", 53, false),
     OPEN_VPN("OpenVPN", "OpenVPN", 1194, false, engineReady = false),
     PSIPHON("Psiphon", "Psiphon", 443, false, engineReady = false),
     SHADOWSOCKS("Shadowsocks", "Shadowsocks", 8388, false),

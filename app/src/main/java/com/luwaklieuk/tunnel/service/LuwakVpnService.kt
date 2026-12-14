@@ -18,6 +18,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.EngineResult
+import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
@@ -107,6 +108,11 @@ class LuwakVpnService : VpnService() {
                 putExtra("hysteriaDownMbps", config.hysteriaDownMbps)
                 putExtra("hysteriaPortRange", config.hysteriaPortRange)
                 putExtra("hysteriaPinSha256", config.hysteriaPinSha256)
+                // SlowDNS/DNSTT standalone.
+                putExtra("dnsttServerName", config.dnsttServerName)
+                putExtra("dnsttPublicKey", config.dnsttPublicKey)
+                putExtra("dnsttUdpDnsHost", config.dnsttUdpDnsHost)
+                putExtra("dnsttUdpDnsPort", config.dnsttUdpDnsPort)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -164,6 +170,10 @@ class LuwakVpnService : VpnService() {
                 hysteriaDownMbps = intent.getIntExtra("hysteriaDownMbps", 0),
                 hysteriaPortRange = intent.getStringExtra("hysteriaPortRange") ?: "",
                 hysteriaPinSha256 = intent.getStringExtra("hysteriaPinSha256") ?: "",
+                dnsttServerName = intent.getStringExtra("dnsttServerName") ?: "",
+                dnsttPublicKey = intent.getStringExtra("dnsttPublicKey") ?: "",
+                dnsttUdpDnsHost = intent.getStringExtra("dnsttUdpDnsHost") ?: "",
+                dnsttUdpDnsPort = intent.getIntExtra("dnsttUdpDnsPort", 0),
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
@@ -342,6 +352,25 @@ class LuwakVpnService : VpnService() {
             effectiveConfig = resolved.first
             excludedServerIps = resolved.second
         }
+        // SlowDNS: pola yang sama — socket UDP dnstt-client
+        // ada di proses anak, tidak bisa di-protect(), jadi
+        // IP RESOLVER dikecualikan dari route TUN dan hostname
+        // resolver diresolusi sebelum TUN naik. Engine menerima
+        // resolver IP efektif lewat config salinan ini.
+        if (config.mode == TunnelMode.SLOW_DNS) {
+            val resolved = resolveSlowDnsResolver(config)
+            if (resolved == null) {
+                failConnect(
+                    generation,
+                    startId,
+                    config.mode,
+                    "Status: Idle • resolusi resolver SlowDNS gagal (lihat log di atas)"
+                )
+                return
+            }
+            effectiveConfig = resolved.first
+            excludedServerIps = resolved.second
+        }
         if (!isCurrent(generation)) return
         val fd = establishTun(effectiveConfig, allowedApps, excludedServerIps)
         if (fd == null) {
@@ -462,22 +491,43 @@ class LuwakVpnService : VpnService() {
                 builder.addRoute("0.0.0.0", 0)
             } else {
                 // Route 0.0.0.0/0 dipecah (prefix splitting)
-                // menghindari IP server Hysteria2: UDP QUIC
-                // proses anak ke IP itu lewat jaringan asli,
-                // bukan masuk TUN sendiri. Konsekuensi jujur:
-                // trafik aplikasi lain ke IP server yang sama
-                // juga tidak lewat VPN selama mode ini jalan.
+                // menghindari IP tujuan proses anak (server
+                // Hysteria2 / resolver SlowDNS): UDP proses
+                // anak ke IP itu lewat jaringan asli, bukan
+                // masuk TUN sendiri. Konsekuensi jujur: trafik
+                // aplikasi lain ke IP yang sama juga tidak
+                // lewat VPN selama mode ini jalan.
                 // (Builder.excludeRoute baru ada API 33;
                 // minSdk 24, jadi pecah prefix manual.)
                 addRoutesExcluding(builder, excludedServerIps)
+                val excludedWhat = if (config.mode == TunnelMode.SLOW_DNS) {
+                    "IP resolver SlowDNS"
+                } else {
+                    "IP server Hysteria2"
+                }
                 TunnelLogBus.emit(
                     LogLine(
-                        "Route TUN mengecualikan IP server Hysteria2 " +
+                        "Route TUN mengecualikan $excludedWhat " +
                             excludedServerIps.joinToString(", ") +
-                            " (anti-loop QUIC proses anak)",
+                            " (anti-loop UDP proses anak)",
                         LogKind.NORMAL
                     )
                 )
+                if (allowedApps.isNotEmpty()) {
+                    // Per-app VPN + pengecualian route: route
+                    // hanya berlaku untuk aplikasi terpilih,
+                    // dan trafik mereka ke IP terlarang itu
+                    // tetap di luar VPN. Proses anak sendiri
+                    // milik app ini dan jalan di luar TUN.
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Per-app VPN aktif: pengecualian $excludedWhat " +
+                                "berlaku untuk aplikasi terpilih — trafik " +
+                                "mereka ke IP itu tidak lewat VPN",
+                            LogKind.NORMAL
+                        )
+                    )
+                }
             }
             for (pkg in allowedApps) {
                 try {
@@ -570,6 +620,112 @@ class LuwakVpnService : VpnService() {
             )
         )
         return effective to ipv4
+    }
+
+    /**
+     * Resolusi resolver SlowDNS sebelum TUN naik. Mengembalikan
+     * (config efektif dengan dnsttUdpDnsHost = IP resolver,
+     * daftar IP IPv4 resolver untuk dikecualikan dari route
+     * TUN), atau null bila resolusi/port gagal (pesan sudah
+     * di-log; pemanggil membatalkan connect).
+     *
+     * - Resolver kosong: default 8.8.8.8 (engine juga default
+     *   yang sama) — di-log eksplisit, dan IP default itu
+     *   tetap dikecualikan dari route.
+     * - IP IPv4 literal: config apa adanya, IP dikecualikan.
+     * - Hostname: config efektif memakai IPv4 pertama hasil
+     *   resolusi, semua IPv4 hasil resolusi dikecualikan.
+     * - Hanya IPv6: TUN IPv4 saja, trafik IPv6 tidak masuk
+     *   TUN; config efektif memakai alamat IPv6 itu, tanpa
+     *   pengecualian, dan itu di-log jujur.
+     */
+    private fun resolveSlowDnsResolver(
+        config: LuwakConfig
+    ): Pair<LuwakConfig, List<String>>? {
+        if (config.dnsttUdpDnsPort != 0 &&
+            config.dnsttUdpDnsPort !in 1..65535
+        ) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Connection failed: SlowDNS: port resolver UDP " +
+                        "tidak valid (${config.dnsttUdpDnsPort}) — " +
+                        "harus 1-65535 atau 0 (default 53)",
+                    LogKind.PINK
+                )
+            )
+            return null
+        }
+        val hostRaw = config.dnsttUdpDnsHost.trim()
+        val host = hostRaw.ifBlank { SlowDnsEngine.DEFAULT_RESOLVER_HOST }
+        if (hostRaw.isBlank()) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "SlowDNS: resolver UDP kosong di config — memakai " +
+                        "default ${SlowDnsEngine.DEFAULT_RESOLVER_HOST}:" +
+                        "${SlowDnsEngine.DEFAULT_RESOLVER_PORT}",
+                    LogKind.PINK
+                )
+            )
+        }
+        if (parseIpv4(host) != null) {
+            return config.copy(dnsttUdpDnsHost = host) to listOf(host)
+        }
+        if (host.contains(":")) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "SlowDNS: resolver IPv6 literal — TUN hanya IPv4, " +
+                        "trafik IPv6 tidak masuk TUN (tidak perlu pengecualian route)",
+                    LogKind.NORMAL
+                )
+            )
+            return config.copy(dnsttUdpDnsHost = host) to emptyList()
+        }
+        val addresses = try {
+            InetAddress.getAllByName(host).toList()
+        } catch (e: Exception) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Connection failed: SlowDNS: resolusi DNS resolver " +
+                        "$host gagal (${e.message ?: e.javaClass.simpleName}) " +
+                        "— periksa resolver/koneksi",
+                    LogKind.PINK
+                )
+            )
+            return null
+        }
+        val ipv4 = addresses.filterIsInstance<Inet4Address>()
+            .mapNotNull { it.hostAddress }
+            .distinct()
+        if (ipv4.isEmpty()) {
+            val ipv6 = addresses.firstOrNull()?.hostAddress
+            if (ipv6 == null) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Connection failed: SlowDNS: resolver $host " +
+                            "tidak punya alamat IP hasil resolusi",
+                        LogKind.PINK
+                    )
+                )
+                return null
+            }
+            TunnelLogBus.emit(
+                LogLine(
+                    "SlowDNS: resolver $host hanya punya alamat IPv6 " +
+                        "($ipv6) — TUN hanya IPv4, trafik IPv6 tidak " +
+                        "masuk TUN (tidak perlu pengecualian route)",
+                    LogKind.NORMAL
+                )
+            )
+            return config.copy(dnsttUdpDnsHost = ipv6) to emptyList()
+        }
+        TunnelLogBus.emit(
+            LogLine(
+                "SlowDNS: resolver $host -> ${ipv4.joinToString(", ")} " +
+                    "(diresolusi sebelum TUN naik)",
+                LogKind.NORMAL
+            )
+        )
+        return config.copy(dnsttUdpDnsHost = ipv4.first()) to ipv4
     }
 
     /** Tambahkan route yang mencakup 0.0.0.0/0 kecuali IP di [excludedIps]. */

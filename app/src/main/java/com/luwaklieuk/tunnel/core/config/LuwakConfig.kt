@@ -62,9 +62,11 @@ data class LuwakConfig(
     val sourceFileName: String,
     // --- Field tambahan 0.1.5 (semua ber-default di EKOR supaya
     // konstruksi lama di UI/service tetap kompatibel) ---
-    // DNSTT/SlowDNS (DarkTunnel SSH_DNSTT): nama server DNSTT,
-    // public key, dan resolver UDP DNS. Engine SlowDNS belum
-    // jalan — field disimpan apa adanya, jangan pura-pura bisa.
+    // DNSTT/SlowDNS (DarkTunnel SSH_DNSTT): nama server DNSTT
+    // (nameserver), public key hex64, dan resolver UDP DNS.
+    // Engine SlowDNS nyata (0.1.13, SSH over DNSTT, UDP saja);
+    // resolver kosong memakai default 8.8.8.8:53 dengan log
+    // eksplisit, port 0 berarti 53.
     val dnsttServerName: String = "",
     val dnsttPublicKey: String = "",
     val dnsttUdpDnsHost: String = "",

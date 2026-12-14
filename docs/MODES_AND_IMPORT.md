@@ -41,7 +41,7 @@ Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
 | 4 | SSH + Payload | `SshPayloadEngine` | 80 |
 | 5 | V2Ray | `V2RayEngine` — **REAL** (Xray-core libv2ray, lihat `docs/V2RAY_CORE.md`) | 443 |
 | 6 | UDP Custom | `UdpCustomEngine` | 443 |
-| 7 | SlowDNS | `SlowDnsEngine` | 53 |
+| 7 | SlowDNS | `SlowDnsEngine` — **REAL** (SSH over DNSTT, UDP saja) | 53 (fallback impor; port SSH info akun) |
 | 8 | OpenVPN | `OpenVpnEngine` | 1194 |
 | 9 | Psiphon | `PsiphonEngine` | 443 |
 | 10 | Shadowsocks | `ShadowsocksEngine` | 8388 |
@@ -68,13 +68,18 @@ Status Connected / Idle.
 `docs/SSH_WEBSOCKET_CORE.md`), **V2Ray**, sejak 0.1.7
 **Shadowsocks + WireGuard standalone** (outbound Xray-core
 libv2ray yang sama — lihat `docs/V2RAY_CORE.md`; plugin
-Shadowsocks tidak didukung), dan **Hysteria2 standalone**
-(engine QUIC terpisah, field config di §3.1). 4 mode lain
-(UDP Custom, SlowDNS, OpenVPN, Psiphon) masih skeleton dan
-gagal jujur saat CONNECT. `LuwakVpnService` sudah membuat TUN +
-routing paket (hev-socks5-tunnel), tapi belum pernah teruji di
-perangkat nyata — begitu juga V2Ray core dan engine
-Hysteria2-nya. Jangan mengira semua mode sudah bisa connect.
+Shadowsocks tidak didukung), **Hysteria2 standalone**
+(engine QUIC terpisah, field config di §3.1), dan sejak
+0.1.13 **SlowDNS** (SSH over DNSTT: dnstt-client CC0
+dibangun dari source terpin saat build, subprocess +
+SSH JSch ke listener lokalnya; resolver UDP saja, tujuan
+SSH ditentukan server DNSTT). 3 mode lain (UDP Custom,
+OpenVPN, Psiphon) masih skeleton dan gagal jujur saat
+CONNECT. `LuwakVpnService` sudah membuat TUN + routing
+paket (hev-socks5-tunnel), tapi belum pernah teruji di
+perangkat nyata — begitu juga V2Ray core, engine
+Hysteria2, dan SlowDNS-nya. Jangan mengira semua mode
+sudah bisa connect.
 
 ## 3. Impor 3 format luar
 

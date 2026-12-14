@@ -107,13 +107,29 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     protected open val genericFailure: String
         get() = "$modeName gagal"
 
+    /**
+     * Timeout connect+auth JSch. Default 30 detik untuk 4 mode
+     * SSH langsung; SlowDNS menimpanya lebih longgar karena
+     * banner/auth SSH berjalan di atas tunnel DNS yang lambat
+     * (tetap terbatas, bukan menunggu selamanya).
+     */
+    protected open val connectTimeoutMs: Int = 30_000
+
+    /**
+     * False hanya untuk SlowDNS: engine kompositnya sudah
+     * memanggil logInit dengan config asli (nameserver/
+     * resolver), jadi runner SSH internal tidak mengulang
+     * logInit dengan alamat listener lokalnya.
+     */
+    protected open val logInitOnStart: Boolean = true
+
     final override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
             val reason = "Username/password SSH kosong — isi di Config atau impor file .hc/.lwk yang berisi akun"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             return EngineResult.Failed(reason)
         }
-        logInit(config, onLog)
+        if (logInitOnStart) logInit(config, onLog)
         beforeConnect(config, onLog)
         val t0 = System.currentTimeMillis()
         return try {
@@ -132,7 +148,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                 )
             }
             s.setSocketFactory(socketFactory(config, onLog, openSocket))
-            s.connect(30_000)
+            s.connect(connectTimeoutMs)
             session = s
             val proxy = SocksProxyServer(s, config.socksPort, onLog)
             proxy.start()

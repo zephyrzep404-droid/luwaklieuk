@@ -17,8 +17,8 @@ android {
         applicationId = "com.luwaklieuk.tunnel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 13
-        versionName = "0.1.12"
+        versionCode = 14
+        versionName = "0.1.13"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -86,8 +86,9 @@ android {
         compose = true
     }
 
-    // Hysteria2 memakai biner client resmi sebagai subprocess
-    // (libhysteria.so di jniLibs, diunduh task downloadHysteria
+    // Hysteria2 + SlowDNS memakai biner client sebagai
+    // subprocess (libhysteria.so diunduh task downloadHysteria,
+    // libdnstt.so dibangun dari source task buildDnstt, keduanya
     // di bawah). Supaya biner itu bisa DIEKSEKUSI, installer
     // harus mengekstrak .so ke nativeLibraryDir:
     // useLegacyPackaging=true = extractNativeLibs=true.
@@ -103,7 +104,9 @@ android {
             useLegacyPackaging = true
             // Jangan strip biner Hysteria: byte yang dipaketkan
             // harus persis byte rilis resmi yang di-pin SHA256.
-            keepDebugSymbols += "**/libhysteria.so"
+            // libdnstt.so sudah di-strip ldflags -s -w saat
+            // build; jangan di-strip ulang AGP.
+            keepDebugSymbols += listOf("**/libhysteria.so", "**/libdnstt.so")
         }
     }
 
@@ -115,6 +118,13 @@ android {
             // mengganti, jniLibs bawaan src/main/jniLibs.
             jniLibs.srcDir(
                 File(layout.buildDirectory.get().asFile, "generated/hysteriaJniLibs")
+            )
+            // libdnstt.so hasil build dari source dnstt terpin
+            // (task buildDnstt di bawah, build/generated —
+            // di-gitignore lewat app/build/). JANGAN commit
+            // binernya ke repo.
+            jniLibs.srcDir(
+                File(layout.buildDirectory.get().asFile, "generated/dnsttJniLibs")
             )
         }
     }
@@ -276,15 +286,313 @@ val downloadHysteria by tasks.registering {
     }
 }
 
+// Client dnstt (SlowDNS) — DIBANGUN DARI SOURCE SAAT BUILD.
+// dnstt resmi David Fifield berlisensi CC0-1.0 (public domain)
+// dan TIDAK menyediakan biner Android resmi, jadi tidak ada
+// biner rilis yang bisa diunduh seperti Hysteria. Yang di-pin:
+// commit source persis + toolchain Go persis (ukuran + SHA256
+// tarball). Hasil cross-compile dua ABI ditaruh sebagai
+// jniLibs libdnstt.so di build/generated/dnsttJniLibs
+// (di-gitignore lewat app/build/) supaya dipaketkan ke APK dan
+// diekstrak installer ke nativeLibraryDir, tempat engine
+// menjalankannya sebagai subprocess. JANGAN commit binernya.
+// Dependensi Go dnstt (flynn/noise, utls, kcp-go, smux)
+// berlisensi permisif dan diunduh `go build` dari module
+// proxy sesuai go.mod/go.sum commit terpin itu.
+val dnsttRepoUrl = "https://www.bamsoftware.com/git/dnstt.git"
+val dnsttCommit = "0c5c52a57d899c05428c116898941761a2ed83c2"
+val goVersion = "1.26.12"
+val goTarballName = "go$goVersion.linux-amd64.tar.gz"
+val goTarballUrl = "https://go.dev/dl/$goTarballName"
+val goTarballSize = 67114759L
+val goTarballSha256 =
+    "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f"
+val dnsttWorkDir = File(layout.buildDirectory.get().asFile, "dnstt-work")
+val dnsttJniLibsDir =
+    File(layout.buildDirectory.get().asFile, "generated/dnsttJniLibs")
+val dnsttArm64File = File(dnsttJniLibsDir, "arm64-v8a/libdnstt.so")
+val dnsttArmv7File = File(dnsttJniLibsDir, "armeabi-v7a/libdnstt.so")
+val projectRootDir = rootProject.projectDir
+
+/**
+ * Jalankan perintah eksternal (git/tar/go) dan gagal jujur
+ * dengan ekor output-nya kalau exit code bukan 0. Sengaja
+ * ProcessBuilder langsung, bukan exec {} DSL, supaya
+ * environment + working dir eksplisit dan tidak ada kejutan
+ * sintaks Gradle Kotlin DSL. Output dibaca sampai habis
+ * SEBELUM waitFor supaya pipe tidak deadlock.
+ */
+fun runBuildCommand(
+    description: String,
+    workingDir: File,
+    envVars: Map<String, String>,
+    command: List<String>
+): String {
+    workingDir.mkdirs()
+    val process = try {
+        ProcessBuilder(command)
+            .directory(workingDir)
+            .redirectErrorStream(true)
+            .apply { environment().putAll(envVars) }
+            .start()
+    } catch (e: Exception) {
+        throw GradleException(
+            "$description gagal dijalankan (${command.firstOrNull()}): " +
+                (e.message ?: e.javaClass.simpleName) +
+                " — perintah itu harus ada di PATH mesin build"
+        )
+    }
+    val output = process.inputStream.bufferedReader().readText()
+    val exitCode = process.waitFor()
+    if (exitCode != 0) {
+        throw GradleException(
+            "$description gagal (exit $exitCode): " +
+                command.joinToString(" ") + "\n" + output.takeLast(4000)
+        )
+    }
+    return output
+}
+
+/**
+ * Cari clang NDK API 24 untuk satu target. Urutan: env
+ * ANDROID_NDK_HOME/ANDROID_NDK_ROOT, local.properties
+ * (ndk.dir, lalu sdk.dir/ndk/27.2.12479018), env
+ * ANDROID_HOME/ANDROID_SDK_ROOT (ndk/27.2.12479018, lalu
+ * versi ndk lain apa pun yang terpasang), terakhir lokasi
+ * default Android Studio. Tidak ketemu = gagal jujur dengan
+ * daftar lokasi yang dicari, bukan diam-diam melewatkan ABI.
+ */
+fun findNdkClang(clangName: String): File {
+    val ndkCandidates = mutableListOf<File>()
+    for (envName in listOf("ANDROID_NDK_HOME", "ANDROID_NDK_ROOT")) {
+        System.getenv(envName)?.takeIf { it.isNotBlank() }
+            ?.let { ndkCandidates.add(File(it)) }
+    }
+    val localProps = File(projectRootDir, "local.properties")
+    if (localProps.exists()) {
+        for (rawLine in localProps.readLines()) {
+            val line = rawLine.trim()
+            when {
+                line.startsWith("ndk.dir=") ->
+                    ndkCandidates.add(File(line.removePrefix("ndk.dir=").trim()))
+                line.startsWith("sdk.dir=") -> {
+                    val sdkDir = File(line.removePrefix("sdk.dir=").trim())
+                    ndkCandidates.add(File(sdkDir, "ndk/27.2.12479018"))
+                }
+            }
+        }
+    }
+    for (envName in listOf("ANDROID_HOME", "ANDROID_SDK_ROOT")) {
+        val sdkPath = System.getenv(envName)?.takeIf { it.isNotBlank() }
+            ?: continue
+        val sdkDir = File(sdkPath)
+        ndkCandidates.add(File(sdkDir, "ndk/27.2.12479018"))
+        File(sdkDir, "ndk").listFiles()
+            ?.filter { it.isDirectory }
+            ?.sortedByDescending { it.name }
+            ?.let { ndkCandidates.addAll(it) }
+    }
+    ndkCandidates.add(
+        File(System.getProperty("user.home"), "Android/Sdk/ndk/27.2.12479018")
+    )
+    for (ndkDir in ndkCandidates) {
+        val prebuiltDir = File(ndkDir, "toolchains/llvm/prebuilt")
+        val hostDirs = prebuiltDir.listFiles()
+            ?.filter { it.isDirectory } ?: continue
+        for (hostDir in hostDirs) {
+            val clang = File(hostDir, "bin/$clangName")
+            if (clang.exists()) return clang
+        }
+    }
+    throw GradleException(
+        "NDK clang $clangName tidak ditemukan — install " +
+            "ndk;27.2.12479018 (sdkmanager) atau set " +
+            "ANDROID_NDK_HOME. Dicari di: " +
+            ndkCandidates.joinToString(", ") { it.absolutePath }
+    )
+}
+
+val buildDnstt by tasks.registering {
+    description =
+        "Builds dnstt-client (SlowDNS, CC0) from pinned source for arm64/armv7"
+    // Pin ikut jadi input: ganti commit/toolchain di file ini
+    // = task jalan lagi, bukan memakai .so lama diam-diam.
+    inputs.property("dnsttCommit", dnsttCommit)
+    inputs.property("goVersion", goVersion)
+    inputs.property("goTarballSha256", goTarballSha256)
+    outputs.files(dnsttArm64File, dnsttArmv7File)
+    // Skip kalau kedua .so hasil build sebelumnya masih ada.
+    outputs.upToDateWhen {
+        dnsttArm64File.exists() && dnsttArm64File.length() > 0 &&
+            dnsttArmv7File.exists() && dnsttArmv7File.length() > 0
+    }
+    doLast {
+        dnsttWorkDir.mkdirs()
+        dnsttArm64File.parentFile.mkdirs()
+        dnsttArmv7File.parentFile.mkdirs()
+
+        // 1. Toolchain Go terpin: unduh tarball hanya kalau
+        // belum ada / tidak lolos pin ukuran + SHA256.
+        val goTarball = File(dnsttWorkDir, goTarballName)
+        val tarballOk = goTarball.exists() &&
+            goTarball.length() == goTarballSize &&
+            sha256Hex(goTarball) == goTarballSha256
+        if (!tarballOk) {
+            val tmpFile = File(dnsttWorkDir, "$goTarballName.download")
+            val connection = URL(goTarballUrl).openConnection()
+            connection.setRequestProperty("User-Agent", "LuwaklieukTunnelVPN")
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 300_000
+            connection.getInputStream().use { input ->
+                tmpFile.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (tmpFile.length() != goTarballSize ||
+                sha256Hex(tmpFile) != goTarballSha256
+            ) {
+                val gotSize = tmpFile.length()
+                val gotSha = if (tmpFile.exists()) sha256Hex(tmpFile) else "-"
+                tmpFile.delete()
+                throw GradleException(
+                    "$goTarballName pin mismatch: expected $goTarballSize " +
+                        "bytes sha256 $goTarballSha256, got $gotSize bytes " +
+                        "sha256 $gotSha. URL/rilis Go $goVersion mungkin berubah."
+                )
+            }
+            if (goTarball.exists()) goTarball.delete()
+            if (!tmpFile.renameTo(goTarball)) {
+                tmpFile.copyTo(goTarball, overwrite = true)
+                tmpFile.delete()
+            }
+        }
+        // Ekstrak hanya kalau biner go belum ada (tarball
+        // berisi folder go/ di akarnya).
+        val goBinary = File(dnsttWorkDir, "go/bin/go")
+        if (!goBinary.exists()) {
+            File(dnsttWorkDir, "go").deleteRecursively()
+            runBuildCommand(
+                "Ekstrak toolchain Go",
+                dnsttWorkDir,
+                emptyMap(),
+                listOf("tar", "-xzf", goTarball.absolutePath, "-C", dnsttWorkDir.absolutePath)
+            )
+        }
+        if (!goBinary.exists()) {
+            throw GradleException(
+                "Toolchain Go tidak ada sesudah ekstrak: ${goBinary.absolutePath}"
+            )
+        }
+
+        // 2. Source dnstt terpin: clone sekali, checkout
+        // commit pin, verifikasi HEAD persis pin itu.
+        val srcDir = File(dnsttWorkDir, "dnstt-src")
+        fun gitHead(): String = runBuildCommand(
+            "git rev-parse HEAD dnstt",
+            srcDir,
+            emptyMap(),
+            listOf("git", "-C", srcDir.absolutePath, "rev-parse", "HEAD")
+        ).trim()
+        if (File(srcDir, ".git").exists()) {
+            if (gitHead() != dnsttCommit) {
+                runBuildCommand(
+                    "git fetch dnstt",
+                    srcDir,
+                    emptyMap(),
+                    listOf("git", "-C", srcDir.absolutePath, "fetch", "--quiet", "origin")
+                )
+                runBuildCommand(
+                    "git checkout dnstt terpin",
+                    srcDir,
+                    emptyMap(),
+                    listOf(
+                        "git", "-C", srcDir.absolutePath,
+                        "checkout", "--quiet", dnsttCommit
+                    )
+                )
+            }
+        } else {
+            srcDir.deleteRecursively()
+            runBuildCommand(
+                "git clone dnstt",
+                dnsttWorkDir,
+                emptyMap(),
+                listOf("git", "clone", "--quiet", dnsttRepoUrl, srcDir.absolutePath)
+            )
+            runBuildCommand(
+                "git checkout dnstt terpin",
+                srcDir,
+                emptyMap(),
+                listOf(
+                    "git", "-C", srcDir.absolutePath,
+                    "checkout", "--quiet", dnsttCommit
+                )
+            )
+        }
+        val head = gitHead()
+        if (head != dnsttCommit) {
+            throw GradleException(
+                "Source dnstt HEAD $head != commit terpin $dnsttCommit — " +
+                    "berhenti, jangan build source yang tidak terpin."
+            )
+        }
+
+        // 3. Cross-compile dua ABI dengan clang NDK API 24
+        // (minSdk 24). CGO_ENABLED=1 wajib untuk android/arm.
+        val goPathDir = File(dnsttWorkDir, "gopath")
+        val goCacheDir = File(dnsttWorkDir, "gocache")
+        val builds = listOf(
+            Triple("arm64", "aarch64-linux-android24-clang", dnsttArm64File),
+            Triple("arm", "armv7a-linux-androideabi24-clang", dnsttArmv7File)
+        )
+        for ((goArch, clangName, outFile) in builds) {
+            val clang = findNdkClang(clangName)
+            val environment = mutableMapOf(
+                "PATH" to goBinary.parentFile.absolutePath +
+                    File.pathSeparator + (System.getenv("PATH") ?: ""),
+                "GOPATH" to goPathDir.absolutePath,
+                "GOCACHE" to goCacheDir.absolutePath,
+                "GOTOOLCHAIN" to "local",
+                "CGO_ENABLED" to "1",
+                "GOOS" to "android",
+                "GOARCH" to goArch,
+                "CC" to clang.absolutePath
+            )
+            if (goArch == "arm") environment["GOARM"] = "7"
+            runBuildCommand(
+                "go build dnstt-client android/$goArch",
+                srcDir,
+                environment,
+                listOf(
+                    goBinary.absolutePath, "build",
+                    "-trimpath", "-ldflags=-s -w",
+                    "-o", outFile.absolutePath,
+                    "./dnstt-client"
+                )
+            )
+            if (!outFile.exists() || outFile.length() == 0L) {
+                throw GradleException(
+                    "go build android/$goArch tidak menghasilkan ${outFile.absolutePath}"
+                )
+            }
+            outFile.setExecutable(true, false)
+            println(
+                "libdnstt.so android/$goArch: ${outFile.length()} bytes " +
+                    "(${outFile.absolutePath})"
+            )
+        }
+    }
+}
+
 // preBuild jalan sebelum semua task kompilasi — jadi AAR pasti
 // sudah ada saat compileKotlin / mergeNativeLibs membutuhkannya.
-tasks.named("preBuild") { dependsOn(downloadLibV2ray, downloadHysteria) }
+tasks.named("preBuild") {
+    dependsOn(downloadLibV2ray, downloadHysteria, buildDnstt)
+}
 
 // merge*JniLibFolders membaca sourceSets jniLibs (termasuk dir
-// generated Hysteria) — pastikan unduhan selesai sebelum merge,
-// jangan hanya mengandalkan preBuild.
+// generated Hysteria + dnstt) — pastikan unduhan/build selesai
+// sebelum merge, jangan hanya mengandalkan preBuild.
 tasks.matching { it.name.contains("JniLibFolders") }
-    .configureEach { dependsOn(downloadHysteria) }
+    .configureEach { dependsOn(downloadHysteria, buildDnstt) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.00")

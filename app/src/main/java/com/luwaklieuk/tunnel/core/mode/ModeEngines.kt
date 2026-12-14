@@ -182,10 +182,10 @@ class WireGuardEngine : XrayCoreEngine() {
 }
 
 /*
- * Engine SKELETON tersisa (4 mode): UDP Custom, SlowDNS,
- * OpenVPN, Psiphon. Hysteria2 nyata di AdditionalEngines.kt.
- * start() mengembalikan Failed dengan pesan jelas — bukan
- * Started + log "Connected" palsu.
+ * Engine SKELETON tersisa (3 mode): UDP Custom, OpenVPN,
+ * Psiphon. Hysteria2 nyata di AdditionalEngines.kt, SlowDNS
+ * nyata di SlowDnsEngine.kt. start() mengembalikan Failed
+ * dengan pesan jelas — bukan Started + log "Connected" palsu.
  */
 
 class UdpCustomEngine : BaseTunnelEngine() {
@@ -194,15 +194,6 @@ class UdpCustomEngine : BaseTunnelEngine() {
         logInit(config, onLog)
         onLog(LogLine("Custom IP: ${config.customIp.ifBlank { "auto" }}", LogKind.CYAN))
         // TODO: tunnel UDP custom, pakai Custom IP dari Home.
-        return notImplemented(onLog)
-    }
-}
-
-class SlowDnsEngine : BaseTunnelEngine() {
-    override val modeName = "SlowDNS"
-    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        logInit(config, onLog)
-        // TODO: DNS tunneling port 53, seperti mode SlowDNS di HTTP Custom.
         return notImplemented(onLog)
     }
 }

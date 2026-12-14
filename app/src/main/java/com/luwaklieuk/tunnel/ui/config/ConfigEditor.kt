@@ -49,6 +49,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -70,8 +71,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *   Xray-core tidak punya outbound hysteria2, engine-nya
  *   terpisah. Auth juga disalin ke v2rayPassword (fallback
  *   engine).
- * - SlowDNS: field DNSTT (server name, public key, resolver
- *   UDP DNS) dari LuwakConfig 0.1.5.
+ * - SlowDNS: akun SSH + field DNSTT (nameserver, public key
+ *   hex64, resolver UDP DNS) — SSH over DNSTT, engine nyata
+ *   0.1.13. SSH host/port di atas hanya info akun; tujuan
+ *   SSH ditentukan server DNSTT.
  * - Mode yang engine-nya masih skeleton tetap bisa disimpan;
  *   form menuliskannya apa adanya, tidak pura-pura bisa connect.
  *
@@ -226,10 +229,10 @@ data class ConfigDraft(
  * diam-diam untuk isian yang pasti gagal connect.
  *
  * Kredensial diwajibkan hanya untuk mode yang engine-nya
- * nyata (SSH, V2Ray) dan mode standalone yang field-nya
- * memang inti config (Shadowsocks/WireGuard/Hysteria2).
- * OpenVPN/UDP Custom/Psiphon/SlowDNS boleh disimpan sebagian
- * (engine belum aktif) — form memberi catatan itu.
+ * nyata (SSH, V2Ray, SlowDNS) dan mode standalone yang
+ * field-nya memang inti config (Shadowsocks/WireGuard/
+ * Hysteria2). OpenVPN/UDP Custom/Psiphon boleh disimpan
+ * sebagian (engine belum aktif) — form memberi catatan itu.
  */
 private fun validateShadowsocksDraft(draft: ConfigDraft): String? {
     if (draft.ssPlugin.isNotBlank()) {
@@ -397,7 +400,27 @@ fun validateDraft(draft: ConfigDraft): String? {
         TunnelMode.HYSTERIA2 -> {
             validateHysteriaDraft(draft)?.let { return it }
         }
-        TunnelMode.UDP_CUSTOM, TunnelMode.SLOW_DNS,
+        TunnelMode.SLOW_DNS -> {
+            if (draft.sshUsername.isBlank()) {
+                return "Username SSH tidak boleh kosong (SlowDNS = SSH over DNSTT)."
+            }
+            if (draft.sshPassword.isBlank()) {
+                return "Password SSH tidak boleh kosong (SlowDNS = SSH over DNSTT)."
+            }
+            if (!SlowDnsEngine.isValidNameserver(draft.dnsttServerName)) {
+                return "Nameserver DNSTT tidak valid — isi domain " +
+                    "nameserver, mis. t.example.com."
+            }
+            if (!SlowDnsEngine.isValidPublicKey(draft.dnsttPublicKey)) {
+                return "Public key DNSTT harus tepat 64 karakter hex (32 byte)."
+            }
+            if (draft.dnsttUdpDnsHost.trim().any { it.isWhitespace() }) {
+                return "Resolver UDP tidak valid — isi IP/hostname " +
+                    "resolver (mis. 8.8.8.8), atau kosongkan untuk " +
+                    "default 8.8.8.8:53."
+            }
+        }
+        TunnelMode.UDP_CUSTOM,
         TunnelMode.OPEN_VPN, TunnelMode.PSIPHON -> Unit
     }
     return null
@@ -544,7 +567,7 @@ private fun slugify(name: String): String {
  */
 private fun configDraftSaver(
     initial: LuwakConfig?
-): Saver<ConfigDraft, List<Any>> {
+): Saver<ConfigDraft, Any> {
     val identityKey = initial?.let {
         "edit:" + it.sourceFileName + "|" + it.name + "|" +
                 it.serverHost + ":" + it.serverPort
@@ -752,14 +775,25 @@ fun ConfigEditorForm(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EditorField(
-                label = "Server Host",
+                // SlowDNS: host/port ini info akun SSH saja,
+                // tidak di-dial — tujuan SSH ditentukan server
+                // DNSTT (dijelaskan di seksi SlowDNS di bawah).
+                label = if (draft.mode == TunnelMode.SLOW_DNS) {
+                    "SSH Host (info akun)"
+                } else {
+                    "Server Host"
+                },
                 value = draft.serverHost,
                 onValueChange = { draft = draft.copy(serverHost = it) },
                 placeholder = "host / IP server",
                 modifier = Modifier.weight(2f)
             )
             EditorField(
-                label = "Port",
+                label = if (draft.mode == TunnelMode.SLOW_DNS) {
+                    "Port SSH"
+                } else {
+                    "Port"
+                },
                 value = draft.serverPort,
                 onValueChange = { draft = draft.copy(serverPort = it) },
                 keyboardType = KeyboardType.Number,
@@ -1016,28 +1050,48 @@ fun ConfigEditorForm(
                 SkeletonNote("UDP Custom")
             }
             TunnelMode.SLOW_DNS -> {
-                SectionLabel("SlowDNS / DNSTT")
+                SectionLabel("SlowDNS / DNSTT (SSH over DNSTT)")
+                Text(
+                    "SlowDNS menjalankan SSH lewat tunnel DNS (dnstt). " +
+                        "SSH Host/Port di atas hanya info akun — tujuan " +
+                        "SSH ditentukan server DNSTT, bukan di-dial " +
+                        "langsung. Resolver UDP saja (DoH/DoT belum " +
+                        "didukung); kecepatan tunnel DNS memang lambat.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp
+                )
                 EditorField(
-                    label = "DNSTT Server Name (nameserver)",
+                    label = "Username SSH",
+                    value = draft.sshUsername,
+                    onValueChange = { draft = draft.copy(sshUsername = it) }
+                )
+                PasswordField(
+                    label = "Password SSH",
+                    value = draft.sshPassword,
+                    onValueChange = { draft = draft.copy(sshPassword = it) }
+                )
+                EditorField(
+                    label = "DNSTT Nameserver (server name)",
                     value = draft.dnsttServerName,
                     onValueChange = { draft = draft.copy(dnsttServerName = it) },
                     placeholder = "mis. t.example.com"
                 )
                 EditorField(
-                    label = "DNSTT Public Key",
+                    label = "DNSTT Public Key (64 hex)",
                     value = draft.dnsttPublicKey,
-                    onValueChange = { draft = draft.copy(dnsttPublicKey = it) }
+                    onValueChange = { draft = draft.copy(dnsttPublicKey = it) },
+                    placeholder = "64 karakter hex dari server DNSTT"
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     EditorField(
-                        label = "UDP DNS Host (resolver)",
+                        label = "Resolver UDP Host",
                         value = draft.dnsttUdpDnsHost,
                         onValueChange = { draft = draft.copy(dnsttUdpDnsHost = it) },
-                        placeholder = "mis. 8.8.8.8",
+                        placeholder = "kosong = 8.8.8.8",
                         modifier = Modifier.weight(2f)
                     )
                     EditorField(
-                        label = "UDP DNS Port",
+                        label = "Resolver Port",
                         value = draft.dnsttUdpDnsPort,
                         onValueChange = { draft = draft.copy(dnsttUdpDnsPort = it) },
                         placeholder = "53",
@@ -1045,7 +1099,6 @@ fun ConfigEditorForm(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                SkeletonNote("SlowDNS")
             }
             TunnelMode.PSIPHON -> {
                 SectionLabel("Psiphon")

@@ -158,13 +158,20 @@ class HttpCustomImporter : ConfigImporter {
             // Tanpa mode terbaca: perilaku lama SSH+Websocket.
             else -> TunnelMode.SSH_WEBSOCKET
         }
-        if (mode == TunnelMode.OPEN_VPN || mode == TunnelMode.SLOW_DNS ||
+        if (mode == TunnelMode.OPEN_VPN ||
             mode == TunnelMode.PSIPHON ||
             mode == TunnelMode.UDP_CUSTOM
         ) {
             notes.add(
                 "Mode ${mode.label} tersimpan, tapi engine-nya di " +
                     "Luwaklieuk belum jalan — CONNECT akan gagal jujur."
+            )
+        }
+        if (mode == TunnelMode.SLOW_DNS) {
+            notes.add(
+                "SlowDNS: engine nyata (SSH over DNSTT, resolver UDP " +
+                    "saja) — butuh nameserver, public key, dan akun SSH; " +
+                    "resolver kosong memakai default 8.8.8.8:53."
             )
         }
 

@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.12 (13), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.13 (14), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -29,7 +29,9 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > pura-pura), proxy HTTP CONNECT + Custom IP mode SSH,
 > mux Xray VMess/VLESS tanpa flow, protect() socket SSH.
 > Payload Enhanced tetap berlabel belum dipakai (semantik
-> belum terverifikasi). Belum rilis Play Store.
+> belum terverifikasi). v0.1.13 = engine SlowDNS nyata
+> (SSH over DNSTT, UDP saja; belum dites ke server DNSTT
+> asli). Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
 > emulator x86 tidak).
@@ -72,8 +74,30 @@ Yang mesinnya **beneran**:
   tidak loop masuk TUN sendiri — konsekuensinya trafik ke IP
   server yang sama tidak lewat VPN selama mode ini jalan.
 
-Yang masih **kerangka** (4 mode): UDP Custom, SlowDNS,
-OpenVPN, Psiphon. CONNECT di mode ini gagal
+- **SlowDNS** (0.1.13) — SSH over DNSTT memakai
+  dnstt-client resmi (David Fifield, lisensi CC0-1.0/
+  public domain; dependensi Go flynn/noise, utls, kcp-go,
+  smux berlisensi permisif). Tidak ada biner Android
+  resmi, jadi Gradle membangunnya dari source terpin
+  commit `0c5c52a5…` dengan toolchain Go 1.26.12 terpin
+  ukuran + SHA256, cross-compile clang NDK API 24 untuk
+  arm64-v8a + armeabi-v7a, dipaketkan sebagai jniLibs
+  `libdnstt.so` (biner tidak di-commit) dan dijalankan
+  sebagai subprocess. Alurnya: dnstt-client membuka
+  listener TCP lokal, SSH (JSch) connect ke listener itu
+  dan auth ke sshd upstream yang ditentukan server DNSTT
+  — field SSH host/port config hanya info akun, bukan
+  alamat yang di-dial. Started hanya setelah auth SSH +
+  SOCKS5 lokal jalan. Resolver UDP saja (DoH/DoT belum
+  didukung); resolver kosong memakai default 8.8.8.8:53
+  dengan log eksplisit; hostname resolver diresolusi
+  sebelum TUN naik dan IP resolver dikecualikan dari
+  route TUN (prefix splitting, anti-loop UDP proses
+  anak). Kecepatan tunnel DNS memang lambat. Belum dites
+  ke server DNSTT asli.
+
+Yang masih **kerangka** (3 mode): UDP Custom, OpenVPN,
+Psiphon. CONNECT di mode ini gagal
 dengan pesan jelas — tidak pura-pura terhubung.
 
 Traffic semua aplikasi lewat TUN → tun2socks native
@@ -142,7 +166,8 @@ LuwaklieukTunnelVPN/
 │                          # V2RAY_CORE, TUN2SOCKS, HOME_AUDIT
 └── app/
     ├── build.gradle.kts   # minSdk 24, targetSdk 34, ARM-only,
-    │                      # libv2ray AAR + biner Hysteria diunduh saat build
+    │                      # libv2ray AAR + biner Hysteria diunduh saat build,
+    │                      # dnstt-client dibangun dari source terpin
     └── src/main/
         ├── AndroidManifest.xml
         ├── java/com/luwaklieuk/tunnel/
@@ -187,4 +212,7 @@ cloud backup (`allowBackup=false`).
 MIT — lihat `LICENSE`. Komponen pihak ketiga: hev-socks5-tunnel
 (MIT), Hysteria client v2.14.0 (MIT, HyNetworks/hysteria —
 biner resmi diunduh saat build, tidak di-commit),
+dnstt (CC0-1.0/public domain, David Fifield — dibangun dari
+source terpin commit saat build, biner tidak di-commit;
+dependensi Go-nya berlisensi permisif),
 Xray-core/libv2ray, JSch (mwiede fork).

@@ -185,13 +185,29 @@ object OpenJsonImporter {
             payload.isNotBlank() -> TunnelMode.SSH_PAYLOAD
             else -> TunnelMode.SSH_DIRECT
         }
-        if (mode == TunnelMode.SLOW_DNS ||
-            mode == TunnelMode.OPEN_VPN || mode == TunnelMode.PSIPHON ||
+        if (mode == TunnelMode.OPEN_VPN || mode == TunnelMode.PSIPHON ||
             mode == TunnelMode.UDP_CUSTOM
         ) {
             notes.add(
                 "Mode ${mode.label} tersimpan, tapi engine-nya di " +
                     "Luwaklieuk belum jalan — CONNECT akan gagal jujur."
+            )
+        }
+        if (mode == TunnelMode.SLOW_DNS) {
+            notes.add(
+                "SlowDNS: engine nyata (SSH over DNSTT, resolver UDP " +
+                    "saja) — butuh nameserver, public key, dan akun SSH; " +
+                    "resolver kosong memakai default 8.8.8.8:53."
+            )
+            // slowDnsSettings di options TIDAK diparse: format
+            // isinya belum terverifikasi dari contoh asli, jadi
+            // tidak dikarang. Resolver diambil dari field dns
+            // dan port-nya default 53 saat engine jalan —
+            // periksa/lengkapi di editor bila perlu.
+            notes.add(
+                "slowDnsSettings belum diparse (format belum " +
+                    "terverifikasi) — resolver dari field dns, port " +
+                    "default 53; periksa di editor."
             )
         }
 
@@ -362,8 +378,9 @@ object OpenJsonImporter {
         }
         if (mode == TunnelMode.SLOW_DNS) {
             notes.add(
-                "Mode SlowDNS tersimpan, tapi engine-nya di Luwaklieuk " +
-                    "belum jalan — CONNECT akan gagal jujur."
+                "SlowDNS: engine nyata (SSH over DNSTT, resolver UDP " +
+                    "saja) — butuh nameserver, public key, dan akun SSH; " +
+                    "resolver kosong memakai default 8.8.8.8:53."
             )
         }
         var proxyHost = ""
@@ -463,7 +480,9 @@ object OpenJsonImporter {
         val sni = plainString(objects, "EncryptedServerNameIndication", "sni")
         val payload = plainString(objects, "EncryptedPayload", "payload")
         val dnsttNs = plainString(objects, "EncryptedDnsttServerName")
-        val dnsttKey = plainString(objects, "EncryptedDnsttPubkey")
+        val dnsttKey = plainString(
+            objects, "EncryptedDnsttPubkey", allowHex64 = true
+        )
         val notes = mutableListOf<String>()
 
         // V2RayConfig.EncryptedConfig berisi JSON/URI terbaca.
@@ -509,8 +528,9 @@ object OpenJsonImporter {
         }
         if (mode == TunnelMode.SLOW_DNS) {
             notes.add(
-                "Mode SlowDNS tersimpan, tapi engine-nya di Luwaklieuk " +
-                    "belum jalan — CONNECT akan gagal jujur."
+                "SlowDNS: engine nyata (SSH over DNSTT, resolver UDP " +
+                    "saja) — butuh nameserver, public key, dan akun SSH; " +
+                    "resolver kosong memakai default 8.8.8.8:53."
             )
         }
         val proxyHost = plainString(objects, "EncryptedProxyHost")
@@ -555,10 +575,23 @@ object OpenJsonImporter {
      * kalau teksnya masuk akal (tidak kosong, bukan array/
      * object, bukan blok Base64 panjang tanpa spasi yang
      * menyerupai ciphertext). Array kosong -> "".
+     * [allowHex64] khusus public key DNSTT (64 hex sah).
      */
-    private fun plainString(objects: List<JSONObject>, vararg keys: String): String {
+    private fun plainString(
+        objects: List<JSONObject>,
+        vararg keys: String,
+        allowHex64: Boolean = false
+    ): String {
         val value = JsonLenient.firstString(objects, *keys)
         if (value.isBlank()) return ""
+        // Pengecualian public key DNSTT: 64 karakter hex persis
+        // adalah bentuk pubkey yang sah, bukan ciphertext —
+        // tanpa ini pubkey asli selalu dibuang heuristik di
+        // bawah. Hanya untuk field pubkey (allowHex64), field
+        // lain tetap ketat.
+        if (allowHex64 && value.matches(Regex("^[0-9a-fA-F]{64}$"))) {
+            return value
+        }
         val looksCipher = value.length >= 64 &&
             value.none { it.isWhitespace() || it == '.' || it == '/' } &&
             value.all { it.isLetterOrDigit() || it == '+' || it == '=' || it == '-' || it == '_' }

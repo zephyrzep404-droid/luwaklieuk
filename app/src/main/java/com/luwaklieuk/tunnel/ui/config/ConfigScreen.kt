@@ -78,22 +78,24 @@ fun ConfigScreen(
     // "edit:<id>"; entri Edit diresolusi ulang dari daftar saat
     // restore, draft form sendiri rememberSaveable di editor.
     var editorTargetKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var editorTarget: EditorTarget?
-        get() = when {
-            editorTargetKey == "new" -> EditorTarget.New
-            editorTargetKey?.startsWith("edit:") == true ->
-                state.servers.firstOrNull {
-                    it.id == editorTargetKey!!.removePrefix("edit:")
-                }?.let { EditorTarget.Edit(it) }
-            else -> null
+    // Properti lokal Kotlin tidak boleh punya custom
+    // getter/setter: target editor diturunkan sebagai val
+    // dari kunci saveable, penulisan lewat fungsi lokal.
+    val editorTarget: EditorTarget? = when {
+        editorTargetKey == "new" -> EditorTarget.New
+        editorTargetKey?.startsWith("edit:") == true ->
+            state.servers.firstOrNull {
+                it.id == editorTargetKey!!.removePrefix("edit:")
+            }?.let { EditorTarget.Edit(it) }
+        else -> null
+    }
+    fun setEditorTarget(value: EditorTarget?) {
+        editorTargetKey = when (value) {
+            null -> null
+            EditorTarget.New -> "new"
+            is EditorTarget.Edit -> "edit:" + value.server.id
         }
-        set(value) {
-            editorTargetKey = when (value) {
-                null -> null
-                EditorTarget.New -> "new"
-                is EditorTarget.Edit -> "edit:" + value.server.id
-            }
-        }
+    }
     // Konfirmasi hapus (audit 0.1.10): ikon sampah bersebelahan
     // dengan bintang/pensil, hapus tanpa konfirmasi rawan salah ketuk.
     var pendingDelete by remember { mutableStateOf<StoredServer?>(null) }
@@ -124,22 +126,22 @@ fun ConfigScreen(
                 EditorTarget.New -> ConfigEditorForm(
                     initial = null,
                     initiallyActive = false,
-                    onCancel = { editorTarget = null },
+                    onCancel = { setEditorTarget(null) },
                     onSave = { config, makeActive ->
                         val saved = viewModel.addManualConfig(config, makeActive)
-                        if (saved) editorTarget = null
+                        if (saved) setEditorTarget(null)
                         saved
                     }
                 )
                 is EditorTarget.Edit -> ConfigEditorForm(
                     initial = target.server.config,
                     initiallyActive = target.server.id == state.activeConfigId,
-                    onCancel = { editorTarget = null },
+                    onCancel = { setEditorTarget(null) },
                     onSave = { config, makeActive ->
                         val saved = viewModel.updateConfig(
                             target.server.id, config, makeActive
                         )
-                        if (saved) editorTarget = null
+                        if (saved) setEditorTarget(null)
                         saved
                     }
                 )
@@ -166,7 +168,7 @@ fun ConfigScreen(
                 Text("Impor Konfig")
             }
             OutlinedButton(
-                onClick = { editorTarget = EditorTarget.New },
+                onClick = { setEditorTarget(EditorTarget.New) },
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Buat Manual")
@@ -275,7 +277,7 @@ fun ConfigScreen(
                     isActive = server.id == state.activeConfigId,
                     isFastest = server.id == state.fastestServerId,
                     onSelect = { viewModel.selectConfig(server.id) },
-                    onEdit = { editorTarget = EditorTarget.Edit(server) },
+                    onEdit = { setEditorTarget(EditorTarget.Edit(server)) },
                     onToggleFavorite = { viewModel.toggleFavorite(server.id) },
                     onDelete = { pendingDelete = server }
                 )

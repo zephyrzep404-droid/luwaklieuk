@@ -19,17 +19,19 @@ hanya cara socket dibuka:
 > **Status 0.1.12 (2026-12-14):** 8 mode ber-engine nyata —
 > SSH Direct, SSH + Websocket, SSH + SSL/TLS, SSH + Payload,
 > V2Ray, Shadowsocks, WireGuard (tiga terakhir outbound
-> Xray-core libv2ray), dan Hysteria2 (biner resmi subprocess,
-> SOCKS5 lokal). 4 mode masih kerangka dan CONNECT-nya gagal
-> jujur: UDP Custom, SlowDNS, OpenVPN, Psiphon. Belum ada
+> Xray-core libv2ray), Hysteria2 (biner resmi subprocess,
+> SOCKS5 lokal), dan SlowDNS (SSH over DNSTT, 0.1.13).
+> 3 mode masih kerangka dan CONNECT-nya gagal jujur:
+> UDP Custom, OpenVPN, Psiphon. Belum ada
 > CONNECT engine nyata yang terkonfirmasi jalan di perangkat
 > user dengan server asli — "engine nyata" berarti kodenya
 > benar-benar menghubungkan socket/core, bukan sudah terbukti
 > di HP. Status rilis terkini: `BUILD_STATUS.md`.
 
-Mode non-SSH: V2Ray/Shadowsocks/WireGuard (Xray-core) dan
-Hysteria2 juga ber-engine nyata; yang masih kerangka hanya
-UDP Custom, SlowDNS, OpenVPN, Psiphon.
+Mode non-SSH: V2Ray/Shadowsocks/WireGuard (Xray-core),
+Hysteria2, dan SlowDNS (SSH over DNSTT) juga ber-engine
+nyata; yang masih kerangka hanya UDP Custom, OpenVPN,
+Psiphon.
 
 ## Arsitektur
 
@@ -127,9 +129,10 @@ sama, jadi dua field ini berlaku konsisten:
    di Config.
 4. **Mode lain:** V2Ray/Shadowsocks/WireGuard beneran
    (Xray-core, `docs/V2RAY_CORE.md`), Hysteria2 beneran
-   (subprocess biner resmi). 4 mode sisanya (UDP Custom,
-   SlowDNS, OpenVPN, Psiphon) masih kerangka dan CONNECT-nya
-   gagal dengan pesan jelas, bukan log palsu.
+   (subprocess biner resmi), SlowDNS beneran (SSH over
+   DNSTT). 3 mode sisanya (UDP Custom, OpenVPN, Psiphon)
+   masih kerangka dan CONNECT-nya gagal dengan pesan
+   jelas, bukan log palsu.
 
 ## Cara uji di Android Studio
 

@@ -12,9 +12,10 @@ berprotokol Hysteria2 di dalam mode V2Ray tetap gagal jujur
 > **Status 0.1.12 (2026-12-14):** 8 mode ber-engine nyata —
 > SSH Direct, SSH + Websocket, SSH + SSL/TLS, SSH + Payload,
 > V2Ray, Shadowsocks, WireGuard (tiga terakhir outbound
-> Xray-core libv2ray), dan Hysteria2 (biner resmi subprocess,
-> SOCKS5 lokal). 4 mode masih kerangka dan CONNECT-nya gagal
-> jujur: UDP Custom, SlowDNS, OpenVPN, Psiphon. Belum ada
+> Xray-core libv2ray), Hysteria2 (biner resmi subprocess,
+> SOCKS5 lokal), dan SlowDNS (SSH over DNSTT, 0.1.13).
+> 3 mode masih kerangka dan CONNECT-nya gagal jujur:
+> UDP Custom, OpenVPN, Psiphon. Belum ada
 > CONNECT engine nyata yang terkonfirmasi jalan di perangkat
 > user dengan server asli — "engine nyata" berarti kodenya
 > benar-benar menghubungkan socket/core, bukan sudah terbukti

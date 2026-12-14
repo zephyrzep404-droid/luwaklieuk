@@ -29,7 +29,7 @@ import org.json.JSONObject
  * - SSH tanpa inject: payload websocket -> SSH+Websocket,
  *   payload lain -> SSH+Payload, tanpa payload -> SSH Direct.
  * - SSH_DNSTT -> SlowDNS + field dnstt* tersimpan
- *   (engine SlowDNS belum jalan — catatan jujur).
+ *   (engine SlowDNS nyata 0.1.13, SSH over DNSTT UDP).
  * - OPENVPN -> OpenVPN + host/port (engine belum ada).
  * - VMESS/VLESS/TROJAN/SHADOWSOCKS -> V2Ray + protokolnya.
  * - V2Ray Custom -> V2Ray + rawV2rayJson tersimpan
@@ -174,8 +174,10 @@ class DarkTunnelImporter : ConfigImporter {
         val mode: TunnelMode = when {
             typeRaw == "SSH_DNSTT" || typeRaw == "DNSTT" -> {
                 notes.add(
-                    "Config SSH lewat DNSTT: field DNSTT tersimpan, " +
-                        "tapi engine SlowDNS Luwaklieuk belum jalan."
+                    "Config SSH lewat DNSTT: engine SlowDNS nyata " +
+                        "(SSH over DNSTT, resolver UDP saja) — butuh " +
+                        "nameserver, public key, dan akun SSH; resolver " +
+                        "kosong memakai default 8.8.8.8:53."
                 )
                 TunnelMode.SLOW_DNS
             }

@@ -3,9 +3,10 @@
 > **Status 0.1.12 (2026-12-14):** 8 mode ber-engine nyata —
 > SSH Direct, SSH + Websocket, SSH + SSL/TLS, SSH + Payload,
 > V2Ray, Shadowsocks, WireGuard (tiga terakhir outbound
-> Xray-core libv2ray), dan Hysteria2 (biner resmi subprocess,
-> SOCKS5 lokal). 4 mode masih kerangka dan CONNECT-nya gagal
-> jujur: UDP Custom, SlowDNS, OpenVPN, Psiphon. Belum ada
+> Xray-core libv2ray), Hysteria2 (biner resmi subprocess,
+> SOCKS5 lokal), dan SlowDNS (SSH over DNSTT, 0.1.13).
+> 3 mode masih kerangka dan CONNECT-nya gagal jujur:
+> UDP Custom, OpenVPN, Psiphon. Belum ada
 > CONNECT engine nyata yang terkonfirmasi jalan di perangkat
 > user dengan server asli — "engine nyata" berarti kodenya
 > benar-benar menghubungkan socket/core, bukan sudah terbukti
@@ -13,12 +14,14 @@
 
 Jalur di bawah berlaku untuk semua mode ber-engine nyata:
 SOCKS lokalnya dibuat engine SSH (JSch), Xray-core
-(V2Ray/Shadowsocks/WireGuard), atau subprocess Hysteria2 —
-hev tidak peduli siapa pemilik SOCKS-nya. Mode kerangka
-(UDP Custom/SlowDNS/OpenVPN/Psiphon) gagal sebelum trafik
-mengalir. Khusus Hysteria2, IP server dikecualikan dari route
-TUN (socket QUIC proses anak tidak bisa di-protect dari
-Kotlin); socket SSH di-protect() sebelum connect (0.1.12).
+(V2Ray/Shadowsocks/WireGuard), subprocess Hysteria2, atau
+SSH di atas subprocess dnstt (SlowDNS) — hev tidak peduli
+siapa pemilik SOCKS-nya. Mode kerangka
+(UDP Custom/OpenVPN/Psiphon) gagal sebelum trafik
+mengalir. Khusus Hysteria2 + SlowDNS, IP server/resolver
+dikecualikan dari route TUN (socket UDP proses anak tidak
+bisa di-protect dari Kotlin); socket SSH di-protect()
+sebelum connect (0.1.12).
 
 TUN dibuka, SOCKS jalan — tun2socks yang menyambung keduanya,
 supaya traffic SEMUA aplikasi lewat tunnel, bukan cuma aplikasi

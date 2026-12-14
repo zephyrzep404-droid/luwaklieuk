@@ -41,8 +41,8 @@ object TunnelEngineManager {
         onLog: (LogLine) -> Unit
     ): EngineResult {
         val engine = engineFor(config.mode)
-        // Beri Context dulu (Hysteria2 membutuhkannya untuk
-        // nativeLibraryDir/filesDir); engine lain mengabaikannya.
+        // Beri Context dulu (Hysteria2 + SlowDNS membutuhkannya
+        // untuk nativeLibraryDir); engine lain mengabaikannya.
         engine.init(context)
         return engine.start(config, onLog)
     }

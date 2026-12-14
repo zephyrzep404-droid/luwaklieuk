@@ -10,6 +10,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
@@ -128,7 +129,22 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.V2RAY -> config.v2rayTransport.label
                     TunnelMode.SHADOWSOCKS -> config.ssPlugin.ifBlank { "—" }
                     TunnelMode.WIREGUARD -> config.wireguardAllowedIps.ifBlank { "0.0.0.0/0" }
-                    TunnelMode.SLOW_DNS -> config.dnsttUdpDnsHost.ifBlank { "—" }
+                    TunnelMode.SLOW_DNS -> {
+                        val resolverHost = config.dnsttUdpDnsHost.trim()
+                            .ifBlank { SlowDnsEngine.DEFAULT_RESOLVER_HOST }
+                        val resolverPort =
+                            if (config.dnsttUdpDnsPort in 1..65535) {
+                                config.dnsttUdpDnsPort
+                            } else {
+                                SlowDnsEngine.DEFAULT_RESOLVER_PORT
+                            }
+                        "$resolverHost:$resolverPort" +
+                            if (config.dnsttUdpDnsHost.isBlank()) {
+                                " (default)"
+                            } else {
+                                ""
+                            }
+                    }
                     TunnelMode.SSH_DIRECT -> config.sshUsername.ifBlank { "—" }
                     TunnelMode.HYSTERIA2 -> config.hysteriaObfsType.ifBlank { "—" }
                     else -> config.payload.ifBlank { "—" }
