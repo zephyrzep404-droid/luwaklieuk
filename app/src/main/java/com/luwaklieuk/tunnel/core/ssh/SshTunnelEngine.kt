@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.core.ssh
 
+import android.content.Context
+import android.net.VpnService
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.Session
 import com.jcraft.jsch.SocketFactory
@@ -9,6 +11,8 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.BaseTunnelEngine
 import com.luwaklieuk.tunnel.core.mode.EngineResult
 import java.io.InputStream
+import java.lang.ref.WeakReference
+import java.net.Socket
 
 /**
  * Runner bersama keempat engine SSH (Direct, Websocket, SSL/TLS,
@@ -28,6 +32,13 @@ import java.io.InputStream
  *  5. Latensi ASLI terukur dari mulai connect sampai session
  *     terhubung + SOCKS jalan.
  *
+ * Socket TCP-nya sendiri dibuka SshSocketConnector (bersama
+ * keempat mode): Custom IP mengganti alamat TCP tujuan, Proxy
+ * Host/Port membuat socket lewat HTTP CONNECT, dan socket
+ * di-protect() dari TUN sebelum connect. Factory mode hanya
+ * menerima openSocket jadi dan menambahkan lapisan khasnya
+ * (TLS/payload/framing WebSocket) di atasnya.
+ *
  * start() BLOCKING (connect timeout 30 detik) — pemanggil HARUS
  * menjalankannya di thread background (LuwakVpnService sudah
  * begitu). stop() memutus SOCKS + session JSch.
@@ -40,10 +51,33 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     @Volatile
     private var socksProxy: SocksProxyServer? = null
 
-    /** Cara membuka socket ke server untuk mode ini. */
+    /**
+     * VpnService pemilik TUN, untuk protect() socket SSH.
+     * Diisi init() oleh TunnelEngineManager (Context yang
+     * dikirim LuwakVpnService adalah service itu sendiri).
+     * WeakReference: engine adalah singleton di manager, service
+     * boleh mati tanpa tertahan engine. Null/bukan VpnService
+     * (mis. dipanggil di luar service) = protect dilewati,
+     * perilaku lama.
+     */
+    @Volatile
+    private var vpnServiceRef: WeakReference<VpnService>? = null
+
+    override fun init(context: Context) {
+        vpnServiceRef = (context as? VpnService)?.let { WeakReference(it) }
+    }
+
+    /**
+     * Cara membuka socket ke server untuk mode ini. [openSocket]
+     * membuka TCP mentah ke (host, port) yang diminta JSch —
+     * sudah termasuk Custom IP, Proxy HTTP CONNECT, dan
+     * protect() (lihat SshSocketConnector); factory tinggal
+     * menambahkan lapisan khas modenya di atas socket itu.
+     */
     protected abstract fun socketFactory(
         config: LuwakConfig,
-        onLog: (LogLine) -> Unit
+        onLog: (LogLine) -> Unit,
+        openSocket: (host: String, port: Int) -> Socket
     ): SocketFactory
 
     /** Log khas mode sebelum connect (setelah logInit). */
@@ -88,7 +122,16 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             s.setPassword(config.sshPassword)
             s.setConfig("StrictHostKeyChecking", "no")
             s.setConfig("PreferredAuthentications", "password")
-            s.setSocketFactory(socketFactory(config, onLog))
+            val openSocket: (String, Int) -> Socket = { host, port ->
+                SshSocketConnector.open(
+                    config, host, port,
+                    protect = { socket ->
+                        vpnServiceRef?.get()?.protect(socket) ?: true
+                    },
+                    onLog = onLog
+                )
+            }
+            s.setSocketFactory(socketFactory(config, onLog, openSocket))
             s.connect(30_000)
             session = s
             val proxy = SocksProxyServer(s, config.socksPort, onLog)
@@ -113,6 +156,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         socksProxy = null
         try { session?.disconnect() } catch (_: Exception) { }
         session = null
+        // Lepas referensi service; start berikutnya selalu
+        // didahului init() dari TunnelEngineManager.
+        vpnServiceRef = null
     }
 }
 

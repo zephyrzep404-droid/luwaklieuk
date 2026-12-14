@@ -191,10 +191,33 @@ fun ConfigSummary(
             }
             if (config.customIp.isNotBlank()) {
                 SummaryDivider()
-                // Jujur (audit 0.1.10): Custom IP tersimpan di
-                // konfig tapi belum dipakai engine mana pun;
-                // toggle lama yang tidak berpengaruh dihapus.
-                SummaryRow("Custom IP (belum dipakai engine)", config.customIp)
+                // 0.1.12: Custom IP benar-benar jadi alamat TCP
+                // tujuan di 4 mode SSH (SshSocketConnector);
+                // mode lain belum memakainya — labelnya beda
+                // supaya tidak mengklaim lebih dari kenyataan.
+                val isSsh = config.mode in setOf(
+                    TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
+                    TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD
+                )
+                SummaryRow(
+                    if (isSsh) "Custom IP (alamat TCP SSH)"
+                    else "Custom IP (belum dipakai mode ini)",
+                    config.customIp
+                )
+            }
+            if (config.proxyHost.isNotBlank()) {
+                SummaryDivider()
+                // Proxy HTTP CONNECT hanya jalan di mode SSH;
+                // mode lain me-log pengabaiannya saat CONNECT.
+                val isSshProxy = config.mode in setOf(
+                    TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
+                    TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD
+                )
+                SummaryRow(
+                    if (isSshProxy) "Proxy (HTTP CONNECT SSH)"
+                    else "Proxy (belum dipakai mode ini)",
+                    "${config.proxyHost}:${config.proxyPort}"
+                )
             }
             if (!config.mode.engineReady) {
                 Spacer(Modifier.height(6.dp))

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -37,14 +39,32 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * sebagai karakter Unicode "⏻" (U+23FB) — font Android tidak
  * punya glif itu, jadi tampil sebagai kotak kosong. Sekarang
  * memakai ikon Material PowerSettingsNew yang selalu ter-render.
+ *
+ * Status CONNECTING (0.1.12): teks MENGHUBUNGKAN... + spinner +
+ * subteks "Ketuk untuk membatalkan". Tombol SENGAJA tetap
+ * enabled di semua status — ketukan saat CONNECTING adalah
+ * cara user membatalkan, dan HomeViewModel yang memutuskan
+ * arti ketukan per status (CONNECT / batal / DISCONNECT /
+ * abaikan saat MEMUTUS). [connectionState] boleh null untuk
+ * pemanggil lama; status lalu ditebak dari [buttonText] /
+ * [isConnected] supaya subteks batal tetap benar.
  */
 @Composable
 fun ConnectButton(
     buttonText: String,
     isConnected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    connectionState: ConnectionState? = null
 ) {
+    val state = connectionState ?: when {
+        isConnected -> ConnectionState.CONNECTED
+        buttonText.startsWith("MENGHUBUNGKAN") -> ConnectionState.CONNECTING
+        buttonText.startsWith("MEMUTUS") -> ConnectionState.DISCONNECTING
+        else -> ConnectionState.DISCONNECTED
+    }
+    val busy = state == ConnectionState.CONNECTING ||
+        state == ConnectionState.DISCONNECTING
     Button(
         onClick = onClick,
         // 76dp (token lama 64dp) + contentPadding nol: di HP
@@ -63,12 +83,20 @@ fun ConnectButton(
             contentAlignment = Alignment.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.PowerSettingsNew,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
+                if (busy) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(28.dp)
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.PowerSettingsNew,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(start = 12.dp)
@@ -83,7 +111,12 @@ fun ConnectButton(
                         color = Color.White
                     )
                     Text(
-                        if (isConnected) "Ketuk untuk putuskan" else "Ketuk untuk connect",
+                        when (state) {
+                            ConnectionState.CONNECTED -> "Ketuk untuk putuskan"
+                            ConnectionState.CONNECTING -> "Ketuk untuk membatalkan"
+                            ConnectionState.DISCONNECTING -> "Memutus koneksi..."
+                            ConnectionState.DISCONNECTED -> "Ketuk untuk connect"
+                        },
                         fontSize = 12.sp,
                         lineHeight = 15.sp,
                         maxLines = 1,

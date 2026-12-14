@@ -55,7 +55,9 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Isi drawer:
  * - Header: logo + LUWAKLIEUK + VPN Tunneling +
  *   "2026 © bhod team" + versi BuildConfig.
- * - MENU: Daftar Server, Buat/Edit Konfig, Impor Konfig,
+ * - MENU: Daftar Server, Buat Konfig Baru (langsung editor
+ *   kosong, 0.1.12 — dulu "Buat/Edit Konfig" tujuannya sama
+ *   persis dengan Daftar Server), Impor Konfig,
  *   Ekspor Konfig.
  * - PENGATURAN: DNS Cloudflare 1.1.1.1 (toggle), Panel Log
  *   Mini (toggle), Per-app VPN, Hotspot Lokal.
@@ -73,7 +75,7 @@ fun LuwakDrawerContent(
     logOverlayEnabled: Boolean,
     onToggleLogOverlay: () -> Unit,
     onServerListClick: () -> Unit,
-    onCreateEditConfigClick: () -> Unit,
+    onCreateNewConfigClick: () -> Unit,
     onImportClick: () -> Unit,
     onExportClick: () -> Unit,
     onPerAppVpnClick: () -> Unit,
@@ -118,9 +120,13 @@ fun LuwakDrawerContent(
 
         DrawerSectionTitle("MENU")
         DrawerRow(Icons.Filled.List, "Daftar Server", onServerListClick)
-        // Editor config manual ada di layar Config (0.1.5);
-        // item ini jalan masuknya sejak navigasi bawah dihapus.
-        DrawerRow(Icons.Filled.Edit, "Buat/Edit Konfig", onCreateEditConfigClick)
+        // 0.1.12: beda nyata dari Daftar Server di atas —
+        // langsung membuka editor kosong (MainActivity
+        // Screen.CONFIG_EDITOR_NEW), bukan halaman daftar.
+        // Edit konfig yang sudah ada tetap lewat pensil di
+        // baris Daftar Server, jadi labelnya tidak lagi
+        // menjanjikan "Edit" dari sini.
+        DrawerRow(Icons.Filled.Edit, "Buat Konfig Baru", onCreateNewConfigClick)
         DrawerRow(Icons.Filled.FileDownload, "Impor Konfig", onImportClick)
         DrawerRow(Icons.Filled.FileUpload, "Ekspor Konfig", onExportClick)
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -51,7 +52,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * share Android, Notifikasi = layar daftar notifikasi,
  * Tools = buka layar Tools (semua di MainActivity;
  * navigasi bawah sudah dihapus di 0.1.5).
- * Baris kedua: pill status CONNECTED/DISCONNECTED rata kanan.
+ * Baris kedua: pill status (CONNECTED/CONNECTING/
+ * DISCONNECTING/DISCONNECTED) rata kanan.
  */
 @Composable
 fun HomeHeader(
@@ -155,7 +157,14 @@ fun HomeHeader(
         ) {
             Text(
                 text = state.statusText,
-                color = if (state.isConnected) LuwakTokens.Cyan else LuwakTokens.Danger,
+                // CONNECTING/DISCONNECTING pink: belum terhubung
+                // (bukan cyan) tapi juga bukan gagal/putus.
+                color = when (state.connectionState) {
+                    ConnectionState.CONNECTED -> LuwakTokens.Cyan
+                    ConnectionState.CONNECTING,
+                    ConnectionState.DISCONNECTING -> LuwakTokens.Pink
+                    ConnectionState.DISCONNECTED -> LuwakTokens.Danger
+                },
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,
                 maxLines = 1,

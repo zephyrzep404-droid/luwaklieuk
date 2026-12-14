@@ -1,5 +1,25 @@
 # tun2socks — hev-socks5-tunnel (native)
 
+> **Status 0.1.12 (2026-12-14):** 8 mode ber-engine nyata —
+> SSH Direct, SSH + Websocket, SSH + SSL/TLS, SSH + Payload,
+> V2Ray, Shadowsocks, WireGuard (tiga terakhir outbound
+> Xray-core libv2ray), dan Hysteria2 (biner resmi subprocess,
+> SOCKS5 lokal). 4 mode masih kerangka dan CONNECT-nya gagal
+> jujur: UDP Custom, SlowDNS, OpenVPN, Psiphon. Belum ada
+> CONNECT engine nyata yang terkonfirmasi jalan di perangkat
+> user dengan server asli — "engine nyata" berarti kodenya
+> benar-benar menghubungkan socket/core, bukan sudah terbukti
+> di HP. Status rilis terkini: `BUILD_STATUS.md`.
+
+Jalur di bawah berlaku untuk semua mode ber-engine nyata:
+SOCKS lokalnya dibuat engine SSH (JSch), Xray-core
+(V2Ray/Shadowsocks/WireGuard), atau subprocess Hysteria2 —
+hev tidak peduli siapa pemilik SOCKS-nya. Mode kerangka
+(UDP Custom/SlowDNS/OpenVPN/Psiphon) gagal sebelum trafik
+mengalir. Khusus Hysteria2, IP server dikecualikan dari route
+TUN (socket QUIC proses anak tidak bisa di-protect dari
+Kotlin); socket SSH di-protect() sebelum connect (0.1.12).
+
 TUN dibuka, SOCKS jalan — tun2socks yang menyambung keduanya,
 supaya traffic SEMUA aplikasi lewat tunnel, bukan cuma aplikasi
 yang mendukung SOCKS.
@@ -13,7 +33,8 @@ Aplikasi (Chrome, TikTok, ...)
        - stack TCP/IP userspace (lwIP): baca paket IP dari TUN,
          jalankan TCP state machine, DNS, ICMP di userspace
        - tiap koneksi TCP/UDP diteruskan lewat SOCKS5
-         127.0.0.1:1080 (dibuat SshWebsocketEngine / JSch)
+         127.0.0.1:1080 (dibuat engine mode aktif: SSH/JSch,
+         Xray-core, atau subprocess Hysteria2)
        - balasan dari SOCKS dibungkus lagi jadi paket IP,
          ditulis balik ke TUN fd
   -> SOCKS 127.0.0.1:1080 -> SSH server -> internet

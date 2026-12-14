@@ -219,7 +219,7 @@ object OpenJsonImporter {
         if (proxyHost.isNotBlank()) {
             notes.add(
                 "Proxy tersimpan di config, tapi engine SSH lewat " +
-                    "proxy belum ada — CONNECT jalan langsung."
+                    "CONNECT mode SSH akan lewat HTTP CONNECT proxy ini (mode lain tidak memakai proxy)."
             )
         }
 
@@ -375,7 +375,7 @@ object OpenJsonImporter {
             proxyPort = split.second
             notes.add(
                 "Proxy tersimpan di config, tapi engine SSH lewat " +
-                    "proxy belum ada — CONNECT jalan langsung."
+                    "CONNECT mode SSH akan lewat HTTP CONNECT proxy ini (mode lain tidak memakai proxy)."
             )
         }
         val resolverSplit = if (dnsttResolver.isNotBlank()) {
@@ -518,7 +518,7 @@ object OpenJsonImporter {
         if (proxyHost.isNotBlank()) {
             notes.add(
                 "Proxy tersimpan di config, tapi engine SSH lewat " +
-                    "proxy belum ada — CONNECT jalan langsung."
+                    "CONNECT mode SSH akan lewat HTTP CONNECT proxy ini (mode lain tidak memakai proxy)."
             )
         }
         val config = LuwakConfig(

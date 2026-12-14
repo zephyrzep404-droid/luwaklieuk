@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.config
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -516,12 +521,171 @@ private fun slugify(name: String): String {
 }
 
 /**
+ * Saver draft editor untuk rememberSaveable (0.1.12):
+ * rotasi / proses dibunuh sistem tidak lagi menghapus
+ * isian form. Semua field ConfigDraft disimpan apa adanya
+ * (String/Boolean; enum sebagai nama) — urutan daftar di
+ * bawah HARUS sama antara save dan restore, dan field
+ * baru di ConfigDraft wajib ditambah di kedua sisi.
+ *
+ * Elemen pertama = kunci identitas [initial] (config yang
+ * diedit, atau "new"). Restore hanya memakai draft
+ * tersimpan kalau kuncinya cocok: draft edit config A
+ * yang tertinggal di saved-state (mis. rotasi saat editor
+ * dibuka dari daftar, lalu editor dibuka untuk config B)
+ * TIDAK boleh menimpa form B. Tidak cocok = form segar
+ * dari [initial], seperti sebelum ada saver ini.
+ *
+ * Catatan jujur: draft ikut savedInstanceState, jadi
+ * kredensial yang sedang diketik ada di bundle sistem
+ * selama form terbuka (bukan file di disk aplikasi;
+ * allowBackup=false tetap berlaku). Itu harga standar
+ * rememberSaveable untuk form berisi password.
+ */
+private fun configDraftSaver(
+    initial: LuwakConfig?
+): Saver<ConfigDraft, List<Any>> {
+    val identityKey = initial?.let {
+        "edit:" + it.sourceFileName + "|" + it.name + "|" +
+                it.serverHost + ":" + it.serverPort
+    } ?: "new"
+    val fresh = if (initial != null) {
+        ConfigDraft.fromConfig(initial)
+    } else {
+        ConfigDraft()
+    }
+    return listSaver(
+        save = {
+            listOf<Any>(
+                identityKey,
+                it.name,
+                it.mode.name,
+                it.serverHost,
+                it.serverPort,
+                it.dnsServer,
+                it.customIp,
+                it.sshUsername,
+                it.sshPassword,
+                it.payload,
+                it.sni,
+                it.proxyHost,
+                it.proxyPort,
+                it.v2rayProtocol.name,
+                it.v2rayTransport.name,
+                it.v2rayTls,
+                it.v2rayReality,
+                it.v2rayUuid,
+                it.v2rayAlterId,
+                it.v2raySecurity,
+                it.v2rayFlow,
+                it.v2rayPassword,
+                it.v2rayMethod,
+                it.v2rayPath,
+                it.v2rayHost,
+                it.v2rayServiceName,
+                it.v2rayRealityPublicKey,
+                it.v2rayRealityShortId,
+                it.v2rayRealityFingerprint,
+                it.wireguardPrivateKey,
+                it.wireguardPublicKey,
+                it.wireguardPresharedKey,
+                it.proxyAuthPassword,
+                it.dnsttServerName,
+                it.dnsttPublicKey,
+                it.dnsttUdpDnsHost,
+                it.dnsttUdpDnsPort,
+                it.payloadEnhanced,
+                it.v2rayMux,
+                it.rawV2rayJson,
+                it.ssPlugin,
+                it.wireguardAddress,
+                it.wireguardAllowedIps,
+                it.wireguardMtu,
+                it.hysteriaAuth,
+                it.hysteriaObfsType,
+                it.hysteriaObfsPassword,
+                it.hysteriaInsecure,
+                it.hysteriaUpMbps,
+                it.hysteriaDownMbps,
+                it.hysteriaPortRange,
+                it.hysteriaPinSha256
+            )
+        },
+        restore = { list ->
+            if (list.size != 52 || list[0] != identityKey) {
+                fresh
+            } else {
+                ConfigDraft(
+                name = list[1] as String,
+                mode = runCatching { TunnelMode.valueOf(list[2] as String) }.getOrDefault(ConfigDraft().mode),
+                serverHost = list[3] as String,
+                serverPort = list[4] as String,
+                dnsServer = list[5] as String,
+                customIp = list[6] as String,
+                sshUsername = list[7] as String,
+                sshPassword = list[8] as String,
+                payload = list[9] as String,
+                sni = list[10] as String,
+                proxyHost = list[11] as String,
+                proxyPort = list[12] as String,
+                v2rayProtocol = runCatching { V2RayProtocol.valueOf(list[13] as String) }.getOrDefault(ConfigDraft().v2rayProtocol),
+                v2rayTransport = runCatching { V2RayTransport.valueOf(list[14] as String) }.getOrDefault(ConfigDraft().v2rayTransport),
+                v2rayTls = list[15] as Boolean,
+                v2rayReality = list[16] as Boolean,
+                v2rayUuid = list[17] as String,
+                v2rayAlterId = list[18] as String,
+                v2raySecurity = list[19] as String,
+                v2rayFlow = list[20] as String,
+                v2rayPassword = list[21] as String,
+                v2rayMethod = list[22] as String,
+                v2rayPath = list[23] as String,
+                v2rayHost = list[24] as String,
+                v2rayServiceName = list[25] as String,
+                v2rayRealityPublicKey = list[26] as String,
+                v2rayRealityShortId = list[27] as String,
+                v2rayRealityFingerprint = list[28] as String,
+                wireguardPrivateKey = list[29] as String,
+                wireguardPublicKey = list[30] as String,
+                wireguardPresharedKey = list[31] as String,
+                proxyAuthPassword = list[32] as String,
+                dnsttServerName = list[33] as String,
+                dnsttPublicKey = list[34] as String,
+                dnsttUdpDnsHost = list[35] as String,
+                dnsttUdpDnsPort = list[36] as String,
+                payloadEnhanced = list[37] as Boolean,
+                v2rayMux = list[38] as Boolean,
+                rawV2rayJson = list[39] as String,
+                ssPlugin = list[40] as String,
+                wireguardAddress = list[41] as String,
+                wireguardAllowedIps = list[42] as String,
+                wireguardMtu = list[43] as String,
+                hysteriaAuth = list[44] as String,
+                hysteriaObfsType = list[45] as String,
+                hysteriaObfsPassword = list[46] as String,
+                hysteriaInsecure = list[47] as Boolean,
+                hysteriaUpMbps = list[48] as String,
+                hysteriaDownMbps = list[49] as String,
+                hysteriaPortRange = list[50] as String,
+                hysteriaPinSha256 = list[51] as String
+                )
+            }
+        }
+    )
+}
+
+/**
  * Form editor. [initial] null = buat baru; non-null = edit
  * config itu. [initiallyActive] = entri yang diedit sedang
  * jadi config aktif (toggle aktif dikunci menyala).
  * [onSave] mengembalikan true kalau tersimpan — form hanya
  * ditutup pemanggil saat true; false menampilkan error di
  * form (mis. entri keburu dihapus).
+ *
+ * Back Android = Batal (0.1.12): handler di form ini
+ * terdaftar sesudah BackHandler MainActivity, jadi back
+ * kembali ke layar asal editor (daftar server / Home dari
+ * drawer Buat Konfig Baru), bukan selalu Home. Draft
+ * rememberSaveable: rotasi tidak menghapus isian.
  */
 @Composable
 fun ConfigEditorForm(
@@ -531,15 +695,18 @@ fun ConfigEditorForm(
     onSave: (config: LuwakConfig, makeActive: Boolean) -> Boolean,
     modifier: Modifier = Modifier
 ) {
-    var draft by remember(initial) {
+    // Back = Batal (lihat KDoc di atas).
+    BackHandler { onCancel() }
+    val draftSaver = remember(initial) { configDraftSaver(initial) }
+    var draft by rememberSaveable(initial, stateSaver = draftSaver) {
         mutableStateOf(
             if (initial != null) ConfigDraft.fromConfig(initial) else ConfigDraft()
         )
     }
-    var makeActive by remember(initial) {
+    var makeActive by rememberSaveable(initial) {
         mutableStateOf(initial == null || initiallyActive)
     }
-    var error by remember(initial) { mutableStateOf("") }
+    var error by rememberSaveable(initial) { mutableStateOf("") }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -608,7 +775,7 @@ fun ConfigEditorForm(
                 modifier = Modifier.weight(1f)
             )
             EditorField(
-                label = "Custom IP (tersimpan, belum dipakai engine)",
+                label = "Custom IP (alamat TCP, mode SSH)",
                 value = draft.customIp,
                 onValueChange = { draft = draft.copy(customIp = it) },
                 placeholder = "kosong = auto",
@@ -655,7 +822,7 @@ fun ConfigEditorForm(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     EditorField(
-                        label = "Proxy Host (tersimpan, belum dipakai engine)",
+                        label = "Proxy Host (HTTP CONNECT, mode SSH)",
                         value = draft.proxyHost,
                         onValueChange = { draft = draft.copy(proxyHost = it) },
                         modifier = Modifier.weight(2f)
@@ -1080,7 +1247,7 @@ private fun V2RayFields(
     }
 
     ToggleRow(
-        label = "Mux (tersimpan, belum dipakai engine)",
+        label = "Mux (VMess/VLESS tanpa flow)",
         checked = draft.v2rayMux,
         onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) }
     )

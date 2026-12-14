@@ -16,7 +16,20 @@ hanya cara socket dibuka:
 - **SSH + Payload** (80) — payload HTTP, respons 101/200
   diterima (status asli di log), stream mentah sesudahnya.
 
-Mode non-SSH selain V2Ray masih skeleton (7 mode).
+> **Status 0.1.12 (2026-12-14):** 8 mode ber-engine nyata —
+> SSH Direct, SSH + Websocket, SSH + SSL/TLS, SSH + Payload,
+> V2Ray, Shadowsocks, WireGuard (tiga terakhir outbound
+> Xray-core libv2ray), dan Hysteria2 (biner resmi subprocess,
+> SOCKS5 lokal). 4 mode masih kerangka dan CONNECT-nya gagal
+> jujur: UDP Custom, SlowDNS, OpenVPN, Psiphon. Belum ada
+> CONNECT engine nyata yang terkonfirmasi jalan di perangkat
+> user dengan server asli — "engine nyata" berarti kodenya
+> benar-benar menghubungkan socket/core, bukan sudah terbukti
+> di HP. Status rilis terkini: `BUILD_STATUS.md`.
+
+Mode non-SSH: V2Ray/Shadowsocks/WireGuard (Xray-core) dan
+Hysteria2 juga ber-engine nyata; yang masih kerangka hanya
+UDP Custom, SlowDNS, OpenVPN, Psiphon.
 
 ## Arsitektur
 
@@ -48,6 +61,7 @@ Home CONNECT
 | `core/ssh/WebSocketSocketFactory.kt` | SocketFactory JSch: handshake WS + pasang framing |
 | `core/ssh/SshWebsocketEngine.kt` | JSch connect, auth password, SOCKS via SocksProxyServer, latensi asli |
 | `core/ssh/SocksProxyServer.kt` | SOCKS5 lokal (CONNECT, IPv4/domain/IPv6) via channel direct-tcpip; UDP associate belum didukung |
+| `core/ssh/SshSocketConnector.kt` | Pembuka TCP bersama 4 mode SSH: Custom IP, Proxy HTTP CONNECT, protect() dari TUN (0.1.12) |
 | `core/mode/TunnelLogBus.kt` | Bus log + status service → UI |
 | `service/LuwakVpnService.kt` | Foreground + TUN + engine di thread + stop |
 | `service/TunForwarder.kt` | Interface penerus paket + `NoOpTunForwarder` |
@@ -69,14 +83,40 @@ lo adalah WS-to-TCP mentah (byte SSH mengalir tanpa frame
 setelah handshake), set `wsUseFraming=false` di config impor
 (`.lwk` / `.hc`).
 
+## Proxy + Custom IP (0.1.12)
+
+Keempat mode SSH membuka TCP lewat `SshSocketConnector` yang
+sama, jadi dua field ini berlaku konsisten:
+
+- **Proxy Host/Port terisi** → TCP ke proxy, lalu HTTP
+  `CONNECT host:port` (validasi respons 2xx, timeout 15 detik).
+  Config DarkTunnel `PROXY_SNI` yang proxy-nya tersimpan
+  sekarang benar-benar jalan lewat proxy, bukan langsung.
+  Proxy yang minta auth (407) gagal jujur — belum ada field
+  proxy username/password. Proxy Host terisi tapi port tidak
+  valid juga gagal jujur, bukan diam-diam jalan langsung.
+- **Custom IP terisi** → alamat TCP tujuan diganti IP itu
+  (harus IP literal valid, selain itu gagal jujur); SNI dan
+  payload `[host]`/Host header tetap host asli. Berlaku juga
+  sebagai tujuan CONNECT bila proxy dipakai.
+- Socket SSH di-`protect()` dari TUN sebelum connect (service
+  diteruskan ke engine lewat `init(context)`), supaya trafik
+  socket-nya sendiri tidak masuk TUN (loop). Mode non-SSH
+  belum memakai proxy/custom IP — log CONNECT menyebut
+  pengabaiannya terus terang.
+- **Payload Enhanced** tetap belum dipakai: semantiknya tidak
+  terverifikasi dari bedah DarkTunnel/HTTP Custom (hanya nama
+  toggle-nya yang terbaca), jadi tidak dikarang; log menyebut
+  itu saat toggle-nya ON.
+
 ## Yang BELUM — jujur
 
-1. **Routing paket TUN → SOCKS butuh tun2socks native.**
-   TUN dibuka (`10.8.0.2`, route `0.0.0.0/0`, DNS dari config)
-   dan SOCKS `127.0.0.1:1080` jalan, tapi traffic sistem belum
-   dialihkan. `NoOpTunForwarder` menulis ini jelas di log.
-   Titik coloknya `TunForwarder` — implementasi native
-   (misal hev-socks5-tunnel) tinggal dipasang di sana.
+1. **Routing paket TUN → SOCKS** sudah ada implementasi
+   native-nya (hev-socks5-tunnel, lihat `docs/TUN2SOCKS.md`),
+   tapi jalur lengkap TUN → hev → SOCKS → SSH belum teruji di
+   perangkat nyata dengan server asli. `NoOpTunForwarder`
+   hanya fallback kalau library native gagal dimuat, dan itu
+   ditulis jelas di log.
 2. **Host key SSH tidak diverifikasi** (`StrictHostKeyChecking=no`).
    Umum di app tunneling impor config, tapi riskan MITM.
    TODO: simpan host key di config dan verifikasi.
@@ -85,9 +125,11 @@ setelah handshake), set `wsUseFraming=false` di config impor
    valid. Engine juga menolak kalau username/password kosong.
    Isi akun dari impor `.hc`/`.lwk`/`.dark` atau isi manual
    di Config.
-4. **Mode lain:** V2Ray sudah beneran (Xray-core, lihat
-   `docs/V2RAY_CORE.md`). 7 mode sisanya masih kerangka dan
-   CONNECT-nya gagal dengan pesan jelas, bukan log palsu.
+4. **Mode lain:** V2Ray/Shadowsocks/WireGuard beneran
+   (Xray-core, `docs/V2RAY_CORE.md`), Hysteria2 beneran
+   (subprocess biner resmi). 4 mode sisanya (UDP Custom,
+   SlowDNS, OpenVPN, Psiphon) masih kerangka dan CONNECT-nya
+   gagal dengan pesan jelas, bukan log palsu.
 
 ## Cara uji di Android Studio
 

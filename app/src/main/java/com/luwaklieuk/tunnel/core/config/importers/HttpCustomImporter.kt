@@ -207,7 +207,7 @@ class HttpCustomImporter : ConfigImporter {
         if (proxyHost.isNotBlank() && mode == TunnelMode.SSH_SSL_TLS) {
             notes.add(
                 "Proxy tersimpan di config, tapi engine SSH lewat " +
-                    "proxy belum ada — CONNECT jalan langsung."
+                    "CONNECT mode SSH akan lewat HTTP CONNECT proxy ini (mode lain tidak memakai proxy)."
             )
         }
 

@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.11 (12), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.12 (13), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -20,7 +20,16 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > impor + Ke Home—CONNECT). v0.1.9 = CONNECT naik tepat di
 > bawah tab SSH|LOG, Impor/Ekspor hilang dari Home (tetap di
 > drawer + Config), kartu ringkasan config aktif rapi.
-> Belum rilis Play Store.
+> v0.1.10 = audit menu/mode (drawer dedup, chip kerangka
+> bertanda, ringkasan adaptif). v0.1.11 = engine Hysteria2.
+> v0.1.12 = status CONNECTING anti dobel-ketuk + batal,
+> toggle drawer tersimpan, drawer Buat Konfig Baru langsung
+> editor, back/draft editor anti-rotasi, ekspor log .txt,
+> Quick Settings Tile (ketuk membuka app, bukan toggle
+> pura-pura), proxy HTTP CONNECT + Custom IP mode SSH,
+> mux Xray VMess/VLESS tanpa flow, protect() socket SSH.
+> Payload Enhanced tetap berlabel belum dipakai (semantik
+> belum terverifikasi). Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
 > emulator x86 tidak).

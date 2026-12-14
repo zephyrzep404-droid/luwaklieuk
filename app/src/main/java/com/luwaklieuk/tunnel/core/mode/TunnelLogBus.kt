@@ -29,6 +29,30 @@ data class TunnelStats(
 )
 
 /**
+ * Status koneksi tunnel — SATU sumber kebenaran untuk service
+ * dan UI (audit 0.1.12). Dulu status hanya Boolean connected,
+ * jadi selama engine menghubungkan UI tetap menampilkan
+ * DISCONNECTED/CONNECT dan ketukan kedua memulai CONNECT lagi
+ * alih-alih membatalkan.
+ *
+ * Transisi sah:
+ * - DISCONNECTED -> CONNECTING (HomeViewModel saat CONNECT
+ *   ditekan, dikonfirmasi LuwakVpnService saat start diterima)
+ * - CONNECTING -> CONNECTED (engine benar-benar Started)
+ * - CONNECTING -> DISCONNECTED (engine/service gagal, izin
+ *   VPN ditolak)
+ * - CONNECTING/CONNECTED -> DISCONNECTING (user membatalkan /
+ *   memutuskan; service masih menghentikan engine)
+ * - DISCONNECTING -> DISCONNECTED (service selesai berhenti)
+ */
+enum class ConnectionState {
+    DISCONNECTED,
+    CONNECTING,
+    CONNECTED,
+    DISCONNECTING
+}
+
+/**
  * Bus log + status koneksi antara LuwakVpnService (proses service)
  * dan HomeViewModel (UI). Service emit log lewat sini, UI
  * mengumpulkannya dan menampilkan di Home/Logs.
@@ -40,6 +64,14 @@ object TunnelLogBus {
     private val _logs = MutableSharedFlow<LogLine>(extraBufferCapacity = 64)
     val logs: SharedFlow<LogLine> = _logs.asSharedFlow()
 
+    private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
+    val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
+
+    /**
+     * Turunan Boolean lama, dipertahankan supaya pemanggil lama
+     * tetap jalan. Selalu sinkron dengan [connectionState]:
+     * true hanya saat CONNECTED (CONNECTING bukan terhubung).
+     */
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
@@ -52,6 +84,24 @@ object TunnelLogBus {
     val stats: StateFlow<TunnelStats?> = _stats.asStateFlow()
 
     fun emit(line: LogLine) { _logs.tryEmit(line) }
-    fun setConnected(value: Boolean) { _connected.value = value }
+
+    /** Satu-satunya jalan mengubah status; [connected] ikut. */
+    fun setConnectionState(state: ConnectionState) {
+        _connectionState.value = state
+        _connected.value = state == ConnectionState.CONNECTED
+    }
+
+    /**
+     * Jalan lama (MainActivity: izin VPN ditolak). true =
+     * CONNECTED, false = DISCONNECTED. JANGAN dipakai untuk
+     * "meminta disconnect" — itu DISCONNECTING sampai service
+     * benar-benar berhenti, bukan langsung DISCONNECTED.
+     */
+    fun setConnected(value: Boolean) {
+        setConnectionState(
+            if (value) ConnectionState.CONNECTED else ConnectionState.DISCONNECTED
+        )
+    }
+
     fun setStats(value: TunnelStats?) { _stats.value = value }
 }

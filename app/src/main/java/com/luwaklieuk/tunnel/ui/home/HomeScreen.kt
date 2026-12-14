@@ -64,8 +64,9 @@ import kotlinx.coroutines.launch
  * drawer garis tiga + halaman Config).
  * Panel log mini opt-in (toggle drawer) di paling bawah.
  *
- * Drawer garis tiga: MENU (Luwak Cloud, Daftar Server,
- * Buat/Edit Konfig, Impor/Ekspor Konfig), PENGATURAN
+ * Drawer garis tiga: MENU (Daftar Server, Buat Konfig
+ * Baru = editor kosong langsung, Impor/Ekspor Konfig),
+ * PENGATURAN
  * (Custom DNS + Log Panel Overlay toggle, Per-app VPN,
  * Hotspot), UTILITAS (Pencari IP, Auto Ping, Share Net,
  * Ping, Check IP, Test DNS, Clear Cache).
@@ -85,11 +86,13 @@ fun HomeScreen(
     onToggleAutoScroll: () -> Unit,
     onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit,
+    onExportLogs: () -> Unit,
     onSelectV2RayProtocol: (V2RayProtocol) -> Unit,
     onSelectV2RayTransport: (V2RayTransport) -> Unit,
     onToggleTls: () -> Unit,
     onToggleReality: () -> Unit,
     onNavigateToConfig: () -> Unit,
+    onCreateNewConfig: () -> Unit,
     onNavigateToTools: (ToolsAction) -> Unit,
     onOpenTools: () -> Unit,
     modifier: Modifier = Modifier
@@ -113,7 +116,7 @@ fun HomeScreen(
                 logOverlayEnabled = state.logOverlayEnabled,
                 onToggleLogOverlay = onToggleLogOverlay,
                 onServerListClick = { drawerAction(onNavigateToConfig) },
-                onCreateEditConfigClick = { drawerAction(onNavigateToConfig) },
+                onCreateNewConfigClick = { drawerAction(onCreateNewConfig) },
                 onImportClick = { drawerAction(onImportClick) },
                 onExportClick = { drawerAction(onExportClick) },
                 onPerAppVpnClick = { drawerAction(onOpenTools) },
@@ -158,6 +161,7 @@ fun HomeScreen(
                     ConnectButton(
                         buttonText = state.connectButtonText,
                         isConnected = state.isConnected,
+                        connectionState = state.connectionState,
                         onClick = onToggleConnection,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -196,6 +200,7 @@ fun HomeScreen(
                     autoScrollEnabled = state.autoScrollEnabled,
                     onCopyLogs = onCopyLogs,
                     onClearLogs = onClearLogs,
+                    onExportLogs = onExportLogs,
                     onToggleAutoScroll = onToggleAutoScroll,
                     modifier = Modifier.fillMaxSize()
                 )

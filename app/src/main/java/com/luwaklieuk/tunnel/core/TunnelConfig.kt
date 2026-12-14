@@ -25,6 +25,11 @@ data class TunnelConfig(
     val serverPort: Int = 443,
     val payload: String = "",
     val sni: String = "",
+    // Proxy HTTP CONNECT mode SSH (0.1.12): ditampilkan di
+    // ringkasan Home bila terisi. HomeViewModel.setActiveConfig
+    // yang menyalinnya dari LuwakConfig.
+    val proxyHost: String = "",
+    val proxyPort: Int = 0,
     // Field ringkasan adaptif per mode (audit 0.1.10):
     val detailLabel: String = "",
     val detailValue: String = "",

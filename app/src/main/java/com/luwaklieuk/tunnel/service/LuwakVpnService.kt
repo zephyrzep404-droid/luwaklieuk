@@ -16,6 +16,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.EngineResult
 import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
@@ -35,6 +36,11 @@ import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
  *   -> thread background: TunnelEngineManager.start(config)
  *      (SSH + Websocket: JSch di atas WebSocket, SOCKS 127.0.0.1:1080)
  *   -> log + status dikirim ke UI lewat TunnelLogBus
+ * Status jujur (0.1.12): CONNECTING sejak start diterima,
+ * CONNECTED hanya setelah engine Started, DISCONNECTING
+ * selama stop, DISCONNECTED setelah berhenti/gagal. Batal
+ * saat CONNECTING menghentikan engine beneran; generasi
+ * connect mencegah thread lama menandai CONNECTED zombie.
  *
  * Routing paket TUN -> SOCKS: hev-socks5-tunnel (native C)
  * lewat TunForwarderFactory. Kalau library native belum
@@ -58,6 +64,11 @@ class LuwakVpnService : VpnService() {
                 putExtra("sshPassword", config.sshPassword)
                 putExtra("payload", config.payload)
                 putExtra("sni", config.sni)
+                putExtra("proxyHost", config.proxyHost)
+                putExtra("proxyPort", config.proxyPort)
+                putExtra("customIp", config.customIp)
+                putExtra("payloadEnhanced", config.payloadEnhanced)
+                putExtra("v2rayMux", config.v2rayMux)
                 putExtra("dnsServer", config.dnsServer)
                 putExtra("wsUseFraming", config.wsUseFraming)
                 putExtra("socksPort", config.socksPort)
@@ -112,6 +123,11 @@ class LuwakVpnService : VpnService() {
                 sshPassword = intent.getStringExtra("sshPassword") ?: "",
                 payload = intent.getStringExtra("payload") ?: "",
                 sni = intent.getStringExtra("sni") ?: "",
+                proxyHost = intent.getStringExtra("proxyHost") ?: "",
+                proxyPort = intent.getIntExtra("proxyPort", 0),
+                customIp = intent.getStringExtra("customIp") ?: "",
+                payloadEnhanced = intent.getBooleanExtra("payloadEnhanced", false),
+                v2rayMux = intent.getBooleanExtra("v2rayMux", false),
                 dnsServer = intent.getStringExtra("dnsServer") ?: "1.1.1.1",
                 wsUseFraming = intent.getBooleanExtra("wsUseFraming", true),
                 socksPort = intent.getIntExtra("socksPort", 1080),
@@ -160,6 +176,19 @@ class LuwakVpnService : VpnService() {
     @Volatile private var running = false
 
     /**
+     * Kunci transisi status (0.1.12). Thread connect berjalan
+     * di background sementara batal/DISCONNECT datang di main
+     * thread; tanpa kunci, engine yang selesai SETELAH user
+     * membatalkan akan menandai CONNECTED lagi (zombie).
+     * [connectGeneration] naik tiap connect baru dan tiap
+     * stop: thread connect lama yang generasinya basi tidak
+     * boleh menyentuh status — ia hanya membersihkan engine/
+     * forwarder/TUN miliknya sendiri.
+     */
+    private val stateLock = Any()
+    private val connectGeneration = AtomicInteger(0)
+
+    /**
      * Generasi polling statistik: tiap start/stop menaikkan
      * nilai ini, thread polling lama berhenti sendiri saat
      * generasinya tidak lagi yang terbaru (reconnect cepat
@@ -173,79 +202,241 @@ class LuwakVpnService : VpnService() {
             stopSelf()
             return Service.START_NOT_STICKY
         }
+        // Anti dobel-start di service: CONNECT kedua saat masih
+        // CONNECTING/CONNECTED tidak memulai thread/engine kedua.
+        // (UI juga mengunci ini; ini pengaman jalur lain, mis.
+        // ketukan ganda sebelum UI sempat berubah status.)
+        if (running) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "CONNECT diabaikan: tunnel sudah menghubungkan/terhubung",
+                    LogKind.PINK
+                )
+            )
+            return Service.START_STICKY
+        }
         val config = intent?.let { configFromIntent(it) } ?: run {
             TunnelLogBus.emit(LogLine("Connection failed: config tidak ditemukan di Intent", LogKind.PINK))
+            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
             stopSelf()
             return Service.START_NOT_STICKY
         }
-        if (running) return Service.START_STICKY
-        running = true
-        currentMode = config.mode
-        startForegroundWithNotification(config)
+        val generation = synchronized(stateLock) {
+            running = true
+            currentMode = config.mode
+            // Konfirmasi CONNECTING dari service (UI sudah
+            // menandainya saat tombol ditekan).
+            TunnelLogBus.setConnectionState(ConnectionState.CONNECTING)
+            connectGeneration.incrementAndGet()
+        }
+        try {
+            startForegroundWithNotification(config)
+        } catch (e: Exception) {
+            // Foreground service ditolak sistem: gagal jujur,
+            // jangan tinggalkan status CONNECTING menggantung.
+            failConnect(
+                generation,
+                startId,
+                config.mode,
+                "Connection failed: foreground service gagal dimulai " +
+                    "(${e.message ?: e.javaClass.simpleName})"
+            )
+            return Service.START_NOT_STICKY
+        }
+        val allowedApps =
+            intent.getStringArrayListExtra("allowedApps") ?: emptyList<String>()
         Thread {
-            val allowedApps = intent.getStringArrayListExtra("allowedApps") ?: emptyList<String>()
-            // Hysteria2: socket QUIC ada di proses anak, TIDAK
-            // bisa di-protect() dari Kotlin, jadi IP server harus
-            // dikecualikan dari route TUN supaya trafiknya tidak
-            // masuk TUN sendiri (loop). Host domain diresolusi
-            // SEKARANG, sebelum TUN naik — sesudah TUN naik DNS
-            // akan lewat tunnel yang belum jadi. Config efektif
-            // memakai IP hasil resolusi; SNI tetap domain asli
-            // (atau SNI config bila diisi) supaya verifikasi
-            // sertifikat TLS tetap terhadap nama yang benar.
-            var effectiveConfig = config
-            var excludedServerIps: List<String> = emptyList()
-            if (config.mode == TunnelMode.HYSTERIA2) {
-                val resolved = resolveHysteriaServer(config)
-                if (resolved == null) {
-                    TunnelLogBus.setConnected(false)
-                    stopSelf()
-                    return@Thread
-                }
-                effectiveConfig = resolved.first
-                excludedServerIps = resolved.second
+            try {
+                connectInBackground(generation, startId, config, allowedApps)
+            } catch (e: Throwable) {
+                // Engine/service melempar di luar jalur
+                // EngineResult.Failed: tetap kembali ke
+                // DISCONNECTED dengan alasan, bukan CONNECTING
+                // selamanya di foreground service yang menggantung.
+                failConnect(
+                    generation,
+                    startId,
+                    config.mode,
+                    "Connection failed: ${e.message ?: e.javaClass.simpleName}"
+                )
             }
-            val fd = establishTun(effectiveConfig, allowedApps, excludedServerIps)
-            if (fd == null) {
-                TunnelLogBus.emit(LogLine("Connection failed: TUN tidak bisa dibuka (izin VPN dicabut?)", LogKind.PINK))
-                TunnelLogBus.setConnected(false)
-                stopSelf()
-                return@Thread
-            }
-            tunFd = fd
-            val fwd = TunForwarderFactory.create(this@LuwakVpnService) { line -> TunnelLogBus.emit(line) }
-            forwarder = fwd
-            fwd.start(fd, effectiveConfig.socksPort) { line -> TunnelLogBus.emit(line) }
-            // V2Ray: inisialisasi core (idempotent — sudah dipanggil
-            // MainActivity juga; ini pengaman kalau service di-restart
-            // sistem tanpa MainActivity). Kalau .so tidak termuat /
-            // init gagal, batalkan dengan jelas sebelum engine jalan.
-            if (config.mode == TunnelMode.V2RAY || config.mode == TunnelMode.SHADOWSOCKS ||
-                config.mode == TunnelMode.WIREGUARD) {
-                try {
-                    V2RayCore.init(this@LuwakVpnService)
-                } catch (e: Throwable) {
-                    val reason = "V2Ray core gagal di-init: ${e.message ?: e.javaClass.simpleName}"
-                    TunnelLogBus.emit(LogLine("Connection failed: $reason", LogKind.PINK))
-                    TunnelLogBus.setConnected(false)
-                    stopSelf()
-                    return@Thread
-                }
-            }
-            when (val result = TunnelEngineManager.start(effectiveConfig, this@LuwakVpnService) { line -> TunnelLogBus.emit(line) }) {
-                is EngineResult.Started -> {
-                    TunnelLogBus.setConnected(true)
-                    startStatsPolling(fwd)
-                    TunnelLogBus.emit(LogLine("Status: Connected • ${effectiveConfig.mode.engineName}", LogKind.CYAN))
-                }
-                is EngineResult.Failed -> {
-                    TunnelLogBus.setConnected(false)
-                    TunnelLogBus.emit(LogLine("Status: Idle • ${result.reason}", LogKind.PINK))
-                    stopSelf()
-                }
-            }
+        }.apply {
+            isDaemon = true
+            name = "luwak-connect"
         }.start()
         return Service.START_STICKY
+    }
+
+    /** True selama [generation] masih percobaan connect yang hidup. */
+    private fun isCurrent(generation: Int): Boolean =
+        running && connectGeneration.get() == generation
+
+    /**
+     * Kegagalan connect: kembali ke DISCONNECTED + log alasan +
+     * bersihkan engine/forwarder/TUN + stopSelf. Kalau
+     * generasinya sudah basi (user membatalkan / connect baru
+     * mengambil alih), status TIDAK disentuh — pemilik status
+     * sekarang adalah generasi yang lebih baru.
+     */
+    private fun failConnect(generation: Int, startId: Int, mode: TunnelMode, reason: String) {
+        val resources = synchronized(stateLock) {
+            if (!running || connectGeneration.get() != generation) {
+                return
+            }
+            running = false
+            connectGeneration.incrementAndGet()
+            TunnelLogBus.emit(LogLine(reason, LogKind.PINK))
+            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+            val fwd = forwarder
+            val fd = tunFd
+            forwarder = null
+            tunFd = null
+            fwd to fd
+        }
+        stopStatsPolling()
+        try { TunnelEngineManager.stop(mode) } catch (_: Exception) { }
+        try { resources.first?.stop() } catch (_: Exception) { }
+        try { resources.second?.close() } catch (_: Exception) { }
+        // stopSelf(startId): kalau user sudah CONNECT lagi dan
+        // start command baru sudah diterima, kegagalan lama ini
+        // tidak boleh membunuh service percobaan baru.
+        stopSelf(startId)
+    }
+
+    /**
+     * Isi thread connect. Setiap tahap memeriksa [isCurrent]:
+     * kalau user membatalkan di tengah (stopTunnel menaikkan
+     * generasi), tahap berikutnya tidak jalan dan resource
+     * lokal tahap ini dibersihkan — batal benar-benar
+     * menghentikan service/engine, bukan cuma mengubah UI.
+     */
+    private fun connectInBackground(
+        generation: Int,
+        startId: Int,
+        config: LuwakConfig,
+        allowedApps: List<String>
+    ) {
+        if (!isCurrent(generation)) return
+        // Hysteria2: socket QUIC ada di proses anak, TIDAK
+        // bisa di-protect() dari Kotlin, jadi IP server harus
+        // dikecualikan dari route TUN supaya trafiknya tidak
+        // masuk TUN sendiri (loop). Host domain diresolusi
+        // SEKARANG, sebelum TUN naik — sesudah TUN naik DNS
+        // akan lewat tunnel yang belum jadi. Config efektif
+        // memakai IP hasil resolusi; SNI tetap domain asli
+        // (atau SNI config bila diisi) supaya verifikasi
+        // sertifikat TLS tetap terhadap nama yang benar.
+        var effectiveConfig = config
+        var excludedServerIps: List<String> = emptyList()
+        if (config.mode == TunnelMode.HYSTERIA2) {
+            val resolved = resolveHysteriaServer(config)
+            if (resolved == null) {
+                failConnect(
+                    generation,
+                    startId,
+                    config.mode,
+                    "Status: Idle • resolusi server Hysteria2 gagal (lihat log di atas)"
+                )
+                return
+            }
+            effectiveConfig = resolved.first
+            excludedServerIps = resolved.second
+        }
+        if (!isCurrent(generation)) return
+        val fd = establishTun(effectiveConfig, allowedApps, excludedServerIps)
+        if (fd == null) {
+            failConnect(
+                generation,
+                startId,
+                config.mode,
+                "Connection failed: TUN tidak bisa dibuka (izin VPN dicabut?)"
+            )
+            return
+        }
+        val fwd = TunForwarderFactory.create(this) { line -> TunnelLogBus.emit(line) }
+        val adopted = synchronized(stateLock) {
+            if (running && connectGeneration.get() == generation) {
+                tunFd = fd
+                forwarder = fwd
+                true
+            } else {
+                false
+            }
+        }
+        if (!adopted) {
+            // Dibatalkan saat TUN dibuka: tutup milik sendiri,
+            // jangan sentuh status/resource generasi lain.
+            try { fd.close() } catch (_: Exception) { }
+            return
+        }
+        fwd.start(fd, effectiveConfig.socksPort) { line -> TunnelLogBus.emit(line) }
+        // V2Ray: inisialisasi core (idempotent — sudah dipanggil
+        // MainActivity juga; ini pengaman kalau service di-restart
+        // sistem tanpa MainActivity). Kalau .so tidak termuat /
+        // init gagal, batalkan dengan jelas sebelum engine jalan.
+        if (config.mode == TunnelMode.V2RAY || config.mode == TunnelMode.SHADOWSOCKS ||
+            config.mode == TunnelMode.WIREGUARD) {
+            try {
+                V2RayCore.init(this)
+            } catch (e: Throwable) {
+                failConnect(
+                    generation,
+                    startId,
+                    config.mode,
+                    "Connection failed: V2Ray core gagal di-init: " +
+                        (e.message ?: e.javaClass.simpleName)
+                )
+                return
+            }
+        }
+        if (!isCurrent(generation)) {
+            // Dibatalkan sebelum engine mulai. stopTunnel sudah
+            // membersihkan status, tapi forwarder bisa saja
+            // baru start SETELAH stopTunnel melewatinya —
+            // hentikan milik sendiri di sini (stop idempoten).
+            try { fwd.stop() } catch (_: Exception) { }
+            try { fd.close() } catch (_: Exception) { }
+            return
+        }
+        when (val result = TunnelEngineManager.start(effectiveConfig, this) { line -> TunnelLogBus.emit(line) }) {
+            is EngineResult.Started -> {
+                // Transisi CONNECTED atomik terhadap stopTunnel:
+                // yang mengambil kunci duluan yang menang. Kalau
+                // batal menang, engine yang baru jalan ini
+                // dihentikan lagi di sini — tidak ada zombie
+                // CONNECTED setelah user membatalkan.
+                val mine = synchronized(stateLock) {
+                    if (running && connectGeneration.get() == generation) {
+                        TunnelLogBus.setConnectionState(ConnectionState.CONNECTED)
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (mine) {
+                    startStatsPolling(fwd)
+                    TunnelLogBus.emit(LogLine("Status: Connected • ${effectiveConfig.mode.engineName}", LogKind.CYAN))
+                } else {
+                    try { TunnelEngineManager.stop(effectiveConfig.mode) } catch (_: Exception) { }
+                    try { fwd.stop() } catch (_: Exception) { }
+                    try { fd.close() } catch (_: Exception) { }
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Koneksi dibatalkan sebelum selesai — engine dihentikan",
+                            LogKind.PINK
+                        )
+                    )
+                }
+            }
+            is EngineResult.Failed -> {
+                failConnect(
+                    generation,
+                    startId,
+                    config.mode,
+                    "Status: Idle • ${result.reason}"
+                )
+            }
+        }
     }
 
     /**
@@ -454,15 +645,50 @@ class LuwakVpnService : VpnService() {
         }
     }
 
+    /**
+     * Hentikan tunnel beneran: naikkan generasi (thread connect
+     * yang masih jalan jadi basi dan tidak bisa menandai
+     * CONNECTED lagi), DISCONNECTING selama engine/forwarder/
+     * TUN dihentikan, lalu DISCONNECTED. Idempoten: panggilan
+     * kedua (mis. onDestroy setelah failConnect/stopSelf) tidak
+     * mengulang log Idle dan tidak menyentuh status generasi
+     * yang lebih baru.
+     */
     fun stopTunnel() {
-        running = false
+        val snapshot = synchronized(stateLock) {
+            val state = TunnelLogBus.connectionState.value
+            val wasActive = running ||
+                state == ConnectionState.CONNECTING ||
+                state == ConnectionState.CONNECTED ||
+                state == ConnectionState.DISCONNECTING
+            if (!wasActive) {
+                return
+            }
+            running = false
+            connectGeneration.incrementAndGet()
+            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTING)
+            val mode = currentMode
+            val fwd = forwarder
+            val fd = tunFd
+            forwarder = null
+            tunFd = null
+            Triple(mode, fwd, fd)
+        }
         stopStatsPolling()
-        try { TunnelEngineManager.stop(currentMode) } catch (_: Exception) { }
-        try { forwarder?.stop() } catch (_: Exception) { }
-        forwarder = null
-        try { tunFd?.close() } catch (_: Exception) { }
-        tunFd = null
-        TunnelLogBus.setConnected(false)
+        try { TunnelEngineManager.stop(snapshot.first) } catch (_: Exception) { }
+        try { snapshot.second?.stop() } catch (_: Exception) { }
+        try { snapshot.third?.close() } catch (_: Exception) { }
+        synchronized(stateLock) {
+            // Connect baru tidak bisa mulai selagi service ini
+            // berhenti (onStartCommand menolak saat running,
+            // dan service dihancurkan sesudah stop), jadi
+            // DISCONNECTING di sini pasti milik kita.
+            if (TunnelLogBus.connectionState.value ==
+                ConnectionState.DISCONNECTING
+            ) {
+                TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+            }
+        }
         TunnelLogBus.emit(LogLine("Status: Idle • Waiting for user action...", LogKind.PINK))
     }
 
@@ -527,6 +753,24 @@ class LuwakVpnService : VpnService() {
     private fun stopStatsPolling() {
         statsGeneration.incrementAndGet()
         TunnelLogBus.setStats(null)
+    }
+
+    /**
+     * Izin VPN dicabut sistem / VPN lain mengambil alih:
+     * tunnel mati dari luar, jadi status harus kembali
+     * DISCONNECTED dengan log jujur — bukan tetap CONNECTED
+     * di UI padahal trafik sudah tidak lewat tunnel.
+     */
+    override fun onRevoke() {
+        TunnelLogBus.emit(
+            LogLine(
+                "Connection failed: izin VPN dicabut sistem / diambil alih VPN lain",
+                LogKind.PINK
+            )
+        )
+        stopTunnel()
+        stopSelf()
+        super.onRevoke()
     }
 
     override fun onDestroy() {

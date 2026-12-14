@@ -35,6 +35,10 @@ import org.json.JSONObject
  *  - Hysteria2: Xray-core tidak punya outbound hysteria2.
  *  - REALITY tanpa public key.
  *  - Flow (mis. xtls-rprx-vision) tanpa TLS.
+ *
+ * Mux (config.v2rayMux): hanya VMess/VLESS tanpa flow — lihat
+ * muxApplies(). Protokol lain/flow mengabaikannya dan engine
+ * me-log pengabaian itu (ModeEngines), bukan diam-diam.
  */
 object V2RayConfigBuilder {
 
@@ -136,6 +140,21 @@ object V2RayConfigBuilder {
         }
         return null
     }
+
+    /**
+     * Mux benar-benar diterapkan ke outbound? Hanya VMess/VLESS
+     * (mux.cool memang hanya untuk dua protokol itu — Trojan/
+     * Shadowsocks/WireGuard/SOCKS/HTTP tidak mendukungnya) dan
+     * hanya tanpa flow (xtls-rprx-vision butuh koneksi langsung,
+     * tidak kompatibel mux — v2rayNG juga mematikan mux saat
+     * flow terisi). Dipakai builder + log engine supaya keduanya
+     * tidak pernah beda cerita.
+     */
+    fun muxApplies(config: LuwakConfig): Boolean =
+        config.v2rayMux &&
+            (config.v2rayProtocol == V2RayProtocol.VMESS ||
+                config.v2rayProtocol == V2RayProtocol.VLESS) &&
+            config.v2rayFlow.isBlank()
 
     /** Bangun config JSON Xray-core. Panggil hanya setelah validate() == null. */
     fun build(config: LuwakConfig): String {
@@ -280,6 +299,37 @@ object V2RayConfigBuilder {
                 // gagal dengan jelas, bukan config JSON setengah jadi.
                 throw IllegalStateException("Hysteria2 tidak didukung core Xray")
             }
+        }
+        if (muxApplies(config)) {
+            // Dua skema ditulis SEKALIGUS, sengaja:
+            // - Core yang ter-bundle di libv2ray.aar v26.12.11
+            //   adalah snapshot Xray-core 2026-11-09 (go.mod di
+            //   docs/V2RAY_CORE.md) — skema mux-nya top-level
+            //   "mux" {enabled, concurrency} ala v2rayNG.
+            // - Xray-core sesudah PR #7364 (merged 2026-11-25)
+            //   memindah mux ke settings.multiplex
+            //   {concurrency, xudpConcurrency, xudpProxyUDP443}
+            //   dan MENGABAIKAN top-level "mux" (hanya warning).
+            // Field tak dikenal diabaikan parser JSON Xray, jadi
+            // core lama membaca "mux", core baru membaca
+            // "settings.multiplex" — concurrency 8 = default
+            // mux.cool/v2rayNG. xudpConcurrency 0 = UDP ikut
+            // pool bersama; xudpProxyUDP443 reject = default
+            // upstream (QUIC/UDP-443 tidak dimux).
+            outbound.put(
+                "mux",
+                JSONObject()
+                    .put("enabled", true)
+                    .put("concurrency", 8)
+                    .put("xudpConcurrency", 0)
+            )
+            outbound.optJSONObject("settings")?.put(
+                "multiplex",
+                JSONObject()
+                    .put("concurrency", 8)
+                    .put("xudpConcurrency", 0)
+                    .put("xudpProxyUDP443", "reject")
+            )
         }
         return outbound
     }

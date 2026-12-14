@@ -4,6 +4,7 @@ import com.jcraft.jsch.SocketFactory
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import java.net.Socket
 
 /**
  * Core SSH + Websocket BENERAN (bukan skeleton log lagi).
@@ -29,8 +30,9 @@ class SshWebsocketEngine : SshTunnelEngine() {
 
     override fun socketFactory(
         config: LuwakConfig,
-        onLog: (LogLine) -> Unit
-    ): SocketFactory = WebSocketSocketFactory(config, onLog)
+        onLog: (LogLine) -> Unit,
+        openSocket: (host: String, port: Int) -> Socket
+    ): SocketFactory = WebSocketSocketFactory(config, onLog, openSocket)
 
     override fun beforeConnect(config: LuwakConfig, onLog: (LogLine) -> Unit) {
         onLog(LogLine("Handshake initialized... waiting for server response", LogKind.CYAN))

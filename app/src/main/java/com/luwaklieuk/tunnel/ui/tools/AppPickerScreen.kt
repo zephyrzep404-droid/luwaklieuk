@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.tools
 
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +44,13 @@ data class AppInfo(val label: String, val packageName: String)
  * Pilihan disimpan ke SharedPreferences via PerAppVpnStore — dibaca
  * LuwakVpnService saat connect. Kosong = semua aplikasi lewat VPN.
  *
+ * Back Android = Batal (0.1.12): kembali ke layar Tools
+ * tanpa menyimpan, sama persis tombol Batal — dulu back
+ * dari sini langsung pulang ke Home (BackHandler
+ * MainActivity) dan pilihan yang belum disimpan hilang
+ * tanpa penjelasan. Centang yang belum disimpan memang
+ * tidak disimpan oleh back; itu perilaku Batal yang sama.
+ *
  * Catatan: di Android 11+ daftar ini lengkap karena manifest
  * mendeklarasikan <queries> untuk launcher intent; tanpa itu sistem
  * hanya menampilkan sebagian aplikasi.
@@ -53,9 +62,13 @@ fun AppPickerScreen(
     onSaved: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    // Back = Batal: handler ini terdaftar sesudah handler
+    // MainActivity (komposisi anak), jadi dialah yang jalan
+    // — kembali ke Tools, bukan Home.
+    BackHandler { onClose() }
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         selected = withContext(Dispatchers.IO) {

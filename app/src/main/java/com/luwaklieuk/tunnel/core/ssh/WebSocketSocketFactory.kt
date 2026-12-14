@@ -8,7 +8,6 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.SecureRandom
 import java.util.Collections
@@ -23,10 +22,15 @@ import java.util.WeakHashMap
  *
  * JSch memanggil createSocket() lalu getInputStream()/getOutputStream()
  * pada socket yang dikembalikan, jadi framing dipasang di sini.
+ *
+ * TCP mentahnya dibuka openSocket (SshSocketConnector): Custom
+ * IP mengganti alamat tujuan, Proxy Host/Port lewat HTTP
+ * CONNECT dulu — payload/Host header tetap memakai host asli.
  */
 class WebSocketSocketFactory(
     private val config: LuwakConfig,
-    private val onLog: (LogLine) -> Unit
+    private val onLog: (LogLine) -> Unit,
+    private val openSocket: (host: String, port: Int) -> Socket
 ) : SocketFactory {
 
     private val streams = Collections.synchronizedMap(
@@ -34,9 +38,7 @@ class WebSocketSocketFactory(
     )
 
     override fun createSocket(host: String, port: Int): Socket {
-        val socket = Socket()
-        socket.connect(InetSocketAddress(host, port), 15_000)
-        socket.soTimeout = 30_000
+        val socket = openSocket(host, port)
         val wsKey = Base64.encodeToString(
             ByteArray(16).also { SecureRandom().nextBytes(it) },
             Base64.NO_WRAP

@@ -120,7 +120,21 @@ class V2RayEngine : XrayCoreEngine() {
         "V2Ray: ${config.v2rayProtocol.label} • " +
             "${config.v2rayTransport.label} • " +
             "TLS ${if (config.v2rayTls) "ON" else "OFF"}" +
-            if (config.v2rayReality) " • REALITY ON" else ""
+            (if (config.v2rayReality) " • REALITY ON" else "") +
+            muxLog(config)
+
+    /** Mux disebut apa adanya: jalan, atau ON tapi diabaikan + alasannya. */
+    private fun muxLog(config: LuwakConfig): String = when {
+        !config.v2rayMux -> ""
+        V2RayConfigBuilder.muxApplies(config) ->
+            " • Mux ON (concurrency 8)"
+        config.v2rayFlow.isNotBlank() ->
+            " • Mux ON di config tapi diabaikan (flow ${config.v2rayFlow} " +
+                "tidak kompatibel mux)"
+        else ->
+            " • Mux ON di config tapi protokol ${config.v2rayProtocol.label} " +
+                "tidak mendukung mux — diabaikan"
+    }
 }
 
 /**

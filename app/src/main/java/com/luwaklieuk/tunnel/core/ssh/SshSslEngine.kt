@@ -7,7 +7,6 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.InetSocketAddress
 import java.net.Socket
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
@@ -41,22 +40,25 @@ class SshSslEngine : SshTunnelEngine() {
 
     override fun socketFactory(
         config: LuwakConfig,
-        onLog: (LogLine) -> Unit
-    ): SocketFactory = SslSocketFactory(config, onLog)
+        onLog: (LogLine) -> Unit,
+        openSocket: (host: String, port: Int) -> Socket
+    ): SocketFactory = SslSocketFactory(config, onLog, openSocket)
 }
 
 private class SslSocketFactory(
     private val config: LuwakConfig,
-    private val onLog: (LogLine) -> Unit
+    private val onLog: (LogLine) -> Unit,
+    private val openSocket: (host: String, port: Int) -> Socket
 ) : SocketFactory {
 
     override fun createSocket(host: String, port: Int): Socket {
         val sni = config.sni.ifBlank { host }
         val sniSource = if (config.sni.isBlank()) "SNI kosong di config, pakai host" else "SNI dari config"
         onLog(LogLine("Menghubungkan TLS ke $host:$port • SNI: $sni ($sniSource)", LogKind.CYAN))
-        val plain = Socket()
-        plain.connect(InetSocketAddress(host, port), 15_000)
-        plain.soTimeout = 30_000
+        // TCP mentah dari openSocket (SshSocketConnector):
+        // Custom IP mengganti alamat tujuan, Proxy lewat HTTP
+        // CONNECT; SNI di bawah tetap dari config/host asli.
+        val plain = openSocket(host, port)
         val ssl = try {
             SSLContext.getDefault().socketFactory
                 .createSocket(plain, host, port, true) as SSLSocket

@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.core.mode
 import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
@@ -27,6 +28,53 @@ abstract class BaseTunnelEngine : TunnelEngine {
             onLog(LogLine("Payload loaded: Custom HTTP Header (${config.sni.ifBlank { "—" }})", LogKind.CYAN))
         }
         onLog(LogLine("Ready to connect to ${config.serverHost} (${config.serverPort})", LogKind.CYAN))
+        // Field config yang TIDAK dipakai mode ini harus disebut
+        // terus terang di log, bukan diam-diam diabaikan (audit
+        // field mati 0.1.12). Proxy HTTP CONNECT + Custom IP
+        // hanya jalan di 4 mode SSH (SshSocketConnector) —
+        // connector sendiri yang me-log pemakaiannya di sana.
+        // Payload Enhanced: semantiknya di DarkTunnel/HTTP
+        // Custom tidak terverifikasi dari bedah (hanya nama
+        // toggle-nya yang terbaca), jadi tidak dikarang —
+        // payload biasa yang dikirim, dan itu dikatakan.
+        val isSsh = config.mode in SSH_MODES
+        if (config.payloadEnhanced) {
+            onLog(
+                LogLine(
+                    "Payload Enhanced ON di config — belum dipakai engine " +
+                        "(semantiknya belum terverifikasi), payload biasa yang dikirim",
+                    LogKind.PINK
+                )
+            )
+        }
+        if (!isSsh && config.proxyHost.isNotBlank()) {
+            onLog(
+                LogLine(
+                    "Proxy ${config.proxyHost}:${config.proxyPort} tersimpan di config " +
+                        "tapi mode $modeName tidak memakai proxy HTTP CONNECT " +
+                        "(hanya mode SSH) — koneksi jalan langsung",
+                    LogKind.PINK
+                )
+            )
+        }
+        if (!isSsh && config.mode != TunnelMode.UDP_CUSTOM &&
+            config.customIp.isNotBlank()
+        ) {
+            onLog(
+                LogLine(
+                    "Custom IP ${config.customIp} tersimpan di config tapi " +
+                        "mode $modeName belum memakainya (hanya mode SSH)",
+                    LogKind.PINK
+                )
+            )
+        }
+    }
+
+    private companion object {
+        val SSH_MODES = setOf(
+            TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
+            TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD
+        )
     }
 
     /** Dipakai engine skeleton: jujur bilang mode ini belum

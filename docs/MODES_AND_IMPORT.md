@@ -129,6 +129,29 @@ supaya ekspor→impor utuh): `hysteria_auth`,
 Ringkasan Home mode Hysteria2 menampilkan Server, SNI, dan
 Obfs bila config memakainya.
 
+### 3.2 Field yang dulu mati — status 0.1.12
+
+- **Proxy Host/Port** (termasuk dari DarkTunnel `PROXY_SNI`
+  dan JSON terbuka): jalan di 4 mode SSH lewat HTTP CONNECT
+  (`SshSocketConnector`, validasi respons 2xx, 407 gagal
+  jujur — belum ada field proxy auth). Mode lain belum
+  memakainya; log CONNECT menyebut pengabaiannya.
+- **Custom IP**: jadi alamat TCP tujuan di 4 mode SSH (IP
+  literal valid saja; SNI/payload tetap host asli). Mode lain
+  belum memakainya dan log menyebut itu.
+- **Mux V2Ray**: diterapkan untuk VMess/VLESS tanpa flow
+  (concurrency 8, dua skema core — lihat `docs/V2RAY_CORE.md`);
+  protokol lain/flow diabaikan dengan log alasan.
+- **Payload Enhanced**: tetap tersimpan saja. Semantiknya di
+  DarkTunnel/HTTP Custom tidak terverifikasi dari bedah
+  (hanya nama toggle-nya terbaca), jadi tidak dikarang; log
+  menyebutnya saat toggle ON.
+- Catatan integrasi: field-field ini harus ikut dibawa
+  `LuwakVpnService` lewat Intent ke engine; tanpa itu engine
+  tidak pernah melihatnya. Catatan impor lama yang berbunyi
+  "proxy tersimpan tapi engine proxy belum ada" sudah tidak
+  berlaku untuk mode SSH dan harus diperbarui di importer.
+
 ## 4. Semua tombol bekerja — daftar periksa
 
 Setiap tombol harus mengubah state yang terlihat, menambah log,

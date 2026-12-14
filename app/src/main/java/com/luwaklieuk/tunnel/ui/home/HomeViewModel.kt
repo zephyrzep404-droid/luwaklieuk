@@ -9,10 +9,13 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
 import com.luwaklieuk.tunnel.core.initialLogs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -58,6 +61,26 @@ class HomeViewModel : ViewModel() {
      * sudah dimuat). Log aktivitas pertama mematikannya. */
     private var showingInitialLogs = true
 
+    /**
+     * True kalau DISCONNECTED berikutnya adalah hasil ketukan
+     * user sendiri (batal saat CONNECTING / DISCONNECT saat
+     * CONNECTED), supaya collector tidak menampilkannya sebagai
+     * "koneksi gagal/terputus". Dibersihkan saat status sampai
+     * DISCONNECTED atau CONNECTING baru dimulai.
+     */
+    private var userRequestedStop = false
+
+    /**
+     * Pengaman DISCONNECTING: normalnya LuwakVpnService
+     * mengonfirmasi DISCONNECTED begitu engine berhenti. Kalau
+     * service ternyata tidak pernah jalan (mis. batal saat
+     * dialog izin VPN masih tampil) tidak ada yang
+     * mengonfirmasi dan UI akan terkunci di MEMUTUS... —
+     * watchdog ini mengembalikannya ke DISCONNECTED dengan
+     * log jujur, bukan diam-diam.
+     */
+    private var disconnectWatchdog: Job? = null
+
     fun setActiveConfig(config: LuwakConfig?) {
         activeConfig = config
         if (config != null) {
@@ -72,6 +95,8 @@ class HomeViewModel : ViewModel() {
                 payload = config.payload,
                 sni = config.sni,
                 customIp = config.customIp,
+                proxyHost = config.proxyHost,
+                proxyPort = config.proxyPort,
                 // Ringkasan adaptif per mode (audit 0.1.10):
                 // field yang relevan mode itu, bukan selalu
                 // SNI/Payload untuk semua mode.
@@ -153,18 +178,71 @@ class HomeViewModel : ViewModel() {
             }
         }
         viewModelScope.launch {
-            var wasConnected = false
-            TunnelLogBus.connected.collect { connected ->
-                if (connected && !wasConnected) {
+            var previous = ConnectionState.DISCONNECTED
+            // Status sebelum DISCONNECTING, supaya putus dari
+            // luar (izin dicabut/onRevoke) yang melewati
+            // DISCONNECTING tetap dapat notice yang benar.
+            var beforeDisconnecting = ConnectionState.DISCONNECTED
+            TunnelLogBus.connectionState.collect { state ->
+                if (state == ConnectionState.DISCONNECTING &&
+                    previous != ConnectionState.DISCONNECTING
+                ) {
+                    beforeDisconnecting = previous
+                }
+                if (state == ConnectionState.CONNECTED &&
+                    previous != ConnectionState.CONNECTED
+                ) {
                     NotificationStore.add(
                         "Terhubung",
                         "${_uiState.value.selectedMode.label} terhubung"
                     )
-                } else if (!connected && wasConnected) {
-                    NotificationStore.add("Terputus", "Koneksi tunnel terputus")
                 }
-                wasConnected = connected
-                _uiState.update { it.copy(isConnected = connected) }
+                if (state == ConnectionState.DISCONNECTED &&
+                    previous != ConnectionState.DISCONNECTED
+                ) {
+                    // Sampai di DISCONNECTED: watchdog tidak
+                    // diperlukan lagi, dan kegagalan harus
+                    // terlihat sebagai notice — bukan cuma pill
+                    // berubah diam-diam. Batal/putus oleh user
+                    // sendiri sudah punya notice-nya sendiri.
+                    disconnectWatchdog?.cancel()
+                    disconnectWatchdog = null
+                    if (!userRequestedStop) {
+                        when (
+                            if (previous == ConnectionState.DISCONNECTING) {
+                                beforeDisconnecting
+                            } else {
+                                previous
+                            }
+                        ) {
+                            ConnectionState.CONNECTING -> notice(
+                                "Koneksi gagal — lihat log untuk alasannya"
+                            )
+                            ConnectionState.CONNECTED -> {
+                                NotificationStore.add(
+                                    "Terputus",
+                                    "Koneksi tunnel terputus"
+                                )
+                                notice("Koneksi terputus — lihat log")
+                            }
+                            else -> Unit
+                        }
+                    }
+                    userRequestedStop = false
+                }
+                previous = state
+                _uiState.update {
+                    it.copy(
+                        connectionState = state,
+                        // Statistik sesi lama tidak boleh tampil
+                        // seolah masih live setelah putus/gagal.
+                        stats = if (state == ConnectionState.DISCONNECTED) {
+                            null
+                        } else {
+                            it.stats
+                        }
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -188,95 +266,204 @@ class HomeViewModel : ViewModel() {
     }
     fun clearNotice() { _uiState.update { it.copy(notice = null) } }
 
+    /**
+     * Minta berhenti (batal saat CONNECTING atau DISCONNECT
+     * saat CONNECTED). Status pindah ke DISCONNECTING lebih
+     * dulu — BUKAN langsung DISCONNECTED — dan MainActivity
+     * menghentikan LuwakVpnService beneran (stopService ->
+     * engine/forwarder/TUN dihentikan), bukan cuma UI.
+     * DISCONNECTED datang dari service setelah berhenti;
+     * watchdog jadi pengaman kalau service tidak pernah jalan.
+     */
+    private fun requestStop(noticeText: String) {
+        userRequestedStop = true
+        TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTING)
+        _uiState.update {
+            it.copy(
+                connectionState = ConnectionState.DISCONNECTING,
+                notice = noticeText
+            )
+        }
+        _disconnectRequest.tryEmit(Unit)
+        disconnectWatchdog?.cancel()
+        disconnectWatchdog = viewModelScope.launch {
+            delay(DISCONNECT_TIMEOUT_MS)
+            if (TunnelLogBus.connectionState.value ==
+                ConnectionState.DISCONNECTING
+            ) {
+                appendLog(
+                    LogLine(
+                        "Service tidak mengonfirmasi berhenti dalam " +
+                            "${DISCONNECT_TIMEOUT_MS / 1000} detik — " +
+                            "status dikembalikan ke DISCONNECTED",
+                        LogKind.PINK
+                    )
+                )
+                TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+            }
+        }
+    }
+
     fun toggleConnection() {
         val current = _uiState.value
-        if (current.isConnected) {
-            _uiState.update { it.copy(notice = "Memutuskan koneksi...") }
-            _disconnectRequest.tryEmit(Unit)
-        } else {
-            // Tanpa config impor yang valid, CONNECT tidak boleh
-            // jalan — dulu tombol ini memakai config contoh
-            // SG-VIP-LUWAK dan service jalan tanpa tujuan.
-            val config = activeConfig
-            if (config == null || !config.isValid) {
-                _uiState.update { it.copy(notice = "Belum ada konfig — impor konfig dulu") }
-                appendLog(LogLine("CONNECT dibatalkan: belum ada konfig yang valid", LogKind.PINK))
+        when (current.connectionState) {
+            ConnectionState.CONNECTED -> {
+                requestStop("Memutuskan koneksi...")
                 return
             }
-            // Mode yang jalan = chip terpilih (audit 0.1.10):
-            // notice/log menyebut mode itu apa adanya, dan
-            // kalau beda dari mode konfig, user diperingatkan
-            // eksplisit — kredensial konfig dipakai apa adanya.
-            if (current.selectedMode != config.mode) {
+            ConnectionState.CONNECTING -> {
+                // Ketukan saat MENGHUBUNGKAN = BATAL, bukan
+                // CONNECT kedua. Service/engine dihentikan
+                // beneran lewat jalur disconnect yang sama.
                 appendLog(
                     LogLine(
-                        "Peringatan: konfig ini mode ${config.mode.label}, " +
-                            "kamu memilih ${current.selectedMode.label} — " +
-                            "CONNECT memakai ${current.selectedMode.label} " +
-                            "dengan server/akun konfig apa adanya",
+                        "CONNECT dibatalkan user saat menghubungkan",
                         LogKind.PINK
                     )
                 )
+                requestStop("Membatalkan koneksi...")
+                return
             }
-            if (!current.selectedMode.engineReady) {
-                appendLog(
-                    LogLine(
-                        "Mode ${current.selectedMode.label}: engine belum ada — CONNECT akan gagal jujur",
-                        LogKind.PINK
-                    )
-                )
+            ConnectionState.DISCONNECTING -> {
+                // Anti dobel-ketuk: sudah dalam proses berhenti,
+                // jangan emit request kedua.
+                notice("Sedang memutus koneksi — tunggu sebentar")
+                return
             }
-            _uiState.update { it.copy(notice = "Menghubungkan ${current.selectedMode.label}...") }
-            NotificationStore.add(
-                "Menghubungkan",
-                "${current.selectedMode.label} • ${config.serverHost}:${config.serverPort}"
-            )
-            // Custom DNS BENARAN: toggle ON = VPN pakai 1.1.1.1
-            // (Cloudflare), toggle OFF = pakai DNS dari config impor;
-            // kalau config tidak membawa DNS, fallback 1.1.1.1.
-            val dns = if (current.customDnsEnabled) {
-                "1.1.1.1"
-            } else {
-                config.dnsServer.ifBlank { "1.1.1.1" }
-            }
-            // Pilihan V2Ray UI (chip protokol/transport, toggle
-            // TLS/REALITY) disalin ke config yang dikirim ke service
-            // — tanpa ini engine tidak akan pernah melihatnya dan
-            // selalu memakai default VMess/WebSocket/TLS.
-            _connectRequest.tryEmit(
-                config.copy(
-                    mode = current.selectedMode,
-                    dnsServer = dns,
-                    v2rayProtocol = current.v2rayProtocol,
-                    v2rayTransport = current.v2rayTransport,
-                    v2rayTls = current.tlsEnabled,
-                    v2rayReality = current.realityEnabled
+            ConnectionState.DISCONNECTED -> Unit
+        }
+        // Tanpa config impor yang valid, CONNECT tidak boleh
+        // jalan — dulu tombol ini memakai config contoh
+        // SG-VIP-LUWAK dan service jalan tanpa tujuan.
+        val config = activeConfig
+        if (config == null || !config.isValid) {
+            _uiState.update { it.copy(notice = "Belum ada konfig — impor konfig dulu") }
+            appendLog(LogLine("CONNECT dibatalkan: belum ada konfig yang valid", LogKind.PINK))
+            return
+        }
+        // Mode yang jalan = chip terpilih (audit 0.1.10):
+        // notice/log menyebut mode itu apa adanya, dan
+        // kalau beda dari mode konfig, user diperingatkan
+        // eksplisit — kredensial konfig dipakai apa adanya.
+        if (current.selectedMode != config.mode) {
+            appendLog(
+                LogLine(
+                    "Peringatan: konfig ini mode ${config.mode.label}, " +
+                        "kamu memilih ${current.selectedMode.label} — " +
+                        "CONNECT memakai ${current.selectedMode.label} " +
+                        "dengan server/akun konfig apa adanya",
+                    LogKind.PINK
                 )
             )
+        }
+        if (!current.selectedMode.engineReady) {
+            appendLog(
+                LogLine(
+                    "Mode ${current.selectedMode.label}: engine belum ada — CONNECT akan gagal jujur",
+                    LogKind.PINK
+                )
+            )
+        }
+        // CONNECTING dicatat SEBELUM request di-emit: ketukan
+        // kedua sesudah ini membaca CONNECTING dan menjadi
+        // BATAL, bukan CONNECT kedua (anti dobel-ketuk).
+        userRequestedStop = false
+        TunnelLogBus.setConnectionState(ConnectionState.CONNECTING)
+        _uiState.update {
+            it.copy(
+                connectionState = ConnectionState.CONNECTING,
+                notice = "Menghubungkan ${current.selectedMode.label}..."
+            )
+        }
+        NotificationStore.add(
+            "Menghubungkan",
+            "${current.selectedMode.label} • ${config.serverHost}:${config.serverPort}"
+        )
+        // Custom DNS BENARAN: toggle ON = VPN pakai 1.1.1.1
+        // (Cloudflare), toggle OFF = pakai DNS dari config impor;
+        // kalau config tidak membawa DNS, fallback 1.1.1.1.
+        val dns = if (current.customDnsEnabled) {
+            "1.1.1.1"
+        } else {
+            config.dnsServer.ifBlank { "1.1.1.1" }
+        }
+        // Pilihan V2Ray UI (chip protokol/transport, toggle
+        // TLS/REALITY) disalin ke config yang dikirim ke service
+        // — tanpa ini engine tidak akan pernah melihatnya dan
+        // selalu memakai default VMess/WebSocket/TLS.
+        val emitted = _connectRequest.tryEmit(
+            config.copy(
+                mode = current.selectedMode,
+                dnsServer = dns,
+                v2rayProtocol = current.v2rayProtocol,
+                v2rayTransport = current.v2rayTransport,
+                v2rayTls = current.tlsEnabled,
+                v2rayReality = current.realityEnabled
+            )
+        )
+        if (!emitted) {
+            // Request tidak sampai ke MainActivity: jangan
+            // tinggalkan UI di MENGHUBUNGKAN selamanya.
+            appendLog(
+                LogLine(
+                    "Connection failed: permintaan CONNECT tidak terkirim",
+                    LogKind.PINK
+                )
+            )
+            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+        }
+    }
+
+    /**
+     * Pilihan yang ikut terkirim saat CONNECT (mode, opsi
+     * V2Ray, Custom DNS) terkunci selama CONNECTING /
+     * CONNECTED / DISCONNECTING: mengubahnya di tengah jalan
+     * tidak mengubah tunnel yang sedang menghubungkan/aktif,
+     * jadi UI tidak boleh menampilkannya seolah berlaku.
+     * Mengembalikan true kalau aksi harus ditolak.
+     */
+    private fun connectionLocked(): Boolean {
+        return when (_uiState.value.connectionState) {
+            ConnectionState.DISCONNECTED -> false
+            ConnectionState.CONNECTING -> {
+                notice("Sedang menghubungkan — batalkan dulu untuk mengubah pilihan")
+                true
+            }
+            ConnectionState.CONNECTED -> {
+                notice("Putuskan dulu untuk mengubah pilihan — tunnel aktif tidak berubah")
+                true
+            }
+            ConnectionState.DISCONNECTING -> {
+                notice("Sedang memutus koneksi — tunggu sebentar")
+                true
+            }
         }
     }
 
     fun selectMode(mode: TunnelMode) {
-        // Saat terhubung, ganti chip tidak mengubah tunnel
-        // yang jalan — tolak dengan penjelasan, jangan
-        // tampilkan mode baru seolah itu koneksi aktif.
-        if (_uiState.value.isConnected) {
-            notice("Putuskan dulu untuk ganti mode — tunnel aktif tidak berubah")
-            return
-        }
+        if (connectionLocked()) return
         _uiState.update { it.copy(selectedMode = mode, notice = "Mode: ${mode.label}") }
         appendLog(LogLine("Mode dipilih: ${mode.engineName}", LogKind.NORMAL))
     }
     fun selectV2RayProtocol(p: V2RayProtocol) {
+        if (connectionLocked()) return
         _uiState.update { it.copy(v2rayProtocol = p, notice = "V2Ray: ${p.label}") }
     }
     fun selectV2RayTransport(t: V2RayTransport) {
+        if (connectionLocked()) return
         _uiState.update { it.copy(v2rayTransport = t, notice = "Transport: ${t.label}") }
     }
-    fun toggleTls() { _uiState.update { it.copy(tlsEnabled = !it.tlsEnabled, notice = "TLS: ${if (!it.tlsEnabled) "ON" else "OFF"}") } }
-    fun toggleReality() { _uiState.update { it.copy(realityEnabled = !it.realityEnabled, notice = "REALITY: ${if (!it.realityEnabled) "ON" else "OFF"}") } }
+    fun toggleTls() {
+        if (connectionLocked()) return
+        _uiState.update { it.copy(tlsEnabled = !it.tlsEnabled, notice = "TLS: ${if (!it.tlsEnabled) "ON" else "OFF"}") }
+    }
+    fun toggleReality() {
+        if (connectionLocked()) return
+        _uiState.update { it.copy(realityEnabled = !it.realityEnabled, notice = "REALITY: ${if (!it.realityEnabled) "ON" else "OFF"}") }
+    }
     fun toggleAutoScroll() { _uiState.update { it.copy(autoScrollEnabled = !it.autoScrollEnabled, notice = if (!it.autoScrollEnabled) "Auto-scroll ON" else "Auto-scroll OFF") } }
     fun toggleCustomDns() {
+        if (connectionLocked()) return
         val on = !_uiState.value.customDnsEnabled
         _uiState.update {
             it.copy(
@@ -359,4 +546,9 @@ class HomeViewModel : ViewModel() {
      * menyalin log — notice menampilkan jumlah baris yang nyata. */
     fun onLogsCopied(count: Int) { notice("Log disalin ($count baris)") }
 
+    private companion object {
+        /** Batas menunggu konfirmasi service berhenti; lihat
+         * [disconnectWatchdog]. */
+        const val DISCONNECT_TIMEOUT_MS = 10_000L
+    }
 }

@@ -68,6 +68,23 @@
             </intent-filter>
         </activity>
 
+        <!-- Quick Settings Tile (0.1.12, API 24+): ketuk membuka
+             aplikasi; status tile mengikuti koneksi nyata.
+             BUKAN toggle CONNECT — izin VPN hanya bisa diminta
+             dari Activity, jadi tile tidak pura-pura toggle.
+             exported=true + BIND_QUICK_SETTINGS_TILE adalah
+             syarat sistem untuk tile pihak ketiga. -->
+        <service
+            android:name=".service.LuwakTileService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Service VPN beneran: TUN + engine mode terpilih + tun2socks. -->
         <service
             android:name=".service.LuwakVpnService"

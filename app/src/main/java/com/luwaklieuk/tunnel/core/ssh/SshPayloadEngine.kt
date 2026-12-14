@@ -8,7 +8,6 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.SecureRandom
 
@@ -28,20 +27,23 @@ class SshPayloadEngine : SshTunnelEngine() {
 
     override fun socketFactory(
         config: LuwakConfig,
-        onLog: (LogLine) -> Unit
-    ): SocketFactory = PayloadSocketFactory(config, onLog)
+        onLog: (LogLine) -> Unit,
+        openSocket: (host: String, port: Int) -> Socket
+    ): SocketFactory = PayloadSocketFactory(config, onLog, openSocket)
 }
 
 private class PayloadSocketFactory(
     private val config: LuwakConfig,
-    private val onLog: (LogLine) -> Unit
+    private val onLog: (LogLine) -> Unit,
+    private val openSocket: (host: String, port: Int) -> Socket
 ) : SocketFactory {
 
     override fun createSocket(host: String, port: Int): Socket {
         onLog(LogLine("Menghubungkan TCP ke $host:$port • kirim payload", LogKind.CYAN))
-        val socket = Socket()
-        socket.connect(InetSocketAddress(host, port), 15_000)
-        socket.soTimeout = 30_000
+        // TCP mentah dari openSocket (SshSocketConnector):
+        // Custom IP mengganti alamat tujuan, Proxy lewat HTTP
+        // CONNECT; payload [host] tetap host asli.
+        val socket = openSocket(host, port)
         val expanded = PayloadExpander.expand(config.payload, config)
         val request = if (expanded.isBlank()) {
             val wsKey = Base64.encodeToString(

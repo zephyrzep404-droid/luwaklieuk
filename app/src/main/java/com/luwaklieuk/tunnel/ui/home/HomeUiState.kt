@@ -5,15 +5,22 @@ import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
 
 /**
  * State Home — satu sumber kebenaran. Semua tombol di Home
  * mengubah state ini lewat HomeViewModel, dan hasilnya langsung
  * terlihat (status, log, chip, pill, notice).
+ *
+ * Status koneksi adalah [connectionState] (enum, audit
+ * 0.1.12), dicerminkan HomeViewModel dari
+ * TunnelLogBus.connectionState. [isConnected] hanya turunan
+ * supaya pemanggil lama (StatsCard, header, tombol) tetap
+ * jalan — CONNECTING bukan terhubung.
  */
 data class HomeUiState(
-    val isConnected: Boolean = false,
+    val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
     val selectedMode: TunnelMode = TunnelMode.SSH_WEBSOCKET,
     val v2rayProtocol: V2RayProtocol = V2RayProtocol.VMESS,
     val v2rayTransport: V2RayTransport = V2RayTransport.WEBSOCKET,
@@ -35,10 +42,45 @@ data class HomeUiState(
     val stats: TunnelStats? = null,
     val notice: String? = null
 ) {
+    /** Turunan: true hanya saat engine benar-benar terhubung. */
+    val isConnected: Boolean
+        get() = connectionState == ConnectionState.CONNECTED
+
+    /** Engine sedang menghubungkan — tombol jadi pembatal. */
+    val isConnecting: Boolean
+        get() = connectionState == ConnectionState.CONNECTING
+
+    /** Sedang menghubungkan atau memutuskan — chip terkunci,
+     * CONNECT baru tidak boleh mulai. */
+    val isBusy: Boolean
+        get() = connectionState == ConnectionState.CONNECTING ||
+            connectionState == ConnectionState.DISCONNECTING
+
     val statusText: String
-        get() = if (isConnected) "● CONNECTED" else "● DISCONNECTED"
+        get() = when (connectionState) {
+            ConnectionState.CONNECTED -> "● CONNECTED"
+            ConnectionState.CONNECTING -> "● CONNECTING"
+            ConnectionState.DISCONNECTING -> "● DISCONNECTING"
+            ConnectionState.DISCONNECTED -> "● DISCONNECTED"
+        }
     val connectButtonText: String
-        get() = if (isConnected) "DISCONNECT" else "CONNECT"
+        get() = when (connectionState) {
+            ConnectionState.CONNECTED -> "DISCONNECT"
+            ConnectionState.CONNECTING -> "MENGHUBUNGKAN..."
+            ConnectionState.DISCONNECTING -> "MEMUTUS..."
+            ConnectionState.DISCONNECTED -> "CONNECT"
+        }
+
+    /** Subteks tombol CONNECT. Saat CONNECTING tombol TETAP
+     * bisa diketuk dan ketukan itu membatalkan koneksi —
+     * subteksnya harus bilang begitu, bukan "connect" lagi. */
+    val connectButtonSubText: String
+        get() = when (connectionState) {
+            ConnectionState.CONNECTED -> "Ketuk untuk putuskan"
+            ConnectionState.CONNECTING -> "Ketuk untuk membatalkan"
+            ConnectionState.DISCONNECTING -> "Memutus koneksi..."
+            ConnectionState.DISCONNECTED -> "Ketuk untuk connect"
+        }
     val liveText: String
         get() = if (autoScrollEnabled) "● LIVE • AUTO-SCROLL" else "○ PAUSED"
 

@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +74,26 @@ fun ConfigScreen(
     // Editor manual = state internal halaman ini, bukan route
     // navigasi baru. Snapshot entri diambil saat pensil diketuk
     // supaya draft form tidak berubah di tengah edit.
-    var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
+    // Kunci editor tersimpan anti-rotasi (0.1.12): "new" atau
+    // "edit:<id>"; entri Edit diresolusi ulang dari daftar saat
+    // restore, draft form sendiri rememberSaveable di editor.
+    var editorTargetKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorTarget: EditorTarget?
+        get() = when {
+            editorTargetKey == "new" -> EditorTarget.New
+            editorTargetKey?.startsWith("edit:") == true ->
+                state.servers.firstOrNull {
+                    it.id == editorTargetKey!!.removePrefix("edit:")
+                }?.let { EditorTarget.Edit(it) }
+            else -> null
+        }
+        set(value) {
+            editorTargetKey = when (value) {
+                null -> null
+                EditorTarget.New -> "new"
+                is EditorTarget.Edit -> "edit:" + value.server.id
+            }
+        }
     // Konfirmasi hapus (audit 0.1.10): ikon sampah bersebelahan
     // dengan bintang/pensil, hapus tanpa konfirmasi rawan salah ketuk.
     var pendingDelete by remember { mutableStateOf<StoredServer?>(null) }

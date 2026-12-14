@@ -4,7 +4,21 @@ V2Ray di Luwaklieuk bukan skeleton lagi: engine ini menjalankan
 **Xray-core** (fork v2ray-core) lewat AAR `libv2ray` — library yang
 sama dengan yang dipakai v2rayNG. Protokol VMess/VLESS/Trojan/
 Shadowsocks/WireGuard/SOCKS5/HTTP benar-benar jalan; Hysteria2
-tidak didukung core ini (engine gagal jujur, lihat "Batasan").
+tidak didukung core ini — mode Hysteria2 standalone memakai
+engine terpisah (biner resmi subprocess), dan config
+berprotokol Hysteria2 di dalam mode V2Ray tetap gagal jujur
+(lihat "Batasan").
+
+> **Status 0.1.12 (2026-12-14):** 8 mode ber-engine nyata —
+> SSH Direct, SSH + Websocket, SSH + SSL/TLS, SSH + Payload,
+> V2Ray, Shadowsocks, WireGuard (tiga terakhir outbound
+> Xray-core libv2ray), dan Hysteria2 (biner resmi subprocess,
+> SOCKS5 lokal). 4 mode masih kerangka dan CONNECT-nya gagal
+> jujur: UDP Custom, SlowDNS, OpenVPN, Psiphon. Belum ada
+> CONNECT engine nyata yang terkonfirmasi jalan di perangkat
+> user dengan server asli — "engine nyata" berarti kodenya
+> benar-benar menghubungkan socket/core, bukan sudah terbukti
+> di HP. Status rilis terkini: `BUILD_STATUS.md`.
 
 ## Arsitektur
 
@@ -185,8 +199,18 @@ harus stabil per perangkat. Kalau gagal dibaca, kirim `""`
   users?[{user, pass}]}]` — akun diambil dari
   `sshUsername`/`sshPassword` (dipakai importer .hc/.dtunnel
   untuk field user/pass), fallback ke `v2rayPassword`.
-- **Hysteria2:** TIDAK ADA — `validate()` menolak sebelum
-  config dibangun.
+- **Hysteria2:** TIDAK ADA di core ini — `validate()` menolak
+  sebelum config dibangun. Mode Hysteria2 standalone (chip
+  tersendiri, engine subprocess) yang menanganinya.
+- **Mux (0.1.12, `v2rayMux`):** hanya VMess/VLESS tanpa flow.
+  Ditulis dua skema sekaligus — top-level `mux`
+  {enabled, concurrency: 8} untuk core snapshot 2026-11-09
+  yang ter-bundle di AAR ini, dan `settings.multiplex`
+  {concurrency: 8, xudpConcurrency: 0, xudpProxyUDP443:
+  "reject"} untuk Xray-core sesudah PR #7364 (merged
+  2026-11-25) yang mengabaikan top-level `mux`. Protokol lain
+  atau flow terisi: mux diabaikan dan log CONNECT menyebut
+  alasannya.
 
 ### streamSettings (VMess/VLESS/Trojan)
 
@@ -305,9 +329,11 @@ sudah teruji sebelum ada file asli yang dicoba.
   disembunyikan. Perbaikan ke depan: cek `measureDelay()` /
   `queryAllOutboundTrafficStats()` setelah start untuk
   memastikan ada trafik (jatah fitur Statistik).
-- **Hysteria2 tidak didukung** Xray-core — mode Hysteria2 di
-  drawer tetap ada sebagai pilihan, tapi CONNECT akan gagal
-  jujur sampai engine Hysteria2 sendiri dibuat.
+- **Hysteria2 tidak didukung** Xray-core — tapi mode
+  Hysteria2 standalone sudah punya engine sendiri (0.1.11,
+  biner resmi subprocess + SOCKS5 lokal + pengecualian route
+  TUN untuk IP server). Yang tetap gagal jujur hanya config
+  berprotokol Hysteria2 di dalam mode V2Ray.
 - **UDP:** SOCKS inbound core mendukung UDP (`udp: true`), dan
   Shadowsocks memakai UoT — tapi jalur UDP dari TUN masih
   bergantung pada hev + SOCKS UDP ASSOCIATE yang sama seperti
@@ -319,12 +345,12 @@ sudah teruji sebelum ada file asli yang dicoba.
 - **Trojan tanpa TLS:** core tetap mencoba, hasil tergantung
   server — tidak ada fallback otomatis.
 - **Ukuran APK** naik dari ~19 MB ke ~90 MB (lihat di atas).
-- **Tidak ada UI edit kredensial** — config V2Ray yang
-  terimpor hanya bisa dipilih/difavoritkan/dihapus dari Daftar
-  Server; field UUID/password tidak bisa diubah di aplikasi
-  (harus impor ulang file yang sudah benar).
-- **Statistik trafik** (`queryAllOutboundTrafficStats`) belum
-  dipakai di UI — itu jatah fitur Statistik berikutnya.
+- **UI edit kredensial** sudah ada (editor manual per mode di
+  Config, termasuk field V2Ray) — config impor bisa dilengkapi
+  tanpa impor ulang.
+- **Statistik trafik** Home memakai counter hev
+  (`TProxyGetStats`), bukan `queryAllOutboundTrafficStats`
+  core — angka yang ditampilkan adalah trafik TUN sesi ini.
 - **geoip/geosite:** file dari AAR dibaca core lewat fallback
   APK assets (tidak perlu copy) — tapi routing Luwaklieuk
   sengaja tidak memakai rule geoip, jadi ini tidak berpengaruh

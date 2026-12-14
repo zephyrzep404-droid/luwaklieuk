@@ -25,7 +25,7 @@ import org.json.JSONObject
  *   dari config semi-locked user, port 443).
  * - SSH + inject PROXY_SNI -> SSH + SSL/TLS, proxyHost/
  *   proxyPort tersimpan di field proxy + catatan jujur
- *   (engine lewat proxy belum ada).
+ *   (CONNECT mode SSH lewat HTTP CONNECT proxy).
  * - SSH tanpa inject: payload websocket -> SSH+Websocket,
  *   payload lain -> SSH+Payload, tanpa payload -> SSH Direct.
  * - SSH_DNSTT -> SlowDNS + field dnstt* tersimpan
@@ -355,8 +355,8 @@ class DarkTunnelImporter : ConfigImporter {
             notes.add(
                 if (proxyHost.isNotBlank()) {
                     "Config memakai proxy (PROXY_SNI): proxy tersimpan " +
-                        "di config, tapi engine SSH lewat proxy belum ada — " +
-                        "CONNECT jalan sebagai SSH+SSL/TLS langsung."
+                        "di config; CONNECT mode SSH akan lewat HTTP CONNECT proxy ini, " +
+                        "mode-nya SSH+SSL/TLS."
                 } else {
                     "Config PROXY_SNI tapi proxy tidak terbaca (mungkin " +
                         "terkunci) — CONNECT jalan sebagai SSH+SSL/TLS langsung."

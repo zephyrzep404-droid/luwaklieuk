@@ -22,20 +22,24 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   bersarang); diperbaiki dan di-push ulang.
 - Run #26 (2026-12-14): v0.1.6 hijau, APK terkirim ke user.
 - Run #28 (2026-12-14): v0.1.8 hijau, APK terkirim ke user.
-- Versi sekarang di kode: **0.1.9 (versionCode 10)** —
-  CONNECT naik tepat di bawah tab SSH|LOG, Impor/Ekspor
-  hilang dari Home (tetap di drawer + Config), kartu
-  ringkasan config aktif rapi (Server/SNI/Payload/Custom IP,
-  kosong = teks jelas). Di atas 0.1.8 (rapih halaman Config)
-  dan 0.1.7:
-  engine Shadowsocks + WireGuard standalone lewat outbound
-  Xray (plugin SS gagal jujur; kunci WG tervalidasi Base64
-  32 byte; address/allowed IPs/MTU bisa diedit; impor
-  ss://, .dark SHADOWSOCKS, dan JSON protocol
-  shadowsocks/wireguard masuk mode standalone-nya).
-  Skeleton tersisa 5 mode: UDP Custom, SlowDNS, OpenVPN,
-  Psiphon, Hysteria2. Belum terverifikasi build/perangkat/
-  server asli sampai run CI hijau dan user mengetes.
+- Run #29 (2026-12-14): v0.1.9 hijau. Run #30: v0.1.10
+  hijau, APK terverifikasi (upload link gagal server).
+  v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
+  terpisah.
+- Versi sekarang di kode: **0.1.12 (versionCode 13)** —
+  status CONNECTING/DISCONNECTING anti dobel-ketuk + batal
+  nyata, persistensi toggle drawer, Buat Konfig Baru
+  langsung editor, BackHandler editor/AppPicker, draft
+  editor rememberSaveable, ekspor log .txt, Quick Settings
+  Tile (membuka app + status nyata, bukan toggle), proxy
+  HTTP CONNECT + Custom IP untuk mode SSH, mux Xray
+  VMess/VLESS tanpa flow, protect() socket SSH, docs
+  diperbarui. Engine nyata 8 (SSH x4, V2Ray, Shadowsocks,
+  WireGuard, Hysteria2); kerangka 4: UDP Custom, SlowDNS,
+  OpenVPN, Psiphon. Belum terverifikasi build/perangkat/
+  server asli sampai run CI hijau dan user mengetes —
+  termasuk CONNECT engine nyata ke server asli yang sampai
+  sekarang belum pernah terkonfirmasi di HP user.
   Basis sebelumnya 0.1.6:
   Home tanpa kartu KONFIG AKTIF + tanpa navigasi bawah,
   impor .dark 8 tipe/.hc/.oc/.ehi-jujur/URI, ketuk file
@@ -48,7 +52,7 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   perangkat sampai run CI hijau dan user mengetes.
 
 APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24 (Android 7),
-targetSdk 34. Ukuran universal ~96 MB, varian per-chip ~58 MB (core Xray untuk V2Ray). Debug
+targetSdk 34. Ukuran universal membesar sejak Hysteria2 (biner ~23-24 MB/ABI sebelum kompresi, legacy packaging); varian arm64 0.1.10 terukur 61,5 MB. Diet ukuran antrean setelah tes perangkat. Debug
 ditandatangani keystore tetap (`app/debug.keystore.b64`) supaya
 bisa menimpa versi debug sebelumnya.
 

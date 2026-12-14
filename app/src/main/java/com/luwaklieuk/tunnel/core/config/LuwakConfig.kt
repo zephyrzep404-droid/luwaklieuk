@@ -86,8 +86,7 @@ data class LuwakConfig(
     val payloadEnhanced: Boolean = false,
     val v2rayMux: Boolean = false,
     /**
-     * Catatan jujur hasil import (mis. "proxy tersimpan tapi
-     * engine proxy belum ada", "sebagian config terkunci").
+     * Catatan jujur hasil import (mis. "proxy tersimpan untuk HTTP CONNECT mode SSH", "sebagian config terkunci").
      * Ikut tersimpan di daftar server; UI menampilkannya.
      */
     val importNote: String = "",

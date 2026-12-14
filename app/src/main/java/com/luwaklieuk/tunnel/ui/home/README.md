@@ -1,5 +1,16 @@
 # Pondasi Menu Awal — Home
 
+> **Catatan status (2026-12-14, 0.1.12):** prinsip pondasi di
+> bawah (state satu pemilik, UI tidak memanggil VPN langsung)
+> masih berlaku, tapi daftar komponen/urutan tampil sudah
+> berubah sejak redesign 0.1.4–0.1.11 (chip 12 mode + kartu
+> ringkasan config di `TunnelModeCard`, CONNECT di bawah tab,
+> `ActiveConfigCard` tidak lagi dipakai Home). Anggap tabel
+> komponen sebagai catatan historis; sumber kebenaran urutan
+> tampil adalah `HomeScreen.kt`. 8 mode ber-engine nyata
+> (4 SSH, V2Ray, Shadowsocks, WireGuard, Hysteria2), 4 mode
+> kerangka gagal jujur (UDP Custom, SlowDNS, OpenVPN, Psiphon).
+
 Home adalah layar utama Luwaklieuk. Halaman lain (Config / Logs /
 Tools / Notifikasi) punya ViewModel dan state-nya sendiri.
 
@@ -37,7 +48,7 @@ statistik kembali lewat `TunnelLogBus`.
 | `components/LuwakDrawer.kt` | Drawer: header logo + versi BuildConfig, Koneksi (SSH 4 sub-mode + 8 mode), Utilitas. |
 | `components/HomeHeader.kt` | Nama app, status DISCONNECTED / CONNECTED, Share/Bell/Tune. |
 | `components/ActiveConfigCard.kt` | Config aktif dari impor, atau keadaan kosong jujur + tombol Import. |
-| `components/TunnelModeCard.kt` | Mode aktif + port, Custom IP, Server/SNI/Payload config aktif. |
+| `components/TunnelModeCard.kt` | Chip 12 mode + kartu ringkasan config aktif (Server, detail per mode, Custom IP, Proxy) + sub-pilihan V2Ray. |
 | `components/StatsCard.kt` | Kecepatan download/upload + total sesi; "—" kalau belum terhubung. |
 | `components/LogPanel.kt` | Tampilkan list log dari state. |
 | `components/ConnectButton.kt` | Tombol CONNECT gradient cyan → pink. |

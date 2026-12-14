@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -10,12 +11,15 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +41,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +52,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.service.LuwakTileService
+import com.luwaklieuk.tunnel.ui.config.ConfigEditorForm
 import com.luwaklieuk.tunnel.ui.config.ConfigScreen
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
@@ -63,7 +72,11 @@ import com.luwaklieuk.tunnel.ui.config.ConfigViewModel
 import com.luwaklieuk.tunnel.ui.home.HomeScreen
 import com.luwaklieuk.tunnel.ui.home.components.NebulaBackground
 import com.luwaklieuk.tunnel.ui.home.components.SplashScreen
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import com.luwaklieuk.tunnel.ui.home.HomeViewModel
 import com.luwaklieuk.tunnel.ui.theme.LuwaklieukTheme
@@ -74,15 +87,20 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
  * Layar yang bisa dibuka dari Home. Navigasi bawah
  * Home/Config/Logs/Tools DIHAPUS di 0.1.5 (permintaan user,
  * polos) — tidak ada NavController, cukup state layar ini:
- * - CONFIG: drawer (Luwak Cloud/Daftar Server/Buat-Edit
- *   Konfig) + tombol Impor Konfig (setelah file dipilih).
+ * - CONFIG: drawer Daftar Server + tombol Impor Konfig
+ *   (setelah file dipilih).
+ * - CONFIG_EDITOR_NEW (0.1.12): drawer Buat Konfig Baru
+ *   langsung membuka editor kosong — beda nyata dari
+ *   Daftar Server (dulu keduanya ke CONFIG yang sama).
+ *   Batal/back kembali ke HOME (layar asal drawer);
+ *   simpan berhasil ke CONFIG (banner hasil + daftar).
  * - TOOLS: drawer UTILITAS/PENGATURAN + titik tiga header.
  * - NOTIFICATIONS: titik tiga header.
  * - Log: tab LOG di Home (bukan layar terpisah lagi).
  * Back Android / tombol kembali di layar selain HOME selalu
  * kembali ke HOME.
  */
-enum class Screen { HOME, CONFIG, TOOLS, NOTIFICATIONS }
+enum class Screen { HOME, CONFIG, CONFIG_EDITOR_NEW, TOOLS, NOTIFICATIONS }
 
 /**
  * MainActivity — wiring SEMUA tombol. Tanpa navigasi bawah
@@ -90,8 +108,9 @@ enum class Screen { HOME, CONFIG, TOOLS, NOTIFICATIONS }
  * - Header Share: teks dari HomeViewModel.shareText() dibuka
  *   lewat chooser Android (ACTION_SEND). Titik tiga:
  *   Notifikasi (NotificationsScreen) + Tools (ToolsScreen).
- * - Drawer: Config/Daftar Server/Buat-Edit Konfig ->
- *   ConfigScreen; UTILITAS -> ToolsScreen + alat langsung
+ * - Drawer: Daftar Server -> ConfigScreen; Buat Konfig
+ *   Baru -> editor kosong langsung (CONFIG_EDITOR_NEW);
+ *   UTILITAS -> ToolsScreen + alat langsung
  *   jalan; Impor/Ekspor sama seperti tombol di Home.
  * - Import File: file picker (GetContent) ATAU intent buka
  *   file dari aplikasi lain (ImportIntent.uriFrom di
@@ -102,7 +121,17 @@ enum class Screen { HOME, CONFIG, TOOLS, NOTIFICATIONS }
  * - Copy Log: ClipboardManager + ClipData (MainActivity),
  *   notice jumlah baris lewat HomeViewModel.onLogsCopied.
  * - Notice dari Home tampil sebagai Snackbar, lalu dibersihkan.
- * - Back Android dari Config/Tools/Notifikasi -> Home.
+ * - Back Android dari Config/Tools/Notifikasi -> Home;
+ *   dari editor/AppPicker -> layar asalnya (BackHandler
+ *   di form/picker itu sendiri, 0.1.12).
+ * - Toggle drawer DNS Cloudflare + Panel Log Mini
+ *   persisten (AppSettingsStore, default OFF): dibaca
+ *   saat buka, ditulis tiap berubah — tanpa mengubah
+ *   HomeViewModel, sinkronisasi di sini.
+ * - Ekspor Log tab LOG -> file .txt (CreateDocument,
+ *   pola ekspor konfig yang sama).
+ * - Tile QS: status mengikuti koneksi; ketuk membuka
+ *   app (LuwakTileService, bukan toggle pura-pura).
  */
 class MainActivity : ComponentActivity() {
 
@@ -143,7 +172,10 @@ class MainActivity : ComponentActivity() {
         runCatching { V2RayCore.init(applicationContext) }
         setContent {
             LuwaklieukTheme {
-                var screen by remember { mutableStateOf(Screen.HOME) }
+                // rememberSaveable: rotasi tidak melempar user
+                // balik ke Home (editor baru + draft-nya ikut
+                // selamat; Screen enum Serializable).
+                var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
                 val homeViewModel: HomeViewModel = viewModel()
                 val configViewModel: ConfigViewModel = viewModel()
                 // Instance Activity yang sama dengan yang dipakai
@@ -165,6 +197,59 @@ class MainActivity : ComponentActivity() {
                 }
                 val snackbarHostState = remember { SnackbarHostState() }
                 val context = LocalContext.current
+
+                val scope = rememberCoroutineScope()
+
+                // Persistensi toggle drawer (0.1.12): state
+                // tampil milik HomeViewModel (default OFF),
+                // AppSettingsStore hanya menyimpan. Saat
+                // komposisi pertama, samakan ViewModel ke
+                // nilai tersimpan (toggle hanya kalau beda;
+                // notice toggle dibersihkan supaya tidak ada
+                // snackbar sambutan). Sesudah itu setiap
+                // perubahan toggle ditulis balik. Bendera
+                // restored mencegah efek tulis menimpa nilai
+                // tersimpan dengan default OFF sebelum restore.
+                var togglesRestored by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    if (AppSettingsStore.readCustomDnsEnabled(context) !=
+                        homeState.customDnsEnabled
+                    ) {
+                        homeViewModel.toggleCustomDns()
+                    }
+                    if (AppSettingsStore.readLogPanelMiniEnabled(context) !=
+                        homeState.logOverlayEnabled
+                    ) {
+                        homeViewModel.toggleLogOverlay()
+                    }
+                    homeViewModel.clearNotice()
+                    togglesRestored = true
+                }
+                LaunchedEffect(
+                    homeState.customDnsEnabled,
+                    homeState.logOverlayEnabled,
+                    togglesRestored
+                ) {
+                    if (togglesRestored) {
+                        AppSettingsStore.saveCustomDnsEnabled(
+                            context, homeState.customDnsEnabled
+                        )
+                        AppSettingsStore.saveLogPanelMiniEnabled(
+                            context, homeState.logOverlayEnabled
+                        )
+                    }
+                }
+
+                // Tile QS mengikuti status koneksi nyata:
+                // minta sistem memanggil onStartListening
+                // tile lagi tiap status berubah (API 24+,
+                // sama dengan minSdk).
+                LaunchedEffect(homeState.isConnected) {
+                    TileService.requestListeningState(
+                        context,
+                        ComponentName(context, LuwakTileService::class.java)
+                    )
+                }
 
                 // Alat Tools yang dipilih dari drawer Home
                 // (Pencari IP / Auto Ping / Share Net): dijalankan
@@ -203,6 +288,51 @@ class MainActivity : ComponentActivity() {
                         ClipData.newPlainText("Luwaklieuk logs", text)
                     )
                     homeViewModel.onLogsCopied(logs.size)
+                }
+
+                // Ekspor Log (0.1.12): semua baris log tab LOG
+                // ke file .txt lewat dialog simpan sistem —
+                // pola persis ekspor konfig di bawah
+                // (CreateDocument, tanpa izin storage).
+                // Isi = displayText yang sama dengan yang
+                // tampil/disalin. Hasil dilaporkan snackbar
+                // langsung (HomeViewModel tidak punya notice
+                // generik dan file itu milik worker lain).
+                var pendingLogExport by remember { mutableStateOf<String?>(null) }
+                val logExportLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.CreateDocument("text/plain")
+                ) { uri ->
+                    val text = pendingLogExport
+                    pendingLogExport = null
+                    if (uri != null && text != null) {
+                        val written = runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                out.write(text.toByteArray(Charsets.UTF_8))
+                            } ?: error("output stream kosong")
+                        }.isSuccess
+                        val lineCount = if (text.isEmpty()) 0
+                            else text.count { it == '\n' } + 1
+                        scope.launch {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(
+                                if (written) {
+                                    "Log diekspor ($lineCount baris)"
+                                } else {
+                                    "Ekspor log gagal — file tidak tertulis"
+                                }
+                            )
+                        }
+                    }
+                }
+                fun exportLogs() {
+                    val logs = homeState.logs
+                    if (logs.isEmpty()) return
+                    pendingLogExport =
+                        logs.joinToString("\n") { it.displayText }
+                    val stamp = SimpleDateFormat(
+                        "yyyyMMdd-HHmmss", Locale.US
+                    ).format(Date())
+                    logExportLauncher.launch("luwaklieuk-log-$stamp.txt")
                 }
 
                 // SATU jalur import untuk file picker DAN intent
@@ -318,8 +448,13 @@ class MainActivity : ComponentActivity() {
                     pendingConfig = null
                     if (result.resultCode == Activity.RESULT_OK && config != null) {
                         startVpnService(config)
-                    } else {
+                    } else if (config != null) {
                         TunnelLogBus.emit(LogLine("Connection failed: izin VPN ditolak", LogKind.PINK))
+                        TunnelLogBus.setConnected(false)
+                    } else {
+                        // pendingConfig dikosongkan disconnect: user
+                        // membatalkan saat dialog izin tampil — jangan
+                        // start, jangan log "ditolak".
                         TunnelLogBus.setConnected(false)
                     }
                 }
@@ -336,8 +471,11 @@ class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(Unit) {
                     homeViewModel.disconnectRequest.collect {
+                        pendingConfig = null
                         context.stopService(Intent(context, LuwakVpnService::class.java))
-                        TunnelLogBus.setConnected(false)
+                        // Jangan setConnected(false) di sini: status
+                        // DISCONNECTING sampai service konfirmasi
+                        // DISCONNECTED (watchdog ViewModel 10 dtk).
                     }
                 }
 
@@ -352,7 +490,7 @@ class MainActivity : ComponentActivity() {
                 // sebentar (~0.9 detik, dipersingkat atas
                 // permintaan user) saat aplikasi pertama dibuka,
                 // lalu masuk ke menu Home.
-                var showSplash by remember { mutableStateOf(true) }
+                var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
                     delay(900)
                     showSplash = false
@@ -385,11 +523,13 @@ class MainActivity : ComponentActivity() {
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
                             onCopyLogs = ::copyLogsToClipboard,
                             onClearLogs = homeViewModel::clearLogs,
+                            onExportLogs = ::exportLogs,
                             onSelectV2RayProtocol = homeViewModel::selectV2RayProtocol,
                             onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
                             onToggleTls = homeViewModel::toggleTls,
                             onToggleReality = homeViewModel::toggleReality,
                             onNavigateToConfig = { screen = Screen.CONFIG },
+                            onCreateNewConfig = { screen = Screen.CONFIG_EDITOR_NEW },
                             onNavigateToTools = { action ->
                                 toolsAction = action
                                 screen = Screen.TOOLS
@@ -411,6 +551,39 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.weight(1f),
                                 viewModel = configViewModel
                             )
+                        }
+                        // Editor kosong langsung dari drawer
+                        // Buat Konfig Baru (0.1.12). Batal/back
+                        // (BackHandler di form) -> HOME, layar
+                        // asal drawer; simpan berhasil ->
+                        // CONFIG supaya banner hasil + entri
+                        // baru di daftar langsung terlihat.
+                        Screen.CONFIG_EDITOR_NEW -> Column(
+                            modifier = modifier.fillMaxSize()
+                        ) {
+                            ScreenHeader(
+                                "Buat Konfig Baru",
+                                onBackClick = { screen = Screen.HOME }
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                ConfigEditorForm(
+                                    initial = null,
+                                    initiallyActive = false,
+                                    onCancel = { screen = Screen.HOME },
+                                    onSave = { config, makeActive ->
+                                        val saved = configViewModel
+                                            .addManualConfig(config, makeActive)
+                                        if (saved) screen = Screen.CONFIG
+                                        saved
+                                    }
+                                )
+                            }
                         }
                         Screen.TOOLS -> Column(modifier = modifier.fillMaxSize()) {
                             ScreenHeader("Utilitas", onBackClick = { screen = Screen.HOME })

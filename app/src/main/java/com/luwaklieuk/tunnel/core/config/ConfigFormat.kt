@@ -45,8 +45,8 @@ enum class ConfigFormat(
  * alasan yang jelas (format + sebab + jalan keluar).
  *
  * [Success.note] = catatan jujur yang WAJIB ditampilkan UI
- * bersama pesan berhasil (mis. proxy tersimpan tapi engine
- * proxy belum ada; sebagian config terkunci; pesan dari
+ * bersama pesan berhasil (mis. proxy tersimpan untuk
+ * HTTP CONNECT mode SSH; sebagian config terkunci; pesan dari
  * pembuat config). Kosong = tidak ada catatan. Catatan yang
  * sama juga disimpan di LuwakConfig.importNote.
  */

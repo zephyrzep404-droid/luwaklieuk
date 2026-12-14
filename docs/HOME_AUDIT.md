@@ -1,11 +1,21 @@
 # Audit Home vs Gambar Referensi Awal
 
-> **Catatan status (2026-12-13):** dokumen ini catatan audit
-> historis tahap awal. Keadaan sekarang sudah jauh berubah:
-> config contoh sudah dihapus (Home mulai kosong), SSH +
-> Websocket dan V2Ray punya engine beneran, ada drawer, splash,
-> Daftar Server, statistik, dan Auto Ping. Status terkini:
-> `README.md` dan `BUILD_STATUS.md`.
+> **ARSIP (audit tahap awal, terakhir diperbarui catatannya
+> 2026-12-14 untuk 0.1.12):** dokumen ini catatan historis,
+> bukan deskripsi Home sekarang. Keadaan sekarang sudah jauh
+> berubah: config contoh sudah dihapus (Home mulai kosong),
+> ada drawer, splash, Daftar Server, statistik, dan Auto Ping.
+>
+> **Status 0.1.12 (2026-12-14):** 8 mode ber-engine nyata —
+> SSH Direct, SSH + Websocket, SSH + SSL/TLS, SSH + Payload,
+> V2Ray, Shadowsocks, WireGuard (tiga terakhir outbound
+> Xray-core libv2ray), dan Hysteria2 (biner resmi subprocess,
+> SOCKS5 lokal). 4 mode masih kerangka dan CONNECT-nya gagal
+> jujur: UDP Custom, SlowDNS, OpenVPN, Psiphon. Belum ada
+> CONNECT engine nyata yang terkonfirmasi jalan di perangkat
+> user dengan server asli — "engine nyata" berarti kodenya
+> benar-benar menghubungkan socket/core, bukan sudah terbukti
+> di HP. Status rilis terkini: `BUILD_STATUS.md`.
 
 Gambar referensi: `IMG-20261211-WA1549.jpg` — Luwaklieuk, DISCONNECTED,
 `SG-VIP-LUWAK.lwk`, SSH + Websocket, log, CONNECT gradient cyan-pink,

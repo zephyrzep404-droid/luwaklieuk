@@ -37,6 +37,11 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Tombol Copy / Clear / Auto-scroll semua bekerja;
  * auto-scroll BENARAN menggulir ke baris terakhir saat
  * log bertambah (dulu toggle-nya hanya mengubah label).
+ * Ekspor Log (0.1.12) menyimpan semua baris ke file .txt
+ * lewat dialog simpan sistem di MainActivity
+ * (ACTION_CREATE_DOCUMENT, pola yang sama dengan ekspor
+ * konfig); tombol mati saat log kosong supaya tidak ada
+ * file kosong yang dibuat.
  */
 @Composable
 fun LogTabContent(
@@ -44,6 +49,7 @@ fun LogTabContent(
     autoScrollEnabled: Boolean,
     onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit,
+    onExportLogs: () -> Unit,
     onToggleAutoScroll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -111,6 +117,20 @@ fun LogTabContent(
                     fontSize = 12.sp, maxLines = 1, softWrap = false
                 )
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        // Baris sendiri: empat tombol sebaris terlalu sempit
+        // untuk label yang jujur di layar kecil.
+        OutlinedButton(
+            onClick = onExportLogs,
+            enabled = logs.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+        ) {
+            Text(
+                "Ekspor Log (.txt)",
+                fontSize = 12.sp, maxLines = 1, softWrap = false
+            )
         }
     }
 }
