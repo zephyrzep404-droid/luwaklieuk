@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan dan cara kerja mode sendiri khas Luwaklieuk.
 
-> **Status: v0.1.26 (27), debug.** Sapu teks netral lanjutan: nama app lain dihapus dari teks tampil + komentar kode; kemampuan baca tetap. Di atasnya v0.1.25: Teks penjelasan di
+> **Status: v0.1.27 (28), debug.** Diet ukuran: R8 minify+shrinkResources debug/release (keep-rules JNI/libv2ray/JSch), dependensi tak terpakai dibuang; baseline terukur APK arm64 0.1.23 = 53.886.408 B (dex 16,5 MB, geo 8,7 MB, core native 27 MB terkompresi), hasil diet diukur dari artifact CI. Di atasnya v0.1.26: sapu teks netral lanjutan. Di atasnya v0.1.25: Teks penjelasan di
 > app + repo netral: format resmi yang disebut hanya
 > Luwaklieuk (.lwk, ekspor terbuka JSON, link URI,
 > tempel teks/akun, profil .ovpn); label sumber netral
