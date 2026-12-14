@@ -26,7 +26,11 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.20 (versionCode 21)** —
+- Versi sekarang di kode: **0.1.21 (versionCode 22)** —
+  fondasi Psiphon (region/entry kustom .dat+JSON/metode
+  Payload-TLS-SlowDNS end-to-end, engine tetap skeleton
+  presisi: tunnel-core GPL-3.0 + channel/sponsor resmi
+  wajib, docs/PSIPHON.md). Di atas 0.1.20 (versionCode 21) —
   engine OpenVPN native (OpenVPN3 release/3.11.8 MPL-2.0
   + Asio 1.32.0 + mbedTLS 3.6.8 + LZ4 1.11.1, 4 tarball
   terpin URL+ukuran+SHA256 dibangun task Gradle

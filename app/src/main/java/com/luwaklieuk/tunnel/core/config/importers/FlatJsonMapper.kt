@@ -232,6 +232,17 @@ internal object FlatJsonMapper {
             if (hostPort == 0) hostPort = p
         }
         if (host.isBlank() && combined != null) host = combined.host
+        // Psiphon entry-only (0.1.21): server entry kustom
+        // adalah alamat sebenarnya, host boleh kosong.
+        val psiphonEntry = JsonLenient.firstString(
+            objects, "psiphonServerEntry", "serverEntry",
+            "server_entry", "targetServerEntry",
+            "TargetServerEntry"
+        )
+        val psiphonEntryJson = JsonLenient.firstString(
+            objects, "psiphonServerEntryJson",
+            "jsonServerEntry", "serverEntryJson"
+        )
         if (host.contains(':') && host.count { it == ':' } == 1) {
             val (h, p) = JsonLenient.splitHostPort(host)
             if (p != 0) {
@@ -239,7 +250,10 @@ internal object FlatJsonMapper {
                 if (hostPort == 0) hostPort = p
             }
         }
-        if (host.isBlank()) return null
+        if (host.isBlank() && !(mode == TunnelMode.PSIPHON &&
+                (psiphonEntry.isNotBlank() ||
+                    psiphonEntryJson.isNotBlank()))
+        ) return null
 
         val merged = JsonLenient.merge(objects)
         val isV2Mode = mode in setOf(
@@ -423,8 +437,11 @@ internal object FlatJsonMapper {
                     "menolak profil kosong"
             )
             TunnelMode.PSIPHON -> notes.add(
-                "Mode ${mode.label} tersimpan, tapi engine-nya " +
-                    "belum jalan — CONNECT akan gagal jujur"
+                "Mode Psiphon tersimpan (region/entry/metode " +
+                    "terbaca bila ada), tapi engine belum jalan: " +
+                    "tunnel-core GPL-3.0 dan butuh propagation " +
+                    "channel/sponsor resmi — CONNECT gagal " +
+                    "presisi, lihat docs/PSIPHON.md"
             )
             TunnelMode.SLOW_DNS -> notes.add(
                 "SlowDNS: engine nyata SSH over DNSTT; resolver " +
@@ -550,7 +567,23 @@ internal object FlatJsonMapper {
             },
             dnsServer2 = dnsServer2,
             proxyUsername = proxyUsername,
-            proxyPassword = proxyPassword
+            proxyPassword = proxyPassword,
+            psiphonRegion = JsonLenient.firstString(
+                objects, "psiphonRegion", "egressRegion",
+                "EgressRegion", "region"
+            ).trim().uppercase(),
+            psiphonServerEntry = psiphonEntry,
+            psiphonServerEntryJson = psiphonEntryJson,
+            psiphonUsePayload = JsonLenient.firstBoolean(
+                objects, "psiphonUsePayload", "usePayload"
+            ) ?: false,
+            psiphonUseTls = JsonLenient.firstBoolean(
+                objects, "psiphonUseTls", "useTls"
+            ) ?: false,
+            psiphonUseSlowDns = JsonLenient.firstBoolean(
+                objects, "psiphonUseSlowDns", "useSlowDns",
+                "useSlowDNS"
+            ) ?: false
         )
     }
 

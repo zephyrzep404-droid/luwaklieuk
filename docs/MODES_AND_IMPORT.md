@@ -46,7 +46,7 @@ Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
 | 6 | UDP Custom | `UdpCustomEngine` | 443 |
 | 7 | SlowDNS | `SlowDnsEngine` — **REAL** (SSH over DNSTT, UDP saja) | 53 (fallback impor; port SSH info akun) |
 | 8 | OpenVPN | `OpenVpnEngine` — **REAL native** (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, lihat `docs/OPENVPN_CORE.md`) | 1194 |
-| 9 | Psiphon | `PsiphonEngine` | 443 |
+| 9 | Psiphon | `PsiphonEngine` — fondasi region/entry/metode 0.1.21, engine belum jalan (GPL+channel, `docs/PSIPHON.md`) | 443 |
 | 10 | Shadowsocks | `ShadowsocksEngine` | 8388 |
 | 11 | WireGuard | `WireGuardEngine` | 51820 |
 | 12 | Hysteria2 | `Hysteria2Engine` — standalone (QUIC), bukan outbound Xray | 443 |

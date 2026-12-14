@@ -309,11 +309,53 @@ class UdpCustomEngine : BaseTunnelEngine() {
     }
 }
 
+/**
+ * Psiphon — SKELETON PRESISI 0.1.21, bukan engine palsu.
+ * psiphon-tunnel-core berlisensi GPL-3.0-or-later dan
+ * PropagationChannelId/SponsorId wajib, dipasok Psiphon
+ * Network. Menanam core/entry/channel pihak lain ke app
+ * tertutup rencana Play Store tidak sah; jalur sah =
+ * channel resmi sendiri + keputusan GPL (open-source)
+ * atau server Psiphon sendiri. Detail docs/PSIPHON.md.
+ * Region/entry/metode tersimpan dan di-log keberadaannya
+ * (isi entry TIDAK pernah di-log).
+ */
 class PsiphonEngine : BaseTunnelEngine() {
     override val modeName = "Psiphon"
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         logInit(config, onLog)
-        // TODO: jalankan Psiphon core.
-        return notImplemented(onLog)
+        val methods = listOfNotNull(
+            if (config.psiphonUsePayload) "Payload" else null,
+            if (config.psiphonUseTls) "TLS" else null,
+            if (config.psiphonUseSlowDns) "SlowDNS" else null
+        )
+        onLog(
+            LogLine(
+                "Psiphon config terbaca: region " +
+                    config.psiphonRegion.ifBlank { "otomatis" } +
+                    " • server entry " +
+                    (if (config.psiphonServerEntry.isNotBlank()) {
+                        "ada (.dat)"
+                    } else {
+                        "kosong"
+                    }) +
+                    " • JSON entry " +
+                    (if (config.psiphonServerEntryJson.isNotBlank()) {
+                        "ada"
+                    } else {
+                        "kosong"
+                    }) +
+                    " • metode " +
+                    methods.joinToString("+").ifBlank { "standar" },
+                LogKind.CYAN
+            )
+        )
+        val reason = "Engine Psiphon belum bisa dirilis: " +
+            "psiphon-tunnel-core GPL-3.0 dan butuh propagation " +
+            "channel/sponsor resmi dari Psiphon Network. " +
+            "Config tersimpan; keputusan channel sendiri vs " +
+            "open-source GPL dibutuhkan (docs/PSIPHON.md)."
+        onLog(LogLine(reason, LogKind.PINK))
+        return EngineResult.Failed(reason)
     }
 }

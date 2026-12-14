@@ -96,6 +96,12 @@ object ConfigExporter {
         // OpenVPN: teks profil .ovpn utuh (engine native 0.1.20,
         // lihat OpenVpn.kt) — ikut ekspor supaya tidak hilang.
         json.put("raw_ovpn_config", config.rawOvpnConfig)
+        json.put("psiphon_region", config.psiphonRegion)
+        json.put("psiphon_server_entry", config.psiphonServerEntry)
+        json.put("psiphon_server_entry_json", config.psiphonServerEntryJson)
+        json.put("psiphon_use_payload", config.psiphonUsePayload)
+        json.put("psiphon_use_tls", config.psiphonUseTls)
+        json.put("psiphon_use_slowdns", config.psiphonUseSlowDns)
 
         // Field 0.1.5 — key sama dengan yang dibaca LuwakImporter.
         json.put("dnstt_server_name", config.dnsttServerName)

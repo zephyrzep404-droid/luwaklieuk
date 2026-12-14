@@ -186,6 +186,12 @@ object ServerListStore {
             obj.put("udp_port_range", config.udpPortRange)
             // Profil .ovpn utuh (fondasi OpenVPN 0.1.15).
             obj.put("raw_ovpn_config", config.rawOvpnConfig)
+            obj.put("psiphon_region", config.psiphonRegion)
+            obj.put("psiphon_server_entry", config.psiphonServerEntry)
+            obj.put("psiphon_server_entry_json", config.psiphonServerEntryJson)
+            obj.put("psiphon_use_payload", config.psiphonUsePayload)
+            obj.put("psiphon_use_tls", config.psiphonUseTls)
+            obj.put("psiphon_use_slowdns", config.psiphonUseSlowDns)
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
@@ -313,7 +319,13 @@ object ServerListStore {
                 hysteriaPinSha256 = obj.optString("hysteria_pin_sha256"),
                 // Entri lama tanpa key ini -> default kosong.
                 udpPortRange = obj.optString("udp_port_range"),
-                rawOvpnConfig = obj.optString("raw_ovpn_config")
+                rawOvpnConfig = obj.optString("raw_ovpn_config"),
+                psiphonRegion = obj.optString("psiphon_region"),
+                psiphonServerEntry = obj.optString("psiphon_server_entry"),
+                psiphonServerEntryJson = obj.optString("psiphon_server_entry_json"),
+                psiphonUsePayload = obj.optBoolean("psiphon_use_payload", false),
+                psiphonUseTls = obj.optBoolean("psiphon_use_tls", false),
+                psiphonUseSlowDns = obj.optBoolean("psiphon_use_slowdns", false)
             )
             StoredServer(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },

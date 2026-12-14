@@ -111,6 +111,7 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.UDP_CUSTOM -> "Akun"
                     // OpenVPN: Server (baris tetap) + Proto.
                     TunnelMode.OPEN_VPN -> "Proto"
+                    TunnelMode.PSIPHON -> "Region"
                     else -> "SNI"
                 },
                 detailValue = when (config.mode) {
@@ -128,6 +129,8 @@ class HomeViewModel : ViewModel() {
                     TunnelMode.WIREGUARD -> config.wireguardAddress.ifBlank { "10.0.0.2/32" }
                     TunnelMode.SLOW_DNS -> config.dnsttServerName.ifBlank { "—" }
                     TunnelMode.UDP_CUSTOM -> config.sshUsername.ifBlank { "—" }
+                    TunnelMode.PSIPHON ->
+                        config.psiphonRegion.ifBlank { "Otomatis" }
                     TunnelMode.OPEN_VPN ->
                         if (config.rawOvpnConfig.isBlank()) {
                             "—"
@@ -155,6 +158,7 @@ class HomeViewModel : ViewModel() {
                     // OpenVPN cukup Server + Proto; baris
                     // detail kedua disembunyikan (label kosong).
                     TunnelMode.OPEN_VPN -> ""
+                    TunnelMode.PSIPHON -> "Metode"
                     else -> "Payload"
                 },
                 detail2Value = when (config.mode) {
@@ -188,6 +192,11 @@ class HomeViewModel : ViewModel() {
                             config.sni.ifBlank { "—" }
                         }
                     TunnelMode.OPEN_VPN -> ""
+                    TunnelMode.PSIPHON -> listOfNotNull(
+                        if (config.psiphonUsePayload) "Payload" else null,
+                        if (config.psiphonUseTls) "TLS" else null,
+                        if (config.psiphonUseSlowDns) "SlowDNS" else null
+                    ).joinToString("+").ifBlank { "Standar" }
                     else -> config.payload.ifBlank { "—" }
                 }
             )

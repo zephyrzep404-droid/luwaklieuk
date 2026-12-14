@@ -174,7 +174,16 @@ class LuwakImporter : ConfigImporter {
                         }
                 ),
                 rawOvpnConfig = json.optString("raw_ovpn_config")
-                    .ifBlank { json.optString("rawOvpnConfig") }
+                    .ifBlank { json.optString("rawOvpnConfig") },
+                psiphonRegion = json.optString("psiphon_region")
+                    .ifBlank { json.optString("psiphonRegion") },
+                psiphonServerEntry = json.optString("psiphon_server_entry")
+                    .ifBlank { json.optString("psiphonServerEntry") },
+                psiphonServerEntryJson = json.optString("psiphon_server_entry_json")
+                    .ifBlank { json.optString("psiphonServerEntryJson") },
+                psiphonUsePayload = json.optBoolean("psiphon_use_payload", false),
+                psiphonUseTls = json.optBoolean("psiphon_use_tls", false),
+                psiphonUseSlowDns = json.optBoolean("psiphon_use_slowdns", false)
             )
             if (!config.isValid) {
                 ImportResult.Failure(

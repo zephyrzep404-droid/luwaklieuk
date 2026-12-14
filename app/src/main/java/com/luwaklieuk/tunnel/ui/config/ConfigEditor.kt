@@ -179,7 +179,14 @@ data class ConfigDraft(
     // (password outbound SOCKS5/HTTP V2Ray di atas).
     val dnsServer2: String = "",
     val remoteProxyUsername: String = "",
-    val remoteProxyPassword: String = ""
+    val remoteProxyPassword: String = "",
+    // Psiphon 0.1.21: region egress + entry kustom + metode.
+    val psiphonRegion: String = "",
+    val psiphonServerEntry: String = "",
+    val psiphonServerEntryJson: String = "",
+    val psiphonUsePayload: Boolean = false,
+    val psiphonUseTls: Boolean = false,
+    val psiphonUseSlowDns: Boolean = false
 ) {
     companion object {
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
@@ -253,7 +260,13 @@ data class ConfigDraft(
             rawOvpnConfig = config.rawOvpnConfig,
             dnsServer2 = config.dnsServer2,
             remoteProxyUsername = config.proxyUsername,
-            remoteProxyPassword = config.proxyPassword
+            remoteProxyPassword = config.proxyPassword,
+            psiphonRegion = config.psiphonRegion,
+            psiphonServerEntry = config.psiphonServerEntry,
+            psiphonServerEntryJson = config.psiphonServerEntryJson,
+            psiphonUsePayload = config.psiphonUsePayload,
+            psiphonUseTls = config.psiphonUseTls,
+            psiphonUseSlowDns = config.psiphonUseSlowDns
         )
     }
 }
@@ -390,8 +403,11 @@ fun validateDraft(draft: ConfigDraft): String? {
     } else {
         null
     }
+    val psiphonEntryOnly = draft.mode == TunnelMode.PSIPHON &&
+        (draft.psiphonServerEntry.isNotBlank() ||
+            draft.psiphonServerEntryJson.isNotBlank())
     if (draft.serverHost.isBlank() && ovpnRemote == null &&
-        rawV2ray == null
+        rawV2ray == null && !psiphonEntryOnly
     ) {
         return "Server host tidak boleh kosong."
     }
@@ -499,8 +515,28 @@ fun validateDraft(draft: ConfigDraft): String? {
                     "default 8.8.8.8:53."
             }
         }
+        TunnelMode.PSIPHON -> {
+            val region = draft.psiphonRegion.trim()
+            if (region.isNotEmpty() &&
+                !(region.length == 2 &&
+                    region.all { it.isLetter() })
+            ) {
+                return "Region Psiphon harus kode negara 2 huruf " +
+                    "(mis. SG, US, NL) atau kosong = otomatis."
+            }
+            if (draft.psiphonServerEntryJson.isNotBlank() &&
+                runCatching {
+                    org.json.JSONObject(
+                        draft.psiphonServerEntryJson.trim()
+                    )
+                }.isFailure
+            ) {
+                return "JSON Server Entry Psiphon tidak valid — " +
+                    "harus object JSON utuh, atau kosongkan."
+            }
+        }
         TunnelMode.UDP_CUSTOM,
-        TunnelMode.OPEN_VPN, TunnelMode.PSIPHON -> Unit
+        TunnelMode.OPEN_VPN -> Unit
     }
     return null
 }
@@ -641,7 +677,13 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         rawOvpnConfig = draft.rawOvpnConfig,
         dnsServer2 = draft.dnsServer2.trim(),
         proxyUsername = draft.remoteProxyUsername.trim(),
-        proxyPassword = draft.remoteProxyPassword
+        proxyPassword = draft.remoteProxyPassword,
+        psiphonRegion = draft.psiphonRegion.trim().uppercase(),
+        psiphonServerEntry = draft.psiphonServerEntry.trim(),
+        psiphonServerEntryJson = draft.psiphonServerEntryJson.trim(),
+        psiphonUsePayload = draft.psiphonUsePayload,
+        psiphonUseTls = draft.psiphonUseTls,
+        psiphonUseSlowDns = draft.psiphonUseSlowDns
     )
 }
 
@@ -747,11 +789,17 @@ private fun configDraftSaver(
                 it.rawOvpnConfig,
                 it.dnsServer2,
                 it.remoteProxyUsername,
-                it.remoteProxyPassword
+                it.remoteProxyPassword,
+                it.psiphonRegion,
+                it.psiphonServerEntry,
+                it.psiphonServerEntryJson,
+                it.psiphonUsePayload,
+                it.psiphonUseTls,
+                it.psiphonUseSlowDns
             )
         },
         restore = { list ->
-            if ((list.size != 54 && list.size != 57) || list[0] != identityKey) {
+            if ((list.size != 54 && list.size != 57 && list.size != 63) || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -810,7 +858,13 @@ private fun configDraftSaver(
                 rawOvpnConfig = list[53] as String,
                 dnsServer2 = if (list.size > 54) list[54] as String else "",
                 remoteProxyUsername = if (list.size > 55) list[55] as String else "",
-                remoteProxyPassword = if (list.size > 56) list[56] as String else ""
+                remoteProxyPassword = if (list.size > 56) list[56] as String else "",
+                psiphonRegion = if (list.size > 57) list[57] as String else "",
+                psiphonServerEntry = if (list.size > 58) list[58] as String else "",
+                psiphonServerEntryJson = if (list.size > 59) list[59] as String else "",
+                psiphonUsePayload = if (list.size > 60) list[60] as Boolean else false,
+                psiphonUseTls = if (list.size > 61) list[61] as Boolean else false,
+                psiphonUseSlowDns = if (list.size > 62) list[62] as Boolean else false
                 )
             }
         }
@@ -1307,8 +1361,122 @@ fun ConfigEditorForm(
                 }
             }
             TunnelMode.PSIPHON -> {
-                SectionLabel("Psiphon")
-                ModeNote("Psiphon")
+                SectionLabel("Psiphon — Region & Server Entry")
+                Text(
+                    "Pilih region egress (kosong = otomatis). " +
+                        "Ketersediaan region nyata tergantung " +
+                        "server entry/channel — tidak dijamin app.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp
+                )
+                EditorField(
+                    label = "Region (kode negara, opsional)",
+                    value = draft.psiphonRegion,
+                    onValueChange = {
+                        draft = draft.copy(psiphonRegion = it)
+                    },
+                    placeholder = "mis. SG / US / NL, kosong = otomatis"
+                )
+                EditorField(
+                    label = "Server entry (isi server-entry.dat, opsional)",
+                    value = draft.psiphonServerEntry,
+                    onValueChange = {
+                        draft = draft.copy(psiphonServerEntry = it)
+                    },
+                    placeholder = "tempel isi .dat milikmu",
+                    singleLine = false,
+                    minLines = 4
+                )
+                EditorField(
+                    label = "JSON Server Entry (opsional)",
+                    value = draft.psiphonServerEntryJson,
+                    onValueChange = {
+                        draft = draft.copy(
+                            psiphonServerEntryJson = it
+                        )
+                    },
+                    placeholder = "{ ... }",
+                    singleLine = false,
+                    minLines = 4
+                )
+                SectionLabel("Metode (bisa digabung)")
+                ToggleRow(
+                    label = "Payload",
+                    checked = draft.psiphonUsePayload,
+                    onCheckedChange = {
+                        draft = draft.copy(psiphonUsePayload = it)
+                    }
+                )
+                if (draft.psiphonUsePayload) {
+                    EditorField(
+                        label = "Payload kustom",
+                        value = draft.payload,
+                        onValueChange = {
+                            draft = draft.copy(payload = it)
+                        },
+                        placeholder = "GET / HTTP/1.1[crlf]Host: [host][crlf][crlf]",
+                        singleLine = false,
+                        minLines = 3
+                    )
+                    EditorField(
+                        label = "Proxy jarak jauh (host:port, opsional)",
+                        value = draft.proxyHost,
+                        onValueChange = {
+                            draft = draft.copy(proxyHost = it)
+                        },
+                        placeholder = "mis. proxy.example.com"
+                    )
+                }
+                ToggleRow(
+                    label = "TLS / SNI",
+                    checked = draft.psiphonUseTls,
+                    onCheckedChange = {
+                        draft = draft.copy(psiphonUseTls = it)
+                    }
+                )
+                if (draft.psiphonUseTls) {
+                    EditorField(
+                        label = "SNI (Server Name Indication)",
+                        value = draft.sni,
+                        onValueChange = {
+                            draft = draft.copy(sni = it)
+                        },
+                        placeholder = "mis. bug.example.com"
+                    )
+                }
+                ToggleRow(
+                    label = "SlowDNS",
+                    checked = draft.psiphonUseSlowDns,
+                    onCheckedChange = {
+                        draft = draft.copy(psiphonUseSlowDns = it)
+                    }
+                )
+                if (draft.psiphonUseSlowDns) {
+                    EditorField(
+                        label = "NS (Nameserver DNSTT)",
+                        value = draft.dnsttServerName,
+                        onValueChange = {
+                            draft = draft.copy(dnsttServerName = it)
+                        },
+                        placeholder = "mis. t.example.com"
+                    )
+                    EditorField(
+                        label = "Kunci publik DNSTT (hex64)",
+                        value = draft.dnsttPublicKey,
+                        onValueChange = {
+                            draft = draft.copy(dnsttPublicKey = it)
+                        }
+                    )
+                }
+                ModeNote(
+                    "Psiphon",
+                    "Engine Psiphon belum aktif: tunnel-core " +
+                        "GPL-3.0 dan butuh propagation channel/" +
+                        "sponsor resmi Psiphon Network. Region, " +
+                        "entry, dan metode tersimpan apa adanya; " +
+                        "CONNECT gagal dengan pesan presisi " +
+                        "sampai keputusan channel/GPL diambil."
+                )
             }
         }
 

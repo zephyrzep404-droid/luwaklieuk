@@ -161,7 +161,26 @@ data class LuwakConfig(
     // vs Cloudflare 1.1.1.1/1.0.0.1. TIDAK disimpan daftar
     // server dan TIDAK diekspor .lwk (pengaturan app, bukan
     // bagian config).
-    val customDnsEnabled: Boolean = false
+    val customDnsEnabled: Boolean = false,
+    // --- Psiphon fondasi 0.1.21 (ekor) ---
+    // Region egress pilihan user (kode ISO alpha-2, kosong =
+    // otomatis/terbaik). Ketersediaan region nyata tergantung
+    // server entry + channel Psiphon — lihat docs/PSIPHON.md;
+    // field ini TIDAK menjamin region tersedia.
+    val psiphonRegion: String = "",
+    // Server entry kustom milik user: isi server-entry.dat
+    // (hex) dan/atau JSON Server Entry, pola HTTP Custom.
+    // Tidak ada entry/channel pihak lain ditanam di app.
+    val psiphonServerEntry: String = "",
+    val psiphonServerEntryJson: String = "",
+    // Metode gabungan ala HTTP Custom (Payload/TLS/SlowDNS).
+    // Payload/SNI/proxy memakai field payload/sni/proxyHost;
+    // SlowDNS memakai field dnstt*. Engine Psiphon BELUM
+    // jalan (lisensi GPL + channel, docs/PSIPHON.md) —
+    // field tersimpan apa adanya, CONNECT gagal presisi.
+    val psiphonUsePayload: Boolean = false,
+    val psiphonUseTls: Boolean = false,
+    val psiphonUseSlowDns: Boolean = false
 ) {
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String
@@ -176,5 +195,7 @@ data class LuwakConfig(
     val isValid: Boolean
         get() = name.isNotBlank() && serverPort in 1..65535 &&
             (serverHost.isNotBlank() || rawV2rayJson.isNotBlank() ||
-                rawOvpnConfig.isNotBlank())
+                rawOvpnConfig.isNotBlank() ||
+                psiphonServerEntry.isNotBlank() ||
+                psiphonServerEntryJson.isNotBlank())
 }
