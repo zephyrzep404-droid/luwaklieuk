@@ -73,9 +73,16 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     init {
         // Pulihkan status toggle Per-app VPN yang tersimpan;
         // tanpa ini toggle selalu OFF lagi setelah aplikasi ditutup.
-        val enabled = PerAppVpnStore.readEnabled(getApplication())
-        if (enabled) _uiState.update { it.copy(perAppVpnEnabled = true) }
-        refreshSelectedAppCount()
+        // Pertahanan 0.1.34: ViewModel ini dibuat saat
+        // komposisi pertama MainActivity — kegagalan baca
+        // prefs tidak boleh menjatuhkan startup.
+        runCatching {
+            val enabled = PerAppVpnStore.readEnabled(getApplication())
+            if (enabled) {
+                _uiState.update { it.copy(perAppVpnEnabled = true) }
+            }
+            refreshSelectedAppCount()
+        }
     }
 
     /** Host server dari config aktif (diisi MainActivity). Null = pakai default. */

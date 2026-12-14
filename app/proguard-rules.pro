@@ -32,3 +32,13 @@
 -dontwarn org.ietf.jgss.**
 -dontwarn org.newsclub.net.unix.**
 -dontwarn org.slf4j.**
+
+# 0.1.34 pertahanan crash startup: values()/valueOf enum
+# dipakai parsing prefs/config tersimpan + restore state;
+# jangan sampai R8 membuang/mengacaknya.
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+# Application dipasang lewat manifest (pencatat crash).
+-keep class com.luwaklieuk.tunnel.LuwakApplication { *; }

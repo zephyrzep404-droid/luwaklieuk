@@ -35,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,9 +85,21 @@ fun FeedbackScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var category by rememberSaveable {
-        mutableStateOf(FeedbackCategory.SARAN)
-    }
+    // Disimpan sebagai nama String (0.1.34, pola sama
+    // dengan Screen di MainActivity): saved state lama
+    // yang tidak dikenal jatuh ke SARAN, bukan crash.
+    var category by rememberSaveable(
+        stateSaver = Saver<MutableState<FeedbackCategory>, String>(
+            save = { it.value.name },
+            restore = { name ->
+                mutableStateOf(
+                    FeedbackCategory.entries.firstOrNull {
+                        it.name == name
+                    } ?: FeedbackCategory.SARAN
+                )
+            }
+        )
+    ) { mutableStateOf(FeedbackCategory.SARAN) }
     var title by rememberSaveable { mutableStateOf("") }
     var message by rememberSaveable { mutableStateOf("") }
     // Persetujuan eksplisit info teknis: default OFF.

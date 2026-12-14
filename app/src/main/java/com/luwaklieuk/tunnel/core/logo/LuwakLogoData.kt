@@ -6056,8 +6056,17 @@ object LuwakLogoData {
     )
 
     fun bitmap(): Bitmap {
-        val bytes = Base64.decode(BASE64_CHUNKS.joinToString(""), Base64.DEFAULT)
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        // Pertahanan 0.1.34: decodeByteArray bisa null
+        // (data rusak) dan dulu itu NPE di splash/Home =
+        // crash startup. Fallback bitmap 1x1 transparan:
+        // logo hilang, aplikasi tetap jalan.
+        return runCatching {
+            val bytes = Base64.decode(
+                BASE64_CHUNKS.joinToString(""), Base64.DEFAULT
+            )
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }.getOrNull()
+            ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     }
 
     fun imageBitmap(): ImageBitmap = bitmap().asImageBitmap()

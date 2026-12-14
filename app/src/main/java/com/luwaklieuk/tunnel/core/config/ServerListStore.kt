@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.core.config
 import android.content.Context
 import android.content.SharedPreferences
 import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.safeString
 import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
@@ -77,9 +78,18 @@ object ServerListStore {
     private var activeId: String? = null
 
     fun init(context: Context) {
-        prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        servers = fromJson(prefs?.getString(KEY_SERVERS, "") ?: "")
-        activeId = prefs?.getString(KEY_ACTIVE_ID, null)
+        // Pertahanan 0.1.34: init di jalur startup tidak
+        // boleh melempar. Kegagalan baca = daftar kosong di
+        // memori; prefs tersimpan TIDAK ditimpa di sini.
+        runCatching {
+            prefs = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            servers = fromJson(prefs?.safeString(KEY_SERVERS, "") ?: "")
+            activeId = prefs?.safeString(KEY_ACTIVE_ID, null)
+        }.onFailure {
+            servers = emptyList()
+            activeId = null
+        }
         // Id aktif yang tidak ada di daftar (misal entri dihapus)
         // tidak dipakai — pemanggil melihat daftar kosong/null.
         if (activeId != null && servers.none { it.id == activeId }) {

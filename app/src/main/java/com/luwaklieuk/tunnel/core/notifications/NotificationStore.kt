@@ -2,6 +2,8 @@ package com.luwaklieuk.tunnel.core.notifications
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.luwaklieuk.tunnel.core.safeLong
+import com.luwaklieuk.tunnel.core.safeString
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,10 +50,17 @@ object NotificationStore {
     private var lastReadMillis: Long = 0L
 
     fun init(context: Context) {
-        prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        lastReadMillis = prefs?.getLong(KEY_LAST_READ, 0L) ?: 0L
-        _notifications.value = decode(prefs?.getString(KEY_ITEMS, "") ?: "")
-        refreshUnread()
+        // Pertahanan 0.1.34: init di jalur startup tidak
+        // boleh melempar (prefs rusak/tipe asing) — daftar
+        // kosong lebih baik daripada aplikasi mental keluar.
+        runCatching {
+            prefs = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            lastReadMillis = prefs?.safeLong(KEY_LAST_READ, 0L) ?: 0L
+            _notifications.value =
+                decode(prefs?.safeString(KEY_ITEMS, "") ?: "")
+            refreshUnread()
+        }
     }
 
     /** Rekam satu event. Terbaru di atas. */

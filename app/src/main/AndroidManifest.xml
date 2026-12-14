@@ -24,6 +24,7 @@
     <!-- allowBackup=false: config impor (termasuk kredensial) tersimpan
          di SharedPreferences dan tidak boleh ikut cloud backup. -->
     <application
+        android:name=".LuwakApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

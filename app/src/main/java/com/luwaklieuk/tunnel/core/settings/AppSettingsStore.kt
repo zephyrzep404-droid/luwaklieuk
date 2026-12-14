@@ -1,6 +1,9 @@
 package com.luwaklieuk.tunnel.core.settings
 
 import android.content.Context
+import com.luwaklieuk.tunnel.core.safeBoolean
+import com.luwaklieuk.tunnel.core.safeInt
+import com.luwaklieuk.tunnel.core.safeString
 
 /**
  * Penyimpanan toggle drawer PENGATURAN di SharedPreferences
@@ -47,7 +50,7 @@ object AppSettingsStore {
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_CUSTOM_DNS_ENABLED, false)
+            .safeBoolean(KEY_CUSTOM_DNS_ENABLED, false)
 
     fun saveCustomDnsEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -59,7 +62,7 @@ object AppSettingsStore {
     /** Toggle Panel Log Mini tersimpan (default OFF). */
     fun readLogPanelMiniEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_LOG_PANEL_MINI_ENABLED, false)
+            .safeBoolean(KEY_LOG_PANEL_MINI_ENABLED, false)
 
     fun saveLogPanelMiniEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -81,17 +84,26 @@ object AppSettingsStore {
      * menjadi Nonaktif. Nilai asing/rusak jatuh ke
      * default, tidak pernah membuat service crash.
      */
-    fun readAutoPingSettings(context: Context): AutoPingSettings {
+    fun readAutoPingSettings(context: Context): AutoPingSettings =
+        // Pertahanan 0.1.34: dibaca saat komposisi pertama
+        // (label drawer) + tiap siklus service — kegagalan
+        // baca apa pun jatuh ke default, tidak pernah crash.
+        runCatching { readAutoPingSettingsUnsafe(context) }
+            .getOrDefault(AutoPingSettings())
+
+    private fun readAutoPingSettingsUnsafe(
+        context: Context
+    ): AutoPingSettings {
         val prefs = context.getSharedPreferences(
             PREFS_NAME, Context.MODE_PRIVATE
         )
         val defaults = AutoPingSettings()
-        val storedMode = prefs.getString(KEY_AUTO_PING_MODE, null)
+        val storedMode = prefs.safeString(KEY_AUTO_PING_MODE, null)
         if (storedMode == null) {
-            val legacyEnabled = prefs.getBoolean(
+            val legacyEnabled = prefs.safeBoolean(
                 KEY_AUTO_PING_ENABLED_LEGACY, true
             )
-            val legacyInterval = prefs.getInt(
+            val legacyInterval = prefs.safeInt(
                 KEY_AUTO_PING_INTERVAL_SEC_LEGACY,
                 AutoPingSettings.DEFAULT_INTERVAL_SEC
             )
@@ -109,26 +121,26 @@ object AppSettingsStore {
                 it.name == storedMode
             } ?: defaults.mode,
             method = AutoPingMethod.entries.firstOrNull {
-                it.name == prefs.getString(KEY_AUTO_PING_METHOD, null)
+                it.name == prefs.safeString(KEY_AUTO_PING_METHOD, null)
             } ?: defaults.method,
-            stunHost = prefs.getString(
+            stunHost = prefs.safeString(
                 KEY_AUTO_PING_STUN_HOST, defaults.stunHost
             ) ?: defaults.stunHost,
-            stunPort = prefs.getInt(
+            stunPort = prefs.safeInt(
                 KEY_AUTO_PING_STUN_PORT, defaults.stunPort
             ),
-            url = prefs.getString(KEY_AUTO_PING_URL, defaults.url)
+            url = prefs.safeString(KEY_AUTO_PING_URL, defaults.url)
                 ?: defaults.url,
-            intervalSec = prefs.getInt(
+            intervalSec = prefs.safeInt(
                 KEY_AUTO_PING_INTERVAL_SEC, defaults.intervalSec
             ),
-            timeoutSec = prefs.getInt(
+            timeoutSec = prefs.safeInt(
                 KEY_AUTO_PING_TIMEOUT_SEC, defaults.timeoutSec
             ),
-            failThreshold = prefs.getInt(
+            failThreshold = prefs.safeInt(
                 KEY_AUTO_PING_FAIL_THRESHOLD, defaults.failThreshold
             ),
-            retryDelaySec = prefs.getInt(
+            retryDelaySec = prefs.safeInt(
                 KEY_AUTO_PING_RETRY_DELAY_SEC, defaults.retryDelaySec
             )
         ).sanitized()

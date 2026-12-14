@@ -1,6 +1,8 @@
 package com.luwaklieuk.tunnel.core.tools
 
 import android.content.Context
+import com.luwaklieuk.tunnel.core.safeBoolean
+import com.luwaklieuk.tunnel.core.safeStringSet
 
 /**
  * Penyimpanan pilihan Per-app VPN di SharedPreferences.
@@ -18,7 +20,7 @@ object PerAppVpnStore {
     /** Status ON/OFF toggle Per-app VPN (default OFF). */
     fun readEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_PER_APP_VPN_ENABLED, false)
+            .safeBoolean(KEY_PER_APP_VPN_ENABLED, false)
 
     fun saveEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -30,7 +32,7 @@ object PerAppVpnStore {
     /** Package name aplikasi yang dipilih. Kosong = semua aplikasi lewat VPN. */
     fun readSelectedPackages(context: Context): Set<String> =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getStringSet(KEY_SELECTED_PACKAGES, emptySet())?.toSet() ?: emptySet()
+            .safeStringSet(KEY_SELECTED_PACKAGES, emptySet())
 
     fun saveSelectedPackages(context: Context, packages: Set<String>) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

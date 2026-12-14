@@ -1,0 +1,78 @@
+package com.luwaklieuk.tunnel.core
+
+import android.content.Context
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Pencatat crash terakhir (0.1.34).
+ *
+ * Latar: user melaporkan aplikasi mental keluar saat dibuka
+ * sesudah install-over 0.1.29 -> 0.1.33, tanpa logcat yang
+ * bisa diambil dari HP-nya — penyebab pastinya tidak bisa
+ * dibuktikan dari kode saja. Supaya crash berikutnya tidak
+ * lagi buta, handler ini menulis stack trace crash ke file
+ * internal SEBELUM proses mati, lalu MainActivity pada
+ * pembukaan berikutnya memindahkannya ke daftar Notifikasi
+ * dalam aplikasi (terlihat user, bisa disalin/dilaporkan
+ * lewat Kritik & Saran) dan menghapus file-nya.
+ *
+ * Handler TIDAK menelan crash: sesudah menulis file, handler
+ * bawaan sebelumnya tetap dipanggil (proses tetap mati
+ * seperti biasa). Semua langkah dibungkus runCatching —
+ * pencatat crash tidak boleh ikut crash.
+ */
+object CrashLog {
+
+    private const val FILE_NAME = "last-crash.txt"
+    private const val MAX_CHARS = 8000
+
+    @Volatile
+    private var installed = false
+
+    /** Pasang handler sekali; dipanggil LuwakApplication. */
+    fun install(context: Context) {
+        if (installed) return
+        installed = true
+        val appContext = context.applicationContext
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                val trace = StringWriter().also { writer ->
+                    error.printStackTrace(PrintWriter(writer))
+                }.toString()
+                val stamp = SimpleDateFormat(
+                    "yyyy-MM-dd HH:mm:ss", Locale.US
+                ).format(Date())
+                val text = buildString {
+                    append("Waktu: ").append(stamp).append('\n')
+                    append("Thread: ").append(thread.name).append('\n')
+                    append(trace)
+                }.take(MAX_CHARS)
+                File(appContext.filesDir, FILE_NAME).writeText(text)
+            }
+            // Crash tetap crash: serahkan ke handler bawaan.
+            if (previous != null) {
+                previous.uncaughtException(thread, error)
+            } else {
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }
+        }
+    }
+
+    /**
+     * Ambil laporan crash pembukaan sebelumnya (sekali saja,
+     * file dihapus). Null bila tidak ada crash tercatat.
+     */
+    fun consume(context: Context): String? = runCatching {
+        val file = File(context.applicationContext.filesDir, FILE_NAME)
+        if (!file.exists()) return@runCatching null
+        val text = file.readText().trim()
+        file.delete()
+        text.ifBlank { null }
+    }.getOrNull()
+}

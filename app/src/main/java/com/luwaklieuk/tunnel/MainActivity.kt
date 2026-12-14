@@ -42,6 +42,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.luwaklieuk.tunnel.core.CrashLog
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.service.LuwakTileService
 import com.luwaklieuk.tunnel.ui.config.ConfigEditorForm
@@ -177,10 +180,25 @@ class MainActivity : ComponentActivity() {
         pendingImportUri.value = ImportIntent.uriFrom(intent)
         // Notifikasi di dalam aplikasi: muat daftar tersimpan
         // (SharedPreferences) sebelum UI pertama tampil.
-        NotificationStore.init(applicationContext)
+        // Pertahanan 0.1.34: inisialisasi nonkritis di
+        // startup tidak boleh menjatuhkan aplikasi (prefs
+        // lama/rusak sesudah install-over). Store-nya
+        // sendiri sudah aman-tipe; ini jaring kedua.
+        runCatching { NotificationStore.init(applicationContext) }
         // Daftar server (multi-config): muat daftar tersimpan
         // (SharedPreferences) sebelum UI pertama tampil.
-        ServerListStore.init(applicationContext)
+        runCatching { ServerListStore.init(applicationContext) }
+        // Crash pembukaan sebelumnya (CrashLog 0.1.34):
+        // pindahkan ke Notifikasi dalam aplikasi supaya
+        // terlihat + bisa dilaporkan user, sekali saja.
+        runCatching {
+            CrashLog.consume(applicationContext)?.let { report ->
+                NotificationStore.add(
+                    "Aplikasi crash pada pembukaan sebelumnya",
+                    report.take(1500)
+                )
+            }
+        }
         // V2Ray core: init SEKALI (idempotent — LuwakVpnService
         // juga memanggilnya sebagai pengaman). Kegagalan di sini
         // TIDAK menghentikan aplikasi: engine akan gagal dengan
@@ -189,9 +207,24 @@ class MainActivity : ComponentActivity() {
         setContent {
             LuwaklieukTheme {
                 // rememberSaveable: rotasi tidak melempar user
-                // balik ke Home (editor baru + draft-nya ikut
-                // selamat; Screen enum Serializable).
-                var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+                // balik ke Home. Disimpan sebagai NAMA String
+                // (0.1.34), bukan enum Serializable: saved
+                // state dari versi lama (task recents sesudah
+                // install-over) yang namanya tidak dikenal
+                // versi ini jatuh aman ke HOME, bukan crash
+                // saat restore.
+                var screen by rememberSaveable(
+                    stateSaver = Saver<MutableState<Screen>, String>(
+                        save = { it.value.name },
+                        restore = { name ->
+                            mutableStateOf(
+                                Screen.entries.firstOrNull {
+                                    it.name == name
+                                } ?: Screen.HOME
+                            )
+                        }
+                    )
+                ) { mutableStateOf(Screen.HOME) }
                 val homeViewModel: HomeViewModel = viewModel()
                 val configViewModel: ConfigViewModel = viewModel()
                 // Instance Activity yang sama dengan yang dipakai
@@ -228,6 +261,7 @@ class MainActivity : ComponentActivity() {
                 // tersimpan dengan default OFF sebelum restore.
                 var togglesRestored by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
+                  runCatching {
                     if (AppSettingsStore.readCustomDnsEnabled(context) !=
                         homeState.customDnsEnabled
                     ) {
@@ -239,6 +273,7 @@ class MainActivity : ComponentActivity() {
                         homeViewModel.toggleLogOverlay()
                     }
                     homeViewModel.clearNotice()
+                  }
                     togglesRestored = true
                 }
                 LaunchedEffect(
@@ -261,8 +296,11 @@ class MainActivity : ComponentActivity() {
                 // Pengaturan Auto Ping menyimpan.
                 var autoPingModeLabel by remember {
                     mutableStateOf(
-                        AppSettingsStore.readAutoPingSettings(context)
-                            .mode.label
+                        runCatching {
+                            AppSettingsStore
+                                .readAutoPingSettings(context)
+                                .mode.label
+                        }.getOrDefault("Keep-alive")
                     )
                 }
 
