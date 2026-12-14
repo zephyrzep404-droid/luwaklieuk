@@ -100,6 +100,7 @@ fun HomeScreen(
     onOpenTools: () -> Unit,
     onLicensesClick: () -> Unit,
     onGuideClick: () -> Unit,
+    onFeedbackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -137,7 +138,8 @@ fun HomeScreen(
                 onTestDnsClick = { drawerAction { onNavigateToTools(ToolsAction.TEST_DNS) } },
                 onClearCacheClick = { drawerAction { onNavigateToTools(ToolsAction.CLEAR_CACHE) } },
                 onLicensesClick = { drawerAction(onLicensesClick) },
-                onGuideClick = { drawerAction(onGuideClick) }
+                onGuideClick = { drawerAction(onGuideClick) },
+                onFeedbackClick = { drawerAction(onFeedbackClick) }
             )
         },
         modifier = modifier

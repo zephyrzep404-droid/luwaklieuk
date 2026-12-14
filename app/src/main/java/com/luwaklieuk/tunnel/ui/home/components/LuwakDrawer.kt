@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
@@ -65,8 +66,11 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *   Mini (toggle), Per-app VPN, Hotspot Lokal.
  * - UTILITAS: Auto Ping Server, Ping Host, Cek IP Publik,
  *   Tes DNS, Bersihkan Cache Aplikasi.
- * - TENTANG: Lisensi & Tentang (atribusi OpenVPN3 MPL-2.0
- *   dan komponen pihak ketiga lain, 0.1.20).
+ * - TENTANG: Panduan Token & Proxy, Kritik & Saran (form
+ *   email ke pengembang, info teknis hanya atas centang
+ *   persetujuan, 0.1.33), Lisensi & Tentang (atribusi
+ *   OpenVPN3 MPL-2.0 dan komponen pihak ketiga lain,
+ *   0.1.20).
  * Audit 0.1.10: item duplikat/menyesatkan dihapus (Luwak
  * Cloud = halaman Config biasa, Pencari IP = Cek IP,
  * Share Net = hotspot lokal tanpa internet). Setiap baris
@@ -94,6 +98,7 @@ fun LuwakDrawerContent(
     onClearCacheClick: () -> Unit,
     onLicensesClick: () -> Unit,
     onGuideClick: () -> Unit,
+    onFeedbackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -189,6 +194,11 @@ fun LuwakDrawerContent(
             Icons.Filled.Description,
             "Panduan Token & Proxy",
             onGuideClick
+        )
+        DrawerRow(
+            Icons.Filled.Feedback,
+            "Kritik & Saran",
+            onFeedbackClick
         )
         DrawerRow(Icons.Filled.Info, "Lisensi & Tentang", onLicensesClick)
     }

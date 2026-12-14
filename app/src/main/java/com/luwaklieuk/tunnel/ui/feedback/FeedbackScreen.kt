@@ -1,0 +1,461 @@
+package com.luwaklieuk.tunnel.ui.feedback
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.BuildConfig
+import com.luwaklieuk.tunnel.core.feedback.FEEDBACK_EMAIL
+import com.luwaklieuk.tunnel.core.feedback.FEEDBACK_MAX_LOG_LINES
+import com.luwaklieuk.tunnel.core.feedback.FeedbackCategory
+import com.luwaklieuk.tunnel.core.feedback.feedbackBody
+import com.luwaklieuk.tunnel.core.feedback.feedbackSubject
+import com.luwaklieuk.tunnel.core.feedback.feedbackTechnicalInfo
+import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+
+/**
+ * Kritik & Saran (0.1.33, drawer > TENTANG): form kategori
+ * (Kritik/Saran/Laporan Bug) + judul + isi, dikirim lewat
+ * aplikasi email perangkat (ACTION_SENDTO mailto ke
+ * [FEEDBACK_EMAIL]) — Luwaklieuk sendiri tidak mengirim
+ * apa pun ke server mana pun; user tetap menekan kirim di
+ * aplikasi emailnya. Bila tidak ada aplikasi email, teks
+ * disalin ke clipboard + pesan jelas.
+ *
+ * Info teknis (versi aplikasi, mode aktif, log terakhir)
+ * hanya ikut bila checkbox persetujuan dicentang (default
+ * OFF), dan log disaring dari username/password/host akun
+ * config aktif ([sensitiveValues], lihat FeedbackReport).
+ * Pratinjau blok info teknis ditampilkan persis sebelum
+ * kirim supaya user memeriksa sendiri isinya.
+ *
+ * [activeModeLabel] = label mode terpilih di Home;
+ * [recentLogLines] = baris log tampilan Home saat ini.
+ */
+@Composable
+fun FeedbackScreen(
+    activeModeLabel: String,
+    recentLogLines: List<String>,
+    sensitiveValues: List<String>,
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var category by rememberSaveable {
+        mutableStateOf(FeedbackCategory.SARAN)
+    }
+    var title by rememberSaveable { mutableStateOf("") }
+    var message by rememberSaveable { mutableStateOf("") }
+    // Persetujuan eksplisit info teknis: default OFF.
+    var includeTechnicalInfo by rememberSaveable {
+        mutableStateOf(false)
+    }
+    var statusText by rememberSaveable { mutableStateOf<String?>(null) }
+    var statusIsError by rememberSaveable { mutableStateOf(false) }
+
+    val technicalInfo = if (includeTechnicalInfo) {
+        feedbackTechnicalInfo(
+            appVersionName = BuildConfig.VERSION_NAME,
+            appVersionCode = BuildConfig.VERSION_CODE,
+            activeModeLabel = activeModeLabel,
+            recentLogLines = recentLogLines,
+            sensitiveValues = sensitiveValues
+        )
+    } else {
+        null
+    }
+
+    fun validatedBody(): String? {
+        if (title.isBlank() || message.isBlank()) {
+            statusText =
+                "Judul dan isi wajib diisi dulu sebelum dikirim."
+            statusIsError = true
+            return null
+        }
+        return feedbackBody(category, title, message, technicalInfo)
+    }
+
+    fun copyToClipboard(body: String) {
+        val text = "Untuk: $FEEDBACK_EMAIL\n" +
+            "Subjek: ${feedbackSubject(category, title)}\n\n" + body
+        val clipboard = context.getSystemService(
+            Context.CLIPBOARD_SERVICE
+        ) as ClipboardManager
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText("Kritik & Saran Luwaklieuk", text)
+        )
+    }
+
+    fun sendViaEmail() {
+        val body = validatedBody() ?: return
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:$FEEDBACK_EMAIL")
+            putExtra(
+                Intent.EXTRA_SUBJECT,
+                feedbackSubject(category, title)
+            )
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        try {
+            context.startActivity(intent)
+            statusText = "Aplikasi email dibuka dengan teks yang " +
+                "sudah terisi — periksa, lalu tekan kirim di " +
+                "sana. Luwaklieuk tidak mengirim apa pun sendiri."
+            statusIsError = false
+        } catch (e: ActivityNotFoundException) {
+            // Tidak ada aplikasi email: jangan gagal diam-diam,
+            // salin teksnya supaya tetap bisa ditempel manual.
+            copyToClipboard(body)
+            statusText = "Tidak ada aplikasi email di perangkat " +
+                "ini. Teks sudah disalin ke clipboard — tempel " +
+                "ke email atau chat, kirim ke $FEEDBACK_EMAIL."
+            statusIsError = true
+        }
+    }
+
+    fun copyText() {
+        val body = validatedBody() ?: return
+        copyToClipboard(body)
+        statusText = "Teks tersalin ke clipboard — tempel ke " +
+            "email atau chat, kirim ke $FEEDBACK_EMAIL."
+        statusIsError = false
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+        ) {
+            IconButton(onClick = onBackClick) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Kembali ke Home",
+                    tint = LuwakTokens.Cyan
+                )
+            }
+            Text(
+                "Kritik & Saran",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = LuwakTokens.White
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(LuwakTokens.CardRadius))
+                    .background(LuwakTokens.CardGradientCyanToPink)
+                    .border(
+                        1.dp,
+                        LuwakTokens.AccentGradient,
+                        RoundedCornerShape(LuwakTokens.CardRadius)
+                    )
+                    .padding(LuwakTokens.CardPadding)
+            ) {
+                Text(
+                    "Sampaikan kritik, saran, atau laporan bug " +
+                        "ke pengembang lewat email. Form ini " +
+                        "membuka aplikasi email perangkatmu " +
+                        "dengan teks yang sudah terisi.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    "KATEGORI",
+                    color = LuwakTokens.Pink,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    FeedbackCategory.entries.forEach { entry ->
+                        val selected = entry == category
+                        Text(
+                            entry.label,
+                            color = if (selected) {
+                                LuwakTokens.OnCyan
+                            } else {
+                                LuwakTokens.White
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(
+                                    RoundedCornerShape(
+                                        LuwakTokens.ChipRadius
+                                    )
+                                )
+                                .background(
+                                    if (selected) {
+                                        LuwakTokens.Cyan
+                                    } else {
+                                        LuwakTokens.InnerCard
+                                    }
+                                )
+                                .border(
+                                    1.dp,
+                                    if (selected) {
+                                        LuwakTokens.Cyan
+                                    } else {
+                                        LuwakTokens.CardBorder
+                                    },
+                                    RoundedCornerShape(
+                                        LuwakTokens.ChipRadius
+                                    )
+                                )
+                                .clickable { category = entry }
+                                .padding(
+                                    horizontal = 8.dp,
+                                    vertical = 10.dp
+                                )
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Judul") },
+                    placeholder = {
+                        Text("Ringkasan singkat, mis. CONNECT gagal di mode SSH TLS")
+                    },
+                    singleLine = true,
+                    colors = feedbackFieldColors(),
+                    shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it },
+                    label = { Text("Isi") },
+                    placeholder = {
+                        Text(
+                            "Ceritakan kritik/saranmu, atau untuk " +
+                                "bug: langkahnya, yang terjadi, dan " +
+                                "yang diharapkan."
+                        )
+                    },
+                    singleLine = false,
+                    minLines = 5,
+                    colors = feedbackFieldColors(),
+                    shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
+                        .clickable {
+                            includeTechnicalInfo = !includeTechnicalInfo
+                        }
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                ) {
+                    Checkbox(
+                        checked = includeTechnicalInfo,
+                        onCheckedChange = {
+                            includeTechnicalInfo = it
+                        },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = LuwakTokens.Cyan,
+                            uncheckedColor = LuwakTokens.Muted,
+                            checkmarkColor = LuwakTokens.OnCyan
+                        )
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Sertakan info teknis",
+                            color = LuwakTokens.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Versi aplikasi, mode aktif, dan " +
+                                "$FEEDBACK_MAX_LOG_LINES baris log " +
+                                "terakhir. Username, password, dan " +
+                                "host akun config disembunyikan " +
+                                "dari log. Tanpa centang ini, hanya " +
+                                "kategori, judul, dan isi di atas " +
+                                "yang dikirim.",
+                            color = LuwakTokens.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+
+                if (technicalInfo != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Pratinjau info teknis yang akan ikut terkirim:",
+                        color = LuwakTokens.Cyan,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        technicalInfo,
+                        color = LuwakTokens.White,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .clip(
+                                RoundedCornerShape(
+                                    LuwakTokens.FieldRadius
+                                )
+                            )
+                            .background(LuwakTokens.LogBackground)
+                            .border(
+                                1.dp,
+                                LuwakTokens.CardBorder,
+                                RoundedCornerShape(
+                                    LuwakTokens.FieldRadius
+                                )
+                            )
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp)
+                    )
+                }
+
+                if (statusText != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        statusText!!,
+                        color = if (statusIsError) {
+                            LuwakTokens.Danger
+                        } else {
+                            LuwakTokens.Cyan
+                        },
+                        fontSize = 13.sp
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
+                        .background(LuwakTokens.ConnectGradient)
+                        .clickable { sendViaEmail() }
+                ) {
+                    Icon(
+                        Icons.Filled.Email,
+                        contentDescription = null,
+                        tint = LuwakTokens.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        "Kirim via Email",
+                        color = LuwakTokens.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Salin Teks Saja",
+                    color = LuwakTokens.Cyan,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
+                        .border(
+                            1.dp,
+                            LuwakTokens.Cyan,
+                            RoundedCornerShape(LuwakTokens.ButtonRadius)
+                        )
+                        .clickable { copyText() }
+                        .padding(vertical = 12.dp)
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Warna field form, pola editorFieldColors ConfigEditor. */
+@Composable
+private fun feedbackFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = LuwakTokens.White,
+    unfocusedTextColor = LuwakTokens.White,
+    focusedContainerColor = LuwakTokens.InnerCard,
+    unfocusedContainerColor = LuwakTokens.InnerCard,
+    cursorColor = LuwakTokens.Cyan,
+    focusedBorderColor = LuwakTokens.Cyan,
+    unfocusedBorderColor = LuwakTokens.CardBorder,
+    errorBorderColor = LuwakTokens.Danger,
+    focusedLabelColor = LuwakTokens.Cyan,
+    unfocusedLabelColor = LuwakTokens.Muted,
+    focusedPlaceholderColor = LuwakTokens.Muted,
+    unfocusedPlaceholderColor = LuwakTokens.Muted
+)

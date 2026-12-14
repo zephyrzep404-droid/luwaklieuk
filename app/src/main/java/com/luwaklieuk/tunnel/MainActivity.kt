@@ -66,6 +66,7 @@ import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.ui.about.GuideScreen
 import com.luwaklieuk.tunnel.ui.about.LicensesScreen
+import com.luwaklieuk.tunnel.ui.feedback.FeedbackScreen
 import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
 import com.luwaklieuk.tunnel.ui.settings.AutoPingSettingsScreen
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
@@ -109,7 +110,7 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
  */
 enum class Screen {
     HOME, CONFIG, CONFIG_EDITOR, TOOLS, NOTIFICATIONS,
-    LICENSES, GUIDE, AUTO_PING_SETTINGS
+    LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK
 }
 
 /**
@@ -639,6 +640,7 @@ class MainActivity : ComponentActivity() {
                             onOpenTools = { screen = Screen.TOOLS },
                             onLicensesClick = { screen = Screen.LICENSES },
                             onGuideClick = { screen = Screen.GUIDE },
+                            onFeedbackClick = { screen = Screen.FEEDBACK },
                             modifier = modifier
                         )
                         // Config + Tools dibungkus header kembali
@@ -844,6 +846,43 @@ class MainActivity : ComponentActivity() {
                             modifier = modifier
                         )
                         Screen.GUIDE -> GuideScreen(
+                            onBackClick = { screen = Screen.HOME },
+                            modifier = modifier
+                        )
+                        // Kritik & Saran (0.1.33) dari drawer
+                        // TENTANG: form email ke pengembang.
+                        // Nilai sensitif config aktif diteruskan
+                        // HANYA untuk menyaring log yang user
+                        // setujui disertakan (checkbox default
+                        // OFF di form) — nilai itu sendiri tidak
+                        // pernah masuk teks kiriman.
+                        Screen.FEEDBACK -> FeedbackScreen(
+                            activeModeLabel =
+                                homeState.selectedMode.label,
+                            recentLogLines = homeState.logs.map {
+                                it.displayText
+                            },
+                            sensitiveValues =
+                                configState.activeConfig?.let { cfg ->
+                                    listOf(
+                                        cfg.sshUsername,
+                                        cfg.sshPassword,
+                                        cfg.serverHost,
+                                        cfg.proxyHost,
+                                        cfg.sni,
+                                        cfg.customIp,
+                                        cfg.v2rayUuid,
+                                        cfg.v2rayPassword,
+                                        cfg.v2rayHost,
+                                        cfg.v2rayRealityPublicKey,
+                                        cfg.v2rayWireguardPrivateKey,
+                                        cfg.v2rayWireguardPresharedKey,
+                                        cfg.dnsttServerName,
+                                        cfg.dnsttPublicKey,
+                                        cfg.hysteriaAuth,
+                                        cfg.hysteriaObfsPassword
+                                    )
+                                } ?: emptyList(),
                             onBackClick = { screen = Screen.HOME },
                             modifier = modifier
                         )
