@@ -45,7 +45,7 @@ Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
 | 5 | V2Ray | `V2RayEngine` — **REAL** (Xray-core libv2ray, lihat `docs/V2RAY_CORE.md`) | 443 |
 | 6 | UDP Custom | `UdpCustomEngine` | 443 |
 | 7 | SlowDNS | `SlowDnsEngine` — **REAL** (SSH over DNSTT, UDP saja) | 53 (fallback impor; port SSH info akun) |
-| 8 | OpenVPN | `OpenVpnEngine` — skeleton presisi (fondasi config 0.1.15, engine OpenVPN3 MPL-2.0 menyusul) | 1194 |
+| 8 | OpenVPN | `OpenVpnEngine` — **REAL native** (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, lihat `docs/OPENVPN_CORE.md`) | 1194 |
 | 9 | Psiphon | `PsiphonEngine` | 443 |
 | 10 | Shadowsocks | `ShadowsocksEngine` | 8388 |
 | 11 | WireGuard | `WireGuardEngine` | 51820 |
@@ -76,22 +76,22 @@ Shadowsocks tidak didukung), **Hysteria2 standalone**
 0.1.13 **SlowDNS** (SSH over DNSTT: dnstt-client CC0
 dibangun dari source terpin saat build, subprocess +
 SSH JSch ke listener lokalnya; resolver UDP saja, tujuan
-SSH ditentukan server DNSTT). 3 mode lain (UDP Custom,
-OpenVPN, Psiphon) masih skeleton dan gagal jujur saat
-CONNECT. UDP Custom sejak 0.1.14 punya persiapan jujur
+SSH ditentukan server DNSTT), dan sejak 0.1.20
+**OpenVPN native** (OpenVPN3 MPL-2.0, jalur non-hev).
+2 mode lain (UDP Custom, Psiphon) masih skeleton dan
+gagal jujur saat CONNECT. UDP Custom sejak 0.1.14 punya persiapan jujur
 (field `udpPortRange`, editor akun + range port, impor
 akun `host:1-65535@username:password`, ringkasan/log
 presisi) tapi engine-nya belum bisa dibuat: client
 resmi tertutup (fork Hysteria v1 ePro, obfs/sertifikat
 hard-coded, login diubah) — butuh source/izin ePro atau
 akun/server uji dari user. OpenVPN sejak 0.1.15 punya
-fondasi config batch 1 (field `rawOvpnConfig`, importer
-`.ovpn`, editor paste/edit, ringkasan Server/Proto, log
-presisi — §3.3) tapi engine-nya belum ada: OpenVPN3
-dual-license AGPLv3/MPL-2.0 sejak Sep 2024, jalur bersih
-closed-source memilih MPL-2.0 (source terpin + JNI
-sendiri, tanpa kode ics-openvpn/GPL) di batch native
-berikutnya. `LuwakVpnService` sudah membuat TUN + routing
+fondasi config (field `rawOvpnConfig`, importer `.ovpn`,
+editor paste/edit, ringkasan Server/Proto — §3.3) dan
+sejak 0.1.20 engine native-nya: OpenVPN3 dual-license
+AGPLv3/MPL-2.0, jalur bersih closed-source memilih
+MPL-2.0 (source terpin + JNI sendiri, tanpa kode
+ics-openvpn/GPL). `LuwakVpnService` sudah membuat TUN + routing
 paket (hev-socks5-tunnel), tapi belum pernah teruji di
 perangkat nyata — begitu juga V2Ray core, engine
 Hysteria2, dan SlowDNS-nya. Jangan mengira semua mode
@@ -105,7 +105,7 @@ sudah bisa connect.
 | HTTP Injector | ekspor JSON/URI terbuka | JSON flat / link URI dari menu ekspor app asalnya | File native `.ehi` dkk tersegel **tidak bisa dibaca langsung**; pakai ekspor terbuka atau isi manual |
 | DarkTunnel | `.dark` semi-terbaca | Bagian yang terbaca di-parse lenient + akun gabungan | Bagian tersegel/terkunci (`encryptedLockedConfig`) tidak bisa dibaca di luar DarkTunnel — gagal dengan pesan spesifik itu |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
-| OpenVPN | `.ovpn` | Teks profil: remote pertama + proto terbaca, CA inline `<ca>` wajib, direktif berbahaya dibuang + dicatat | `dev tap` ditolak (Android hanya TUN); CA/file eksternal tidak ikut; engine OpenVPN3 MPL-2.0 menyusul, CONNECT gagal jujur |
+| OpenVPN | `.ovpn` | Teks profil: remote pertama + proto terbaca, CA inline `<ca>` wajib, direktif berbahaya dibuang + dicatat | `dev tap` ditolak (Android hanya TUN); CA/file eksternal tidak ikut; engine OpenVPN3 MPL-2.0 sejak 0.1.20, comp-lzo/BF-CBC ditolak jujur |
 | Link URI / akun teks | file teks / tempel di app / subscription Base64 | SEMUA baris kandidat: `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://`, `darktunnel://`, akun UDP polos `host:1-65535@username:password` — boleh campur dalam satu teks (`UriImporter.kt` multi, 0.1.17) | Semua masuk Daftar Server, pertama aktif, dedup host+port+mode, banner menyebut jumlah berhasil/gagal; auth kosong tetap diimpor dengan catatan, lengkapi manual |
 | JSON flat generik | file/tempel `.json`/`.txt` | Alias umum toleran huruf besar/underscore (`FlatJsonMapper.kt`, 0.1.19); protokol eksplisit menang, sinyal kuat (UUID/cipher SS/key WG/auth+obfs Hysteria2/ns+pubkey DNSTT) ditebak + dicatat; link URI hanya dari key `link/url/uri/configLink` | Trojan/SOCKS/HTTP tidak ditebak dari password+SNI; bentuk `slowDnsSettings` tak dikenal tetap catatan, bukan karangan; fixture `docs/IMPORT_FIXTURES.md` |
 | JSON Xray mentah | file/tempel JSON ber-`outbounds`, DarkTunnel V2Ray Custom, skema C `V2RayConfig.EncryptedConfig` polos | `rawV2rayJson` mode V2Ray; engine mengumpan JSON utuh ke core Xray (`RawV2rayJson.kt`, 0.1.17) | Inbound asli JSON diganti SOCKS lokal 127.0.0.1 (api/stats/policy/reverse/observatory + sockopt mark/interface/tproxy dibuang, rule ber-tag tak dikenal dibuang + dicatat); chip/field V2Ray diabaikan selama raw terisi; outbound tak dikenal/kredensial kosong gagal presisi |
@@ -153,13 +153,17 @@ supaya ekspor→impor utuh): `hysteria_auth`,
 Ringkasan Home mode Hysteria2 menampilkan Server, SNI, dan
 Obfs bila config memakainya.
 
-### 3.3 OpenVPN — fondasi config 0.1.15 (engine menyusul)
+### 3.3 OpenVPN — fondasi config 0.1.15, engine native 0.1.20
 
 Keputusan lisensi: OpenVPN3 dual-license AGPLv3 ATAU
 MPL-2.0 sejak Sep 2024; Luwaklieuk memilih MPL-2.0
 (source terpin + JNI sendiri, tanpa kode ics-openvpn
-yang GPL). Batch native berikutnya: spike build C++
-OpenVPN3 + JNI + callback TUN/protect + kredensial.
+yang GPL). Engine native 0.1.20: OpenVPN3 3.11.8 +
+Asio/mbedTLS/LZ4 terpin dibangun Gradle, jalur non-hev
+(core memegang TUN lewat tun_builder, protect(),
+DNS push vs Cloudflare, statistik native, Started hanya
+event CONNECTED). Detail + batas jujur:
+`docs/OPENVPN_CORE.md`.
 
 Sudah jalan di 0.1.15: field `rawOvpnConfig` (model,
 daftar server, `.lwk` key `raw_ovpn_config`, Intent
@@ -171,11 +175,12 @@ udp/tcp (kosong = default udp), CA inline `<ca>` wajib,
 + dicatat dan tidak dieksekusi, `auth-user-pass <file>`
 jadi polos (username/password diisi di editor);
 DarkTunnel OPENVPN menyimpan teks .ovpn utuh (direktif
-berbahaya ditandai, sanitasi wajib di engine); editor
-paste/edit profil + akun + info parse + peringatan;
-ringkasan Home Server + Proto; log CONNECT presisi
-lalu gagal jujur. Batas: belum bisa connect, validasi
-profil penuh urusan OpenVPN3 nanti.
+berbahaya ditandai, sanitasi dijalankan engine sebelum
+profil ke core); editor paste/edit profil + akun + info
+parse + peringatan; ringkasan Home Server + Proto.
+Validasi profil penuh oleh OpenVPN3 (eval_config) saat
+CONNECT. Batas: belum terverifikasi connect server
+asli di perangkat user.
 
 ### 3.2 Field yang dulu mati — status 0.1.12
 

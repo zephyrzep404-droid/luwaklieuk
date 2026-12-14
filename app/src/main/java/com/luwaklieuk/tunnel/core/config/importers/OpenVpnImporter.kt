@@ -9,7 +9,7 @@ import com.luwaklieuk.tunnel.core.config.OpenVpn
 
 /**
  * Profil OpenVPN (.ovpn) — fondasi config batch 1 (0.1.15),
- * engine native OpenVPN3 (MPL-2.0) menyusul.
+ * engine native OpenVPN3 (MPL-2.0) sejak 0.1.20.
  *
  * Yang divalidasi jujur saat impor:
  * - ada baris `remote host [port] [proto]` pertama yang
@@ -107,7 +107,7 @@ class OpenVpnImporter : ConfigImporter {
             notes.add(
                 "Profil memakai auth-user-pass: username/password " +
                     "tidak ada di file .ovpn — isi di editor " +
-                    "OpenVPN sebelum CONNECT (engine menyusul)." +
+                    "OpenVPN sebelum CONNECT." +
                     if (sanitized.authFileRemoved) {
                         " File kredensial eksternal yang ditunjuk " +
                             "auth-user-pass tidak ikut dan rujukannya " +

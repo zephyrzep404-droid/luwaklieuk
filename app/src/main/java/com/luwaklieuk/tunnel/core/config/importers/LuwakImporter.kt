@@ -47,7 +47,7 @@ import org.json.JSONObject
  * itu milik port hopping Hysteria2). Username/password
  * akun memakai "ssh_username"/"ssh_password".
  * Field OpenVPN (mode "OPEN_VPN", fondasi 0.1.15 — engine
- * OpenVPN3 MPL-2.0 menyusul): "raw_ovpn_config" (yang
+ * OpenVPN3 MPL-2.0 sejak 0.1.20): "raw_ovpn_config" (yang
  * ditulis ConfigExporter) atau alias "rawOvpnConfig" berisi
  * teks profil .ovpn utuh; username/password auth-user-pass
  * memakai "ssh_username"/"ssh_password".

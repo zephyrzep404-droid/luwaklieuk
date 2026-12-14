@@ -416,7 +416,13 @@ internal object FlatJsonMapper {
 
         when (mode) {
             TunnelMode.UDP_CUSTOM -> notes.add(UdpCustom.ENGINE_NOTE)
-            TunnelMode.OPEN_VPN, TunnelMode.PSIPHON -> notes.add(
+            TunnelMode.OPEN_VPN -> notes.add(
+                "Mode OpenVPN tersimpan; engine native jalan " +
+                    "sejak 0.1.20 tapi butuh profil .ovpn utuh " +
+                    "— lengkapi profil di editor bila CONNECT " +
+                    "menolak profil kosong"
+            )
+            TunnelMode.PSIPHON -> notes.add(
                 "Mode ${mode.label} tersimpan, tapi engine-nya " +
                     "belum jalan — CONNECT akan gagal jujur"
             )

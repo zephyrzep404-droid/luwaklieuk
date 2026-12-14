@@ -1,18 +1,18 @@
 package com.luwaklieuk.tunnel.core.config
 
 /**
- * Fondasi config OpenVPN (batch 1, 0.1.15) — BUKAN engine.
+ * Config OpenVPN: fondasi 0.1.15 + engine native 0.1.20.
  *
  * Keputusan riset lisensi: OpenVPN3 kini dual-license
  * AGPLv3 ATAU MPL-2.0 (sejak Sep 2024). Jalur bersih untuk
  * Luwaklieuk closed-source adalah memilih MPL-2.0: engine
- * batch berikutnya dibangun dari source OpenVPN3 terpin +
- * JNI sendiri. Kode ics-openvpn (GPL) TIDAK dipakai dan
- * TIDAK disalin.
+ * dibangun dari source OpenVPN3 terpin (release/3.11.8)
+ * + JNI sendiri (core/openvpn/, cpp-openvpn/). Kode
+ * ics-openvpn (GPL) TIDAK dipakai dan TIDAK disalin.
  *
- * Batch ini hanya: field `rawOvpnConfig`, importer `.ovpn`,
- * editor paste/edit, ringkasan, dan log skeleton presisi.
- * Teks .ovpn TIDAK pernah dieksekusi di batch ini.
+ * File ini: parse ringan profil (importer/editor/ringkasan/
+ * preflight engine) + sanitasi. Validasi profil
+ * sesungguhnya dilakukan OpenVPN3 (eval_config) di engine.
  *
  * Sanitasi: direktif yang bisa menjalankan perintah /
  * membuka kanal kontrol di client OpenVPN klasik
@@ -20,28 +20,27 @@ package com.luwaklieuk.tunnel.core.config
  * management, tls-verify, auth-user-pass-verify,
  * client-connect, client-disconnect) tidak boleh sampai
  * ke engine. Importer `.ovpn` membuang baris itu dan
- * mencatatnya; teks utuh dari DarkTunnel/editor hanya
- * ditandai di sini — engine batch native WAJIB menjalankan
- * [sanitize] sebelum teks diserahkan ke OpenVPN3.
+ * mencatatnya; engine native WAJIB menjalankan [sanitize]
+ * sebelum teks diserahkan ke OpenVPN3 (dan melakukannya).
  */
 object OpenVpn {
 
-    /** Catatan impor/editor: engine menyusul + jalurnya. */
+    /** Catatan impor/editor: engine native + batas jujurnya. */
     const val ENGINE_NOTE: String =
-        "Config OpenVPN tersimpan, tapi engine OpenVPN " +
-            "belum jalan: engine native OpenVPN3 (lisensi " +
-            "MPL-2.0, dibangun dari source terpin + JNI " +
-            "sendiri) menyusul di batch berikutnya — " +
-            "CONNECT akan gagal jujur."
+        "Engine OpenVPN native (OpenVPN3 3.11.8, lisensi " +
+            "MPL-2.0, JNI sendiri) sudah terpasang sejak " +
+            "0.1.20 — CONNECT memakai profil .ovpn ini apa " +
+            "adanya. Belum terverifikasi di perangkat/server " +
+            "asli; profil comp-lzo, cipher BF-CBC, dev tap, " +
+            "atau cert/key file eksternal akan ditolak jujur."
 
-    /** Pesan gagal presisi engine skeleton OpenVPN. */
+    /**
+     * Pesan gagal generik bila engine native tidak bisa
+     * jalan sama sekali (mis. libopenvpn3.so gagal dimuat
+     * ditambah alasannya oleh engine).
+     */
     const val ENGINE_FAIL_REASON: String =
-        "OpenVPN engine belum ada: batch ini baru fondasi " +
-            "config (.ovpn tersimpan apa adanya). Engine " +
-            "native OpenVPN3 jalur MPL-2.0 (source terpin + " +
-            "JNI sendiri, tanpa kode ics-openvpn/GPL) " +
-            "menyusul di batch berikutnya — config tetap " +
-            "tersimpan."
+        "OpenVPN engine native tidak bisa dimulai"
 
     /** Port default OpenVPN bila baris remote tanpa port. */
     const val DEFAULT_PORT: Int = 1194
@@ -92,7 +91,20 @@ object OpenVpn {
         /** Direktif berbahaya yang ditemukan (nama saja). */
         val dangerousDirectives: List<String> = emptyList(),
         /** Direktif file eksternal lain (cert/key/dll). */
-        val externalFileRefs: List<String> = emptyList()
+        val externalFileRefs: List<String> = emptyList(),
+        /**
+         * Kompresi LZO diminta profil (comp-lzo / compress
+         * lzo). Engine tidak membangun LZO (lzo2 GPL-2.0,
+         * konflik jalur MPL-2.0) — preflight menolak jujur.
+         * Kompresi LZ4 (compress lz4) didukung.
+         */
+        val usesCompLzo: Boolean = false,
+        /**
+         * Cipher profil yang tidak ada di mbedTLS (BF-CBC,
+         * CAST5-*, RC2-*): engine menolak jujur sebelum
+         * connect, bukan gagal misterius di handshake.
+         */
+        val unsupportedCiphers: List<String> = emptyList()
     ) {
         /** Proto efektif: tertulis, atau default OpenVPN udp. */
         val effectiveProto: String
@@ -157,6 +169,8 @@ object OpenVpn {
         var authUserPassFile = false
         val dangerous = mutableListOf<String>()
         val externalRefs = mutableListOf<String>()
+        var usesCompLzo = false
+        val unsupportedCiphers = mutableListOf<String>()
         var inlineBlock: String? = null
         var inlineHasContent = false
 
@@ -243,6 +257,28 @@ object OpenVpn {
                 name in FILE_REF_DIRECTIVES && arg.isNotBlank() -> {
                     if (name !in externalRefs) externalRefs.add(name)
                 }
+                name == "comp-lzo" -> {
+                    // comp-lzo [yes|no|adaptive]: hanya "no"
+                    // yang berarti LZO dimatikan.
+                    if (arg.lowercase() != "no") usesCompLzo = true
+                }
+                name == "compress" -> {
+                    if (arg.lowercase() == "lzo") usesCompLzo = true
+                }
+                name == "cipher" || name == "data-ciphers" ||
+                    name == "data-ciphers-fallback" -> {
+                    // Daftar cipher bisa dipisah ':' (data-ciphers).
+                    for (cipher in arg.split(':')) {
+                        val normalized = cipher.trim().uppercase()
+                        if ((normalized.startsWith("BF-") ||
+                                normalized.startsWith("CAST5-") ||
+                                normalized.startsWith("RC2-")) &&
+                            normalized !in unsupportedCiphers
+                        ) {
+                            unsupportedCiphers.add(normalized)
+                        }
+                    }
+                }
             }
         }
         return Parsed(
@@ -258,7 +294,9 @@ object OpenVpn {
             hasAuthUserPass = hasAuthUserPass,
             authUserPassFile = authUserPassFile,
             dangerousDirectives = dangerous,
-            externalFileRefs = externalRefs
+            externalFileRefs = externalRefs,
+            usesCompLzo = usesCompLzo,
+            unsupportedCiphers = unsupportedCiphers
         )
     }
 

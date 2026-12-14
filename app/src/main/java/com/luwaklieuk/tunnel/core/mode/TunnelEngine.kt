@@ -8,7 +8,7 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  * Cara kerja semua mode di Luwaklieuk — mengikuti pola HTTP Custom.
  *
  * Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks + WireGuard
- * + Hysteria2 + SlowDNS)
+ * + Hysteria2 + SlowDNS + OpenVPN native)
  * melewati langkah ini:
  *   1. Core initialized • Mode: <mode>
  *   2. Payload loaded: <payload / header>
@@ -19,7 +19,7 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  *   6. Route established • latency: <ms terukur>
  *   7. Status: Connected / Idle
  *
- * Engine SKELETON (3 mode lain: UDP Custom, OpenVPN, Psiphon)
+ * Engine SKELETON (2 mode lain: UDP Custom, Psiphon)
  * berhenti di
  * langkah 3 lalu
  * mengembalikan Failed dengan pesan jelas — TIDAK BOLEH menulis
@@ -35,8 +35,9 @@ interface TunnelEngine {
      * Dipanggil TunnelEngineManager sebelum start() dengan
      * Context service. Default tidak melakukan apa-apa;
      * engine yang butuh Context (Hysteria2 + SlowDNS:
-     * nativeLibraryDir untuk biner client subprocess)
-     * meng-override ini.
+     * nativeLibraryDir untuk biner client subprocess;
+     * OpenVPN: OpenVpnHostProvider dari VpnService untuk
+     * Builder + protect) meng-override ini.
      */
     fun init(context: Context) {}
 

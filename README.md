@@ -3,7 +3,13 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.19 (20), debug.** Parser JSON diperluas:
+> **Status: v0.1.20 (21), debug.** Engine OpenVPN native
+> (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, dibangun dari
+> source terpin saat build; jalur TUN/protect/DNS push/
+> statistik tersambung penuh di kode, native ter-compile
+> kedua ABI lokal, BELUM terverifikasi connect server asli
+> di HP — detail `docs/OPENVPN_CORE.md`). Di atasnya
+> v0.1.19 parser JSON diperluas:
 > JSON flat generik lintas app (alias toleran huruf besar/
 > underscore, routing V2Ray/SS/WireGuard/Hysteria2 flat
 > tidak jatuh ke SSH, tebakan sinyal kuat dicatat),
@@ -125,9 +131,26 @@ Yang mesinnya **beneran**:
   anak). Kecepatan tunnel DNS memang lambat. Belum dites
   ke server DNSTT asli.
 
-Yang masih **kerangka** (3 mode): UDP Custom, OpenVPN,
-Psiphon. CONNECT di mode ini gagal
-dengan pesan jelas — tidak pura-pura terhubung.
+- **OpenVPN** (0.1.20) — engine native OpenVPN3
+  release/3.11.8 (lisensi MPL-2.0 dipilih dari dual
+  AGPL/MPL) + Asio 1.32.0 + mbedTLS 3.6.8 + LZ4 1.11.1,
+  dibangun Gradle dari 4 tarball terpin URL+ukuran+SHA256
+  dengan glue JNI tulisan sendiri (tanpa kode
+  ics-openvpn/GPL). Jalur non-hev: core memegang TUN
+  sendiri lewat callback tun_builder (alamat v4/v6,
+  route/reroute/exclude prefix-splitting, DNS push vs
+  toggle Cloudflare, MTU, session, per-app VPN),
+  socket server di-protect(), Started hanya sesudah event
+  CONNECTED core, statistik native, reconnect/sesi
+  berakhir diteruskan ke status UI. Profil comp-lzo,
+  cipher BF-CBC, dev tap, cert/key file eksternal,
+  External PKI, dan challenge ditolak jujur presisi.
+  Belum terverifikasi connect ke server asli di HP user.
+  Detail: `docs/OPENVPN_CORE.md`.
+
+Yang masih **kerangka** (2 mode): UDP Custom, Psiphon.
+CONNECT di mode ini gagal dengan pesan jelas — tidak
+pura-pura terhubung.
 
 **UDP Custom (persiapan jujur 0.1.14, engine belum ada):**
 riset menemukan UDP Custom HTTP Custom adalah fork
@@ -152,34 +175,21 @@ Range Port), dan log CONNECT yang menyebut field terbaca
 presisi. Engine baru bisa dibuat bila ada source/izin
 ePro atau akun/server uji dari user (lewat file config).
 
-**OpenVPN (fondasi config 0.1.15, engine menyusul):**
+**OpenVPN (fondasi config 0.1.15, engine native 0.1.20):**
 riset lisensi menemukan OpenVPN3 kini dual-license
 AGPLv3 ATAU MPL-2.0 (sejak Sep 2024) — jalur bersih
-untuk Luwaklieuk closed-source adalah memilih MPL-2.0:
-engine batch berikutnya dibangun dari source OpenVPN3
-terpin + JNI sendiri, TANPA kode ics-openvpn (GPL).
-Batch ini fondasinya: field `rawOvpnConfig` di model/
-daftar server/ekspor-impor `.lwk` (key
-`raw_ovpn_config`) + Intent extras service; importer
-`.ovpn` (ekstensi + ketuk file + sniffing isi) yang
-memparse remote pertama (host/port) dan proto udp/tcp,
-mewajibkan CA inline `<ca>`, menolak `dev tap` jujur
-(Android hanya TUN), dan membuang + mencatat direktif
-berbahaya (script-security/up/down/plugin/management
-dst — tidak dieksekusi); DarkTunnel tipe OPENVPN kini
-menyimpan teks .ovpn utuh (tidak dibuang lagi, direktif
-berbahaya ditandai); editor mode OpenVPN (paste/edit
-profil multi-baris + username/password auth-user-pass +
-info remote/proto/CA hasil parse + peringatan); ringkasan
-Home Server + Proto; log CONNECT skeleton presisi
-(remote/proto/CA/auth terbaca, tanpa password/isi
-sertifikat) lalu gagal menyebut engine OpenVPN3
-menyusul. Username/password auth-user-pass tidak ada di
-file .ovpn — diisi di editor. Batas jujur: BELUM bisa
-connect OpenVPN; validasi profil sesungguhnya dan
-sanitasi wajib sebelum OpenVPN3 adalah pekerjaan batch
-engine native (spike build C++ OpenVPN3 + JNI + TUN/
-protect + callback kredensial).
+untuk Luwaklieuk closed-source adalah memilih MPL-2.0,
+dan engine 0.1.20 dibangun persis begitu: source
+OpenVPN3 terpin + JNI sendiri, TANPA kode ics-openvpn
+(GPL). Fondasi 0.1.15 tetap dipakai: field
+`rawOvpnConfig`, importer `.ovpn` (remote/proto/CA inline
+wajib, `dev tap` ditolak, direktif berbahaya dibuang +
+dicatat), DarkTunnel tipe OPENVPN menyimpan teks .ovpn
+utuh, editor paste/edit + username/password
+auth-user-pass, ringkasan Home Server + Proto. Sanitasi
+direktif berbahaya dijalankan lagi engine sebelum profil
+diserahkan ke core. Batas jujur + yang belum terbukti:
+`docs/OPENVPN_CORE.md`.
 
 Traffic semua aplikasi lewat TUN → tun2socks native
 (hev-socks5-tunnel) → SOCKS engine. Detail: `docs/TUN2SOCKS.md`.
@@ -211,10 +221,10 @@ model ini sebelum connect. Format yang diterima:
   penuh) **tidak terbaca isinya** — bukan format yang
   didukung untuk connect; pakai ekspor terbuka/link
   URI/tempel teks di atas.
-- `.ovpn` — profil OpenVPN (fondasi 0.1.15): remote/proto
-  terbaca, CA inline wajib, `dev tap` ditolak, direktif
-  berbahaya dibuang + dicatat. Engine OpenVPN3 (MPL-2.0)
-  menyusul — CONNECT masih gagal jujur.
+- `.ovpn` — profil OpenVPN (fondasi 0.1.15, engine native
+  0.1.20): remote/proto terbaca, CA inline wajib, `dev tap`
+  ditolak, direktif berbahaya dibuang + dicatat, CONNECT
+  memakai engine OpenVPN3 (MPL-2.0).
 - Link/akun teks (0.1.17) — file teks atau tempel langsung
   di app (tombol **Tempel Link / Akun / JSON** di Config +
   drawer): `vmess://`, `vless://`, `trojan://`, `ss://`,
@@ -270,20 +280,22 @@ LuwaklieukTunnelVPN/
 ├── README.md
 ├── BUILD_STATUS.md
 ├── docs/                  # MODES_AND_IMPORT, SSH_WEBSOCKET_CORE,
-│                          # V2RAY_CORE, TUN2SOCKS, HOME_AUDIT
+│                          # V2RAY_CORE, TUN2SOCKS, OPENVPN_CORE,
+│                          # HOME_AUDIT
 └── app/
     ├── build.gradle.kts   # minSdk 24, targetSdk 34, ARM-only,
     │                      # libv2ray AAR + biner Hysteria diunduh saat build,
-    │                      # dnstt-client dibangun dari source terpin
+    │                      # dnstt + OpenVPN3 dibangun dari source terpin
     └── src/main/
         ├── AndroidManifest.xml
         ├── java/com/luwaklieuk/tunnel/
         │   ├── MainActivity.kt
         │   ├── core/      # config + importer, mode/engine,
-        │   │              # ssh, v2ray, net, notifications, tools
+        │   │              # ssh, v2ray, openvpn, net, tools
         │   ├── service/   # LuwakVpnService + tun2socks (hev)
         │   └── ui/        # home, config, logs, tools,
-        │                  # notifications, theme
+        │                  # notifications, about, theme
+        ├── cpp-openvpn/   # CMake + glue JNI OpenVPN3 (MPL-2.0)
         ├── jni/           # hev-socks5-tunnel (vendored, MIT)
         └── res/
 ```
@@ -316,14 +328,22 @@ cloud backup (`allowBackup=false`).
 
 ## Lisensi
 
-MIT — lihat `LICENSE`. OpenVPN3 (rencana engine batch
-berikutnya, belum masuk APK): dual-license AGPLv3/MPL-2.0,
-Luwaklieuk memilih MPL-2.0 dan akan membangunnya dari
-source terpin + JNI sendiri; kode ics-openvpn (GPL)
-tidak dipakai. Komponen pihak ketiga: hev-socks5-tunnel
-(MIT), Hysteria client v2.14.0 (MIT, HyNetworks/hysteria —
-biner resmi diunduh saat build, tidak di-commit),
-dnstt (CC0-1.0/public domain, David Fifield — dibangun dari
-source terpin commit saat build, biner tidak di-commit;
-dependensi Go-nya berlisensi permisif),
-Xray-core/libv2ray, JSch (mwiede fork).
+MIT — lihat `LICENSE`. OpenVPN3 3.11.8 (engine OpenVPN
+native sejak 0.1.20): dual-license AGPL-3.0-only OR
+MPL-2.0, Luwaklieuk memilih **MPL-2.0** — dibangun dari
+source terpin commit 4f3bdef7 tanpa modifikasi file
+upstream + glue JNI sendiri di repo; corresponding
+source = tarball terpin persis + glue itu (kewajiban
+MPL-2.0 dicatat di `docs/OPENVPN_CORE.md` dan halaman
+Lisensi & Tentang di app, drawer > TENTANG). Kode
+ics-openvpn (GPL) tidak dipakai. Dependensi OpenVPN:
+Asio 1.32.0 (Boost-1.0), mbedTLS 3.6.8 (Apache-2.0
+dipilih), LZ4 1.11.1 (BSD-2-Clause). Komponen pihak
+ketiga lain: hev-socks5-tunnel (MIT), Hysteria client
+v2.14.0 (MIT, HyNetworks/hysteria — biner resmi diunduh
+saat build, tidak di-commit), dnstt (CC0-1.0/public
+domain, David Fifield — dibangun dari source terpin
+commit saat build, biner tidak di-commit; dependensi
+Go-nya berlisensi permisif), Xray-core/libv2ray
+(MPL-2.0), JSch (mwiede fork), AndroidX/Compose
+(Apache-2.0).

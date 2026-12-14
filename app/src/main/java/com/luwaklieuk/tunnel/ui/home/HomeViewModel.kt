@@ -458,6 +458,11 @@ class HomeViewModel : ViewModel() {
                 mode = current.selectedMode,
                 dnsServer = dns,
                 dnsServer2 = dns2,
+                // Flag toggle Cloudflare diteruskan apa adanya:
+                // OpenVPN native memakainya untuk memutuskan
+                // DNS push server vs Cloudflare (mode lain
+                // sudah memakai dns/dns2 hasil rewrite di atas).
+                customDnsEnabled = current.customDnsEnabled,
                 v2rayProtocol = current.v2rayProtocol,
                 v2rayTransport = current.v2rayTransport,
                 v2rayTls = current.tlsEnabled,

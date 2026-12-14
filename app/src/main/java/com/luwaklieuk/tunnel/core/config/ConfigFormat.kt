@@ -29,7 +29,7 @@ enum class ConfigFormat(
     // dipetakan) — jadi .dark disebut paling depan.
     DARK_TUNNEL("DarkTunnel semi-terbaca", listOf("dark", "dtunnel", "dt")),
     // Profil OpenVPN (.ovpn) — fondasi config 0.1.15,
-    // engine OpenVPN3 MPL-2.0 menyusul (lihat OpenVpn.kt).
+    // engine OpenVPN3 MPL-2.0 sejak 0.1.20 (lihat OpenVpn.kt).
     OPEN_VPN("OpenVPN (.ovpn)", listOf("ovpn")),
     // JSON flat terbuka generik lintas app (0.1.19) —
     // dikenali dari isi, bukan ekstensi.

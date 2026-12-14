@@ -96,6 +96,7 @@ fun HomeScreen(
     onCreateNewConfig: () -> Unit,
     onNavigateToTools: (ToolsAction) -> Unit,
     onOpenTools: () -> Unit,
+    onLicensesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -127,7 +128,8 @@ fun HomeScreen(
                 onAutoPingClick = { drawerAction(onNavigateToConfig) },
                 onPingClick = { drawerAction { onNavigateToTools(ToolsAction.PING) } },
                 onTestDnsClick = { drawerAction { onNavigateToTools(ToolsAction.TEST_DNS) } },
-                onClearCacheClick = { drawerAction { onNavigateToTools(ToolsAction.CLEAR_CACHE) } }
+                onClearCacheClick = { drawerAction { onNavigateToTools(ToolsAction.CLEAR_CACHE) } },
+                onLicensesClick = { drawerAction(onLicensesClick) }
             )
         },
         modifier = modifier

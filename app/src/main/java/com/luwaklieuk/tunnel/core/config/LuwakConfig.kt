@@ -141,8 +141,8 @@ data class LuwakConfig(
     // Teks profil .ovpn utuh (remote/proto/CA inline/dll).
     // Username/password auth-user-pass memakai
     // sshUsername/sshPassword. Engine native OpenVPN3
-    // (MPL-2.0) BELUM ada — field ini menyimpan profil apa
-    // adanya supaya tidak hilang (lihat OpenVpn.kt);
+    // (MPL-2.0) jalan sejak 0.1.20 membaca field ini
+    // (lihat OpenVpn.kt + core/openvpn/);
     // serverHost/serverPort = remote pertama hasil parse.
     val rawOvpnConfig: String = "",
     // --- Parser JSON diperluas 0.1.19 (ekor) ---
@@ -153,7 +153,15 @@ data class LuwakConfig(
     // Auth HTTP CONNECT remote proxy mode SSH. Terpisah dari
     // akun SSH dan password outbound SOCKS5/HTTP V2Ray.
     val proxyUsername: String = "",
-    val proxyPassword: String = ""
+    val proxyPassword: String = "",
+    // --- OpenVPN native 0.1.20 (ekor, runtime saja) ---
+    // Toggle DNS Cloudflare drawer saat CONNECT: HomeViewModel
+    // mengisinya ke salinan config yang dikirim ke service.
+    // OpenVPN memakainya untuk memutuskan DNS push server
+    // vs Cloudflare 1.1.1.1/1.0.0.1. TIDAK disimpan daftar
+    // server dan TIDAK diekspor .lwk (pengaturan app, bukan
+    // bagian config).
+    val customDnsEnabled: Boolean = false
 ) {
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String

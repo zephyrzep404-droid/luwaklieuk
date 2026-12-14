@@ -34,7 +34,7 @@ import org.json.JSONObject
  * - SSH_DNSTT -> SlowDNS + field dnstt* tersimpan
  *   (engine SlowDNS nyata 0.1.13, SSH over DNSTT UDP).
  * - OPENVPN -> OpenVPN + teks .ovpn UTUH ke rawOvpnConfig
- *   (fondasi 0.1.15; engine OpenVPN3 MPL-2.0 menyusul).
+ *   (fondasi 0.1.15; engine OpenVPN3 MPL-2.0 sejak 0.1.20).
  *   Teks tidak dibuang lagi; direktif berbahaya di dalamnya
  *   ditandai di catatan (sanitasi wajib di engine nanti).
  * - VMESS/VLESS/TROJAN/SHADOWSOCKS -> V2Ray + protokolnya.

@@ -17,8 +17,8 @@ android {
         applicationId = "com.luwaklieuk.tunnel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 20
-        versionName = "0.1.19"
+        versionCode = 21
+        versionName = "0.1.20"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -106,6 +106,11 @@ android {
             // harus persis byte rilis resmi yang di-pin SHA256.
             // libdnstt.so sudah di-strip ldflags -s -w saat
             // build; jangan di-strip ulang AGP.
+            // libopenvpn3.so (engine OpenVPN native, dibangun
+            // task buildOpenVpn3) SENGAJA tidak masuk daftar
+            // ini: AGP men-strip-nya otomatis, dan itu yang
+            // diinginkan (ukuran APK turun, simbol debug tidak
+            // dibutuhkan di perangkat).
             keepDebugSymbols += listOf("**/libhysteria.so", "**/libdnstt.so")
         }
     }
@@ -125,6 +130,13 @@ android {
             // binernya ke repo.
             jniLibs.srcDir(
                 File(layout.buildDirectory.get().asFile, "generated/dnsttJniLibs")
+            )
+            // libopenvpn3.so hasil build dari source OpenVPN3
+            // terpin (task buildOpenVpn3 di bawah,
+            // build/generated — di-gitignore lewat app/build/).
+            // JANGAN commit binernya ke repo.
+            jniLibs.srcDir(
+                File(layout.buildDirectory.get().asFile, "generated/openvpnJniLibs")
             )
         }
     }
@@ -582,17 +594,253 @@ val buildDnstt by tasks.registering {
     }
 }
 
+// Engine OpenVPN native — DIBANGUN DARI SOURCE SAAT BUILD.
+// OpenVPN3 release/3.11.8 (commit 4f3bdef7…, dual-license
+// AGPL-3.0-only OR MPL-2.0; Luwaklieuk memilih MPL-2.0)
+// + Asio 1.32.0 (Boost-1.0) + mbedTLS 3.6.8 (Apache-2.0
+// dipilih) + LZ4 1.11.1 (BSD-2-Clause). Empat tarball
+// diunduh dengan pin URL + ukuran + SHA256 penuh (pola
+// downloadHysteria/buildDnstt), diekstrak, lalu CMake
+// (app/src/main/cpp-openvpn/, glue JNI tulisan sendiri,
+// tanpa kode ics-openvpn/GPL) membangun libopenvpn3.so per
+// ABI dengan NDK yang sama seperti findNdkClang. Hasilnya
+// ke build/generated/openvpnJniLibs (di-gitignore lewat
+// app/build/) — JANGAN commit biner/source hasil unduhan.
+// Catatan pin: arsip codeload GitHub (openvpn3/asio)
+// hash-nya tidak dijamin stabil selamanya; commit/tag pin
+// adalah jangkarnya dan mismatch SHA256 = gagal jujur,
+// update pin harus sadar (lihat docs/OPENVPN_CORE.md).
+val openVpnWorkDir = File(layout.buildDirectory.get().asFile, "openvpn-work")
+val openVpnJniLibsDir =
+    File(layout.buildDirectory.get().asFile, "generated/openvpnJniLibs")
+val openVpnArm64File = File(openVpnJniLibsDir, "arm64-v8a/libopenvpn3.so")
+val openVpnArmv7File = File(openVpnJniLibsDir, "armeabi-v7a/libopenvpn3.so")
+val openVpnCppDir = File(layout.projectDirectory.asFile, "src/main/cpp-openvpn")
+
+// nama file, URL, ukuran, SHA256, folder hasil ekstrak,
+// file penanda ekstrak utuh.
+val openVpnTarballs = listOf(
+    listOf(
+        "openvpn3-release-3.11.8.tar.gz",
+        "https://github.com/OpenVPN/openvpn3/archive/refs/tags/release/3.11.8.tar.gz",
+        "2329444",
+        "ae9849055aabf9ac70885097c14aa7abbe00e80fc7703944fb0f7f0c5bfe425f",
+        "openvpn3-release-3.11.8",
+        "client/ovpncli.hpp"
+    ),
+    listOf(
+        "asio-asio-1-32-0.tar.gz",
+        "https://github.com/chriskohlhoff/asio/archive/refs/tags/asio-1-32-0.tar.gz",
+        "2857719",
+        "f1b94b80eeb00bb63a3c8cef5047d4e409df4d8a3fe502305976965827d95672",
+        "asio-asio-1-32-0",
+        "asio/include/asio.hpp"
+    ),
+    listOf(
+        "mbedtls-3.6.8.tar.bz2",
+        "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2",
+        "5558127",
+        "bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b",
+        "mbedtls-3.6.8",
+        "include/mbedtls/ssl.h"
+    ),
+    listOf(
+        "lz4-1.11.1.tar.gz",
+        "https://github.com/lz4/lz4/releases/download/v1.11.1/lz4-1.11.1.tar.gz",
+        "553363",
+        "683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7",
+        "lz4-1.11.1",
+        "build/cmake/CMakeLists.txt"
+    )
+)
+
+val buildOpenVpn3 by tasks.registering {
+    description =
+        "Builds libopenvpn3.so (OpenVPN3 3.11.8 MPL-2.0 + Asio/mbedTLS/LZ4) from pinned source for arm64/armv7"
+    // Pin + glue sendiri ikut jadi input: ganti pin/CMake/
+    // JNI di repo = task jalan lagi, bukan memakai .so lama
+    // diam-diam.
+    inputs.property(
+        "openVpnPins",
+        openVpnTarballs.joinToString(";") { it.joinToString("|") }
+    )
+    inputs.files(
+        File(openVpnCppDir, "CMakeLists.txt"),
+        File(openVpnCppDir, "openvpn_jni.cpp"),
+        File(openVpnCppDir, "openvpn3.exports")
+    )
+    outputs.files(openVpnArm64File, openVpnArmv7File)
+    // Skip kalau kedua .so hasil build sebelumnya masih ada
+    // (dan input di atas tidak berubah).
+    outputs.upToDateWhen {
+        openVpnArm64File.exists() && openVpnArm64File.length() > 0 &&
+            openVpnArmv7File.exists() && openVpnArmv7File.length() > 0
+    }
+    doLast {
+        openVpnWorkDir.mkdirs()
+        openVpnArm64File.parentFile.mkdirs()
+        openVpnArmv7File.parentFile.mkdirs()
+
+        // 1. Unduh + verifikasi pin + ekstrak empat tarball.
+        val srcRoot = File(openVpnWorkDir, "src")
+        srcRoot.mkdirs()
+        for (tarball in openVpnTarballs) {
+            val fileName = tarball[0]
+            val url = tarball[1]
+            val expectedSize = tarball[2].toLong()
+            val expectedSha256 = tarball[3]
+            val extractedDir = File(srcRoot, tarball[4])
+            val marker = File(extractedDir, tarball[5])
+            val tarballFile = File(openVpnWorkDir, fileName)
+            val tarballOk = tarballFile.exists() &&
+                tarballFile.length() == expectedSize &&
+                sha256Hex(tarballFile) == expectedSha256
+            if (!tarballOk) {
+                val tmpFile = File(openVpnWorkDir, "$fileName.download")
+                val connection = URL(url).openConnection()
+                connection.setRequestProperty(
+                    "User-Agent", "LuwaklieukTunnelVPN"
+                )
+                connection.connectTimeout = 30_000
+                connection.readTimeout = 300_000
+                connection.getInputStream().use { input ->
+                    tmpFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                if (tmpFile.length() != expectedSize ||
+                    sha256Hex(tmpFile) != expectedSha256
+                ) {
+                    val gotSize = tmpFile.length()
+                    val gotSha = if (tmpFile.exists()) {
+                        sha256Hex(tmpFile)
+                    } else {
+                        "-"
+                    }
+                    tmpFile.delete()
+                    throw GradleException(
+                        "$fileName pin mismatch: expected " +
+                            "$expectedSize bytes sha256 " +
+                            "$expectedSha256, got $gotSize bytes " +
+                            "sha256 $gotSha. Rilis/arsip upstream " +
+                            "mungkin berubah — update pin sadar, " +
+                            "lihat docs/OPENVPN_CORE.md."
+                    )
+                }
+                if (tarballFile.exists()) tarballFile.delete()
+                if (!tmpFile.renameTo(tarballFile)) {
+                    tmpFile.copyTo(tarballFile, overwrite = true)
+                    tmpFile.delete()
+                }
+            }
+            if (!marker.exists()) {
+                extractedDir.deleteRecursively()
+                // tar -xf mendeteksi gzip/bzip2 dari isi file.
+                // --no-same-owner: jangan warisi uid pembuat
+                // arsip (runner bukan root, ekstrak bisa gagal).
+                runBuildCommand(
+                    "Ekstrak $fileName",
+                    srcRoot,
+                    emptyMap(),
+                    listOf(
+                        "tar", "--no-same-owner",
+                        "-xf", tarballFile.absolutePath,
+                        "-C", srcRoot.absolutePath
+                    )
+                )
+            }
+            if (!marker.exists()) {
+                throw GradleException(
+                    "Ekstrak $fileName tidak menghasilkan " +
+                        "${marker.absolutePath} — struktur arsip " +
+                        "berubah dari pin."
+                )
+            }
+        }
+
+        // 2. NDK dari clang yang sama dengan buildDnstt:
+        // <ndk>/toolchains/llvm/prebuilt/<host>/bin/<clang>.
+        val clang = findNdkClang("aarch64-linux-android24-clang")
+        val ndkDir = clang.parentFile.parentFile.parentFile
+            .parentFile.parentFile.parentFile
+        val toolchainFile =
+            File(ndkDir, "build/cmake/android.toolchain.cmake")
+        if (!toolchainFile.exists()) {
+            throw GradleException(
+                "android.toolchain.cmake tidak ditemukan di " +
+                    "${toolchainFile.absolutePath} (diturunkan " +
+                    "dari clang ${clang.absolutePath}) — " +
+                    "install ndk;27.2.12479018 atau set " +
+                    "ANDROID_NDK_HOME."
+            )
+        }
+
+        // 3. CMake per ABI (API 24 = minSdk, c++_static,
+        // MinSizeRel — konfigurasi spike yang terbukti
+        // compile kedua ABI). CMAKE_POLICY_VERSION_MINIMUM
+        // pengaman untuk CMake 4.x di runner (CMakeLists
+        // deps lama).
+        val builds = listOf(
+            "arm64-v8a" to openVpnArm64File,
+            "armeabi-v7a" to openVpnArmv7File
+        )
+        for ((abi, outFile) in builds) {
+            val buildDir = File(openVpnWorkDir, "build-$abi")
+            runBuildCommand(
+                "CMake configure OpenVPN3 $abi",
+                openVpnWorkDir,
+                emptyMap(),
+                listOf(
+                    "cmake",
+                    "-S", openVpnCppDir.absolutePath,
+                    "-B", buildDir.absolutePath,
+                    "-DCMAKE_TOOLCHAIN_FILE=${toolchainFile.absolutePath}",
+                    "-DANDROID_ABI=$abi",
+                    "-DANDROID_PLATFORM=android-24",
+                    "-DANDROID_STL=c++_static",
+                    "-DCMAKE_BUILD_TYPE=MinSizeRel",
+                    "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+                    "-DOVPN3_DIR=${File(srcRoot, "openvpn3-release-3.11.8").absolutePath}",
+                    "-DASIO_DIR=${File(srcRoot, "asio-asio-1-32-0").absolutePath}",
+                    "-DMBEDTLS_DIR=${File(srcRoot, "mbedtls-3.6.8").absolutePath}",
+                    "-DLZ4_DIR=${File(srcRoot, "lz4-1.11.1").absolutePath}"
+                )
+            )
+            runBuildCommand(
+                "CMake build OpenVPN3 $abi",
+                openVpnWorkDir,
+                emptyMap(),
+                listOf(
+                    "cmake", "--build", buildDir.absolutePath, "-j4"
+                )
+            )
+            val builtSo = File(buildDir, "libopenvpn3.so")
+            if (!builtSo.exists() || builtSo.length() == 0L) {
+                throw GradleException(
+                    "Build OpenVPN3 $abi tidak menghasilkan " +
+                        builtSo.absolutePath
+                )
+            }
+            builtSo.copyTo(outFile, overwrite = true)
+            println(
+                "libopenvpn3.so $abi: ${outFile.length()} bytes " +
+                    "(${outFile.absolutePath})"
+            )
+        }
+    }
+}
+
 // preBuild jalan sebelum semua task kompilasi — jadi AAR pasti
 // sudah ada saat compileKotlin / mergeNativeLibs membutuhkannya.
 tasks.named("preBuild") {
-    dependsOn(downloadLibV2ray, downloadHysteria, buildDnstt)
+    dependsOn(downloadLibV2ray, downloadHysteria, buildDnstt, buildOpenVpn3)
 }
 
 // merge*JniLibFolders membaca sourceSets jniLibs (termasuk dir
-// generated Hysteria + dnstt) — pastikan unduhan/build selesai
+// generated Hysteria + dnstt + OpenVPN) — pastikan unduhan/build selesai
 // sebelum merge, jangan hanya mengandalkan preBuild.
 tasks.matching { it.name.contains("JniLibFolders") }
-    .configureEach { dependsOn(downloadHysteria, buildDnstt) }
+    .configureEach { dependsOn(downloadHysteria, buildDnstt, buildOpenVpn3) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.00")

@@ -1195,14 +1195,15 @@ fun ConfigEditorForm(
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) }
                 )
-                SkeletonNote(
+                ModeNote(
                     "OpenVPN",
-                    "Engine OpenVPN belum aktif — batch ini baru " +
-                        "fondasi config. Engine native OpenVPN3 " +
-                        "(lisensi MPL-2.0, dibangun dari source " +
-                        "terpin + JNI sendiri) menyusul di batch " +
-                        "berikutnya. Config tetap bisa disimpan; " +
-                        "CONNECT akan gagal dengan pesan jelas."
+                    "Engine OpenVPN native aktif sejak 0.1.20 " +
+                        "(OpenVPN3 3.11.8, lisensi MPL-2.0, JNI " +
+                        "sendiri) — CONNECT memakai profil ini " +
+                        "apa adanya, belum terverifikasi di " +
+                        "perangkat/server asli. Profil comp-lzo, " +
+                        "cipher BF-CBC, dev tap, atau cert/key " +
+                        "file eksternal ditolak jujur saat CONNECT."
                 )
             }
             TunnelMode.UDP_CUSTOM -> {
@@ -1245,7 +1246,7 @@ fun ConfigEditorForm(
                     value = draft.sni,
                     onValueChange = { draft = draft.copy(sni = it) }
                 )
-                SkeletonNote(
+                ModeNote(
                     "UDP Custom",
                     "Engine UDP Custom belum aktif — client resmi " +
                         "tertutup, jadi belum bisa dibuat tanpa " +
@@ -1307,7 +1308,7 @@ fun ConfigEditorForm(
             }
             TunnelMode.PSIPHON -> {
                 SectionLabel("Psiphon")
-                SkeletonNote("Psiphon")
+                ModeNote("Psiphon")
             }
         }
 
@@ -1749,7 +1750,7 @@ private fun OpenVpnParseInfo(rawOvpnConfig: String) {
 }
 
 @Composable
-private fun SkeletonNote(modeLabel: String, text: String? = null) {
+private fun ModeNote(modeLabel: String, text: String? = null) {
     Text(
         text ?: (
             "Engine $modeLabel belum aktif — config tetap bisa " +

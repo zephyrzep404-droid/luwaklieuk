@@ -26,7 +26,19 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.19 (versionCode 20)** —
+- Versi sekarang di kode: **0.1.20 (versionCode 21)** —
+  engine OpenVPN native (OpenVPN3 release/3.11.8 MPL-2.0
+  + Asio 1.32.0 + mbedTLS 3.6.8 + LZ4 1.11.1, 4 tarball
+  terpin URL+ukuran+SHA256 dibangun task Gradle
+  buildOpenVpn3, glue JNI sendiri cpp-openvpn +
+  core/openvpn, cabang service non-hev: host Builder
+  tun_builder lengkap, protect(), DNS push vs toggle
+  Cloudflare, statistik native, Started hanya event
+  CONNECTED, teardown asinkron; halaman Lisensi & Tentang
+  di drawer; detail docs/OPENVPN_CORE.md). Native
+  ter-compile lokal kedua ABI (0 warning, strip
+  2,28/1,43 MB); compile Kotlin + build CI + connect
+  server asli di HP BELUM terverifikasi. Di atas 0.1.19
   perluasan parser JSON (FlatJsonMapper generik lintas
   app, routing flat V2Ray/SS/WG/Hysteria2, customDns2 +
   auth remote proxy end-to-end, catatan field .dark tak
@@ -47,9 +59,10 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   rememberSaveable, ekspor log .txt, Quick Settings Tile
   (membuka app + status nyata, bukan toggle), proxy HTTP
   CONNECT + Custom IP untuk mode SSH, mux Xray VMess/VLESS
-  tanpa flow, protect() socket SSH. Engine nyata 9
+  tanpa flow, protect() socket SSH. Engine nyata 10
   (SSH x4, V2Ray, Shadowsocks, WireGuard, Hysteria2,
-  SlowDNS); kerangka 3: UDP Custom, OpenVPN, Psiphon.
+  SlowDNS, OpenVPN native); kerangka 2: UDP Custom,
+  Psiphon.
   Belum terverifikasi build/perangkat/server asli sampai
   run CI hijau dan user mengetes — termasuk CONNECT engine
   nyata ke server asli yang sampai sekarang belum pernah
@@ -278,3 +291,39 @@ Kerangka tersisa tetap 3 mode: UDP Custom, OpenVPN,
 Psiphon (9 engine nyata). Belum terverifikasi sampai CI
 hijau dan user mengetes impor .ovpn + editor + CONNECT
 (yang harus gagal presisi) di perangkat.
+
+## Batch engine OpenVPN native 0.1.20 (2026-12-14)
+
+Engine OpenVPN native jalan di kode: OpenVPN3
+release/3.11.8 (commit 4f3bdef7, MPL-2.0 dipilih) + Asio
+1.32.0 (Boost-1.0) + mbedTLS 3.6.8 (Apache-2.0) + LZ4
+1.11.1 (BSD-2-Clause), 4 tarball terpin URL+ukuran+SHA256
+diunduh task Gradle `buildOpenVpn3`, CMake per ABI
+(NDK findNdkClang, API 24, c++_static, MinSizeRel,
+policy minimum 3.5), `libopenvpn3.so` ke generated
+jniLibs tanpa keepDebugSymbols (AGP strip). Glue JNI
+sendiri `cpp-openvpn/` (subclass OpenVPNClient lengkap,
+ByteArray UTF-8, connect blocking thread native, callback
+AttachCurrentThread + exception dibersihkan, visibility
+hidden + version script 8 simbol JNI) + Kotlin
+`core/openvpn/` (preflight raw/tap/file eksternal/
+comp-lzo/BF-CBC, sanitize wajib, eval/provide_creds,
+Started hanya event CONNECTED latch+timeout 90 dtk+stop
+flag, event pasca-connect ke service, statistik native).
+Service cabang non-hev: host Builder dari tun_builder
+(alamat v4/v6, route/reroute/exclude prefix-splitting,
+DNS push vs toggle Cloudflare via extra
+customDnsEnabled + log, MTU, session, allowedApps,
+detachFd), protect(), teardown asinkron, serverHost
+kosong dilonggarkan untuk OpenVPN. `engineReady=true`
+karena jalur tersambung penuh di kode. Halaman Lisensi &
+Tentang (drawer) + kewajiban corresponding source MPL
+di README/docs/OPENVPN_CORE.md.
+
+Bukti lokal: native compile + link kedua ABI 0 warning
+(NDK 27.2.12479018, CMake 3.28.3, source spike terpin),
+strip arm64 2.276.000 B / armv7 1.430.716 B, gzip
+888.155 / 760.574 B. Belum terverifikasi: compile Kotlin
++ task Gradle di CI (Java lokal tidak ada), APK terpasang,
+connect server OpenVPN asli di HP user. Kerangka tersisa
+2 mode: UDP Custom, Psiphon (10 engine nyata).

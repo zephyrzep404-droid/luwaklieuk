@@ -8,10 +8,10 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
  * Langkah umum ala HTTP Custom. Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks +
- * WireGuard + Hysteria2 + SlowDNS) memanggil logInit() lalu menghubungkan socket/core
- * sungguhan.
+ * WireGuard + Hysteria2 + SlowDNS + OpenVPN native) memanggil logInit() lalu
+ * menghubungkan socket/core sungguhan.
  *
- * Engine SKELETON (3 mode lain) TIDAK BOLEH mengklaim sukses:
+ * Engine SKELETON (2 mode lain) TIDAK BOLEH mengklaim sukses:
  * dulu logHandshake() menulis "TLS handshake completed" dan
  * "Route established • latency: 28ms" padahal tidak ada koneksi,
  * lalu start() mengembalikan Started sehingga VpnService menulis
@@ -89,7 +89,9 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 )
             )
         }
-        if (!isSsh && config.proxyHost.isNotBlank()) {
+        if (!isSsh && config.mode != TunnelMode.OPEN_VPN &&
+            config.proxyHost.isNotBlank()
+        ) {
             onLog(
                 LogLine(
                     "Proxy ${config.proxyHost}:${config.proxyPort} tersimpan di config " +

@@ -93,7 +93,7 @@ object ConfigExporter {
         // UDP Custom: range port UDP akun (engine belum ada,
         // lihat UdpCustom.kt) — ikut ekspor supaya tidak hilang.
         json.put("udp_port_range", config.udpPortRange)
-        // OpenVPN: teks profil .ovpn utuh (engine menyusul,
+        // OpenVPN: teks profil .ovpn utuh (engine native 0.1.20,
         // lihat OpenVpn.kt) — ikut ekspor supaya tidak hilang.
         json.put("raw_ovpn_config", config.rawOvpnConfig)
 

@@ -17,7 +17,7 @@ enum class TunnelMode(
     val engineName: String,
     val defaultPort: Int,
     val needsPayload: Boolean,
-    /** Engine nyata sudah ada (9 mode) vs kerangka (3 mode):
+    /** Engine nyata sudah ada (10 mode) vs kerangka (2 mode):
      * chip Home memberi tanda, CONNECT kerangka gagal jujur. */
     val engineReady: Boolean = true
 ) {
@@ -33,7 +33,10 @@ enum class TunnelMode(
     // serverHost:serverPort (tujuan SSH ditentukan server
     // DNSTT), field itu hanya info akun/kompatibilitas.
     SLOW_DNS("SlowDNS", "SlowDNS", 53, false),
-    OPEN_VPN("OpenVPN", "OpenVPN", 1194, false, engineReady = false),
+    // OpenVPN: engine native OpenVPN3 MPL-2.0 (0.1.20),
+    // jalur tersambung penuh di kode; belum terverifikasi
+    // connect ke server asli di perangkat user.
+    OPEN_VPN("OpenVPN", "OpenVPN", 1194, false),
     PSIPHON("Psiphon", "Psiphon", 443, false, engineReady = false),
     SHADOWSOCKS("Shadowsocks", "Shadowsocks", 8388, false),
     WIREGUARD("WireGuard", "WireGuard", 51820, false),

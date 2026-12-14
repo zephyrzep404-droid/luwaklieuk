@@ -4,7 +4,6 @@ import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
-import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
@@ -249,10 +248,12 @@ class WireGuardEngine : XrayCoreEngine() {
 }
 
 /*
- * Engine SKELETON tersisa (3 mode): UDP Custom, OpenVPN,
- * Psiphon. Hysteria2 nyata di AdditionalEngines.kt, SlowDNS
- * nyata di SlowDnsEngine.kt. start() mengembalikan Failed
- * dengan pesan jelas — bukan Started + log "Connected" palsu.
+ * Engine SKELETON tersisa (2 mode): UDP Custom, Psiphon.
+ * Hysteria2 nyata di AdditionalEngines.kt, SlowDNS nyata di
+ * SlowDnsEngine.kt, OpenVPN native nyata di
+ * core/openvpn/OpenVpnEngine.kt. start() skeleton
+ * mengembalikan Failed dengan pesan jelas — bukan Started +
+ * log "Connected" palsu.
  */
 
 /**
@@ -305,102 +306,6 @@ class UdpCustomEngine : BaseTunnelEngine() {
         }
         onLog(LogLine(UdpCustom.ENGINE_FAIL_REASON, LogKind.PINK))
         return EngineResult.Failed(UdpCustom.ENGINE_FAIL_REASON)
-    }
-}
-
-/**
- * OpenVPN — SKELETON JUJUR batch 1 (0.1.15), bukan engine
- * palsu. Fondasi config sudah ada (rawOvpnConfig, importer
- * .ovpn, editor); engine native OpenVPN3 jalur MPL-2.0
- * (source terpin + JNI sendiri, tanpa kode ics-openvpn/GPL)
- * menyusul di batch berikutnya — lihat OpenVpn.kt.
- * start() me-log field profil yang terbaca (remote, proto,
- * ada/tidaknya raw + CA inline + auth-user-pass, username —
- * TANPA password dan TANPA isi sertifikat/kunci) lalu gagal
- * presisi. Teks profil tidak dieksekusi apa pun di sini.
- */
-class OpenVpnEngine : BaseTunnelEngine() {
-    override val modeName = "OpenVPN"
-    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        logInit(config, onLog)
-        val raw = config.rawOvpnConfig
-        if (raw.isBlank()) {
-            onLog(
-                LogLine(
-                    "OpenVPN config terbaca: server " +
-                        "${config.serverHost.ifBlank { "—" }}:" +
-                        "${config.serverPort} • profil .ovpn " +
-                        "belum ada (impor file .ovpn atau paste " +
-                        "di editor OpenVPN) • akun " +
-                        config.sshUsername.ifBlank { "—" },
-                    LogKind.CYAN
-                )
-            )
-        } else {
-            val parsed = OpenVpn.parse(raw)
-            onLog(
-                LogLine(
-                    "OpenVPN profil terbaca: remote " +
-                        (if (parsed.hasRemote) {
-                            "${parsed.remoteHost}:${parsed.remotePort}"
-                        } else {
-                            "tidak terbaca"
-                        }) +
-                        " • proto ${parsed.effectiveProto}" +
-                        (if (parsed.proto == null) {
-                            " (default)"
-                        } else {
-                            ""
-                        }) +
-                        " • CA inline " +
-                        (if (parsed.hasInlineCa) "ada" else "TIDAK ADA") +
-                        " • auth-user-pass " +
-                        (if (parsed.hasAuthUserPass) {
-                            "ada"
-                        } else {
-                            "tidak ada"
-                        }) +
-                        " • akun " +
-                        config.sshUsername.ifBlank { "—" },
-                    LogKind.CYAN
-                )
-            )
-            if (parsed.isTap) {
-                onLog(
-                    LogLine(
-                        "Profil memakai dev tap (layer 2) — " +
-                            "Android hanya mendukung TUN, profil " +
-                            "ini tidak akan bisa connect apa adanya",
-                        LogKind.PINK
-                    )
-                )
-            }
-            if (parsed.dangerousDirectives.isNotEmpty()) {
-                onLog(
-                    LogLine(
-                        "Direktif berbahaya di profil (" +
-                            parsed.dangerousDirectives
-                                .joinToString(", ") +
-                            ") tidak dieksekusi — engine nanti " +
-                            "wajib membuangnya sebelum profil dipakai",
-                        LogKind.PINK
-                    )
-                )
-            }
-            if (parsed.hasAuthUserPass &&
-                config.sshUsername.isBlank()
-            ) {
-                onLog(
-                    LogLine(
-                        "Profil memakai auth-user-pass tapi " +
-                            "username/password belum diisi di editor",
-                        LogKind.PINK
-                    )
-                )
-            }
-        }
-        onLog(LogLine(OpenVpn.ENGINE_FAIL_REASON, LogKind.PINK))
-        return EngineResult.Failed(OpenVpn.ENGINE_FAIL_REASON)
     }
 }
 

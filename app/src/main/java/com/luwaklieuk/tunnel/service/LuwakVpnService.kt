@@ -6,9 +6,12 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.net.ProxyInfo
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.OsConstants
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -22,13 +25,17 @@ import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
+import com.luwaklieuk.tunnel.core.openvpn.OpenVpnEngine
+import com.luwaklieuk.tunnel.core.openvpn.OpenVpnHostProvider
+import com.luwaklieuk.tunnel.core.openvpn.OpenVpnTunHost
+import java.math.BigInteger
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicInteger
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 
 /**
- * VpnService Luwaklieuk — BENERAN, untuk SSH + Websocket.
+ * VpnService Luwaklieuk — BENERAN, untuk semua mode ber-engine.
  *
  * Alur:
  *  Home CONNECT -> HomeViewModel (emit connect request)
@@ -48,8 +55,17 @@ import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
  * ter-build, factory jatuh ke NoOpTunForwarder dan menulis
  * itu jelas di log — SOCKS tetap jalan, traffic sistem belum
  * dialihkan. Lihat docs/TUN2SOCKS.md.
+ *
+ * Pengecualian OpenVPN native (0.1.20): TIDAK lewat
+ * establishTun + hev. Core OpenVPN3 memegang TUN sendiri
+ * lewat callback tun_builder_* ke host Builder service ini
+ * (OpenVpnHostProvider), socket server di-protect(),
+ * statistik dari core, event reconnect/sesi-berakhir
+ * pasca-connect membongkar status dengan jujur. Teardown
+ * (failConnect/stopTunnel) asinkron supaya stop engine
+ * native tidak memblokir main thread (ANR).
  */
-class LuwakVpnService : VpnService() {
+class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     companion object {
         const val ACTION_STOP = "com.luwaklieuk.tunnel.STOP"
@@ -119,19 +135,36 @@ class LuwakVpnService : VpnService() {
                 // UDP Custom (persiapan jujur; engine gagal
                 // presisi, log range tanpa password).
                 putExtra("udpPortRange", config.udpPortRange)
-                // OpenVPN (fondasi config; engine skeleton
-                // me-log remote/proto/raw tanpa password).
+                // OpenVPN native: profil .ovpn utuh + flag
+                // toggle DNS Cloudflare (keputusan DNS push
+                // vs Cloudflare di host TUN service).
                 putExtra("rawOvpnConfig", config.rawOvpnConfig)
+                putExtra("customDnsEnabled", config.customDnsEnabled)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
 
         fun configFromIntent(intent: Intent): LuwakConfig? {
-            val host = intent.getStringExtra("serverHost") ?: return null
+            val mode = runCatching {
+                TunnelMode.valueOf(intent.getStringExtra("mode") ?: "SSH_WEBSOCKET")
+            }.getOrDefault(TunnelMode.SSH_WEBSOCKET)
+            val rawOvpn = intent.getStringExtra("rawOvpnConfig") ?: ""
+            val host = intent.getStringExtra("serverHost") ?: ""
+            // OpenVPN: remote ada di dalam profil .ovpn, jadi
+            // serverHost kosong sah selama profilnya ada
+            // (engine preflight yang menolak profil kosong/
+            // tanpa remote dengan pesan presisi). Mode lain
+            // tetap wajib host.
+            if (host.isBlank() &&
+                !(mode == TunnelMode.OPEN_VPN && rawOvpn.isNotBlank())
+            ) {
+                return null
+            }
             return LuwakConfig(
-                name = intent.getStringExtra("sourceFileName")?.substringBeforeLast('.') ?: host,
-                mode = runCatching { TunnelMode.valueOf(intent.getStringExtra("mode") ?: "SSH_WEBSOCKET") }
-                    .getOrDefault(TunnelMode.SSH_WEBSOCKET),
+                name = intent.getStringExtra("sourceFileName")
+                    ?.substringBeforeLast('.')
+                    ?: host.ifBlank { "OpenVPN" },
+                mode = mode,
                 serverHost = host,
                 serverPort = intent.getIntExtra("serverPort", 443),
                 sshUsername = intent.getStringExtra("sshUsername") ?: "",
@@ -187,7 +220,10 @@ class LuwakVpnService : VpnService() {
                 dnsttUdpDnsHost = intent.getStringExtra("dnsttUdpDnsHost") ?: "",
                 dnsttUdpDnsPort = intent.getIntExtra("dnsttUdpDnsPort", 0),
                 udpPortRange = intent.getStringExtra("udpPortRange") ?: "",
-                rawOvpnConfig = intent.getStringExtra("rawOvpnConfig") ?: "",
+                rawOvpnConfig = rawOvpn,
+                customDnsEnabled = intent.getBooleanExtra(
+                    "customDnsEnabled", false
+                ),
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
@@ -196,6 +232,17 @@ class LuwakVpnService : VpnService() {
 
     private var tunFd: ParcelFileDescriptor? = null
     private var currentMode: TunnelMode = TunnelMode.SSH_WEBSOCKET
+
+    // Generasi + startId connect yang sedang berjalan dan
+    // allowedApps per-app VPN-nya: callback sesi OpenVPN
+    // pasca-connect (reconnecting/berakhir dari thread native)
+    // memakainya untuk membongkar sesi yang benar lewat
+    // failConnect, dan host TUN OpenVPN membaca allowedApps
+    // dari sini (Intent connect tidak tersedia lagi saat
+    // tun_builder_establish dipanggil core).
+    @Volatile private var currentGeneration: Int = 0
+    @Volatile private var currentStartId: Int = 0
+    @Volatile private var currentAllowedApps: List<String> = emptyList()
     private var forwarder: TunForwarder? = null
     @Volatile private var running = false
 
@@ -269,6 +316,10 @@ class LuwakVpnService : VpnService() {
         }
         val allowedApps =
             intent.getStringArrayListExtra("allowedApps") ?: emptyList<String>()
+        // Untuk callback OpenVPN pasca-connect + host TUN-nya.
+        currentGeneration = generation
+        currentStartId = startId
+        currentAllowedApps = allowedApps
         Thread {
             try {
                 connectInBackground(generation, startId, config, allowedApps)
@@ -303,12 +354,13 @@ class LuwakVpnService : VpnService() {
      * sekarang adalah generasi yang lebih baru.
      */
     private fun failConnect(generation: Int, startId: Int, mode: TunnelMode, reason: String) {
+        var generationAfter = -1
         val resources = synchronized(stateLock) {
             if (!running || connectGeneration.get() != generation) {
                 return
             }
             running = false
-            connectGeneration.incrementAndGet()
+            generationAfter = connectGeneration.incrementAndGet()
             TunnelLogBus.emit(LogLine(reason, LogKind.PINK))
             TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
             val fwd = forwarder
@@ -318,9 +370,25 @@ class LuwakVpnService : VpnService() {
             fwd to fd
         }
         stopStatsPolling()
-        try { TunnelEngineManager.stop(mode) } catch (_: Exception) { }
-        try { resources.first?.stop() } catch (_: Exception) { }
-        try { resources.second?.close() } catch (_: Exception) { }
+        // Teardown asinkron: stop engine (OpenVPN native bisa
+        // menunggu core berhenti) tidak boleh memblokir thread
+        // pemanggil — failConnect bisa datang dari main thread
+        // (foreground gagal) atau thread native OpenVPN (sesi
+        // berakhir). Engine hanya dihentikan bila generasi
+        // belum diambil alih connect baru: engine adalah
+        // singleton per mode, stop basi tidak boleh membunuh
+        // percobaan baru. Forwarder/fd adalah objek snapshot
+        // milik generasi ini, aman dihentikan kapan pun.
+        Thread {
+            if (connectGeneration.get() == generationAfter) {
+                try { TunnelEngineManager.stop(mode) } catch (_: Exception) { }
+            }
+            try { resources.first?.stop() } catch (_: Exception) { }
+            try { resources.second?.close() } catch (_: Exception) { }
+        }.apply {
+            isDaemon = true
+            name = "luwak-teardown"
+        }.start()
         // stopSelf(startId): kalau user sudah CONNECT lagi dan
         // start command baru sudah diterima, kegagalan lama ini
         // tidak boleh membunuh service percobaan baru.
@@ -341,6 +409,15 @@ class LuwakVpnService : VpnService() {
         allowedApps: List<String>
     ) {
         if (!isCurrent(generation)) return
+        // OpenVPN native: TIDAK lewat establishTun + hev.
+        // Core OpenVPN3 memegang TUN sendiri lewat callback
+        // tun_builder_* ke host Builder service ini, socket
+        // server di-protect(), statistik dari core. Cabang
+        // terpisah penuh di connectOpenVpn.
+        if (config.mode == TunnelMode.OPEN_VPN) {
+            connectOpenVpn(generation, startId, config)
+            return
+        }
         // Hysteria2: socket QUIC ada di proses anak, TIDAK
         // bisa di-protect() dari Kotlin, jadi IP server harus
         // dikecualikan dari route TUN supaya trafiknya tidak
@@ -457,7 +534,7 @@ class LuwakVpnService : VpnService() {
                     }
                 }
                 if (mine) {
-                    startStatsPolling(fwd)
+                    startStatsPolling { fwd.stats() }
                     TunnelLogBus.emit(LogLine("Status: Connected • ${effectiveConfig.mode.engineName}", LogKind.CYAN))
                 } else {
                     try { TunnelEngineManager.stop(effectiveConfig.mode) } catch (_: Exception) { }
@@ -480,6 +557,959 @@ class LuwakVpnService : VpnService() {
                 )
             }
         }
+    }
+
+    /**
+     * Cabang OpenVPN native (non-hev): engine OpenVPN3
+     * memegang TUN sendiri lewat host Builder service ini.
+     * Tidak ada establishTun/hev/SOCKS di jalur ini.
+     * Started dari engine berarti event CONNECTED core sudah
+     * diterima; transisi CONNECTED atomik terhadap batal
+     * sama seperti jalur hev.
+     */
+    private fun connectOpenVpn(
+        generation: Int,
+        startId: Int,
+        config: LuwakConfig
+    ) {
+        when (val result = TunnelEngineManager.start(config, this) {
+            line -> TunnelLogBus.emit(line)
+        }) {
+            is EngineResult.Started -> {
+                val mine = synchronized(stateLock) {
+                    if (running && connectGeneration.get() == generation) {
+                        TunnelLogBus.setConnectionState(
+                            ConnectionState.CONNECTED
+                        )
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (mine) {
+                    val engine = TunnelEngineManager
+                        .engineFor(TunnelMode.OPEN_VPN) as? OpenVpnEngine
+                    startStatsPolling { engine?.stats() }
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Status: Connected • OpenVPN",
+                            LogKind.CYAN
+                        )
+                    )
+                } else {
+                    try {
+                        TunnelEngineManager.stop(TunnelMode.OPEN_VPN)
+                    } catch (_: Exception) {
+                    }
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Koneksi dibatalkan sebelum selesai — " +
+                                "engine OpenVPN dihentikan",
+                            LogKind.PINK
+                        )
+                    )
+                }
+            }
+            is EngineResult.Failed -> {
+                failConnect(
+                    generation,
+                    startId,
+                    config.mode,
+                    "Status: Idle • ${result.reason}"
+                )
+            }
+        }
+    }
+
+    // --- OpenVpnHostProvider: host TUN + kabar sesi ---
+
+    override fun createOpenVpnTunHost(
+        customDnsEnabled: Boolean,
+        fallbackDns: List<String>,
+        onLog: (LogLine) -> Unit
+    ): OpenVpnTunHost = OpenVpnTunHostImpl(
+        allowedApps = currentAllowedApps,
+        customDnsEnabled = customDnsEnabled,
+        fallbackDns = fallbackDns,
+        onLog = onLog
+    )
+
+    override fun onOpenVpnReconnecting() {
+        synchronized(stateLock) {
+            if (running && currentMode == TunnelMode.OPEN_VPN &&
+                TunnelLogBus.connectionState.value ==
+                ConnectionState.CONNECTED
+            ) {
+                TunnelLogBus.setConnectionState(
+                    ConnectionState.CONNECTING
+                )
+                TunnelLogBus.emit(
+                    LogLine(
+                        "OpenVPN reconnecting — status CONNECTING " +
+                            "sampai core CONNECTED lagi",
+                        LogKind.PINK
+                    )
+                )
+            }
+        }
+    }
+
+    override fun onOpenVpnReconnected() {
+        synchronized(stateLock) {
+            if (running && currentMode == TunnelMode.OPEN_VPN &&
+                TunnelLogBus.connectionState.value ==
+                ConnectionState.CONNECTING
+            ) {
+                TunnelLogBus.setConnectionState(
+                    ConnectionState.CONNECTED
+                )
+                TunnelLogBus.emit(
+                    LogLine("Status: Connected • OpenVPN", LogKind.CYAN)
+                )
+            }
+        }
+    }
+
+    override fun onOpenVpnSessionEnded(reason: String) {
+        // Datang dari thread native core sesudah CONNECTED:
+        // bongkar sesi lewat jalur failConnect yang sama
+        // (guard generasi di dalamnya menolak yang basi).
+        if (currentMode != TunnelMode.OPEN_VPN) return
+        failConnect(
+            currentGeneration,
+            currentStartId,
+            TunnelMode.OPEN_VPN,
+            "Status: Idle • $reason"
+        )
+    }
+
+    /**
+     * Host TUN OpenVPN: mengumpulkan state tun_builder_*
+     * core (alamat v4/v6, route/reroute/exclude, DNS push,
+     * MTU, session, proxy) lalu membangun VpnService.Builder
+     * saat establish dan menyerahkan fd detachFd() ke core.
+     * Semua callback dari thread connect native; state
+     * dilindungi kunci sendiri.
+     *
+     * Keputusan DNS (di-log apa adanya):
+     * - toggle Cloudflare ON: DNS push diganti
+     *   1.1.1.1/1.0.0.1.
+     * - OFF + server push DNS: DNS push dipakai.
+     * - OFF tanpa push: DNS config (fallbackDns), terakhir
+     *   1.1.1.1 supaya DNS tidak pernah kosong.
+     */
+    private inner class OpenVpnTunHostImpl(
+        private val allowedApps: List<String>,
+        private val customDnsEnabled: Boolean,
+        private val fallbackDns: List<String>,
+        private val onLog: (LogLine) -> Unit
+    ) : OpenVpnTunHost {
+
+        private val lock = Any()
+        private val addresses = mutableListOf<Triple<String, Int, Boolean>>()
+        private val routes = mutableListOf<Triple<String, Int, Boolean>>()
+        private val excludes = mutableListOf<Triple<String, Int, Boolean>>()
+        private var rerouteIpv4 = false
+        private var rerouteIpv6 = false
+        private var emulateExcludeRoutes = false
+        private var dnsServers: List<String> = emptyList()
+        private var dnsPorts: List<Int> = emptyList()
+        private var searchDomains: List<String> = emptyList()
+        private var mtu = 0
+        private var sessionName = ""
+        private var remoteAddress = ""
+        private val proxyBypass = mutableListOf<String>()
+        private var proxyPacUrl = ""
+        private var proxyHttp: Pair<String, Int>? = null
+        private var proxyHttps: Pair<String, Int>? = null
+        private val allowFamily = mutableMapOf<Int, Boolean>()
+
+        override fun socketProtect(
+            fd: Int,
+            remote: String,
+            ipv6: Boolean
+        ): Boolean {
+            // WAJIB: tanpa protect socket core masuk TUN
+            // sendiri (loop). False = core berhenti jujur.
+            val ok = try {
+                protect(fd)
+            } catch (_: Exception) {
+                false
+            }
+            if (!ok) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: protect() socket ke " +
+                            "${remote.ifBlank { "server" }} gagal — " +
+                            "core akan berhenti",
+                        LogKind.PINK
+                    )
+                )
+            }
+            return ok
+        }
+
+        override fun tunNew(): Boolean {
+            synchronized(lock) {
+                addresses.clear()
+                routes.clear()
+                excludes.clear()
+                rerouteIpv4 = false
+                rerouteIpv6 = false
+                emulateExcludeRoutes = false
+                dnsServers = emptyList()
+                dnsPorts = emptyList()
+                searchDomains = emptyList()
+                mtu = 0
+                sessionName = ""
+                remoteAddress = ""
+                proxyBypass.clear()
+                proxyPacUrl = ""
+                proxyHttp = null
+                proxyHttps = null
+                allowFamily.clear()
+            }
+            return true
+        }
+
+        override fun tunSetLayer(layer: Int): Boolean {
+            if (layer == 2) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: core meminta layer 2 (tap) — " +
+                            "Android hanya TUN layer 3",
+                        LogKind.PINK
+                    )
+                )
+                return false
+            }
+            return true
+        }
+
+        override fun tunSetRemoteAddress(
+            address: String,
+            ipv6: Boolean
+        ): Boolean {
+            synchronized(lock) { remoteAddress = address }
+            return true
+        }
+
+        override fun tunAddAddress(
+            address: String,
+            prefixLength: Int,
+            gateway: String,
+            ipv6: Boolean,
+            net30: Boolean
+        ): Boolean {
+            val maxPrefix = if (ipv6) 128 else 32
+            if (prefixLength !in 0..maxPrefix ||
+                !isIpLiteral(address) ||
+                (':' in address) != ipv6
+            ) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: alamat TUN tidak valid " +
+                            "$address/$prefixLength — ditolak",
+                        LogKind.PINK
+                    )
+                )
+                return false
+            }
+            synchronized(lock) {
+                addresses.add(Triple(address, prefixLength, ipv6))
+            }
+            return true
+        }
+
+        override fun tunSetRouteMetricDefault(metric: Int): Boolean {
+            // VpnService.Builder tidak punya metrik route;
+            // metrik diabaikan (route Android tidak berurutan
+            // metrik). Bukan kegagalan.
+            return true
+        }
+
+        override fun tunRerouteGw(
+            ipv4: Boolean,
+            ipv6: Boolean,
+            flags: Int
+        ): Boolean {
+            synchronized(lock) {
+                rerouteIpv4 = ipv4
+                rerouteIpv6 = ipv6
+                // RGWFlags.EmulateExcludeRoutes (1 shl 16):
+                // core menghitung route include-only sendiri
+                // dan mengirimnya lewat tunAddRoute — host
+                // tidak boleh menambah default route sendiri.
+                emulateExcludeRoutes = flags and (1 shl 16) != 0
+            }
+            onLog(
+                LogLine(
+                    "OpenVPN: reroute gateway " +
+                        listOfNotNull(
+                            if (ipv4) "IPv4" else null,
+                            if (ipv6) "IPv6" else null
+                        ).joinToString("+").ifBlank { "tidak ada" } +
+                        if (flags and (1 shl 16) != 0) {
+                            " (route emulasi exclude dari core)"
+                        } else {
+                            ""
+                        },
+                    LogKind.NORMAL
+                )
+            )
+            return true
+        }
+
+        override fun tunAddRoute(
+            address: String,
+            prefixLength: Int,
+            metric: Int,
+            ipv6: Boolean
+        ): Boolean = addRouteEntry(routes, address, prefixLength, ipv6)
+
+        override fun tunExcludeRoute(
+            address: String,
+            prefixLength: Int,
+            metric: Int,
+            ipv6: Boolean
+        ): Boolean = addRouteEntry(excludes, address, prefixLength, ipv6)
+
+        private fun addRouteEntry(
+            target: MutableList<Triple<String, Int, Boolean>>,
+            address: String,
+            prefixLength: Int,
+            ipv6: Boolean
+        ): Boolean {
+            val maxPrefix = if (ipv6) 128 else 32
+            if (prefixLength !in 0..maxPrefix ||
+                !isIpLiteral(address) ||
+                (':' in address) != ipv6
+            ) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: route tidak valid " +
+                            "$address/$prefixLength — ditolak",
+                        LogKind.PINK
+                    )
+                )
+                return false
+            }
+            synchronized(lock) {
+                target.add(Triple(address, prefixLength, ipv6))
+            }
+            return true
+        }
+
+        override fun tunSetDnsOptions(
+            servers: List<String>,
+            ports: List<Int>,
+            searchDomains: List<String>
+        ): Boolean {
+            synchronized(lock) {
+                dnsServers = servers
+                dnsPorts = ports
+                this.searchDomains = searchDomains
+            }
+            val nonStandardPorts = ports.filter { it != 0 && it != 53 }
+            if (nonStandardPorts.isNotEmpty()) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: DNS push memakai port " +
+                            nonStandardPorts.joinToString(", ") +
+                            " — VpnService.Builder hanya menerima " +
+                            "alamat, port itu diabaikan (DNS ke " +
+                            "alamat yang sama port 53)",
+                        LogKind.PINK
+                    )
+                )
+            }
+            return true
+        }
+
+        override fun tunSetMtu(mtu: Int): Boolean {
+            synchronized(lock) {
+                this.mtu = when {
+                    mtu <= 0 -> 0
+                    mtu < 576 -> {
+                        onLog(
+                            LogLine(
+                                "OpenVPN: MTU push $mtu terlalu " +
+                                    "kecil — dipakai 576",
+                                LogKind.PINK
+                            )
+                        )
+                        576
+                    }
+                    mtu > 9000 -> {
+                        onLog(
+                            LogLine(
+                                "OpenVPN: MTU push $mtu terlalu " +
+                                    "besar — dipakai 9000",
+                                LogKind.PINK
+                            )
+                        )
+                        9000
+                    }
+                    else -> mtu
+                }
+            }
+            return true
+        }
+
+        override fun tunSetSessionName(name: String): Boolean {
+            synchronized(lock) { sessionName = name }
+            return true
+        }
+
+        override fun tunAddProxyBypass(host: String): Boolean {
+            synchronized(lock) { proxyBypass.add(host) }
+            return true
+        }
+
+        override fun tunSetProxyAutoConfigUrl(url: String): Boolean {
+            synchronized(lock) { proxyPacUrl = url }
+            return true
+        }
+
+        override fun tunSetProxyHttp(host: String, port: Int): Boolean {
+            synchronized(lock) { proxyHttp = host to port }
+            return true
+        }
+
+        override fun tunSetProxyHttps(host: String, port: Int): Boolean {
+            synchronized(lock) { proxyHttps = host to port }
+            return true
+        }
+
+        override fun tunAddWinsServer(address: String): Boolean {
+            onLog(
+                LogLine(
+                    "OpenVPN: WINS server $address diabaikan — " +
+                        "Android tidak punya pengaturan WINS",
+                    LogKind.PINK
+                )
+            )
+            return true
+        }
+
+        override fun tunSetAllowFamily(af: Int, allow: Boolean): Boolean {
+            synchronized(lock) { allowFamily[af] = allow }
+            return true
+        }
+
+        override fun tunSetAllowLocalDns(allow: Boolean): Boolean {
+            // Semantik upstream: hanya relevan di Windows
+            // (opsi --dns); Android tidak punya padanannya.
+            return true
+        }
+
+        override fun tunPersist(): Boolean {
+            // TUN tidak di-persist antar reconnect: tiap
+            // reconnect Builder dibangun ulang dari push
+            // terbaru (route/DNS bisa berubah).
+            return false
+        }
+
+        override fun tunGetLocalNetworks(ipv6: Boolean): List<String> {
+            // allowLocalLanAccess tidak diaktifkan di Config
+            // core, jadi tidak ada jaringan lokal yang
+            // dikecualikan dari VPN.
+            return emptyList()
+        }
+
+        override fun tunEstablishLite() {
+            onLog(
+                LogLine(
+                    "OpenVPN: establish_lite dipanggil padahal " +
+                        "TUN tidak di-persist — diabaikan",
+                    LogKind.PINK
+                )
+            )
+        }
+
+        override fun tunTeardown(disconnect: Boolean) {
+            onLog(
+                LogLine(
+                    "OpenVPN: TUN teardown" +
+                        if (disconnect) " (disconnect)" else " (reconnect)",
+                    LogKind.NORMAL
+                )
+            )
+        }
+
+        override fun tunEstablish(): Int {
+            val snapshot = synchronized(lock) {
+                EstablishSnapshot(
+                    addresses = addresses.toList(),
+                    routes = routes.toList(),
+                    excludes = excludes.toList(),
+                    rerouteIpv4 = rerouteIpv4,
+                    rerouteIpv6 = rerouteIpv6,
+                    emulateExcludeRoutes = emulateExcludeRoutes,
+                    dnsServers = dnsServers,
+                    searchDomains = searchDomains,
+                    mtu = mtu,
+                    sessionName = sessionName,
+                    proxyBypass = proxyBypass.toList(),
+                    proxyPacUrl = proxyPacUrl,
+                    proxyHttp = proxyHttp,
+                    proxyHttps = proxyHttps,
+                    allowFamily = allowFamily.toMap()
+                )
+            }
+            if (snapshot.addresses.isEmpty()) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: server tidak push alamat TUN — " +
+                            "TUN tidak bisa dibangun",
+                        LogKind.PINK
+                    )
+                )
+                return -1
+            }
+            return try {
+                val builder = Builder()
+                builder.setSession(
+                    if (snapshot.sessionName.isBlank()) {
+                        "Luwaklieuk"
+                    } else {
+                        "Luwaklieuk (${snapshot.sessionName})"
+                    }
+                )
+                for ((address, prefix, _) in snapshot.addresses) {
+                    builder.addAddress(address, prefix)
+                }
+                var routeCount = 0
+                for ((address, prefix, _) in snapshot.routes) {
+                    try {
+                        builder.addRoute(address, prefix)
+                        routeCount++
+                    } catch (e: Exception) {
+                        onLog(
+                            LogLine(
+                                "OpenVPN: route $address/$prefix " +
+                                    "gagal ditambah (${e.message})",
+                                LogKind.PINK
+                            )
+                        )
+                    }
+                }
+                if (!snapshot.emulateExcludeRoutes) {
+                    if (snapshot.rerouteIpv4) {
+                        routeCount += addDefaultRouteExcluding(
+                            builder,
+                            ipv6 = false,
+                            excludes = snapshot.excludes
+                                .filter { !it.third }
+                                .map { it.first to it.second }
+                        )
+                    }
+                    if (snapshot.rerouteIpv6) {
+                        routeCount += addDefaultRouteExcluding(
+                            builder,
+                            ipv6 = true,
+                            excludes = snapshot.excludes
+                                .filter { it.third }
+                                .map { it.first to it.second }
+                        )
+                    }
+                    if (snapshot.excludes.isNotEmpty() &&
+                        !snapshot.rerouteIpv4 && !snapshot.rerouteIpv6
+                    ) {
+                        onLog(
+                            LogLine(
+                                "OpenVPN: exclude route tanpa " +
+                                    "reroute gateway — pengecualian " +
+                                    "hanya diterapkan ke default " +
+                                    "route, jadi tidak berpengaruh",
+                                LogKind.PINK
+                            )
+                        )
+                    }
+                }
+                if (routeCount == 0) {
+                    onLog(
+                        LogLine(
+                            "OpenVPN: tidak ada route TUN (server " +
+                                "tidak push route/reroute) — " +
+                                "trafik aplikasi tidak masuk tunnel",
+                            LogKind.PINK
+                        )
+                    )
+                }
+                val dnsUsed = applyDns(builder, snapshot.dnsServers)
+                for (domain in snapshot.searchDomains) {
+                    if (domain.isBlank()) continue
+                    try {
+                        builder.addSearchDomain(domain)
+                    } catch (e: Exception) {
+                        onLog(
+                            LogLine(
+                                "OpenVPN: search domain $domain " +
+                                    "gagal (${e.message})",
+                                LogKind.PINK
+                            )
+                        )
+                    }
+                }
+                if (snapshot.mtu > 0) builder.setMtu(snapshot.mtu)
+                applyAllowFamily(builder, snapshot)
+                applyProxy(builder, snapshot)
+                for (pkg in allowedApps) {
+                    try {
+                        builder.addAllowedApplication(pkg)
+                    } catch (e: Exception) {
+                        onLog(
+                            LogLine(
+                                "Per-app VPN: lewati $pkg (${e.message})",
+                                LogKind.PINK
+                            )
+                        )
+                    }
+                }
+                // Blocking TIDAK diaktifkan: fd TUN non-blocking
+                // (default Builder) yang diharapkan loop async
+                // core OpenVPN3.
+                val pfd = builder.establish()
+                if (pfd == null) {
+                    onLog(
+                        LogLine(
+                            "OpenVPN: TUN tidak bisa dibuka " +
+                                "(izin VPN dicabut?)",
+                            LogKind.PINK
+                        )
+                    )
+                    return -1
+                }
+                val fd = pfd.detachFd()
+                onLog(
+                    LogLine(
+                        "OpenVPN TUN naik: alamat " +
+                            snapshot.addresses.joinToString(", ") {
+                                "${it.first}/${it.second}"
+                            } +
+                            " • $routeCount route • DNS " +
+                            dnsUsed.joinToString(", ") +
+                            if (snapshot.mtu > 0) {
+                                " • MTU ${snapshot.mtu}"
+                            } else {
+                                ""
+                            },
+                        LogKind.CYAN
+                    )
+                )
+                fd
+            } catch (e: Exception) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: TUN error " +
+                            (e.message ?: e.javaClass.simpleName),
+                        LogKind.PINK
+                    )
+                )
+                -1
+            }
+        }
+
+        /** Terapkan keputusan DNS; kembalikan daftar terpakai. */
+        private fun applyDns(
+            builder: Builder,
+            pushedDns: List<String>
+        ): List<String> {
+            val pushed = pushedDns
+                .map { it.trim() }
+                .filter { isIpLiteral(it) }
+                .distinct()
+            val chosen: List<String>
+            val reason: String
+            when {
+                customDnsEnabled -> {
+                    chosen = listOf("1.1.1.1", "1.0.0.1")
+                    reason = "toggle DNS Cloudflare ON" +
+                        if (pushed.isNotEmpty()) {
+                            " (DNS push server " +
+                                pushed.joinToString(", ") +
+                                " diganti)"
+                        } else {
+                            ""
+                        }
+                }
+                pushed.isNotEmpty() -> {
+                    chosen = pushed
+                    reason = "DNS push server"
+                }
+                else -> {
+                    val fallback = fallbackDns
+                        .map { it.trim() }
+                        .filter { isIpLiteral(it) }
+                        .distinct()
+                    chosen = fallback.ifEmpty { listOf("1.1.1.1") }
+                    reason = if (fallback.isNotEmpty()) {
+                        "server tidak push DNS, pakai DNS config"
+                    } else {
+                        "server tidak push DNS dan config kosong, " +
+                            "fallback 1.1.1.1"
+                    }
+                }
+            }
+            val applied = mutableListOf<String>()
+            for (dns in chosen) {
+                try {
+                    builder.addDnsServer(dns)
+                    applied.add(dns)
+                } catch (e: Exception) {
+                    onLog(
+                        LogLine(
+                            "OpenVPN: DNS $dns gagal ditambah " +
+                                "(${e.message})",
+                            LogKind.PINK
+                        )
+                    )
+                }
+            }
+            if (applied.isEmpty()) {
+                builder.addDnsServer("1.1.1.1")
+                applied.add("1.1.1.1")
+            }
+            onLog(
+                LogLine(
+                    "OpenVPN DNS: ${applied.joinToString(", ")} ($reason)",
+                    LogKind.NORMAL
+                )
+            )
+            return applied
+        }
+
+        private fun applyAllowFamily(
+            builder: Builder,
+            snapshot: EstablishSnapshot
+        ) {
+            // Keluarga tanpa alamat TUN diblokir Android secara
+            // default (anti bocor); allowFamily membuka bypass
+            // hanya bila core memintanya DAN keluarga itu
+            // memang tidak punya alamat di TUN ini.
+            for ((af, allow) in snapshot.allowFamily) {
+                val familyName = when (af) {
+                    OsConstants.AF_INET -> "IPv4"
+                    OsConstants.AF_INET6 -> "IPv6"
+                    else -> "AF $af"
+                }
+                val hasAddress = snapshot.addresses.any {
+                    it.third == (af == OsConstants.AF_INET6)
+                }
+                if (allow && !hasAddress) {
+                    try {
+                        builder.allowFamily(af)
+                        onLog(
+                            LogLine(
+                                "OpenVPN: trafik $familyName di luar " +
+                                    "VPN diizinkan core (allowFamily)",
+                                LogKind.PINK
+                            )
+                        )
+                    } catch (e: Exception) {
+                        onLog(
+                            LogLine(
+                                "OpenVPN: allowFamily $familyName " +
+                                    "gagal (${e.message})",
+                                LogKind.PINK
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        private fun applyProxy(
+            builder: Builder,
+            snapshot: EstablishSnapshot
+        ) {
+            val hasProxy = snapshot.proxyPacUrl.isNotBlank() ||
+                snapshot.proxyHttp != null ||
+                snapshot.proxyHttps != null
+            if (!hasProxy) return
+            if (Build.VERSION.SDK_INT < 29) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: proxy push server tidak " +
+                            "diterapkan — Builder.setHttpProxy " +
+                            "butuh Android 10+ (perangkat ini API " +
+                            "${Build.VERSION.SDK_INT})",
+                        LogKind.PINK
+                    )
+                )
+                return
+            }
+            try {
+                when {
+                    snapshot.proxyPacUrl.isNotBlank() -> {
+                        builder.setHttpProxy(
+                            ProxyInfo.buildPacProxy(
+                                Uri.parse(snapshot.proxyPacUrl)
+                            )
+                        )
+                        onLog(
+                            LogLine(
+                                "OpenVPN: proxy PAC push diterapkan: " +
+                                    snapshot.proxyPacUrl,
+                                LogKind.NORMAL
+                            )
+                        )
+                    }
+                    snapshot.proxyHttp != null -> {
+                        val (host, port) = snapshot.proxyHttp
+                        builder.setHttpProxy(
+                            ProxyInfo.buildDirectProxy(
+                                host,
+                                port,
+                                snapshot.proxyBypass
+                            )
+                        )
+                        onLog(
+                            LogLine(
+                                "OpenVPN: proxy HTTP push diterapkan: " +
+                                    "$host:$port",
+                                LogKind.NORMAL
+                            )
+                        )
+                    }
+                    else -> {
+                        val (host, port) = snapshot.proxyHttps!!
+                        onLog(
+                            LogLine(
+                                "OpenVPN: proxy HTTPS push $host:$port " +
+                                    "tidak diterapkan — Builder " +
+                                    "Android hanya punya setHttpProxy",
+                                LogKind.PINK
+                            )
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                onLog(
+                    LogLine(
+                        "OpenVPN: proxy push gagal diterapkan " +
+                            "(${e.message}) — tunnel jalan tanpa proxy",
+                        LogKind.PINK
+                    )
+                )
+            }
+        }
+
+        private data class EstablishSnapshot(
+            val addresses: List<Triple<String, Int, Boolean>>,
+            val routes: List<Triple<String, Int, Boolean>>,
+            val excludes: List<Triple<String, Int, Boolean>>,
+            val rerouteIpv4: Boolean,
+            val rerouteIpv6: Boolean,
+            val emulateExcludeRoutes: Boolean,
+            val dnsServers: List<String>,
+            val searchDomains: List<String>,
+            val mtu: Int,
+            val sessionName: String,
+            val proxyBypass: List<String>,
+            val proxyPacUrl: String,
+            val proxyHttp: Pair<String, Int>?,
+            val proxyHttps: Pair<String, Int>?,
+            val allowFamily: Map<Int, Boolean>
+        )
+    }
+
+    /**
+     * Tambahkan default route (0.0.0.0/0 atau ::/0) dikurangi
+     * prefix [excludes] lewat prefix splitting generik
+     * (BigInteger, berlaku v4+v6). Mengembalikan jumlah route
+     * yang ditambahkan.
+     */
+    private fun addDefaultRouteExcluding(
+        builder: Builder,
+        ipv6: Boolean,
+        excludes: List<Pair<String, Int>>
+    ): Int {
+        val bits = if (ipv6) 128 else 32
+        val parsedExcludes = excludes.mapNotNull { (address, prefix) ->
+            val value = ipToBigInteger(address, bits) ?: return@mapNotNull null
+            val masked = maskPrefix(value, prefix, bits)
+            masked to prefix
+        }
+        var added = 0
+        val stack = ArrayDeque<Pair<BigInteger, Int>>()
+        stack.addLast(BigInteger.ZERO to 0)
+        while (stack.isNotEmpty()) {
+            val (base, prefix) = stack.removeLast()
+            val blockSize = BigInteger.ONE.shiftLeft(bits - prefix)
+            val blockEnd = base.add(blockSize).subtract(BigInteger.ONE)
+            var overlaps = false
+            var fullyExcluded = false
+            for ((exBase, exPrefix) in parsedExcludes) {
+                val exSize = BigInteger.ONE.shiftLeft(bits - exPrefix)
+                val exEnd = exBase.add(exSize).subtract(BigInteger.ONE)
+                if (base <= exEnd && exBase <= blockEnd) {
+                    overlaps = true
+                    // Blok yang SEPENUHNYA di dalam exclude
+                    // dilewati utuh — membelahnya lagi akan
+                    // meledak eksponensial (exclude /48 dibelah
+                    // sampai /128).
+                    if (exBase <= base && blockEnd <= exEnd) {
+                        fullyExcluded = true
+                        break
+                    }
+                }
+            }
+            when {
+                !overlaps -> {
+                    builder.addRoute(
+                        bigIntegerToIp(base, bits),
+                        prefix
+                    )
+                    added++
+                }
+                fullyExcluded -> Unit
+                prefix == bits -> Unit // alamat terlarang persis
+                else -> {
+                    val half = blockSize.shiftRight(1)
+                    stack.addLast(base to prefix + 1)
+                    stack.addLast(base.add(half) to prefix + 1)
+                }
+            }
+        }
+        return added
+    }
+
+    private fun ipToBigInteger(address: String, bits: Int): BigInteger? {
+        return try {
+            val bytes = InetAddress.getByName(address).address
+            if (bytes.size * 8 != bits) return null
+            BigInteger(1, bytes)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun maskPrefix(
+        value: BigInteger,
+        prefix: Int,
+        bits: Int
+    ): BigInteger {
+        if (prefix <= 0) return BigInteger.ZERO
+        val shift = bits - prefix
+        return value.shiftRight(shift).shiftLeft(shift)
+    }
+
+    private fun bigIntegerToIp(value: BigInteger, bits: Int): String {
+        val byteCount = bits / 8
+        val raw = value.toByteArray()
+        val bytes = ByteArray(byteCount)
+        val copyLength = minOf(raw.size, byteCount)
+        System.arraycopy(
+            raw,
+            raw.size - copyLength,
+            bytes,
+            byteCount - copyLength,
+            copyLength
+        )
+        return InetAddress.getByAddress(bytes).hostAddress
+            ?: if (bits == 128) "::" else "0.0.0.0"
     }
 
     private fun isIpLiteral(value: String): Boolean {
@@ -826,14 +1856,24 @@ class LuwakVpnService : VpnService() {
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
                 .setContentTitle("Luwaklieuk Tunnel")
-                .setContentText("Menghubungkan ${config.mode.label} • ${config.serverHost}")
+                .setContentText("Menghubungkan ${config.mode.label}" +
+                        if (config.serverHost.isNotBlank()) {
+                            " • ${config.serverHost}"
+                        } else {
+                            ""
+                        })
                 .setSmallIcon(android.R.drawable.ic_lock_lock)
                 .build()
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
                 .setContentTitle("Luwaklieuk Tunnel")
-                .setContentText("Menghubungkan ${config.mode.label} • ${config.serverHost}")
+                .setContentText("Menghubungkan ${config.mode.label}" +
+                        if (config.serverHost.isNotBlank()) {
+                            " • ${config.serverHost}"
+                        } else {
+                            ""
+                        })
                 .setSmallIcon(android.R.drawable.ic_lock_lock)
                 .build()
         }
@@ -854,6 +1894,7 @@ class LuwakVpnService : VpnService() {
      * yang lebih baru.
      */
     fun stopTunnel() {
+        var generationAfter = -1
         val snapshot = synchronized(stateLock) {
             val state = TunnelLogBus.connectionState.value
             val wasActive = running ||
@@ -864,7 +1905,7 @@ class LuwakVpnService : VpnService() {
                 return
             }
             running = false
-            connectGeneration.incrementAndGet()
+            generationAfter = connectGeneration.incrementAndGet()
             TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTING)
             val mode = currentMode
             val fwd = forwarder
@@ -874,39 +1915,66 @@ class LuwakVpnService : VpnService() {
             Triple(mode, fwd, fd)
         }
         stopStatsPolling()
-        try { TunnelEngineManager.stop(snapshot.first) } catch (_: Exception) { }
-        try { snapshot.second?.stop() } catch (_: Exception) { }
-        try { snapshot.third?.close() } catch (_: Exception) { }
-        synchronized(stateLock) {
-            // Connect baru tidak bisa mulai selagi service ini
-            // berhenti (onStartCommand menolak saat running,
-            // dan service dihancurkan sesudah stop), jadi
-            // DISCONNECTING di sini pasti milik kita.
-            if (TunnelLogBus.connectionState.value ==
-                ConnectionState.DISCONNECTING
-            ) {
-                TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+        // Teardown asinkron tanpa ANR: stopTunnel dipanggil
+        // dari main thread (ACTION_STOP/onDestroy/onRevoke)
+        // dan stop engine native (OpenVPN menunggu core
+        // berhenti di thread destroy-nya) tidak boleh
+        // memblokirnya. Status tetap DISCONNECTING sampai
+        // teardown selesai, baru DISCONNECTED + Idle.
+        // Engine singleton hanya dihentikan bila generasi
+        // belum diambil alih connect baru.
+        Thread {
+            if (connectGeneration.get() == generationAfter) {
+                try {
+                    TunnelEngineManager.stop(snapshot.first)
+                } catch (_: Exception) {
+                }
             }
-        }
-        TunnelLogBus.emit(LogLine("Status: Idle • Waiting for user action...", LogKind.PINK))
+            try { snapshot.second?.stop() } catch (_: Exception) { }
+            try { snapshot.third?.close() } catch (_: Exception) { }
+            synchronized(stateLock) {
+                if (connectGeneration.get() == generationAfter &&
+                    TunnelLogBus.connectionState.value ==
+                    ConnectionState.DISCONNECTING
+                ) {
+                    TunnelLogBus.setConnectionState(
+                        ConnectionState.DISCONNECTED
+                    )
+                }
+            }
+            if (connectGeneration.get() == generationAfter) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Status: Idle • Waiting for user action...",
+                        LogKind.PINK
+                    )
+                )
+            }
+        }.apply {
+            isDaemon = true
+            name = "luwak-stop"
+        }.start()
     }
 
     /**
-     * Polling statistik native tiap 1 detik selama terhubung.
+     * Polling statistik tiap 1 detik selama terhubung.
+     * Supplier: hev TunForwarder untuk mode SOCKS, statistik
+     * native OpenVPN3 untuk OpenVPN — format sama
+     * [txPackets, txBytes, rxPackets, rxBytes].
      * Kecepatan = delta byte / delta waktu antar sampel;
      * sampel pertama hanya jadi baseline (kecepatan 0), supaya
      * angka tidak meledak di detik pertama. stats() null
      * (NoOp / native belum jalan) -> kirim null, UI tampil "—".
      * tx = upload, rx = download (lihat TunnelStats).
      */
-    private fun startStatsPolling(fwd: TunForwarder) {
+    private fun startStatsPolling(statsSupplier: () -> LongArray?) {
         val generation = statsGeneration.incrementAndGet()
         Thread {
             var prevTx: Long? = null
             var prevRx: Long? = null
             var prevAtMs = 0L
             while (statsGeneration.get() == generation) {
-                val raw = try { fwd.stats() } catch (_: Exception) { null }
+                val raw = try { statsSupplier() } catch (_: Exception) { null }
                 if (raw != null && raw.size >= 4) {
                     val txBytes = raw[1]
                     val rxBytes = raw[3]

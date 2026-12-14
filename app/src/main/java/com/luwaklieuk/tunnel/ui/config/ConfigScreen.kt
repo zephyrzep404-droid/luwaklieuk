@@ -53,7 +53,7 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *
  * Isinya:
  * - Daftar format yang bisa masuk: .lwk, .hc, .ehi, .dark/.dtunnel/.dt,
- *   .ovpn (OpenVPN, engine menyusul)
+ *   .ovpn (OpenVPN native)
  * - Tombol Import BEKERJA: file picker di MainActivity
  *   (ActivityResultContracts.GetContent), bytes-nya diteruskan
  *   ke ConfigViewModel.importFile.

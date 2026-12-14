@@ -1,0 +1,6 @@
+{
+  global:
+    Java_com_luwaklieuk_tunnel_core_openvpn_OpenVpnNative_*;
+  local:
+    *;
+};
