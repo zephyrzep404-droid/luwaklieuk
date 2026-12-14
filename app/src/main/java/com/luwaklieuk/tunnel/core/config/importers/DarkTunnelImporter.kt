@@ -81,9 +81,10 @@ class DarkTunnelImporter : ConfigImporter {
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
         val json = decodeOuterJson(bytes) ?: return ImportResult.Failure(
             fileName,
-            "File DarkTunnel tidak terbaca: bukan format darktunnel:// " +
-                "(Base64 JSON) dan bukan JSON yang valid. Ekspor ulang dari " +
-                "DarkTunnel, atau isi manual di Config."
+            "File ini tidak terbaca: bukan Base64-JSON dan bukan JSON " +
+                "yang valid — kemungkinan file native tersegel. Minta " +
+                "ekspor terbuka JSON/URI ke pembuatnya, atau isi " +
+                "manual di Config."
         )
         // flatten 2 tingkat + SELURUH object bersarang di
         // pohon encryptedLockedConfig (EncryptedLockedConfig
@@ -325,12 +326,12 @@ class DarkTunnelImporter : ConfigImporter {
                 rawV2rayJson = extractRawV2rayJson(json, objects)
                 notes.add(
                     if (rawV2rayJson.isNotBlank()) {
-                        "JSON Xray mentah (V2Ray Custom) — engine " +
+                        "JSON Xray mentah — engine " +
                             "mengumpannya utuh ke core Xray dengan " +
                             "inbound SOCKS lokal Luwaklieuk; inbound " +
                             "asli JSON tidak dijalankan."
                     } else {
-                        "Config V2Ray Custom tapi JSON Xray mentahnya " +
+                        "Config V2Ray tapi JSON Xray mentahnya " +
                             "tidak terbaca (mungkin terkunci) — hanya " +
                             "field terbaca yang diimpor; paste JSON " +
                             "Xray-nya di editor V2Ray untuk melengkapi."
@@ -388,7 +389,7 @@ class DarkTunnelImporter : ConfigImporter {
             when {
                 rawOvpnConfig.isBlank() -> notes.add(
                     "Teks profil .ovpn tidak terbaca di file " +
-                        "DarkTunnel ini (mungkin terkunci) — hanya " +
+                        "ini (mungkin terkunci) — hanya " +
                         "host/port/akun yang tersimpan; paste profil " +
                         ".ovpn di editor OpenVPN untuk melengkapinya."
                 )
@@ -497,7 +498,7 @@ class DarkTunnelImporter : ConfigImporter {
         }
         if (unused.isNotEmpty()) {
             notes.add(
-                "Field DarkTunnel tidak dipakai Luwaklieuk: " +
+                "Field config tidak dipakai Luwaklieuk: " +
                     unused.joinToString(", ") + "."
             )
         }
@@ -687,8 +688,9 @@ class DarkTunnelImporter : ConfigImporter {
                 config.rawOvpnConfig.isBlank() && locked ->
                 ImportResult.Failure(
                     fileName,
-                    "Config DarkTunnel '${config.name}' terkunci oleh pembuatnya — " +
-                        "server/akun di dalamnya tidak bisa dibaca di luar DarkTunnel." +
+                    "Config '${config.name}' terkunci oleh pembuatnya — " +
+                        "file native tersegel ini tidak terbaca isinya " +
+                        "(server/akun di dalamnya tidak bisa dibaca)." +
                         (if (configLockedMessage.isNotBlank()) {
                             " Pesan pembuat: ${configLockedMessage.take(300)}"
                         } else {
@@ -700,14 +702,14 @@ class DarkTunnelImporter : ConfigImporter {
                 config.rawOvpnConfig.isBlank() ->
                 ImportResult.Failure(
                     fileName,
-                    "File DarkTunnel terbaca sebagai JSON, tapi field server " +
+                    "File terbaca sebagai JSON (semi-terbaca), tapi field server " +
                         "tidak ditemukan di dalamnya (tipe: ${typeRaw.ifBlank { "tidak ada" }}). " +
                         "Periksa isi file-nya, minta versi unlock ke pembuatnya, " +
                         "atau isi manual di Config."
                 )
             config.serverPort !in 1..65535 -> ImportResult.Failure(
                 fileName,
-                "File DarkTunnel tidak valid: port ${config.serverPort} di luar 1-65535. " +
+                "File config tidak valid: port ${config.serverPort} di luar 1-65535. " +
                     "Perbaiki port-nya atau isi manual di Config."
             )
             else -> ImportResult.Success(config, config.importNote)

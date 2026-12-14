@@ -1,16 +1,21 @@
 # Luwaklieuk Tunnel VPN
 
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
-Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
+Gaya tampilan dan cara kerja mode sendiri khas Luwaklieuk.
 
-> **Status: v0.1.24 (25), debug.** Parser contoh nyata
-> (SuryaVPN unlocked, .dark 4 mode inject + Encrypted*
-> polos, HC config[] lama + app_version outbounds/
-> selectedMethods, 1FTunnel xray+slowdns, teks bebas
-> multi-URI + vmess slowdns/onering/alpn) + format resmi
-> hanya .lwk dan file teks .hc/.ehi/.dark (+ JSON
-> terbuka/URI/tempel teks-akun/.ovpn); file native
-> tersegel tidak terbaca isinya. Di atasnya v0.1.23:
+> **Status: v0.1.25 (26), debug.** Teks penjelasan di
+> app + repo netral: format resmi yang disebut hanya
+> Luwaklieuk (.lwk, ekspor terbuka JSON, link URI,
+> tempel teks/akun, profil .ovpn); label sumber netral
+> (Ekspor terbuka / Semi-terbaca / Tempel teks), file
+> native tersegel tidak terbaca isinya — minta ekspor
+> terbuka JSON/URI atau isi manual. Kemampuan membaca
+> bentuk terbuka/semi-terbaca dari contoh nyata tetap
+> jalan diam-diam (parser v0.1.24: profil unlocked,
+> 4 mode inject + Encrypted* polos, config[] lama +
+> app_version outbounds/selectedMethods, xray+slowdns,
+> teks bebas multi-URI + vmess slowdns/onering/alpn).
+> Di atasnya v0.1.23:
 > metode gabungan
 > Payload/Enhanced/TLS/SlowDNS + SSH Standard/HCR +
 > SlowDNS UDP/DoH/DoT + token payload/proxy skema +
@@ -26,19 +31,20 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > underscore, routing V2Ray/SS/WireGuard/Hysteria2 flat
 > tidak jatuh ke SSH, tebakan sinyal kuat dicatat),
 > customDns2 + auth remote proxy benar-benar tersimpan dan
-> dipakai, field .dark terbaca yang tak dipakai dicatat
+> dipakai, field semi-terbaca yang tak dipakai dicatat
 > jujur. File native tersegel tetap tidak terbaca.
 > APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
 > v0.1.5 = Home tanpa kartu KONFIG AKTIF, tanpa navigasi bawah,
-> impor .dark 8 tipe/.hc/.ehi (terkunci tetap jujur tidak
-> terbaca)/URI vmess-vless-trojan-ss-ssh, ketuk file .dark dari
-> file manager, editor manual config adaptif per mode.
-> v0.1.6 = importer export JSON terbuka 3 skema asli: HTTP
-> Custom (array config, multi-entri), HTTP Injector (flat),
-> skema Encrypted* bernilai polos — terdeteksi dari isi file.
+> impor semi-terbaca 8 tipe + ekspor terbuka (terkunci
+> tetap jujur tidak terbaca)/URI vmess-vless-trojan-ss-ssh,
+> ketuk file config dari file manager, editor manual
+> config adaptif per mode.
+> v0.1.6 = importer ekspor terbuka JSON 3 skema asli:
+> array config multi-entri, flat, skema Encrypted*
+> bernilai polos — terdeteksi dari isi file.
 > Config tersegel terenkripsi tetap tidak terbaca.
 > v0.1.7 = engine Shadowsocks + WireGuard standalone via
 > outbound Xray. v0.1.8 = rapih halaman Config (banner hasil
@@ -68,16 +74,16 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > melingkar), poles tema konsisten mock (palet/radius/
 > kontras chip/editor) tanpa ubah susunan menu/logika.
 > v0.1.17 = celah impor sah: multi-URI satu teks/file
-> (semua link vmess/vless/trojan/ss/ssh/hysteria2/
-> darktunnel + akun UDP polos campur, subscription
+> (semua link vmess/vless/trojan/ss/ssh/hysteria2
+> + akun UDP polos campur, subscription
 > Base64; semua masuk Daftar Server, pertama aktif,
 > dedup, banner menyebut jumlah berhasil/gagal), tempel
 > teks/akun langsung di app (tombol di Config + drawer),
-> dan engine V2Ray membaca JSON Xray mentah (DarkTunnel
-> V2Ray Custom + skema C V2RayConfig + paste/file JSON
+> dan engine V2Ray membaca JSON Xray mentah (config
+> V2Ray semi-terbaca + skema C V2RayConfig + paste/file JSON
 > Xray) — diumpan utuh ke core dengan inbound SOCKS
-> lokal kita mengganti inbound asli. Config tersegel
-> app lain tetap tidak dibobol.
+> lokal kita mengganti inbound asli. File native
+> tersegel tetap tidak dibobol.
 > Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
@@ -173,7 +179,7 @@ Network (channel/Forge) — detail + keputusan yang
 dibutuhkan: `docs/PSIPHON.md`.
 
 **UDP Custom (persiapan jujur 0.1.14, engine belum ada):**
-riset menemukan UDP Custom HTTP Custom adalah fork
+riset menemukan UDP Custom adalah fork
 tertutup Hysteria v1 (ePro) — auth PAM username/password
 akun SSH, format akun `host:1-65535@username:password`
 (range port UDP di-redirect server ke port layanannya),
@@ -204,7 +210,7 @@ OpenVPN3 terpin + JNI sendiri, TANPA kode ics-openvpn
 (GPL). Fondasi 0.1.15 tetap dipakai: field
 `rawOvpnConfig`, importer `.ovpn` (remote/proto/CA inline
 wajib, `dev tap` ditolak, direktif berbahaya dibuang +
-dicatat), DarkTunnel tipe OPENVPN menyimpan teks .ovpn
+dicatat), config semi-terbaca tipe OPENVPN menyimpan teks .ovpn
 utuh, editor paste/edit + username/password
 auth-user-pass, ringkasan Home Server + Proto. Sanitasi
 direktif berbahaya dijalankan lagi engine sebelum profil
@@ -219,35 +225,33 @@ terowongi); host key SSH belum diverifikasi.
 ## Impor config
 
 Satu model internal `LuwakConfig`; semua importer menghasilkan
-model ini sebelum connect. **Format resmi final:**
-`.lwk` (format resmi Luwaklieuk) dan file teks
-`.hc`/`.ehi`/`.dark`, ditambah bentuk teks terbuka yang
-benar-benar didukung: ekspor terbuka JSON, link URI,
-tempel teks/akun, profil `.ovpn`. File native tersegel
+model ini sebelum connect. **Format resmi Luwaklieuk:**
+`.lwk`, ekspor terbuka JSON, link URI, tempel
+teks/akun, dan profil `.ovpn`. File native tersegel
 tidak terbaca isinya — yang diimpor hanya bentuk
-terbukanya.
+terbukanya; minta ekspor terbuka JSON/URI atau isi
+manual.
 
 - `.lwk` — format asli Luwaklieuk (JSON terbuka).
-- Ekspor terbuka JSON (HTTP Custom array config, HTTP
-  Injector flat, skema Encrypted* bernilai polos), JSON
-  flat generik lintas app (alias host/server/address/
+- Ekspor terbuka JSON (array config multi-entri, flat,
+  skema Encrypted* bernilai polos), JSON
+  flat generik (alias host/server/address/
   endpoint, user/pass, sni/servername, ns/pubkey,
   customDns1/2, remoteProxy + auth; protokol eksplisit
   atau sinyal kuat UUID/cipher SS/key WireGuard/
   auth+obfs Hysteria2 — tebakan disebut di catatan
   impor), link URI di key `link/url/uri`, dan JSON Xray
   mentah. Fixture sintetis: `docs/IMPORT_FIXTURES.md`.
-- `.dark` semi-terbaca — bagian yang memang terbaca
-  di-parse; bagian tersegel/terkunci pembuatnya
-  (`encryptedLockedConfig`) tidak bisa dibaca di luar
-  DarkTunnel — import gagal dengan pesan itu, minta
-  ekspor terbuka atau isi manual.
-- File native tersegel HTTP Custom/HTTP Injector/
-  DarkTunnel (`.hc`/`.ehi`/`.dark` terkunci penuh)
-  **tidak terbaca isinya** — bukan format yang didukung
-  untuk connect; pakai ekspor terbuka/link URI/tempel
-  teks di atas. Bentuk contoh nyata 0.1.24 (SuryaVPN
-  unlocked, HC lama/app_version, 1FTunnel, teks bebas
+- Semi-terbaca — bagian yang memang terbaca di-parse;
+  bagian tersegel/terkunci pembuatnya
+  (`encryptedLockedConfig`) tidak terbaca isinya —
+  import gagal dengan pesan itu, minta ekspor terbuka
+  JSON/URI atau isi manual.
+- File native tersegel (terkunci penuh) **tidak terbaca
+  isinya** — bukan format yang didukung untuk connect;
+  pakai ekspor terbuka/link URI/tempel teks di atas.
+  Bentuk contoh nyata yang terbaca (profil unlocked,
+  config lama/app_version, xray+slowdns, teks bebas
   multi-URI): detail `docs/MODES_AND_IMPORT.md` §3,
   fixture `docs/IMPORT_FIXTURES.md`.
 - `.ovpn` — profil OpenVPN (fondasi 0.1.15, engine native
@@ -257,7 +261,7 @@ terbukanya.
 - Link/akun teks (0.1.17) — file teks atau tempel langsung
   di app (tombol **Tempel Link / Akun / JSON** di Config +
   drawer): `vmess://`, `vless://`, `trojan://`, `ss://`,
-  `ssh://`, `hysteria2://`/`hy2://`, `darktunnel://`, akun
+  `ssh://`, `hysteria2://`/`hy2://`, akun
   UDP polos `host:1-65535@username:password`, boleh banyak
   baris campur sekaligus dan subscription Base64. Semua
   yang terbaca masuk Daftar Server (pertama aktif,
@@ -351,7 +355,7 @@ Hanya untuk debug — bukan untuk rilis.
 ## Keamanan
 
 Jangan commit config asli, password server, kunci SSH, atau file
-config berisi kredensial (`.lwk/.hc/.ehi/.dark` sudah
+config berisi kredensial (file config sudah
 di `.gitignore`). Config impor tersimpan lokal dan tidak ikut
 cloud backup (`allowBackup=false`).
 

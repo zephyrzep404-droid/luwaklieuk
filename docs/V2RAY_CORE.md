@@ -135,8 +135,8 @@ dan `golang.zx2c4.com/wireguard` (outbound WireGuard didukung).
 | `core/config/ServerListStore.kt` | Field V2Ray ikut tersimpan (JSON) |
 | `core/config/importers/V2RayImportKeys.kt` | Pemetaan key V2Ray (dipakai 3 importer) |
 | `core/config/importers/LuwakImporter.kt` | Baca key `v2ray_*` dari .lwk |
-| `core/config/importers/HttpCustomImporter.kt` | Baca key V2Ray dari .hc + mode vmess/vless/trojan -> V2RAY |
-| `core/config/importers/DarkTunnelImporter.kt` | Baca key V2Ray dari .dark (mode mapping tidak diubah) |
+| `core/config/importers/HttpCustomImporter.kt` | Baca key V2Ray dari ekspor terbuka + mode vmess/vless/trojan -> V2RAY |
+| `core/config/importers/DarkTunnelImporter.kt` | Baca key V2Ray dari semi-terbaca (mode mapping tidak diubah) |
 | `ui/home/HomeViewModel.kt` | Salin pilihan UI -> config saat CONNECT; sinkron dari config impor |
 | `service/LuwakVpnService.kt` | Bawa field V2Ray lewat Intent + `V2RayCore.init` sebelum engine |
 | `MainActivity.kt` | `V2RayCore.init()` saat aplikasi dibuka (idempotent) |
@@ -166,8 +166,8 @@ harus stabil per perangkat. Kalau gagal dibaca, kirim `""`
 
 ## JSON Xray mentah (raw, 0.1.17)
 
-Config V2Ray dengan `rawV2rayJson` terisi (DarkTunnel V2Ray
-Custom, skema C `V2RayConfig.EncryptedConfig` bernilai polos,
+Config V2Ray dengan `rawV2rayJson` terisi (config V2Ray
+semi-terbaca, skema C `V2RayConfig.EncryptedConfig` bernilai polos,
 paste/file JSON Xray ber-`outbounds`, editor Raw V2Ray JSON)
 TIDAK dibangun dari field: `RawV2rayJson.prepare()` memvalidasi
 + mensanitasi JSON lalu mengumpannya utuh ke
@@ -223,8 +223,9 @@ field. Belum teruji di perangkat/server asli.
   ["0.0.0.0/0"], keepAlive: 25}], mtu: 1420}`.
 - **SOCKS5 / HTTP:** `settings.servers[{address, port,
   users?[{user, pass}]}]` — akun diambil dari
-  `sshUsername`/`sshPassword` (dipakai importer .hc/.dark
-  untuk field user/pass), fallback ke `v2rayPassword`.
+  `sshUsername`/`sshPassword` (dipakai importer ekspor
+  terbuka/semi-terbaca untuk field user/pass), fallback
+  ke `v2rayPassword`.
 - **Hysteria2:** TIDAK ADA di core ini — `validate()` menolak
   sebelum config dibangun. Mode Hysteria2 standalone (chip
   tersendiri, engine subprocess) yang menanganinya.
@@ -325,17 +326,19 @@ ketiga importer. Key yang dibaca (lenient, alias):
 - `v2ray_wireguard_preshared_key` / `wg_preshared_key` /
   `preshared_key`
 
-`.hc` juga memetakan string mode `vmess`/`vless`/`trojan` ->
-mode V2RAY (dengan protokol dari string mode kalau file tidak
-punya key protokol sendiri). `.dark` mode mapping TIDAK
+Ekspor terbuka juga memetakan string mode
+`vmess`/`vless`/`trojan` -> mode V2RAY (dengan protokol
+dari string mode kalau file tidak punya key protokol
+sendiri). Semi-terbaca mode mapping TIDAK
 diubah (`trojan` tetap -> SSH_WEBSOCKET, kebiasaan lama).
 
-**Yang belum diverifikasi:** skema `.hc` V2Ray HTTP Custom yang
-sebenarnya — belum ada contoh file .hc V2Ray asli dari user.
-Pemetaan di atas lenient/alias dan mungkin melewatkan key yang
-dipakai HTTP Custom. Kalau key tidak terpeta, config tetap
-terimpor tapi engine gagal jujur (mis. "UUID kosong") dan user
-bisa melengkapi lewat isi manual. Jangan klaim impor .hc V2Ray
+**Yang belum diverifikasi:** skema ekspor terbuka V2Ray
+yang sebenarnya — belum ada contoh file V2Ray asli dari
+user. Pemetaan di atas lenient/alias dan mungkin
+melewatkan key yang dipakai bentuk asalnya. Kalau key
+tidak terpeta, config tetap terimpor tapi engine gagal
+jujur (mis. "UUID kosong") dan user bisa melengkapi
+lewat isi manual. Jangan klaim impor ekspor terbuka V2Ray
 sudah teruji sebelum ada file asli yang dicoba.
 
 ## Batasan — jujur

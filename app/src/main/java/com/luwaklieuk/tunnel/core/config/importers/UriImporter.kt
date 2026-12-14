@@ -68,7 +68,7 @@ class UriImporter : ConfigImporter {
             return ImportResult.Failure(
                 fileName,
                 "Tidak ada link vmess://, vless://, trojan://, ss://, ssh://, " +
-                    "hysteria2://, darktunnel://, atau akun UDP Custom " +
+                    "hysteria2://, atau akun UDP Custom " +
                     "(host:1-65535@username:password) yang terbaca di teks " +
                     "ini. Tempel link/akun config yang utuh (boleh banyak " +
                     "baris sekaligus), atau impor ekspor terbuka JSON/.lwk."
@@ -173,7 +173,7 @@ class UriImporter : ConfigImporter {
                     "Baris link/akun tidak terbaca formatnya — periksa " +
                         "link-nya utuh (skema yang didukung: vmess://, " +
                         "vless://, trojan://, ss://, ssh://, " +
-                        "hysteria2://, darktunnel://, atau akun UDP " +
+                        "hysteria2://, atau akun UDP " +
                         "host:1-65535@username:password)."
                 )
         }

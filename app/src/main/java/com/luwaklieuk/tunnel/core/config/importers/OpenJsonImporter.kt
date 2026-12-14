@@ -214,7 +214,7 @@ object OpenJsonImporter {
         if (configs.isEmpty()) {
             return ImportResult.Failure(
                 fileName,
-                "File terbaca sebagai export JSON HTTP Custom, tapi tidak " +
+                "File terbaca sebagai ekspor terbuka JSON, tapi tidak " +
                     "ada entri config dengan server yang valid di dalamnya. " +
                     "Periksa isi file-nya atau isi manual di Config."
             )
@@ -428,12 +428,12 @@ object OpenJsonImporter {
             objects = listOf(json)
         ) ?: return ImportResult.Failure(
             fileName,
-            "File terbaca sebagai export JSON HTTP Injector, tapi " +
+            "File terbaca sebagai ekspor terbuka JSON, tapi " +
                 "field server kosong/tidak terbaca — kemungkinan " +
                 "isinya tersegel. Minta versi terbuka ke " +
                 "pembuatnya atau isi manual di Config."
         )
-        return finish(fileName, config, "export JSON HTTP Injector")
+        return finish(fileName, config, "ekspor terbuka JSON")
     }
 
     // ---------- Skema C: Encrypted* bernilai polos ----------
@@ -550,12 +550,12 @@ object OpenJsonImporter {
             baseNotes = notes
         ) ?: return ImportResult.Failure(
             fileName,
-            "File terbaca sebagai JSON skema Encrypted*, tapi " +
+            "File terbaca sebagai ekspor terbuka JSON, tapi " +
                 "field server kosong/tidak terbaca — kemungkinan " +
                 "isinya memang tersegel. Minta versi terbuka ke " +
                 "pembuatnya atau isi manual di Config."
         )
-        return finish(fileName, config, "JSON skema Encrypted*")
+        return finish(fileName, config, "ekspor terbuka JSON")
     }
 
     private fun v2rayConfigText(v2rayObj: JSONObject?): String {
@@ -689,7 +689,7 @@ object OpenJsonImporter {
         val profiles = json.optJSONArray("profiles")
             ?: return ImportResult.Failure(
                 fileName,
-                "File terbaca sebagai SuryaVPN, tapi profiles[] " +
+                "File terbaca sebagai ekspor terbuka JSON, tapi profiles[] " +
                     "tidak ditemukan. Periksa isi file-nya atau " +
                     "isi manual di Config."
             )
@@ -707,7 +707,7 @@ object OpenJsonImporter {
         if (configs.isEmpty()) {
             return ImportResult.Failure(
                 fileName,
-                "File SuryaVPN terbaca, tapi tidak ada profil " +
+                "File terbaca, tapi tidak ada profil " +
                     "dengan bagian unlocked yang bisa diimpor — " +
                     "bagian _locked tersegel dan tidak dibobol. " +
                     "Minta versi unlock ke pembuatnya atau isi " +
@@ -715,7 +715,7 @@ object OpenJsonImporter {
             )
         }
         return finishMulti(
-            fileName, configs, skipped, "profil SuryaVPN"
+            fileName, configs, skipped, "profil ekspor terbuka"
         )
     }
 
@@ -734,11 +734,11 @@ object OpenJsonImporter {
         }
         val lockMode = profile.optString("lockMode").trim()
         if (lockMode.isNotBlank()) {
-            notes.add("lockMode SuryaVPN: $lockMode")
+            notes.add("lockMode: $lockMode")
         }
         if (profile.has("modeIndex")) {
             notes.add(
-                "Arti modeIndex SuryaVPN tidak diketahui — " +
+                "Arti modeIndex tidak diketahui — " +
                     "mode diturunkan dari toggle " +
                     "payload/proxy/TLS/websocket"
             )
@@ -763,7 +763,7 @@ object OpenJsonImporter {
             if (result is ImportResult.Success) {
                 val base = result.config
                 val mergedNotes = (notes + listOf(
-                    "xrayLink SuryaVPN dipakai sebagai config " +
+                    "xrayLink dipakai sebagai config " +
                         "V2Ray utama"
                 )).joinToString(". ")
                 return base.copy(
@@ -786,7 +786,7 @@ object OpenJsonImporter {
                 )
             }
             notes.add(
-                "xrayLink SuryaVPN tidak terbaca — field SSH " +
+                "xrayLink tidak terbaca — field SSH " +
                     "unlocked dipakai bila ada"
             )
         }
@@ -915,7 +915,7 @@ object OpenJsonImporter {
         if (epoch == null) {
             if (raw.toString().isNotBlank()) {
                 notes.add(
-                    "expiresAt SuryaVPN formatnya tidak " +
+                    "expiresAt formatnya tidak " +
                         "terbaca sebagai epoch — masa berlaku " +
                         "tidak dipasang"
                 )
@@ -966,14 +966,14 @@ object OpenJsonImporter {
         if (configs.isEmpty()) {
             return ImportResult.Failure(
                 fileName,
-                "File terbaca sebagai config HTTP Custom lama " +
+                "File terbaca sebagai ekspor terbuka JSON lama " +
                     "(connectionMode/sshField), tapi tidak ada " +
                     "entri dengan server yang valid. Periksa " +
                     "isi file-nya atau isi manual di Config."
             )
         }
         return finishMulti(
-            fileName, configs, skipped, "config HTTP Custom lama"
+            fileName, configs, skipped, "config ekspor terbuka lama"
         )
     }
 
@@ -1190,7 +1190,7 @@ object OpenJsonImporter {
         val configObj = json.optJSONObject("config")
             ?: return ImportResult.Failure(
                 fileName,
-                "File terbaca sebagai 1FTunnel, tapi object " +
+                "File terbaca sebagai ekspor terbuka JSON, tapi object " +
                     "config tidak ditemukan. Periksa isi " +
                     "file-nya atau isi manual di Config."
             )
@@ -1210,7 +1210,7 @@ object OpenJsonImporter {
             )
             if (parts.isNotEmpty()) {
                 notes.add(
-                    "Metadata 1FTunnel (${parts.joinToString(", ")}) " +
+                    "Metadata config (${parts.joinToString(", ")}) " +
                         "hanya dicatat — tidak ada dekripsi, " +
                         "bagian config yang terbaca yang diimpor"
                 )
@@ -1237,7 +1237,7 @@ object OpenJsonImporter {
             }
             if (ssh != null) {
                 notes.add(
-                    "Config 1FTunnel membawa xray + ssh — " +
+                    "Config membawa xray + ssh — " +
                         "xray dipakai sebagai jalur utama"
                 )
             }
@@ -1248,7 +1248,7 @@ object OpenJsonImporter {
         if (objects.isEmpty()) {
             return ImportResult.Failure(
                 fileName,
-                "File 1FTunnel terbaca, tapi config.xray/ssh " +
+                "File terbaca, tapi config.xray/ssh " +
                     "tidak ditemukan — kemungkinan tersegel. " +
                     "Minta versi terbuka ke pembuatnya atau " +
                     "isi manual di Config."
@@ -1262,7 +1262,7 @@ object OpenJsonImporter {
             baseNotes = notes
         ) ?: return ImportResult.Failure(
             fileName,
-            "File 1FTunnel terbaca, tapi field server di " +
+            "File terbaca, tapi field server di " +
                 "config.xray/ssh kosong — kemungkinan " +
                 "tersegel. Minta versi terbuka ke " +
                 "pembuatnya atau isi manual di Config."
@@ -1271,7 +1271,7 @@ object OpenJsonImporter {
             name = configObj.optString("name").trim()
                 .ifBlank { config.name }
         )
-        return finish(fileName, named, "export JSON 1FTunnel")
+        return finish(fileName, named, "ekspor terbuka JSON")
     }
 
     /** Multi-config: pertama aktif, sisanya extraConfigs. */

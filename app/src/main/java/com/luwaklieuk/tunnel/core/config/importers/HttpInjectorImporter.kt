@@ -92,17 +92,16 @@ class HttpInjectorImporter : ConfigImporter {
             }
         }
 
-        // Pesan user-facing hanya menyebut format resmi
-        // .ehi; routing ekstensi internal tetap jalan tanpa
-        // diiklankan (mandat format resmi 0.1.24).
-        val specific = "File .ehi adalah config HTTP Injector yang " +
-            "proprietary/terkunci — server, akun, payload, dan SNI " +
-            "di dalamnya tidak bisa dibaca di luar HTTP Injector."
+        // Pesan user-facing netral (mandat teks netral
+        // 0.1.25): tanpa nama/ekstensi app lain; routing
+        // ekstensi internal tetap jalan tanpa diiklankan.
+        val specific = "File ini adalah file native tersegel — " +
+            "server, akun, payload, dan SNI di dalamnya tidak " +
+            "terbaca isinya."
         return ImportResult.Failure(
             fileName,
-            "$specific Jalan keluar: buka config-nya di HTTP Injector lalu " +
-                "export sebagai JSON/URI (vmess/vless/trojan/ss/ssh) bila " +
-                "tersedia, minta versi unlock ke pembuat config, atau salin " +
+            "$specific Jalan keluar: minta ekspor terbuka JSON/URI " +
+                "(vmess/vless/trojan/ss/ssh) ke pembuat config, atau salin " +
                 "server/username/password/payload-nya dan isi manual di Config Luwaklieuk."
         )
     }

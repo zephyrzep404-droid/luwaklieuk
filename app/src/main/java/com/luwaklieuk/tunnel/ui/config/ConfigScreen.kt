@@ -155,13 +155,14 @@ fun ConfigScreen(
                     Text(
                         "Tempel satu atau banyak baris sekaligus: " +
                             "vmess://, vless://, trojan://, ss://, " +
-                            "ssh://, hysteria2://, darktunnel://, " +
+                            "ssh://, hysteria2://, " +
                             "akun UDP host:1-65535@username:password, " +
                             "subscription Base64, JSON terbuka, atau " +
                             "JSON Xray mentah. Semua yang terbaca " +
                             "masuk Daftar Server, yang pertama jadi " +
-                            "aktif. Konfig tersegel app lain tetap " +
-                            "tidak terbaca isinya.",
+                            "aktif. File native tersegel tidak " +
+                            "terbaca isinya — minta ekspor terbuka " +
+                            "JSON/URI atau isi manual.",
                         color = LuwakTokens.Muted,
                         fontSize = 12.sp
                     )
@@ -287,13 +288,12 @@ fun ConfigScreen(
             )
         }
         Text(
-            "Format resmi: .lwk (Luwaklieuk) • file teks " +
-                ".hc/.ehi/.dark • ekspor terbuka JSON • link " +
-                "URI • tempel teks/akun • profil .ovpn. File " +
-                "native tersegel HTTP Custom/HTTP Injector/" +
-                "DarkTunnel tidak terbaca isinya — yang " +
-                "diimpor hanya bentuk terbukanya; minta " +
-                "ekspor terbuka atau isi manual.",
+            "Format resmi Luwaklieuk: .lwk • ekspor " +
+                "terbuka JSON • link URI • tempel teks/akun • " +
+                "profil .ovpn. File native tersegel tidak " +
+                "terbaca isinya — yang diimpor hanya bentuk " +
+                "terbukanya; minta ekspor terbuka JSON/URI " +
+                "atau isi manual.",
             color = LuwakTokens.Muted,
             fontSize = 12.sp
         )

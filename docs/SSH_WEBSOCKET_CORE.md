@@ -12,7 +12,7 @@ hanya cara socket dibuka:
   pakai host; log menyebut SNI yang dikirim). Trust manager
   sistem: sertifikat self-signed gagal handshake dengan pesan
   jelas. Verifikasi hostname terhadap SNI sengaja OFF (SNI
-  sering bug-host). Config DarkTunnel `DIRECT_SNI` masuk sini.
+  sering bug-host). Config semi-terbaca `DIRECT_SNI` masuk sini.
 - **SSH + Payload** (80) — payload HTTP, respons 101/200
   diterima (status asli di log), stream mentah sesudahnya.
 
@@ -83,7 +83,7 @@ SSH + Websocket beneran sebelum diklaim bekerja.
 `wsUseFraming` (default true) di `LuwakConfig`: kalau server
 lo adalah WS-to-TCP mentah (byte SSH mengalir tanpa frame
 setelah handshake), set `wsUseFraming=false` di config impor
-(`.lwk` / `.hc`).
+(`.lwk` / ekspor terbuka JSON).
 
 ## Proxy + Custom IP (0.1.12)
 
@@ -92,7 +92,7 @@ sama, jadi dua field ini berlaku konsisten:
 
 - **Proxy Host/Port terisi** → TCP ke proxy, lalu HTTP
   `CONNECT host:port` (validasi respons 2xx, timeout 15 detik).
-  Config DarkTunnel `PROXY_SNI` yang proxy-nya tersimpan
+  Config semi-terbaca `PROXY_SNI` yang proxy-nya tersimpan
   sekarang benar-benar jalan lewat proxy, bukan langsung.
   Proxy yang minta auth (407) gagal jujur — belum ada field
   proxy username/password. Proxy Host terisi tapi port tidak
@@ -107,7 +107,7 @@ sama, jadi dua field ini berlaku konsisten:
   belum memakai proxy/custom IP — log CONNECT menyebut
   pengabaiannya terus terang.
 - **Payload Enhanced** tetap belum dipakai: semantiknya tidak
-  terverifikasi dari bedah DarkTunnel/HTTP Custom (hanya nama
+  terverifikasi dari bedah bentuk asalnya (hanya nama
   toggle-nya yang terbaca), jadi tidak dikarang; log menyebut
   itu saat toggle-nya ON.
 
@@ -125,7 +125,7 @@ sama, jadi dua field ini berlaku konsisten:
 3. **Tidak ada akun bawaan.** Home mulai kosong; CONNECT
    ditolak dengan pesan jelas sampai ada config impor yang
    valid. Engine juga menolak kalau username/password kosong.
-   Isi akun dari impor `.hc`/`.lwk`/`.dark` atau isi manual
+   Isi akun dari impor ekspor terbuka/`.lwk`/semi-terbaca atau isi manual
    di Config.
 4. **Mode lain:** V2Ray/Shadowsocks/WireGuard beneran
    (Xray-core, `docs/V2RAY_CORE.md`), Hysteria2 beneran
@@ -138,7 +138,7 @@ sama, jadi dua field ini berlaku konsisten:
 
 1. Buka project, sync Gradle (butuh internet untuk JSch).
 2. Isi akun SSH + Websocket yang valid (server, user, pass,
-   payload, SNI) lewat impor `.hc` atau isi manual.
+   payload, SNI) lewat impor ekspor terbuka JSON atau isi manual.
 3. Jalankan, tekan CONNECT, izinkan VPN saat dialog muncul.
 4. Lihat Log: harus ada `Route established • latency: Xms`
    dan `SOCKS proxy: 127.0.0.1:1080` dengan X latensi asli.

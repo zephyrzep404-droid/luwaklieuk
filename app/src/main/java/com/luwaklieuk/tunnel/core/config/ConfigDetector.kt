@@ -176,15 +176,16 @@ object ConfigDetector {
         return ImportResult.Failure(
             fileName,
             "Format tidak dikenali. Format resmi Luwaklieuk: " +
-                ".lwk, file teks .hc/.ehi/.dark, ekspor terbuka " +
+                ".lwk, ekspor terbuka " +
                 "JSON (termasuk JSON Xray mentah), link " +
                 "vmess://, vless://, trojan://, ss://, ssh://, " +
-                "hysteria2://, darktunnel:// (boleh banyak " +
+                "hysteria2:// (boleh banyak " +
                 "sekaligus dalam teks bebas / subscription " +
                 "Base64), tempel teks/akun (termasuk akun UDP " +
                 "Custom host:1-65535@username:password), dan " +
                 "profil OpenVPN .ovpn. File native tersegel " +
-                "tidak terbaca isinya. Periksa file/teks-nya " +
+                "tidak terbaca isinya — minta ekspor terbuka " +
+                "JSON/URI atau isi manual. Periksa file/teks-nya " +
                 "atau isi manual di Config."
         )
     }

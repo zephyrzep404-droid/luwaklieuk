@@ -73,10 +73,10 @@ class HttpCustomImporter : ConfigImporter {
 
         val json = parseOpenConfig(text) ?: return ImportResult.Failure(
             fileName,
-            "File .hc tidak terbaca sebagai JSON, Base64-JSON, atau YAML " +
-                "sederhana — kemungkinan config terkunci atau format baru " +
-                "HTTP Custom yang tidak terbuka. Minta versi unlock/ekspor " +
-                "terbuka ke pembuatnya, atau isi manual di Config."
+            "File ini tidak terbaca sebagai JSON, Base64-JSON, atau YAML " +
+                "sederhana — kemungkinan file native tersegel yang " +
+                "isinya tidak terbuka. Minta ekspor terbuka JSON/URI " +
+                "ke pembuatnya, atau isi manual di Config."
         )
         return mapJson(fileName, json)
     }
@@ -130,15 +130,14 @@ class HttpCustomImporter : ConfigImporter {
             config == null || config.serverHost.isBlank() ->
                 ImportResult.Failure(
                     fileName,
-                    "File .hc terbaca, tapi tidak ada field server " +
-                        "di dalamnya — kemungkinan config terkunci " +
-                        "atau format baru HTTP Custom. Minta versi " +
-                        "unlock/ekspor terbuka ke pembuatnya, atau " +
-                        "isi manual di Config."
+                    "File terbaca, tapi tidak ada field server " +
+                        "di dalamnya — kemungkinan file native " +
+                        "tersegel. Minta ekspor terbuka JSON/URI " +
+                        "ke pembuatnya, atau isi manual di Config."
                 )
             config.serverPort !in 1..65535 -> ImportResult.Failure(
                 fileName,
-                "File .hc tidak valid: port ${config.serverPort} " +
+                "File config tidak valid: port ${config.serverPort} " +
                     "di luar 1-65535. Perbaiki port-nya atau isi " +
                     "manual di Config."
             )

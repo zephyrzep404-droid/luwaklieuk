@@ -10,9 +10,9 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   dites user.
 - Run #18 (2026-12-12): v0.1.1 gabungan (Daftar Server + V2Ray +
   Statistik + Auto Ping) hijau, dites user di perangkat.
-- Run #19 (2026-12-12): perbaikan splash/import .dark/UI hijau.
-- Run #20 (2026-12-13): v0.1.2 (tidy + impor .dark asli)
-  hijau, dites user — impor iflix-Jabar.dark jalan.
+- Run #19 (2026-12-12): perbaikan splash/import semi-terbaca/UI hijau.
+- Run #20 (2026-12-13): v0.1.2 (tidy + impor semi-terbaca asli)
+  hijau, dites user — impor config semi-terbaca jalan.
 - Run #22 (2026-12-13): v0.1.3 (engine SSH Direct/SSL/TLS/
   Payload + layout CONNECT) hijau; APK terkirim, tes
   CONNECT di perangkat belum dilaporkan user.
@@ -26,17 +26,22 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   hijau, APK terverifikasi (upload link gagal server).
   v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
   terpisah.
-- Versi sekarang di kode: **0.1.24 (versionCode 25)** —
-  parser contoh nyata (SuryaVPN unlocked, .dark inject
-  DNSTT/PROXY/PROXY_SNI/DIRECT_SNI + Encrypted* polos,
-  HC config[] lama connectionMode/sshField, HC
-  app_version outbounds/selectedMethods/slowDns*,
-  1FTunnel xray+slowdns, teks bebas multi-URI + vmess
-  slowdns/onering/allowInsecure/alpn, dedup halus) +
-  format resmi hanya .lwk dan file teks .hc/.ehi/.dark
-  (+ JSON terbuka/URI/tempel teks-akun/.ovpn; file
-  native tersegel tidak terbaca isinya); build CI + tes
-  perangkat BELUM terverifikasi sampai run hijau.
+- Versi sekarang di kode: **0.1.25 (versionCode 26)** —
+  teks penjelasan app+repo netral (format resmi yang
+  disebut hanya Luwaklieuk: .lwk, ekspor terbuka JSON,
+  link URI, tempel teks/akun, profil .ovpn; label sumber
+  Ekspor terbuka/Semi-terbaca/Tempel teks; file native
+  tersegel tidak terbaca isinya — minta ekspor terbuka
+  JSON/URI atau isi manual), kemampuan membaca bentuk
+  terbuka/semi-terbaca tetap jalan diam-diam. Di atas
+  0.1.24 — parser contoh nyata (profil unlocked,
+  semi-terbaca inject DNSTT/PROXY/PROXY_SNI/DIRECT_SNI +
+  Encrypted* polos, config[] lama connectionMode/
+  sshField, app_version outbounds/selectedMethods/
+  slowDns*, xray+slowdns, teks bebas multi-URI + vmess
+  slowdns/onering/allowInsecure/alpn, dedup halus);
+  build CI + tes perangkat BELUM terverifikasi sampai
+  run hijau.
   Di atas 0.1.23 (versionCode 24) — metode gabungan +
   token/proxy/panduan (detail akhir file). Di atas 0.1.22 (versionCode 23) —
   Psiphon intent service/summary/logInit entry-only
@@ -59,12 +64,12 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   server asli di HP BELUM terverifikasi. Di atas 0.1.19
   perluasan parser JSON (FlatJsonMapper generik lintas
   app, routing flat V2Ray/SS/WG/Hysteria2, customDns2 +
-  auth remote proxy end-to-end, catatan field .dark tak
+  auth remote proxy end-to-end, catatan field semi-terbaca tak
   terpakai/HWID/expiry, slowDnsSettings object dikenal),
   di atas 0.1.18 label format impor jujur dan
   0.1.17 celah impor sah (multi-URI satu teks/file + subscription
   Base64, tempel teks/akun di app, engine membaca JSON
-  Xray mentah DarkTunnel Custom/skema C dengan inbound
+  Xray mentah semi-terbaca/skema C dengan inbound
   SOCKS lokal kita; config tersegel tetap tidak dibobol)
   di atas basis 0.1.16 splash emblem neon + poles tema
   mock dan 0.1.15 fondasi config OpenVPN
@@ -87,12 +92,12 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   terkonfirmasi di HP user.
   Basis sebelumnya 0.1.6:
   Home tanpa kartu KONFIG AKTIF + tanpa navigasi bawah,
-  impor .dark 8 tipe/.hc/.ehi-jujur/URI, ketuk file
-  .dark, editor manual config, plus importer export JSON
-  terbuka 3 skema asli (HTTP Custom array config multi-
-  entri, HTTP Injector flat, skema Encrypted* bernilai
-  polos) terdeteksi dari isi file. Config tersegel
-  .hc/.ehi/.dark terenkripsi tetap tidak terbaca (bukti
+  impor semi-terbaca 8 tipe + ekspor terbuka jujur/URI,
+  ketuk file config, editor manual config, plus importer
+  ekspor terbuka JSON 3 skema asli (array config multi-
+  entri, flat, skema Encrypted* bernilai polos)
+  terdeteksi dari isi file. File native tersegel tetap
+  tidak terbaca isinya (bukti
   dari file asli user). Belum terverifikasi build/
   perangkat sampai run CI hijau dan user mengetes.
 
@@ -219,7 +224,7 @@ dites di perangkat. Kecepatan tunnel DNS memang lambat.
 ## Batch persiapan jujur UDP Custom 0.1.14 (2026-12-14)
 
 UDP Custom TIDAK jadi engine di batch ini — dan itu
-keputusan jujurnya. Temuan riset: UDP Custom HTTP Custom
+keputusan jujurnya. Temuan riset: UDP Custom
 adalah fork tertutup Hysteria v1 (ePro), auth PAM
 username/password akun SSH, format akun
 `host:1-65535@username:password` (range port UDP
@@ -243,8 +248,9 @@ terisi), Payload/SNI opsional berlabel tersimpan-belum-
 dipakai, dan catatan skeleton jujur beralasan; importer
 memparse akun polos `host:1-65535@username:password`
 dan `host:port@username:password` di jalur teks/URI
-(termasuk file .hc teks dan akun gabungan ber-range di
-JSON .hc/.dark/OpenJson A/B/C) menjadi mode UDP_CUSTOM
+(termasuk file teks terbuka dan akun gabungan ber-range
+di ekspor terbuka JSON A/B/C + semi-terbaca) menjadi
+mode UDP_CUSTOM
 dengan host/range/username/password + key JSON
 `portRange`/`udpPortRange`, catatan impor jujur engine
 belum jalan; engine skeleton gagal presisi (bukan
@@ -286,7 +292,7 @@ hanya TUN), membuang + mencatat direktif berbahaya
 management/tls-verify/auth-user-pass-verify/
 client-connect/client-disconnect/learn-address) dan
 mengubah `auth-user-pass <file>` jadi polos —
-username/password diisi di editor; DarkTunnel OPENVPN
+username/password diisi di editor; config semi-terbaca OPENVPN
 menyimpan teks .ovpn UTUH ke `rawOvpnConfig` (dulu
 dibuang; direktif berbahaya/tap/tanpa-CA ditandai di
 catatan, sanitasi wajib di engine nanti); editor

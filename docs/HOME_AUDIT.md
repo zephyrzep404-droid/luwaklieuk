@@ -69,7 +69,7 @@ Dibandingkan lagi satu-satu dengan gambar referensi, setelah
 Catatan soal chip mode: referensi menampilkan 6 chip dalam
 satu baris, Luwaklieuk sekarang 12 chip (FlowRow, membungkus
 ke baris berikut). Itu sengaja, sesuai permintaan user:
-semua mode HTTP Custom masuk, bukan regresi audit.
+semua 12 mode Luwaklieuk masuk, bukan regresi audit.
 
 ## Yang masih belum persis (diketahui)
 
