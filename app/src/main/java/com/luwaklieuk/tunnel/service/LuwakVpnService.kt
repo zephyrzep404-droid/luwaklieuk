@@ -30,8 +30,11 @@ import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.MainActivity
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
+import com.luwaklieuk.tunnel.core.net.AutoPingEngine
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
+import com.luwaklieuk.tunnel.core.settings.AUTO_PING_MAX_RECONNECT_ATTEMPTS
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.settings.AutoPingMode
 import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnHostProvider
@@ -39,8 +42,7 @@ import com.luwaklieuk.tunnel.core.openvpn.OpenVpnTunHost
 import java.math.BigInteger
 import java.net.Inet4Address
 import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.Socket
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 
@@ -353,6 +355,28 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      */
     private val statsGeneration = AtomicInteger(0)
 
+    /**
+     * Auto Ping 0.1.31 (pengganti ping otomatis 0.1.30):
+     * satu thread supervisor per sesi Connected.
+     * [autoPingToken] naik tiap supervisor baru, tiap
+     * CONNECT manual baru, dan tiap stop user/sistem —
+     * supervisor lama yang tokennya basi langsung berhenti
+     * dan tidak boleh menyentuh status/koneksi lagi.
+     * [autoPingUserStop] membedakan "user menghentikan"
+     * dari kegagalan connect saat supervisor sedang
+     * menyambung ulang (Reset/Agresif): stop user selalu
+     * menang, supervisor tidak melawan.
+     * [autoPingKeepService] true hanya selama supervisor
+     * Agresif menjalankan connect ulang sinkron: failConnect
+     * saat itu tidak stopSelf/menghapus notifikasi, karena
+     * supervisor masih akan coba lagi sesudah jeda (service
+     * harus tetap foreground). Di luar itu failConnect
+     * berperilaku persis seperti sebelumnya.
+     */
+    private val autoPingToken = AtomicInteger(0)
+    private val autoPingUserStop = AtomicBoolean(false)
+    private val autoPingKeepService = AtomicBoolean(false)
+
     /** Total [uploadBytes, downloadBytes] sesi terakhir,
      * untuk log penutup saat disconnect. */
     @Volatile
@@ -377,6 +401,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             )
             return Service.START_STICKY
         }
+        // CONNECT manual baru mengambil alih dari supervisor
+        // Auto Ping lama (mis. Agresif sedang jeda coba
+        // ulang saat user mengetuk CONNECT): supervisor lama
+        // berhenti, penghitung percobaannya tidak dibawa.
+        autoPingToken.incrementAndGet()
+        autoPingUserStop.set(false)
+        autoPingKeepService.set(false)
         val config = intent?.let { configFromIntent(it) } ?: run {
             TunnelLogBus.emit(LogLine("Connection failed: config tidak ditemukan di Intent", LogKind.PINK))
             TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
@@ -495,6 +526,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             isDaemon = true
             name = "luwak-teardown"
         }.start()
+        if (autoPingKeepService.get()) {
+            // Supervisor Auto Ping Agresif masih memegang
+            // service untuk coba ulang sesudah jeda: tetap
+            // foreground, notifikasi jangan dihapus.
+            updateNotification(
+                "Auto Ping Agresif: sambung ulang gagal, " +
+                    "menunggu jeda coba ulang..."
+            )
+            return
+        }
         cancelTunnelNotification()
         // stopSelf(startId): kalau user sudah CONNECT lagi dan
         // start command baru sudah diterima, kegagalan lama ini
@@ -513,7 +554,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         generation: Int,
         startId: Int,
         config: LuwakConfig,
-        allowedApps: List<String>
+        allowedApps: List<String>,
+        fromAutoPingRestart: Boolean = false
     ) {
         if (!isCurrent(generation)) return
         // OpenVPN native: TIDAK lewat establishTun + hev.
@@ -522,7 +564,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // server di-protect(), statistik dari core. Cabang
         // terpisah penuh di connectOpenVpn.
         if (config.mode == TunnelMode.OPEN_VPN) {
-            connectOpenVpn(generation, startId, config)
+            connectOpenVpn(
+                generation, startId, config, fromAutoPingRestart
+            )
             return
         }
         // Hysteria2: socket QUIC ada di proses anak, TIDAK
@@ -673,7 +717,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     TunnelLogBus.emit(LogLine("Status: Connected • ${effectiveConfig.mode.engineName}", LogKind.CYAN))
                     updateNotification(connectedNotificationText(effectiveConfig))
                     runConnectivityTestAsync(generation, effectiveConfig, fwd)
-                    startAutoPing(generation, effectiveConfig)
+                    // Supervisor Auto Ping yang menyambung ulang
+                    // melanjutkan loop-nya sendiri; connect biasa
+                    // memulai supervisor baru. Config ASLI yang
+                    // diteruskan (bukan efektif hasil resolusi
+                    // Hysteria2/SlowDNS) supaya sambung ulang
+                    // me-resolusi ulang seperti CONNECT manual.
+                    if (!fromAutoPingRestart) {
+                        startAutoPing(generation, startId, config, allowedApps)
+                    }
                 } else {
                     try { TunnelEngineManager.stop(effectiveConfig.mode) } catch (_: Exception) { }
                     try { fwd.stop() } catch (_: Exception) { }
@@ -700,7 +752,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     private fun connectOpenVpn(
         generation: Int,
         startId: Int,
-        config: LuwakConfig
+        config: LuwakConfig,
+        fromAutoPingRestart: Boolean = false
     ) {
         when (val result = TunnelEngineManager.start(config, this) {
             line -> TunnelLogBus.emit(line)
@@ -728,7 +781,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                     updateNotification(connectedNotificationText(config))
                     runConnectivityTestAsync(generation, config, null)
-                    startAutoPing(generation, config)
+                    if (!fromAutoPingRestart) {
+                        startAutoPing(
+                            generation, startId, config,
+                            currentAllowedApps
+                        )
+                    }
                 } else {
                     try {
                         TunnelEngineManager.stop(TunnelMode.OPEN_VPN)
@@ -2322,6 +2380,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * yang lebih baru.
      */
     fun stopTunnel() {
+        // Stop user/sistem selalu menang atas Auto Ping:
+        // supervisor (termasuk yang sedang jeda coba ulang
+        // Agresif saat status DISCONNECTED) berhenti dan
+        // tidak menyambung ulang melawan user.
+        autoPingUserStop.set(true)
+        autoPingToken.incrementAndGet()
+        autoPingKeepService.set(false)
         var generationAfter = -1
         val snapshot = synchronized(stateLock) {
             val state = TunnelLogBus.connectionState.value
@@ -2330,6 +2395,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 state == ConnectionState.CONNECTED ||
                 state == ConnectionState.DISCONNECTING
             if (!wasActive) {
+                // Mis. stop saat supervisor Agresif jeda coba
+                // ulang (DISCONNECTED tapi service foreground
+                // ditahan): notifikasi jangan tertinggal.
+                cancelTunnelNotification()
                 return
             }
             running = false
@@ -2430,110 +2499,456 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     /**
-     * Ping otomatis berkala ke log (0.1.30, mandat user):
-     * selama Connected dan toggle Pengaturan ON, tiap
-     * interval terpilih (5/10/30/60 detik, dibaca ulang tiap
-     * siklus jadi perubahan langsung berlaku) tulis satu
-     * baris log berisi dua pengukuran BERLABEL JUJUR:
-     * - "server TCP ... (langsung, di luar tunnel)": TCP
-     *   connect ke host:port config dengan socket di-protect
-     *   — latensi jaringan asli ke server, BUKAN lewat tunnel.
-     * - "tunnel HTTP ... (via SOCKS)": HTTP GET lewat SOCKS
-     *   lokal (OpenVPN: lewat TUN) — bukti trafik tunnel
-     *   benar-benar sampai internet + latensinya.
-     * Berhenti sendiri saat disconnect/generasi basi; toggle
-     * OFF = siklus dilewati (loop tetap hidup supaya ON lagi
-     * saat masih terhubung langsung jalan).
+     * Supervisor Auto Ping 0.1.31 — pengganti ping otomatis
+     * 0.1.30 (satu sistem, tidak dobel). Satu thread per
+     * sesi Connected; pengaturan dibaca ulang tiap siklus
+     * dari AppSettingsStore, jadi perubahan mode/metode/
+     * interval di layar Pengaturan saat terhubung langsung
+     * berlaku tanpa reconnect.
+     *
+     * - Nonaktif: thread tidur, tidak ping (tetap hidup
+     *   supaya mode dinyalakan saat terhubung langsung
+     *   jalan).
+     * - Keep-alive: ping metode terpilih lewat tunnel tiap
+     *   interval, hasil ke log, koneksi tidak disentuh.
+     * - Reset: gagal [failThreshold] berturut-turut ->
+     *   sambung ulang tunnel otomatis (config + per-app
+     *   VPN yang sama persis dengan CONNECT manual).
+     * - Agresif: seperti Reset; bila sambung ulangnya
+     *   sendiri gagal, coba lagi tiap jeda coba ulang.
+     * Anti loop: sambung ulang dibatasi
+     * [AUTO_PING_MAX_RECONNECT_ATTEMPTS] kali berturut-turut
+     * tanpa satu ping sukses di antaranya. Batas tercapai
+     * = log jujur + lanjut ping Keep-alive sampai ada ping
+     * sukses (penghitung reset) — tidak reconnect diam-diam
+     * selamanya, tidak pula mematikan tunnel user.
+     * Stop user/sistem selalu menang (autoPingUserStop +
+     * token), termasuk di tengah jeda coba ulang.
      */
-    private fun startAutoPing(generation: Int, config: LuwakConfig) {
+    private fun startAutoPing(
+        generation: Int,
+        startId: Int,
+        config: LuwakConfig,
+        allowedApps: List<String>
+    ) {
+        val token = autoPingToken.incrementAndGet()
         Thread {
-            var announced = false
-            while (isCurrent(generation)) {
-                val intervalSec = AppSettingsStore
-                    .readAutoPingIntervalSec(this)
-                // Tidur per 500ms supaya disconnect/toggle
-                // cepat terasa, bukan menunggu interval penuh.
-                var sleptMs = 0L
-                val targetMs = intervalSec * 1000L
-                while (sleptMs < targetMs && isCurrent(generation)) {
-                    try {
-                        Thread.sleep(500)
-                    } catch (_: InterruptedException) {
-                        return@Thread
-                    }
-                    sleptMs += 500
-                }
-                if (!isCurrent(generation)) break
-                if (!AppSettingsStore.readAutoPingEnabled(this)) {
-                    announced = false
-                    continue
-                }
-                if (!announced) {
-                    announced = true
-                    TunnelLogBus.emit(
-                        LogLine(
-                            "Ping otomatis ON: tiap ${intervalSec} detik " +
-                                "(atur di drawer PENGATURAN)",
-                            LogKind.NORMAL
-                        )
-                    )
-                }
-                val serverPart = tcpPingServer(config)
-                val viaSocks = config.mode != TunnelMode.OPEN_VPN
-                val tunnelPing = ConnectivityTest.httpPing(
-                    if (viaSocks) config.socksPort else null
-                )
-                if (!isCurrent(generation)) break
-                val tunnelLabel = if (viaSocks) {
-                    "tunnel HTTP via SOCKS"
-                } else {
-                    "tunnel HTTP via TUN OpenVPN"
-                }
-                val tunnelPart = if (tunnelPing.first) {
-                    "$tunnelLabel ${tunnelPing.second}"
-                } else {
-                    "$tunnelLabel GAGAL (${tunnelPing.second})"
-                }
-                TunnelLogBus.emit(
-                    LogLine(
-                        "Ping otomatis: $serverPart • $tunnelPart",
-                        if (tunnelPing.first) LogKind.CYAN else LogKind.PINK
-                    )
-                )
-            }
+            autoPingLoop(token, generation, startId, config, allowedApps)
         }.apply {
             isDaemon = true
             name = "luwak-auto-ping"
         }.start()
     }
 
+    /** Supervisor ini masih pemilik sesi? */
+    private fun autoPingAlive(token: Int): Boolean =
+        autoPingToken.get() == token && !autoPingUserStop.get()
+
     /**
-     * TCP connect ping ke host:port config, socket
-     * di-protect() supaya jalurnya jaringan asli (di luar
-     * tunnel) di semua mode. Host kosong (profil OpenVPN /
-     * raw JSON tanpa host) dilaporkan apa adanya.
+     * Tidur [seconds] detik per 500ms; false bila supervisor
+     * sudah tidak pemilik sesi / user menghentikan.
      */
-    private fun tcpPingServer(config: LuwakConfig): String {
-        val host = config.serverHost.trim()
-        if (host.isEmpty()) {
-            return "server TCP dilewati (host config kosong)"
-        }
-        val t0 = System.currentTimeMillis()
-        return try {
-            Socket().use { socket ->
-                protect(socket)
-                socket.connect(
-                    InetSocketAddress(host, config.serverPort),
-                    5_000
-                )
-                val ms = System.currentTimeMillis() - t0
-                "server TCP $host:${config.serverPort} ${ms}ms " +
-                    "(langsung, di luar tunnel)"
+    private fun autoPingSleep(token: Int, seconds: Int): Boolean {
+        var sleptMs = 0L
+        val targetMs = seconds * 1000L
+        while (sleptMs < targetMs) {
+            if (!autoPingAlive(token)) return false
+            try {
+                Thread.sleep(500)
+            } catch (_: InterruptedException) {
+                return false
             }
-        } catch (e: Exception) {
-            "server TCP $host:${config.serverPort} GAGAL " +
-                "(${e.message ?: e.javaClass.simpleName}, langsung)"
+            sleptMs += 500
         }
+        return autoPingAlive(token)
+    }
+
+    private fun autoPingLoop(
+        token: Int,
+        startGeneration: Int,
+        startId: Int,
+        config: LuwakConfig,
+        allowedApps: List<String>
+    ) {
+        var generation = startGeneration
+        var failStreak = 0
+        var reconnectAttempts = 0
+        var exhaustedLogged = false
+        var announcedMode: AutoPingMode? = null
+        while (autoPingAlive(token) && isCurrent(generation)) {
+            val settings = AppSettingsStore.readAutoPingSettings(this)
+            if (settings.mode == AutoPingMode.OFF) {
+                announcedMode = null
+                failStreak = 0
+                if (!autoPingSleep(token, 1)) return
+                continue
+            }
+            if (announcedMode != settings.mode) {
+                announcedMode = settings.mode
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Auto Ping ${settings.summary()} — hasil " +
+                            "ping tampil di log (atur di drawer " +
+                            "PENGATURAN > Auto Ping)",
+                        LogKind.NORMAL
+                    )
+                )
+            }
+            // Tidur interval per 500ms sambil membaca ulang
+            // pengaturan: interval/mode yang diubah user di
+            // tengah tidur langsung terasa.
+            var sleptMs = 0L
+            while (autoPingAlive(token) && isCurrent(generation)) {
+                val current = AppSettingsStore
+                    .readAutoPingSettings(this)
+                if (current.mode == AutoPingMode.OFF) break
+                if (sleptMs >= current.intervalSec * 1000L) break
+                try {
+                    Thread.sleep(500)
+                } catch (_: InterruptedException) {
+                    return
+                }
+                sleptMs += 500
+            }
+            if (!autoPingAlive(token) || !isCurrent(generation)) return
+            val cycle = AppSettingsStore.readAutoPingSettings(this)
+            if (cycle.mode == AutoPingMode.OFF) continue
+            val viaSocks = config.mode != TunnelMode.OPEN_VPN
+            val outcome = AutoPingEngine.ping(
+                settings = cycle,
+                socksPort = if (viaSocks) config.socksPort else null,
+                dnsServer = config.dnsServer,
+                udpSupported = config.mode in setOf(
+                    TunnelMode.V2RAY,
+                    TunnelMode.SHADOWSOCKS,
+                    TunnelMode.WIREGUARD,
+                    TunnelMode.HYSTERIA2,
+                    TunnelMode.OPEN_VPN
+                ),
+                modeLabel = config.mode.label
+            )
+            if (!autoPingAlive(token) || !isCurrent(generation)) return
+            if (outcome.ok) {
+                failStreak = 0
+                reconnectAttempts = 0
+                exhaustedLogged = false
+                TunnelLogBus.emit(
+                    LogLine("Auto Ping: ${outcome.detail}", LogKind.CYAN)
+                )
+                continue
+            }
+            failStreak++
+            val streakNote = if (cycle.mode == AutoPingMode.KEEP_ALIVE) {
+                ""
+            } else {
+                " (gagal beruntun $failStreak/${cycle.failThreshold})"
+            }
+            TunnelLogBus.emit(
+                LogLine(
+                    "Auto Ping: ${outcome.detail}$streakNote",
+                    LogKind.PINK
+                )
+            )
+            if (cycle.mode == AutoPingMode.KEEP_ALIVE ||
+                failStreak < cycle.failThreshold
+            ) {
+                continue
+            }
+            // Ambang Reset/Agresif tercapai.
+            failStreak = 0
+            if (reconnectAttempts >= AUTO_PING_MAX_RECONNECT_ATTEMPTS) {
+                if (!exhaustedLogged) {
+                    exhaustedLogged = true
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Auto Ping ${cycle.mode.label}: batas " +
+                                "$AUTO_PING_MAX_RECONNECT_ATTEMPTS kali " +
+                                "sambung ulang tanpa ping sukses " +
+                                "tercapai — berhenti menyambung ulang, " +
+                                "tunnel dibiarkan apa adanya dan ping " +
+                                "lanjut sebagai Keep-alive sampai ada " +
+                                "ping sukses. Cek config/server, atau " +
+                                "DISCONNECT lalu CONNECT manual.",
+                            LogKind.PINK
+                        )
+                    )
+                }
+                continue
+            }
+            reconnectAttempts++
+            TunnelLogBus.emit(
+                LogLine(
+                    "Auto Ping ${cycle.mode.label}: ambang " +
+                        "${cycle.failThreshold} kali gagal tercapai — " +
+                        "menyambung ulang tunnel (percobaan " +
+                        "$reconnectAttempts/" +
+                        "$AUTO_PING_MAX_RECONNECT_ATTEMPTS)",
+                    LogKind.PINK
+                )
+            )
+            val newGeneration = autoPingRestart(
+                token = token,
+                generation = generation,
+                startId = startId,
+                config = config,
+                allowedApps = allowedApps,
+                aggressive = cycle.mode == AutoPingMode.AGGRESSIVE,
+                retryDelaySec = cycle.retryDelaySec,
+                attempt = reconnectAttempts
+            ) ?: return
+            generation = newGeneration
+            if (isCurrent(generation) &&
+                TunnelLogBus.connectionState.value ==
+                ConnectionState.CONNECTED
+            ) {
+                continue
+            }
+            // Sambung ulang gagal connect.
+            if (cycle.mode != AutoPingMode.AGGRESSIVE) {
+                // Reset: satu percobaan; failConnect sudah
+                // DISCONNECTED + log alasannya.
+                return
+            }
+            // Agresif: coba lagi berkala sesudah jeda, tetap
+            // dibatasi total percobaan yang sama.
+            var reconnected = false
+            while (autoPingAlive(token) &&
+                reconnectAttempts < AUTO_PING_MAX_RECONNECT_ATTEMPTS
+            ) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Auto Ping Agresif: coba ulang lagi dalam " +
+                            "${cycle.retryDelaySec} detik (percobaan " +
+                            "${reconnectAttempts + 1}/" +
+                            "$AUTO_PING_MAX_RECONNECT_ATTEMPTS)",
+                        LogKind.PINK
+                    )
+                )
+                if (!autoPingSleep(token, cycle.retryDelaySec)) return
+                reconnectAttempts++
+                generation = autoPingConnectAttempt(
+                    token = token,
+                    startId = startId,
+                    config = config,
+                    allowedApps = allowedApps,
+                    aggressive = true
+                ) ?: return
+                if (isCurrent(generation) &&
+                    TunnelLogBus.connectionState.value ==
+                    ConnectionState.CONNECTED
+                ) {
+                    reconnected = true
+                    break
+                }
+            }
+            if (!reconnected) {
+                if (!autoPingAlive(token)) return
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Auto Ping Agresif: batas " +
+                            "$AUTO_PING_MAX_RECONNECT_ATTEMPTS kali " +
+                            "percobaan tercapai dan tunnel tetap " +
+                            "gagal tersambung — berhenti mencoba. " +
+                            "Cek config/server, lalu CONNECT manual.",
+                        LogKind.PINK
+                    )
+                )
+                // failConnect selama coba ulang ditahan dari
+                // stopSelf (autoPingKeepService); sekarang
+                // percobaan habis, service benar-benar berhenti.
+                cancelTunnelNotification()
+                stopSelf(startId)
+                return
+            }
+        }
+    }
+
+    /**
+     * Sambung ulang dari supervisor: bongkar sesi sekarang
+     * (forwarder/TUN dulu, engine dengan batas tunggu),
+     * jeda singkat, lalu connect lagi sinkron di thread
+     * supervisor. Return generasi baru, atau null bila user
+     * menghentikan / sesi diambil alih / engine lama tidak
+     * mau berhenti (sudah di-log jujur + status dibersihkan).
+     */
+    private fun autoPingRestart(
+        token: Int,
+        generation: Int,
+        startId: Int,
+        config: LuwakConfig,
+        allowedApps: List<String>,
+        aggressive: Boolean,
+        retryDelaySec: Int,
+        attempt: Int
+    ): Int? {
+        var generationAfter = -1
+        val snapshot = synchronized(stateLock) {
+            if (!running || connectGeneration.get() != generation ||
+                !autoPingAlive(token)
+            ) {
+                return null
+            }
+            running = false
+            generationAfter = connectGeneration.incrementAndGet()
+            TunnelLogBus.setConnectionState(
+                ConnectionState.DISCONNECTING
+            )
+            val fwd = forwarder
+            val fd = tunFd
+            forwarder = null
+            tunFd = null
+            fwd to fd
+        }
+        stopStatsPolling()
+        updateNotification(
+            "Auto Ping: menyambung ulang tunnel " +
+                "(percobaan $attempt/$AUTO_PING_MAX_RECONNECT_ATTEMPTS)..."
+        )
+        try { snapshot.first?.stop() } catch (_: Exception) { }
+        try { snapshot.second?.close() } catch (_: Exception) { }
+        // Engine singleton per mode: connect baru tidak boleh
+        // jalan selagi engine lama masih membersihkan diri.
+        val engineStop = Thread {
+            try {
+                TunnelEngineManager.stop(config.mode)
+            } catch (_: Exception) {
+            }
+        }.apply {
+            isDaemon = true
+            name = "luwak-auto-ping-engine-stop"
+        }
+        engineStop.start()
+        try {
+            engineStop.join(5_000)
+        } catch (_: InterruptedException) {
+            return null
+        }
+        if (engineStop.isAlive) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Auto Ping: engine lama belum berhenti dalam " +
+                        "5 detik — sambung ulang dibatalkan supaya " +
+                        "tidak ada dua engine berebut. Tunnel " +
+                        "dimatikan; CONNECT manual untuk mencoba lagi.",
+                    LogKind.PINK
+                )
+            )
+            synchronized(stateLock) {
+                if (connectGeneration.get() == generationAfter) {
+                    TunnelLogBus.setConnectionState(
+                        ConnectionState.DISCONNECTED
+                    )
+                    TunnelLogBus.setCurrentMode(null)
+                }
+            }
+            if (autoPingAlive(token)) {
+                cancelTunnelNotification()
+                stopSelf(startId)
+            }
+            return null
+        }
+        // Jeda sebelum connect lagi: Agresif memakai jeda
+        // coba ulang pengaturan; Reset jeda aman 1 detik.
+        val delaySec = if (aggressive) retryDelaySec else 1
+        if (!autoPingSleep(token, delaySec)) return null
+        if (connectGeneration.get() != generationAfter) {
+            // User stop/CONNECT manual mengambil alih di
+            // tengah jeda — jangan melawan.
+            return null
+        }
+        return autoPingConnectAttempt(
+            token = token,
+            startId = startId,
+            config = config,
+            allowedApps = allowedApps,
+            aggressive = aggressive
+        )
+    }
+
+    /**
+     * Satu percobaan connect sinkron milik supervisor.
+     * Status CONNECTING -> connectInBackground (jalur yang
+     * sama persis dengan CONNECT manual, termasuk tes
+     * koneksi internal sesudah Connected). Return generasi
+     * percobaan ini, atau null bila user mengambil alih
+     * sebelum percobaan dimulai.
+     */
+    private fun autoPingConnectAttempt(
+        token: Int,
+        startId: Int,
+        config: LuwakConfig,
+        allowedApps: List<String>,
+        aggressive: Boolean
+    ): Int? {
+        val generation = synchronized(stateLock) {
+            if (running || !autoPingAlive(token)) {
+                return null
+            }
+            running = true
+            currentMode = config.mode
+            TunnelLogBus.setCurrentMode(config.mode)
+            TunnelLogBus.setConnectionState(ConnectionState.CONNECTING)
+            connectGeneration.incrementAndGet()
+        }
+        currentGeneration = generation
+        currentStartId = startId
+        currentAllowedApps = allowedApps
+        // Agresif menahan failConnect dari stopSelf selama
+        // percobaan ini, supaya jeda + coba ulang berikutnya
+        // masih punya service foreground. Reset tidak:
+        // gagal = DISCONNECTED final seperti CONNECT manual.
+        autoPingKeepService.set(aggressive)
+        try {
+            // Pastikan engine percobaan sebelumnya benar-benar
+            // berhenti sebelum engine baru start (teardown
+            // failConnect berjalan asinkron; stop idempoten).
+            // Klaim running di atas membuat CONNECT manual
+            // tidak bisa menyela di tengah ini.
+            val engineStop = Thread {
+                try {
+                    TunnelEngineManager.stop(config.mode)
+                } catch (_: Exception) {
+                }
+            }.apply {
+                isDaemon = true
+                name = "luwak-auto-ping-pre-stop"
+            }
+            engineStop.start()
+            try {
+                engineStop.join(5_000)
+            } catch (_: InterruptedException) {
+            }
+            if (engineStop.isAlive) {
+                failConnect(
+                    generation,
+                    startId,
+                    config.mode,
+                    "Auto Ping: engine lama belum berhenti dalam " +
+                        "5 detik — percobaan sambung ulang " +
+                        "dibatalkan supaya tidak ada dua engine " +
+                        "berebut"
+                )
+                return generation
+            }
+            if (!autoPingAlive(token) || !isCurrent(generation)) {
+                return generation
+            }
+            connectInBackground(
+                generation, startId, config, allowedApps,
+                fromAutoPingRestart = true
+            )
+        } catch (e: Throwable) {
+            failConnect(
+                generation,
+                startId,
+                config.mode,
+                "Connection failed: " +
+                    (e.message ?: e.javaClass.simpleName)
+            )
+        } finally {
+            autoPingKeepService.set(false)
+        }
+        return generation
     }
 
     /**

@@ -611,50 +611,6 @@ class HomeViewModel : ViewModel() {
     fun toggleLogOverlay() { _uiState.update { it.copy(logOverlayEnabled = !it.logOverlayEnabled, notice = "Log Panel Overlay: ${if (!it.logOverlayEnabled) "ON" else "OFF"}") } }
 
     /**
-     * Ping otomatis ke log (0.1.30): SENGAJA tidak dikunci
-     * saat terhubung — service membaca pengaturan tiap
-     * siklus, jadi ON/OFF + interval langsung berlaku.
-     */
-    fun toggleAutoPing() {
-        val on = !_uiState.value.autoPingEnabled
-        _uiState.update {
-            it.copy(
-                autoPingEnabled = on,
-                notice = if (on) {
-                    "Ping otomatis ON — hasil ping tampil di log " +
-                        "tiap ${it.autoPingIntervalSec} detik saat terhubung"
-                } else {
-                    "Ping otomatis OFF"
-                }
-            )
-        }
-    }
-
-    /** Gilir interval ping otomatis 5 -> 10 -> 30 -> 60 detik. */
-    fun cycleAutoPingInterval() {
-        val options = listOf(5, 10, 30, 60)
-        val current = _uiState.value.autoPingIntervalSec
-        val next = options[(options.indexOf(current) + 1).mod(options.size)]
-        _uiState.update {
-            it.copy(
-                autoPingIntervalSec = next,
-                notice = "Interval ping otomatis: $next detik"
-            )
-        }
-    }
-
-    /** Samakan state ping otomatis ke nilai tersimpan
-     * (restore MainActivity, tanpa notice). */
-    fun restoreAutoPing(enabled: Boolean, intervalSec: Int) {
-        _uiState.update {
-            it.copy(
-                autoPingEnabled = enabled,
-                autoPingIntervalSec = intervalSec
-            )
-        }
-    }
-
-    /**
      * Teks untuk lembar share Android (Intent.ACTION_SEND).
      * Isi: nama config + mode + server host:port — TANPA username
      * dan password, jangan pernah sertakan kredensial.

@@ -35,10 +35,6 @@ data class HomeUiState(
     val autoScrollEnabled: Boolean = true,
     val customDnsEnabled: Boolean = false,
     val logOverlayEnabled: Boolean = false,
-    /** Ping otomatis berkala ke log saat Connected (0.1.30,
-     * drawer PENGATURAN, persisten). Default ON. */
-    val autoPingEnabled: Boolean = true,
-    val autoPingIntervalSec: Int = 10,
     /** Jumlah notifikasi belum dibaca — badge/dot di ikon Bell. */
     val unreadNotifications: Int = 0,
     /** Statistik traffic live dari LuwakVpnService; null =

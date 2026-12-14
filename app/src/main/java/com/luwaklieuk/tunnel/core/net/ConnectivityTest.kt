@@ -253,61 +253,6 @@ object ConnectivityTest {
         return false to "HTTP gagal: $lastError"
     }
 
-    /**
-     * Ping tunnel satu tembakan untuk ping otomatis berkala:
-     * HTTP GET connectivitycheck.gstatic.com lewat SOCKS
-     * ([socksPort] non-null) atau langsung lewat TUN OpenVPN
-     * (null). Return (ok, "123ms" / alasan gagal). Timeout
-     * lebih pendek (5 detik) supaya siklus ping tidak
-     * menumpuk. Blocking — thread background saja.
-     */
-    fun httpPing(socksPort: Int?): Pair<Boolean, String> {
-        val host = "connectivitycheck.gstatic.com"
-        val t0 = System.currentTimeMillis()
-        return try {
-            Socket().use { socket ->
-                if (socksPort != null) {
-                    socket.connect(InetSocketAddress("127.0.0.1", socksPort), 5_000)
-                    socket.soTimeout = 5_000
-                    val out = socket.getOutputStream()
-                    val input = DataInputStream(socket.getInputStream())
-                    out.write(byteArrayOf(0x05, 0x01, 0x00))
-                    out.flush()
-                    val greeting = ByteArray(2)
-                    input.readFully(greeting)
-                    if (greeting[1] != 0x00.toByte()) {
-                        return false to "SOCKS menolak greeting"
-                    }
-                    val hostBytes = host.toByteArray(Charsets.UTF_8)
-                    val request = ByteArray(4 + 1 + hostBytes.size + 2)
-                    request[0] = 0x05
-                    request[1] = 0x01
-                    request[3] = 0x03
-                    request[4] = hostBytes.size.toByte()
-                    hostBytes.copyInto(request, 5)
-                    request[5 + hostBytes.size + 1] = 80
-                    out.write(request)
-                    out.flush()
-                    if (readSocksReply(input) == null) {
-                        return false to "SOCKS CONNECT ditolak"
-                    }
-                } else {
-                    socket.connect(InetSocketAddress(host, 80), 5_000)
-                    socket.soTimeout = 5_000
-                }
-                val statusLine = httpGet(socket, host)
-                val ms = System.currentTimeMillis() - t0
-                if (statusLine != null) {
-                    true to "${ms}ms"
-                } else {
-                    false to "tidak ada balasan HTTP"
-                }
-            }
-        } catch (e: Exception) {
-            false to (e.message ?: e.javaClass.simpleName)
-        }
-    }
-
     /** HTTP GET langsung (OpenVPN: lewat TUN). */
     fun httpDirect(): Pair<Boolean, String> {
         val hosts = listOf("connectivitycheck.gstatic.com", "example.com")

@@ -23,12 +23,26 @@ object AppSettingsStore {
     const val PREFS_NAME = "luwaklieuk_prefs"
     const val KEY_CUSTOM_DNS_ENABLED = "custom_dns_enabled"
     const val KEY_LOG_PANEL_MINI_ENABLED = "log_panel_mini_enabled"
-    const val KEY_AUTO_PING_ENABLED = "auto_ping_enabled"
-    const val KEY_AUTO_PING_INTERVAL_SEC = "auto_ping_interval_sec"
 
-    /** Pilihan interval ping otomatis (detik) di Pengaturan. */
-    val AUTO_PING_INTERVALS_SEC = listOf(5, 10, 30, 60)
-    const val AUTO_PING_DEFAULT_INTERVAL_SEC = 10
+    // Kunci ping otomatis 0.1.30 (toggle + interval) —
+    // hanya dibaca sekali untuk migrasi ke Auto Ping
+    // 0.1.31 di readAutoPingSettings, tidak ditulis lagi.
+    private const val KEY_AUTO_PING_ENABLED_LEGACY = "auto_ping_enabled"
+    private const val KEY_AUTO_PING_INTERVAL_SEC_LEGACY =
+        "auto_ping_interval_sec"
+
+    // Kunci Auto Ping 0.1.31 (lihat AutoPingSettings).
+    private const val KEY_AUTO_PING_MODE = "auto_ping_mode"
+    private const val KEY_AUTO_PING_METHOD = "auto_ping_method"
+    private const val KEY_AUTO_PING_STUN_HOST = "auto_ping_stun_host"
+    private const val KEY_AUTO_PING_STUN_PORT = "auto_ping_stun_port"
+    private const val KEY_AUTO_PING_URL = "auto_ping_url"
+    private const val KEY_AUTO_PING_INTERVAL_SEC = "auto_ping_interval_sec_v2"
+    private const val KEY_AUTO_PING_TIMEOUT_SEC = "auto_ping_timeout_sec"
+    private const val KEY_AUTO_PING_FAIL_THRESHOLD =
+        "auto_ping_fail_threshold"
+    private const val KEY_AUTO_PING_RETRY_DELAY_SEC =
+        "auto_ping_retry_delay_sec"
 
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
@@ -55,40 +69,88 @@ object AppSettingsStore {
     }
 
     /**
-     * Ping otomatis ke log saat Connected (0.1.30, mandat
-     * user): default ON supaya langsung berjalan; bisa
-     * dimatikan di drawer PENGATURAN. Service membaca nilai
-     * ini tiap siklus, jadi perubahan saat terhubung
-     * langsung berlaku tanpa reconnect.
+     * Pengaturan Auto Ping 0.1.31 tersimpan. Service
+     * membaca ini tiap siklus, jadi perubahan di layar
+     * Pengaturan saat terhubung langsung berlaku tanpa
+     * reconnect.
+     *
+     * Migrasi dari ping otomatis 0.1.30: bila kunci mode
+     * baru belum pernah ditulis, toggle lama ON (default)
+     * menjadi Keep-alive + metode HTTP (perilaku lama
+     * paling dekat) dengan interval lama; toggle OFF
+     * menjadi Nonaktif. Nilai asing/rusak jatuh ke
+     * default, tidak pernah membuat service crash.
      */
-    fun readAutoPingEnabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_AUTO_PING_ENABLED, true)
-
-    fun saveAutoPingEnabled(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_AUTO_PING_ENABLED, enabled)
-            .apply()
-    }
-
-    /** Interval ping otomatis tersimpan (detik, salah satu
-     * [AUTO_PING_INTERVALS_SEC]; nilai asing -> default). */
-    fun readAutoPingIntervalSec(context: Context): Int {
-        val stored = context
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getInt(KEY_AUTO_PING_INTERVAL_SEC, AUTO_PING_DEFAULT_INTERVAL_SEC)
-        return if (stored in AUTO_PING_INTERVALS_SEC) {
-            stored
-        } else {
-            AUTO_PING_DEFAULT_INTERVAL_SEC
+    fun readAutoPingSettings(context: Context): AutoPingSettings {
+        val prefs = context.getSharedPreferences(
+            PREFS_NAME, Context.MODE_PRIVATE
+        )
+        val defaults = AutoPingSettings()
+        val storedMode = prefs.getString(KEY_AUTO_PING_MODE, null)
+        if (storedMode == null) {
+            val legacyEnabled = prefs.getBoolean(
+                KEY_AUTO_PING_ENABLED_LEGACY, true
+            )
+            val legacyInterval = prefs.getInt(
+                KEY_AUTO_PING_INTERVAL_SEC_LEGACY,
+                AutoPingSettings.DEFAULT_INTERVAL_SEC
+            )
+            return defaults.copy(
+                mode = if (legacyEnabled) {
+                    AutoPingMode.KEEP_ALIVE
+                } else {
+                    AutoPingMode.OFF
+                },
+                intervalSec = legacyInterval
+            ).sanitized()
         }
+        return AutoPingSettings(
+            mode = AutoPingMode.entries.firstOrNull {
+                it.name == storedMode
+            } ?: defaults.mode,
+            method = AutoPingMethod.entries.firstOrNull {
+                it.name == prefs.getString(KEY_AUTO_PING_METHOD, null)
+            } ?: defaults.method,
+            stunHost = prefs.getString(
+                KEY_AUTO_PING_STUN_HOST, defaults.stunHost
+            ) ?: defaults.stunHost,
+            stunPort = prefs.getInt(
+                KEY_AUTO_PING_STUN_PORT, defaults.stunPort
+            ),
+            url = prefs.getString(KEY_AUTO_PING_URL, defaults.url)
+                ?: defaults.url,
+            intervalSec = prefs.getInt(
+                KEY_AUTO_PING_INTERVAL_SEC, defaults.intervalSec
+            ),
+            timeoutSec = prefs.getInt(
+                KEY_AUTO_PING_TIMEOUT_SEC, defaults.timeoutSec
+            ),
+            failThreshold = prefs.getInt(
+                KEY_AUTO_PING_FAIL_THRESHOLD, defaults.failThreshold
+            ),
+            retryDelaySec = prefs.getInt(
+                KEY_AUTO_PING_RETRY_DELAY_SEC, defaults.retryDelaySec
+            )
+        ).sanitized()
     }
 
-    fun saveAutoPingIntervalSec(context: Context, intervalSec: Int) {
+    /** Simpan Auto Ping (dirapikan dulu ke rentang aman). */
+    fun saveAutoPingSettings(
+        context: Context,
+        settings: AutoPingSettings
+    ) {
+        val safe = settings.sanitized()
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putInt(KEY_AUTO_PING_INTERVAL_SEC, intervalSec)
+            .putString(KEY_AUTO_PING_MODE, safe.mode.name)
+            .putString(KEY_AUTO_PING_METHOD, safe.method.name)
+            .putString(KEY_AUTO_PING_STUN_HOST, safe.stunHost)
+            .putInt(KEY_AUTO_PING_STUN_PORT, safe.stunPort)
+            .putString(KEY_AUTO_PING_URL, safe.url)
+            .putInt(KEY_AUTO_PING_INTERVAL_SEC, safe.intervalSec)
+            .putInt(KEY_AUTO_PING_TIMEOUT_SEC, safe.timeoutSec)
+            .putInt(KEY_AUTO_PING_FAIL_THRESHOLD, safe.failThreshold)
+            .putInt(KEY_AUTO_PING_RETRY_DELAY_SEC, safe.retryDelaySec)
             .apply()
     }
 }

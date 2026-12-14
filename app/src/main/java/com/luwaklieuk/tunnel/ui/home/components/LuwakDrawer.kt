@@ -78,10 +78,8 @@ fun LuwakDrawerContent(
     onToggleCustomDns: () -> Unit,
     logOverlayEnabled: Boolean,
     onToggleLogOverlay: () -> Unit,
-    autoPingEnabled: Boolean,
-    onToggleAutoPing: () -> Unit,
-    autoPingIntervalSec: Int,
-    onCycleAutoPingInterval: () -> Unit,
+    autoPingModeLabel: String,
+    onAutoPingSettingsClick: () -> Unit,
     onServerListClick: () -> Unit,
     onCreateNewConfigClick: () -> Unit,
     onImportClick: () -> Unit,
@@ -159,19 +157,14 @@ fun LuwakDrawerContent(
             checked = logOverlayEnabled,
             onToggle = onToggleLogOverlay
         )
-        // Ping otomatis berkala ke log saat Connected
-        // (0.1.30): toggle + interval bergilir 5/10/30/60
-        // detik, persisten, berlaku langsung saat terhubung.
-        DrawerToggleRow(
-            icon = Icons.Filled.Speed,
-            label = "Ping Otomatis ke Log",
-            checked = autoPingEnabled,
-            onToggle = onToggleAutoPing
-        )
+        // Auto Ping 0.1.31: halaman Pengaturan sendiri
+        // (mode Nonaktif/Keep-alive/Reset/Agresif, metode
+        // STUN/DNS/TCP/HTTP, target + waktu). Label baris
+        // menunjukkan mode tersimpan saat ini.
         DrawerRow(
-            Icons.Filled.ShowChart,
-            "Interval Ping: $autoPingIntervalSec detik",
-            onCycleAutoPingInterval
+            Icons.Filled.Speed,
+            "Auto Ping: $autoPingModeLabel",
+            onAutoPingSettingsClick
         )
         DrawerRow(Icons.Filled.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerRow(Icons.Filled.Wifi, "Hotspot Lokal", onHotspotClick)

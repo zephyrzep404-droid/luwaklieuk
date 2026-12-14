@@ -67,6 +67,7 @@ import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.ui.about.GuideScreen
 import com.luwaklieuk.tunnel.ui.about.LicensesScreen
 import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
+import com.luwaklieuk.tunnel.ui.settings.AutoPingSettingsScreen
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 import com.luwaklieuk.tunnel.service.LuwakVpnService
@@ -106,7 +107,10 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
  * Back Android / tombol kembali di layar selain HOME selalu
  * kembali ke HOME.
  */
-enum class Screen { HOME, CONFIG, CONFIG_EDITOR, TOOLS, NOTIFICATIONS, LICENSES, GUIDE }
+enum class Screen {
+    HOME, CONFIG, CONFIG_EDITOR, TOOLS, NOTIFICATIONS,
+    LICENSES, GUIDE, AUTO_PING_SETTINGS
+}
 
 /**
  * MainActivity — wiring SEMUA tombol. Tanpa navigasi bawah
@@ -233,18 +237,12 @@ class MainActivity : ComponentActivity() {
                     ) {
                         homeViewModel.toggleLogOverlay()
                     }
-                    homeViewModel.restoreAutoPing(
-                        AppSettingsStore.readAutoPingEnabled(context),
-                        AppSettingsStore.readAutoPingIntervalSec(context)
-                    )
                     homeViewModel.clearNotice()
                     togglesRestored = true
                 }
                 LaunchedEffect(
                     homeState.customDnsEnabled,
                     homeState.logOverlayEnabled,
-                    homeState.autoPingEnabled,
-                    homeState.autoPingIntervalSec,
                     togglesRestored
                 ) {
                     if (togglesRestored) {
@@ -254,13 +252,17 @@ class MainActivity : ComponentActivity() {
                         AppSettingsStore.saveLogPanelMiniEnabled(
                             context, homeState.logOverlayEnabled
                         )
-                        AppSettingsStore.saveAutoPingEnabled(
-                            context, homeState.autoPingEnabled
-                        )
-                        AppSettingsStore.saveAutoPingIntervalSec(
-                            context, homeState.autoPingIntervalSec
-                        )
                     }
+                }
+
+                // Label mode Auto Ping di drawer (0.1.31):
+                // dibaca dari store, diperbarui saat halaman
+                // Pengaturan Auto Ping menyimpan.
+                var autoPingModeLabel by remember {
+                    mutableStateOf(
+                        AppSettingsStore.readAutoPingSettings(context)
+                            .mode.label
+                    )
                 }
 
                 // Tile QS mengikuti status koneksi nyata:
@@ -601,8 +603,10 @@ class MainActivity : ComponentActivity() {
                             },
                             onToggleCustomDns = homeViewModel::toggleCustomDns,
                             onToggleLogOverlay = homeViewModel::toggleLogOverlay,
-                            onToggleAutoPing = homeViewModel::toggleAutoPing,
-                            onCycleAutoPingInterval = homeViewModel::cycleAutoPingInterval,
+                            autoPingModeLabel = autoPingModeLabel,
+                            onAutoPingSettingsClick = {
+                                screen = Screen.AUTO_PING_SETTINGS
+                            },
                             onImportClick = { importLauncher.launch("*/*") },
                             onPasteClick = {
                                 pasteRequested = true
@@ -817,6 +821,22 @@ class MainActivity : ComponentActivity() {
                             onBackClick = { screen = Screen.HOME },
                             modifier = modifier
                         )
+                        // Pengaturan Auto Ping (0.1.31) dari
+                        // drawer PENGATURAN.
+                        Screen.AUTO_PING_SETTINGS -> Column(
+                            modifier = modifier.fillMaxSize()
+                        ) {
+                            ScreenHeader(
+                                "Pengaturan Auto Ping",
+                                onBackClick = { screen = Screen.HOME }
+                            )
+                            AutoPingSettingsScreen(
+                                onSaved = { saved ->
+                                    autoPingModeLabel = saved.mode.label
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         // Lisensi & Tentang dari drawer TENTANG
                         // (atribusi OpenVPN3 MPL-2.0 dll).
                         Screen.LICENSES -> LicensesScreen(
