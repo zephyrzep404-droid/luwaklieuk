@@ -85,7 +85,7 @@ fun initialLogs(config: TunnelConfig?): List<LogLine> {
     )
     if (config == null) {
         lines += LogLine(
-            "Belum ada konfig — impor file .lwk/.hc/.dark atau isi manual di Konfig",
+            "Belum ada konfig — impor ekspor terbuka/link URI/.lwk atau isi manual di Konfig",
             LogKind.CYAN
         )
     } else {

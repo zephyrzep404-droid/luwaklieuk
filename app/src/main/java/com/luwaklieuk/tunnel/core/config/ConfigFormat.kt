@@ -14,20 +14,20 @@ enum class ConfigFormat(
     // .oc = format config utama kedua HTTP Custom (bedah
     // 8.1.15); skema byte-nya tidak diketahui, importer
     // lenient yang sama dengan .hc.
-    HTTP_CUSTOM("HTTP Custom (.hc, .oc)", listOf("hc", "oc")),
+    HTTP_CUSTOM("Ekspor terbuka HTTP Custom", listOf("hc", "oc")),
     // .enc/.bin/.ehil = varian ekosistem HTTP Injector
     // (bedah 6.5.0 §6). Semuanya proprietary/terkunci —
     // importer memberi pesan spesifik per ekstensi, kecuali
     // isinya ternyata JSON/URI terbaca.
     HTTP_INJECTOR(
-        "HTTP Injector (.ehi, .enc, .bin, .ehil)",
+        "Ekspor terbuka HTTP Injector",
         listOf("ehi", "enc", "bin", "ehil")
     ),
     // .dark adalah ekstensi yang benar-benar dipakai file
     // DarkTunnel di HP user (tes 2026-12-12: "IFLIX
     // VIBEACON.dark" ditolak karena ekstensi ini belum
     // dipetakan) — jadi .dark disebut paling depan.
-    DARK_TUNNEL("DarkTunnel (.dark, .dtunnel, .dt)", listOf("dark", "dtunnel", "dt")),
+    DARK_TUNNEL("DarkTunnel semi-terbaca", listOf("dark", "dtunnel", "dt")),
     // Profil OpenVPN (.ovpn) — fondasi config 0.1.15,
     // engine OpenVPN3 MPL-2.0 menyusul (lihat OpenVpn.kt).
     OPEN_VPN("OpenVPN (.ovpn)", listOf("ovpn")),

@@ -125,7 +125,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
 
     final override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
-            val reason = "Username/password SSH kosong — isi di Config atau impor file .hc/.lwk yang berisi akun"
+            val reason = "Username/password SSH kosong — isi di Config atau impor ekspor terbuka/.lwk yang berisi akun"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             return EngineResult.Failed(reason)
         }

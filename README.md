@@ -3,7 +3,12 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.17 (18), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.18 (19), debug.** Label format impor
+> dibuat jujur: yang didukung ekspor terbuka JSON, link
+> URI, tempel teks/akun, .lwk, .ovpn, .dark semi-terbaca;
+> file native tersegel HTTP Custom/HTTP Injector/
+> DarkTunnel tidak terbaca isinya (cara kerja importer
+> tidak berubah). APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -185,16 +190,19 @@ Satu model internal `LuwakConfig`; semua importer menghasilkan
 model ini sebelum connect. Format yang diterima:
 
 - `.lwk` — format asli Luwaklieuk (JSON terbuka).
-- `.hc` — HTTP Custom (JSON / Base64-JSON, kunci lenient).
-- `.dark` / `.dtunnel` / `.dt` — DarkTunnel
-  (`darktunnel://` + Base64 JSON). Config yang **terkunci**
-  pembuatnya (`encryptedLockedConfig`) tidak bisa dibaca di
-  luar DarkTunnel — import gagal dengan pesan itu, minta versi
-  unlock atau isi manual. Config tidak terkunci di-parse
-  lenient (termasuk akun gabungan `server:port@username:password`).
-- `.ehi` — HTTP Injector: terenkripsi/proprietary, **tidak bisa
-  dibaca langsung**. Isi manual server/username/password/payload
-  di Config.
+- Ekspor terbuka JSON (HTTP Custom array config, HTTP
+  Injector flat, skema Encrypted* bernilai polos) dan
+  JSON Xray mentah.
+- `.dark` semi-terbaca — bagian yang memang terbaca
+  di-parse; bagian tersegel/terkunci pembuatnya
+  (`encryptedLockedConfig`) tidak bisa dibaca di luar
+  DarkTunnel — import gagal dengan pesan itu, minta
+  ekspor terbuka atau isi manual.
+- File native tersegel HTTP Custom/HTTP Injector/
+  DarkTunnel (`.hc`/`.oc`, `.ehi` dkk, `.dark` terkunci
+  penuh) **tidak terbaca isinya** — bukan format yang
+  didukung untuk connect; pakai ekspor terbuka/link
+  URI/tempel teks di atas.
 - `.ovpn` — profil OpenVPN (fondasi 0.1.15): remote/proto
   terbaca, CA inline wajib, `dev tap` ditolak, direktif
   berbahaya dibuang + dicatat. Engine OpenVPN3 (MPL-2.0)

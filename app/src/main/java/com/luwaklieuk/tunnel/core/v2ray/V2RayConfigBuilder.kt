@@ -51,7 +51,7 @@ object V2RayConfigBuilder {
             V2RayProtocol.VMESS, V2RayProtocol.VLESS -> {
                 if (config.v2rayUuid.isBlank()) {
                     return "UUID V2Ray kosong — impor config V2Ray yang berisi UUID " +
-                        "(vmess:// / vless:// atau file .lwk/.hc dengan field v2ray_uuid)"
+                        "(vmess:// / vless:// atau ekspor terbuka/.lwk dengan field v2ray_uuid)"
                 }
             }
             V2RayProtocol.TROJAN -> {

@@ -2,12 +2,15 @@
 
 Keputusan user: **tampilan dan nama tetap gaya Luwaklieuk** (sesuai
 gambar referensi awal), **cara kerja semua mode mengikuti HTTP Custom**,
-dan **bisa masuk 3 format luar**: HTTP Custom, HTTP Injector, DarkTunnel.
+dan config dari app lain masuk lewat **bentuk terbukanya**:
+ekspor JSON, link URI, tempel teks/akun, dan .dark
+semi-terbaca. File native tersegel HTTP Custom/HTTP
+Injector/DarkTunnel tidak terbaca isinya.
 
 ## 1. Prinsipnya — satu pintu masuk
 
 ```
-File .lwk / .hc / .ehi / .dark / .dtunnel
+Ekspor terbuka JSON / link URI / tempel teks / .lwk / .ovpn / .dark semi-terbaca
   -> ConfigDetector.import()
   -> LuwakConfig (satu model internal)
   -> TunnelEngineManager.start(config)
@@ -94,13 +97,13 @@ perangkat nyata — begitu juga V2Ray core, engine
 Hysteria2, dan SlowDNS-nya. Jangan mengira semua mode
 sudah bisa connect.
 
-## 3. Impor 3 format luar
+## 3. Impor config (bentuk terbuka)
 
 | Format | Ekstensi | Cara impor | Batasan |
 |---|---|---|---|
-| HTTP Custom | `.hc` | JSON terbuka, atau JSON yang di-Base64 | Kalau bukan JSON/Base64-JSON, gagal dengan pesan jelas |
-| HTTP Injector | `.ehi` | **Tidak bisa dibaca langsung** — proprietary / terenkripsi | Salin server/user/password/payload dari HTTP Injector, isi manual di Config (tombol "Isi Manual"), simpan sebagai `.lwk` |
-| DarkTunnel | `.dark`, `.dtunnel`, `.dt` | `darktunnel://` + Base64 JSON (terverifikasi dari file asli); tidak terkunci: parse lenient + akun gabungan | Config terkunci (`encryptedLockedConfig`) tidak bisa dibaca di luar DarkTunnel — gagal dengan pesan spesifik itu |
+| HTTP Custom | ekspor JSON terbuka | JSON terbuka, atau JSON yang di-Base64 | File native `.hc`/`.oc` tersegel tidak terbaca isinya; gagal dengan pesan jelas |
+| HTTP Injector | ekspor JSON/URI terbuka | JSON flat / link URI dari menu ekspor app asalnya | File native `.ehi` dkk tersegel **tidak bisa dibaca langsung**; pakai ekspor terbuka atau isi manual |
+| DarkTunnel | `.dark` semi-terbaca | Bagian yang terbaca di-parse lenient + akun gabungan | Bagian tersegel/terkunci (`encryptedLockedConfig`) tidak bisa dibaca di luar DarkTunnel — gagal dengan pesan spesifik itu |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
 | OpenVPN | `.ovpn` | Teks profil: remote pertama + proto terbaca, CA inline `<ca>` wajib, direktif berbahaya dibuang + dicatat | `dev tap` ditolak (Android hanya TUN); CA/file eksternal tidak ikut; engine OpenVPN3 MPL-2.0 menyusul, CONNECT gagal jujur |
 | Link URI / akun teks | file teks / tempel di app / subscription Base64 | SEMUA baris kandidat: `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://`, `darktunnel://`, akun UDP polos `host:1-65535@username:password` — boleh campur dalam satu teks (`UriImporter.kt` multi, 0.1.17) | Semua masuk Daftar Server, pertama aktif, dedup host+port+mode, banner menyebut jumlah berhasil/gagal; auth kosong tetap diimpor dengan catatan, lengkapi manual |

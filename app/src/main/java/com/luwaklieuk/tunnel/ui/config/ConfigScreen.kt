@@ -285,10 +285,11 @@ fun ConfigScreen(
             )
         }
         Text(
-            "Format file: .lwk • .hc/.oc • .ehi • .dark • .ovpn • JSON terbuka. " +
-                "Tempel teks: link URI / akun UDP / JSON, boleh banyak " +
-                "baris sekaligus. Konfig tersegel app lain tidak terbaca " +
-                "isinya — minta ekspor terbuka atau isi manual.",
+            "Didukung: ekspor terbuka JSON • link URI • tempel " +
+                "teks/akun • .lwk • .ovpn • .dark semi-terbaca. " +
+                "File native tersegel HTTP Custom/HTTP Injector/" +
+                "DarkTunnel tidak terbaca isinya — minta ekspor " +
+                "terbuka atau isi manual.",
             color = LuwakTokens.Muted,
             fontSize = 12.sp
         )

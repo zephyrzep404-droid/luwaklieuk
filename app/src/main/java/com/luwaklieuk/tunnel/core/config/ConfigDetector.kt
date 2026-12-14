@@ -160,9 +160,9 @@ object ConfigDetector {
         // 6. Tidak dikenal sama sekali.
         return ImportResult.Failure(
             fileName,
-            "Format tidak dikenali. Luwaklieuk menerima .lwk, .hc/.oc, " +
-                ".dark/.dtunnel/.dt, file .ehi/.enc/.bin/.ehil (terkunci — " +
-                "akan dijelaskan), link vmess://, vless://, trojan://, " +
+            "Format tidak dikenali. Luwaklieuk menerima ekspor " +
+                "terbuka JSON, .lwk, .ovpn, .dark semi-terbaca, " +
+                "link vmess://, vless://, trojan://, " +
                 "ss://, ssh://, hysteria2://, darktunnel:// (boleh banyak " +
                 "baris sekaligus / subscription Base64), JSON terbuka, " +
                 "JSON Xray mentah, profil OpenVPN .ovpn, dan akun UDP " +

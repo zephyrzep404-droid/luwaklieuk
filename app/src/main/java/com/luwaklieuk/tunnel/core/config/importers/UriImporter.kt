@@ -70,7 +70,7 @@ class UriImporter : ConfigImporter {
                     "hysteria2://, darktunnel://, atau akun UDP Custom " +
                     "(host:1-65535@username:password) yang terbaca di teks " +
                     "ini. Tempel link/akun config yang utuh (boleh banyak " +
-                    "baris sekaligus), atau impor file .lwk/.hc/.dark."
+                    "baris sekaligus), atau impor ekspor terbuka JSON/.lwk."
             )
         }
         val configs = mutableListOf<LuwakConfig>()
