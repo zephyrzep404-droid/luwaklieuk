@@ -15,3 +15,10 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+# R8 run #50/#51: Missing class
+# com.google.android.gms.internal.play_billing.* — dirujuk
+# transitif oleh dependensi, app sendiri tidak memakai/
+# mendeklarasikan billing. dontwarn hanya membungkam
+# peringatan missing-class paket itu; minify/shrink tetap
+# jalan penuh untuk semua kelas lain.
+-dontwarn com.google.android.gms.internal.play_billing.**

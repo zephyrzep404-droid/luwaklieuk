@@ -40,12 +40,16 @@ private data class GuideEntry(
 private val GUIDE_ENTRIES = listOf(
     GuideEntry(
         "Metode Gabungan",
-        "Payload / Enhanced / TLS / SlowDNS bisa digabung per " +
-            "config. SSH Mode Standard atau HCR (HTTP CONNECT " +
-            "ke host:port akun, lalu TLS opsional). Urutan " +
-            "nyata SSH: SlowDNS/TCP+proxy -> HCR -> TLS -> " +
-            "Payload -> SSH. Enhanced tersimpan, belum dipakai " +
-            "engine (semantik belum terverifikasi).",
+        "Payload / Enhanced / TLS/SNI / SlowDNS bisa digabung " +
+            "per config (editor > Lanjutan > Metode Gabungan). " +
+            "Cari SNI? Ketuk chip SSH TLS/SNI di Home, atau " +
+            "nyalakan metode TLS/SNI di editor — field SNI " +
+            "tampil di bagian inti editor bila TLS aktif. SSH " +
+            "Mode Standard atau HCR (HTTP CONNECT ke host:port " +
+            "akun, lalu TLS opsional). Urutan nyata SSH: " +
+            "SlowDNS/TCP+proxy -> HCR -> TLS/SNI -> Payload -> " +
+            "SSH. Enhanced tersimpan, belum dipakai engine " +
+            "(semantik belum terverifikasi).",
         true
     ),
     GuideEntry(

@@ -205,6 +205,25 @@ data class ConfigDraft(
     val v2rayAlpn: String = ""
 ) {
     companion object {
+        /**
+         * Draft config BARU untuk mode tertentu (0.1.29, chip
+         * Home -> editor): port default mode itu + metode
+         * kanonisnya menyala (Payload untuk Websocket/Payload,
+         * TLS/SNI untuk SSH + SSL/TLS (SNI) dan V2Ray, SlowDNS
+         * untuk SlowDNS) — sama seperti pindah mode di dalam
+         * editor. Field lain kosong/default, tidak menyalin
+         * apa pun dari config aktif.
+         */
+        fun forMode(mode: TunnelMode): ConfigDraft = ConfigDraft(
+            mode = mode,
+            serverPort = mode.defaultPort.toString(),
+            usePayload = mode == TunnelMode.SSH_PAYLOAD ||
+                mode == TunnelMode.SSH_WEBSOCKET,
+            useTls = mode == TunnelMode.SSH_SSL_TLS ||
+                mode == TunnelMode.V2RAY,
+            useSlowDns = mode == TunnelMode.SLOW_DNS
+        )
+
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
             name = config.name,
             mode = config.mode,
@@ -829,16 +848,21 @@ private fun slugify(name: String): String {
  * rememberSaveable untuk form berisi password.
  */
 private fun configDraftSaver(
-    initial: LuwakConfig?
+    initial: LuwakConfig?,
+    initialMode: TunnelMode? = null
 ): Saver<ConfigDraft, Any> {
+    // Kunci "new" menyertakan mode preset chip (0.1.29):
+    // draft config baru SSH TLS/SNI yang tertinggal di
+    // saved-state tidak boleh menimpa editor config baru
+    // mode lain, dan sebaliknya.
     val identityKey = initial?.let {
         "edit:" + it.sourceFileName + "|" + it.name + "|" +
                 it.serverHost + ":" + it.serverPort
-    } ?: "new"
-    val fresh = if (initial != null) {
-        ConfigDraft.fromConfig(initial)
-    } else {
-        ConfigDraft()
+    } ?: ("new:" + (initialMode?.name ?: "default"))
+    val fresh = when {
+        initial != null -> ConfigDraft.fromConfig(initial)
+        initialMode != null -> ConfigDraft.forMode(initialMode)
+        else -> ConfigDraft()
     }
     return listSaver(
         save = {
@@ -1017,15 +1041,21 @@ private fun configDraftSaver(
  * Form editor. [initial] null = buat baru; non-null = edit
  * config itu. [initiallyActive] = entri yang diedit sedang
  * jadi config aktif (toggle aktif dikunci menyala).
+ * [initialMode] (0.1.29, chip Home -> editor): mode preset
+ * config BARU bila [initial] null — draft kosong mode itu
+ * dengan metode kanonisnya, tanpa menyalin config aktif.
+ * [editorNote]: keterangan asal editor dari pemanggil
+ * (mis. config baru vs edit config aktif), tampil apa adanya.
  * [onSave] mengembalikan true kalau tersimpan — form hanya
  * ditutup pemanggil saat true; false menampilkan error di
- * form (mis. entri keburu dihapus).
+ * form (mis. entri keburu dihapus). Simpan config baru =
+ * entri baru; jadi aktif hanya sesuai toggle editor.
  *
  * Back Android = Batal (0.1.12): handler di form ini
  * terdaftar sesudah BackHandler MainActivity, jadi back
  * kembali ke layar asal editor (daftar server / Home dari
- * drawer Buat Konfig Baru), bukan selalu Home. Draft
- * rememberSaveable: rotasi tidak menghapus isian.
+ * drawer Buat Konfig Baru / chip Home), bukan selalu Home.
+ * Draft rememberSaveable: rotasi tidak menghapus isian.
  */
 @Composable
 fun ConfigEditorForm(
@@ -1033,20 +1063,32 @@ fun ConfigEditorForm(
     initiallyActive: Boolean,
     onCancel: () -> Unit,
     onSave: (config: LuwakConfig, makeActive: Boolean) -> Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialMode: TunnelMode? = null,
+    editorNote: String? = null
 ) {
     // Back = Batal (lihat KDoc di atas).
     BackHandler { onCancel() }
-    val draftSaver = remember(initial) { configDraftSaver(initial) }
-    var draft by rememberSaveable(initial, stateSaver = draftSaver) {
+    val draftSaver = remember(initial, initialMode) {
+        configDraftSaver(initial, initialMode)
+    }
+    var draft by rememberSaveable(
+        initial, initialMode, stateSaver = draftSaver
+    ) {
         mutableStateOf(
-            if (initial != null) ConfigDraft.fromConfig(initial) else ConfigDraft()
+            when {
+                initial != null -> ConfigDraft.fromConfig(initial)
+                initialMode != null -> ConfigDraft.forMode(initialMode)
+                else -> ConfigDraft()
+            }
         )
     }
-    var makeActive by rememberSaveable(initial) {
+    var makeActive by rememberSaveable(initial, initialMode) {
         mutableStateOf(initial == null || initiallyActive)
     }
-    var error by rememberSaveable(initial) { mutableStateOf("") }
+    var error by rememberSaveable(initial, initialMode) {
+        mutableStateOf("")
+    }
     // Bagian "Lanjutan" (Metode Gabungan, Remote Proxy,
     // DNS/Custom IP) dilipat secara default supaya editor SSH
     // sederhana: inti dulu (Nama, Server, Port, Username,
@@ -1054,7 +1096,7 @@ fun ConfigEditorForm(
     // diedit memang sudah memakai metode/proxy/DNS khusus —
     // supaya yang aktif tidak tersembunyi. State UI saja,
     // TIDAK masuk draftSaver (urutan/elemen saver utuh).
-    var advancedOpen by rememberSaveable(initial) {
+    var advancedOpen by rememberSaveable(initial, initialMode) {
         mutableStateOf(
             initial != null && (
                 initial.usePayload || initial.useEnhanced ||
@@ -1073,15 +1115,30 @@ fun ConfigEditorForm(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            if (initial == null) "Buat Konfig Manual" else "Edit Konfig",
+            when {
+                initial != null -> "Edit Konfig"
+                initialMode != null ->
+                    "Buat Konfig ${initialMode.label}"
+                else -> "Buat Konfig Manual"
+            },
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = LuwakTokens.White
         )
+        if (!editorNote.isNullOrBlank()) {
+            Text(
+                editorNote,
+                color = LuwakTokens.Cyan,
+                fontSize = 13.sp
+            )
+        }
         Text(
             "Isi bagian inti dulu: nama, server, port, username, " +
                 "password. Metode gabungan, proxy, dan DNS ada di " +
-                "bagian Lanjutan di bawah.",
+                "bagian Lanjutan di bawah. Cari SNI? SNI ada di " +
+                "mode SSH + SSL/TLS (SNI) / metode TLS/SNI " +
+                "(Lanjutan > Metode Gabungan) — field SNI tampil " +
+                "di bagian inti bila TLS aktif.",
             color = LuwakTokens.Muted,
             fontSize = 13.sp
         )
@@ -1112,7 +1169,10 @@ fun ConfigEditorForm(
                         newMode == TunnelMode.SSH_PAYLOAD ||
                         newMode == TunnelMode.SSH_WEBSOCKET,
                     useTls = draft.useTls ||
-                        newMode == TunnelMode.SSH_SSL_TLS,
+                        newMode == TunnelMode.SSH_SSL_TLS ||
+                        newMode == TunnelMode.V2RAY,
+                    v2rayTls = draft.v2rayTls ||
+                        newMode == TunnelMode.V2RAY,
                     useSlowDns = draft.useSlowDns ||
                         newMode == TunnelMode.SLOW_DNS
                 )
@@ -1196,13 +1256,28 @@ fun ConfigEditorForm(
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) }
                 )
+                // SNI di bagian INTI (0.1.29): mode SSH + SSL/TLS
+                // (SNI) atau metode TLS/SNI menyala = field SNI
+                // langsung terlihat, tidak terkubur di Lanjutan.
+                // MethodSection di Lanjutan tidak mengulang field
+                // ini (showSniField=false); versi SNI/TLS +
+                // allowInsecure tetap di sana.
+                if (draft.mode == TunnelMode.SSH_SSL_TLS ||
+                    draft.useTls
+                ) {
+                    SniCoreField(
+                        draft = draft,
+                        onDraftChange = { draft = it }
+                    )
+                }
                 if (advancedOpen) {
                     MethodSection(
                         draft = draft,
                         onDraftChange = { draft = it },
                         showSshMode = true,
+                        showSniField = false,
                         note = "Urutan nyata: SlowDNS (bila ON) / TCP+proxy " +
-                            "-> HCR -> TLS -> Payload -> SSH. Enhanced " +
+                            "-> HCR -> TLS/SNI -> Payload -> SSH. Enhanced " +
                             "tersimpan, belum dipakai engine."
                     )
                     Text(
@@ -1554,11 +1629,20 @@ fun ConfigEditorForm(
                     draft = draft,
                     onDraftChange = { draft = it }
                 )
+                // Sama seperti SSH: metode TLS/SNI menyala =
+                // field SNI di bagian inti, bukan di Lanjutan.
+                if (draft.useTls) {
+                    SniCoreField(
+                        draft = draft,
+                        onDraftChange = { draft = it }
+                    )
+                }
                 if (advancedOpen) {
                     MethodSection(
                         draft = draft,
                         onDraftChange = { draft = it },
                         showSshMode = true,
+                        showSniField = false,
                         showSlowDnsFields = false,
                         note = "TLS/Payload/HCR di atas stream DNSTT " +
                             "nyata; Enhanced tersimpan, belum dipakai."
@@ -1725,6 +1809,35 @@ fun ConfigEditorForm(
 }
 
 /**
+ * Field SNI bagian inti editor (0.1.29): tampil langsung
+ * untuk mode SSH + SSL/TLS (SNI) / metode TLS/SNI menyala,
+ * tanpa harus membuka Lanjutan. Nilai yang sama dengan
+ * field SNI lama di MethodSection (draft.sni) — pemanggil
+ * mematikan field di sana (showSniField=false) supaya tidak
+ * dobel. Versi SNI/TLS + allowInsecure tetap di Lanjutan >
+ * Metode Gabungan.
+ */
+@Composable
+private fun SniCoreField(
+    draft: ConfigDraft,
+    onDraftChange: (ConfigDraft) -> Unit
+) {
+    EditorField(
+        label = "SNI / Bug Host (opsional)",
+        value = draft.sni,
+        onValueChange = { onDraftChange(draft.copy(sni = it)) },
+        placeholder = "kosong = pakai server host"
+    )
+    Text(
+        "SNI dipakai metode TLS/SNI. Kosong = otomatis pakai " +
+            "server host. Versi TLS + allowInsecure ada di " +
+            "Lanjutan > Metode Gabungan.",
+        color = LuwakTokens.Muted,
+        fontSize = 12.sp
+    )
+}
+
+/**
  * Seksi Metode Gabungan (0.1.23) gaya Luwaklieuk: chip
  * Payload/Enhanced/TLS/SlowDNS bisa digabung, field adaptif
  * muncul mengikuti metode yang ON. [note] menyebut jujur
@@ -1777,7 +1890,7 @@ private fun MethodSection(
                 draft.copy(useEnhanced = it, payloadEnhanced = it)
             )
         }
-        MethodChip("TLS", draft.useTls, Modifier.weight(1f)) {
+        MethodChip("TLS/SNI", draft.useTls, Modifier.weight(1f)) {
             onDraftChange(
                 draft.copy(
                     useTls = it,
@@ -2116,7 +2229,7 @@ private fun V2RayFields(
         onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) }
     )
     ToggleRow(
-        label = "TLS",
+        label = "TLS/SNI",
         checked = draft.v2rayTls,
         onCheckedChange = {
             onDraftChange(draft.copy(v2rayTls = it, useTls = it))

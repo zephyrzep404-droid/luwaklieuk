@@ -23,7 +23,7 @@ enum class TunnelMode(
 ) {
     SSH_DIRECT("SSH Direct", "SSH Direct", 22, false),
     SSH_WEBSOCKET("SSH + Websocket", "SSH Over Websocket", 443, true),
-    SSH_SSL_TLS("SSH + SSL/TLS", "SSH Over SSL/TLS", 443, true),
+    SSH_SSL_TLS("SSH + SSL/TLS (SNI)", "SSH Over SSL/TLS (SNI)", 443, true),
     SSH_PAYLOAD("SSH + Payload", "SSH Custom Payload", 80, true),
     V2RAY("V2Ray", "V2Ray", 443, false),
     UDP_CUSTOM("UDP Custom", "UDP Custom", 443, false, engineReady = false),

@@ -39,8 +39,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * SEMUA 12 mode tunneling tampil di depan Home sebagai chip
  * kecil rapat 3 kolom x 4 baris (redesign 0.1.4, permintaan
  * user — dulu mode hanya di drawer). Chip terpilih menyala
- * cyan dengan teks gelap; memilih chip mengubah mode aktif
- * yang sama seperti drawer dulu (HomeViewModel.selectMode).
+ * cyan dengan teks gelap. Ketuk chip (0.1.29) langsung
+ * membuka editor manual mode itu (MainActivity): mode sama
+ * dengan config aktif = edit config aktif; beda = editor
+ * config BARU mode chip, config aktif tidak diubah diam-diam.
  * Mode kerangka yang tersisa tetap bisa dipilih tapi
  * CONNECT gagal jujur sampai engine-nya dibuat.
  */
@@ -85,6 +87,16 @@ fun ModeChipsGrid(
         Text(
             "• = engine menyusul, CONNECT gagal jujur",
             color = LuwakTokens.Muted,
+            fontSize = 11.sp
+        )
+        // Panduan chip->editor (0.1.29): user bingung mencari
+        // mode/metode SNI — sebut jalurnya persis di bawah chip.
+        Text(
+            "Ketuk chip mode = buka editor mode itu. Cari SNI? " +
+                "Chip SSH TLS/SNI, atau metode TLS/SNI di editor " +
+                "(Lanjutan > Metode Gabungan) — field SNI tampil " +
+                "di bagian inti editor bila TLS aktif.",
+            color = LuwakTokens.Cyan,
             fontSize = 11.sp
         )
     }
@@ -174,7 +186,8 @@ fun ConfigSummary(
                 config.mode != TunnelMode.PSIPHON)
         ) {
             Text(
-                "Belum ada konfig aktif — impor atau buat manual lewat drawer",
+                "Belum ada konfig aktif — ketuk chip mode di atas untuk " +
+                            "buat manual, atau impor lewat drawer",
                 color = LuwakTokens.Muted,
                 fontSize = 13.sp
             )
@@ -409,7 +422,7 @@ private fun OptionChip(label: String, selected: Boolean, onClick: () -> Unit) {
 fun TunnelMode.chipLabel(): String = when (this) {
     TunnelMode.SSH_DIRECT -> "SSH Direct"
     TunnelMode.SSH_WEBSOCKET -> "SSH Websocket"
-    TunnelMode.SSH_SSL_TLS -> "SSH SSL/TLS"
+    TunnelMode.SSH_SSL_TLS -> "SSH TLS/SNI"
     TunnelMode.SSH_PAYLOAD -> "SSH Payload"
     TunnelMode.V2RAY -> "V2Ray"
     TunnelMode.UDP_CUSTOM -> "UDP Custom"

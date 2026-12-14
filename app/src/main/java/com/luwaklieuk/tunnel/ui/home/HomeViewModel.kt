@@ -411,10 +411,10 @@ class HomeViewModel : ViewModel() {
         if (current.selectedMode != config.mode) {
             val warning = "Chip mode ${current.selectedMode.label} " +
                 "beda dari config aktif (${config.mode.label}) — " +
-                "CONNECT tidak dijalankan. Buat/pilih config " +
-                "${current.selectedMode.label} dulu (drawer > " +
-                "Daftar Server / Buat Konfig Baru), atau ketuk " +
-                "chip ${config.mode.label} untuk memakai config ini."
+                "CONNECT tidak dijalankan. Ketuk chip " +
+                "${current.selectedMode.label} untuk buat config " +
+                "mode itu di editor, atau ketuk chip " +
+                "${config.mode.label} untuk memakai config ini."
             appendLog(LogLine("CONNECT dibatalkan: $warning", LogKind.PINK))
             notice(warning)
             return
@@ -533,22 +533,50 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    fun selectMode(mode: TunnelMode) {
-        if (connectionLocked()) return
+    /**
+     * Ketuk chip mode Home (0.1.29): memilih mode DAN memberi
+     * tahu pemanggil (MainActivity) boleh membuka editor mode
+     * itu. Mengembalikan false bila terkunci koneksi — editor
+     * tidak dibuka, tunnel aktif tidak berubah. Anti
+     * fake-connect tetap: selectedMode hanya mode yang
+     * ditampilkan/dibuat; CONNECT selalu mode config aktif
+     * dan ditolak selama chip beda (toggleConnection).
+     */
+    fun selectMode(mode: TunnelMode): Boolean {
+        if (connectionLocked()) return false
         val config = activeConfig
         if (config != null && mode != config.mode) {
-            // Chip beda dari config aktif: boleh dipilih untuk
-            // melihat/membuat config mode itu, tapi CONNECT
-            // tidak akan jalan sampai config mode itu aktif.
-            val warning = "Mode ${mode.label} dipilih, tapi config " +
-                "aktif masih ${config.mode.label} — buat/pilih " +
-                "config ${mode.label} dulu sebelum CONNECT"
+            // Chip beda dari config aktif: editor yang dibuka
+            // adalah config BARU mode chip — config aktif tidak
+            // diubah diam-diam, dan CONNECT tidak jalan sampai
+            // config mode chip disimpan + dijadikan aktif.
+            val warning = "Editor config BARU ${mode.label} — " +
+                "config aktif ${config.mode.label} tidak diubah"
             _uiState.update { it.copy(selectedMode = mode, notice = warning) }
             appendLog(LogLine(warning, LogKind.PINK))
-            return
+            return true
         }
-        _uiState.update { it.copy(selectedMode = mode, notice = "Mode: ${mode.label}") }
+        val notice = if (config != null) {
+            "Editor config aktif ${mode.label}"
+        } else {
+            "Editor config baru ${mode.label}"
+        }
+        _uiState.update { it.copy(selectedMode = mode, notice = notice) }
         appendLog(LogLine("Mode dipilih: ${mode.engineName}", LogKind.NORMAL))
+        return true
+    }
+
+    /**
+     * Kembalikan chip ke mode config aktif tanpa notice/log
+     * (0.1.29): dipakai saat editor dari chip dibatalkan atau
+     * config baru disimpan TANPA dijadikan aktif — Home
+     * kembali persis seperti sebelum chip diketuk, CONNECT
+     * config aktif tidak terblokir chip beda. Tanpa config
+     * aktif tidak ada yang dikembalikan.
+     */
+    fun syncSelectedModeToActive() {
+        val config = activeConfig ?: return
+        _uiState.update { it.copy(selectedMode = config.mode) }
     }
     fun selectV2RayProtocol(p: V2RayProtocol) {
         if (connectionLocked()) return

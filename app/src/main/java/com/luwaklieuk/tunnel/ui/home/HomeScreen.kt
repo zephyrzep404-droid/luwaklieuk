@@ -175,11 +175,13 @@ fun HomeScreen(
                         selectedMode = state.selectedMode,
                         onModeSelected = onModeSelected
                     )
-                    // Chip beda dari config aktif (0.1.28):
-                    // peringatan menetap di Home, bukan cuma
-                    // notice sesaat. CONNECT memakai mode config
-                    // aktif dan ditolak selama chip beda — user
-                    // diarahkan membuat/memilih config mode chip.
+                    // Chip beda dari config aktif (0.1.28,
+                    // teks 0.1.29): peringatan menetap di Home,
+                    // bukan cuma notice sesaat. CONNECT memakai
+                    // mode config aktif dan ditolak selama chip
+                    // beda — ketuk chip lagi membuka editor mode
+                    // chip (config baru), ketuk chip config aktif
+                    // membuka editor config aktif.
                     val activeMode = state.config?.mode
                     if (activeMode != null &&
                         state.selectedMode != activeMode
@@ -188,10 +190,11 @@ fun HomeScreen(
                             "Chip ${state.selectedMode.label} beda dari " +
                                 "config aktif (${activeMode.label}). " +
                                 "CONNECT tidak jalan dengan mode chip " +
-                                "di atas config lain — buat/pilih " +
-                                "config ${state.selectedMode.label} " +
-                                "di Daftar Server, atau ketuk chip " +
-                                "${activeMode.label}.",
+                                "di atas config lain — ketuk chip " +
+                                "${state.selectedMode.label} lagi untuk " +
+                                "buat config mode itu di editor, atau " +
+                                "ketuk chip ${activeMode.label} untuk " +
+                                "edit/memakai config aktif.",
                             color = LuwakTokens.Pink,
                             fontSize = 12.sp,
                             modifier = Modifier

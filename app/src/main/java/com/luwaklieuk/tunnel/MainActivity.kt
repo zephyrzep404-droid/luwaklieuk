@@ -57,6 +57,7 @@ import com.luwaklieuk.tunnel.service.LuwakTileService
 import com.luwaklieuk.tunnel.ui.config.ConfigEditorForm
 import com.luwaklieuk.tunnel.ui.config.ConfigScreen
 import com.luwaklieuk.tunnel.core.LogKind
+import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.ImportIntent
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
@@ -91,18 +92,21 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
  * polos) — tidak ada NavController, cukup state layar ini:
  * - CONFIG: drawer Daftar Server + tombol Impor Konfig
  *   (setelah file dipilih).
- * - CONFIG_EDITOR_NEW (0.1.12): drawer Buat Konfig Baru
- *   langsung membuka editor kosong — beda nyata dari
- *   Daftar Server (dulu keduanya ke CONFIG yang sama).
- *   Batal/back kembali ke HOME (layar asal drawer);
- *   simpan berhasil ke CONFIG (banner hasil + daftar).
+ * - CONFIG_EDITOR (0.1.12, diperluas 0.1.29): editor manual
+ *   langsung — drawer Buat Konfig Baru (editor kosong) dan
+ *   ketuk chip mode Home (mode sama dengan config aktif =
+ *   edit config aktif; beda/belum ada config = editor config
+ *   BARU mode chip, config aktif tidak diubah diam-diam).
+ *   Target editor di editorKey. Batal/back kembali ke HOME
+ *   (layar asal); simpan berhasil ke CONFIG (banner hasil +
+ *   daftar).
  * - TOOLS: drawer UTILITAS/PENGATURAN + titik tiga header.
  * - NOTIFICATIONS: titik tiga header.
  * - Log: tab LOG di Home (bukan layar terpisah lagi).
  * Back Android / tombol kembali di layar selain HOME selalu
  * kembali ke HOME.
  */
-enum class Screen { HOME, CONFIG, CONFIG_EDITOR_NEW, TOOLS, NOTIFICATIONS, LICENSES, GUIDE }
+enum class Screen { HOME, CONFIG, CONFIG_EDITOR, TOOLS, NOTIFICATIONS, LICENSES, GUIDE }
 
 /**
  * MainActivity — wiring SEMUA tombol. Tanpa navigasi bawah
@@ -111,7 +115,12 @@ enum class Screen { HOME, CONFIG, CONFIG_EDITOR_NEW, TOOLS, NOTIFICATIONS, LICEN
  *   lewat chooser Android (ACTION_SEND). Titik tiga:
  *   Notifikasi (NotificationsScreen) + Tools (ToolsScreen).
  * - Drawer: Daftar Server -> ConfigScreen; Buat Konfig
- *   Baru -> editor kosong langsung (CONFIG_EDITOR_NEW);
+ *   Baru -> editor kosong langsung (CONFIG_EDITOR);
+ * - Chip mode Home (0.1.29): ketuk chip langsung membuka
+ *   editor mode itu (CONFIG_EDITOR + editorKey) — sama
+ *   dengan config aktif = edit config aktif, beda = config
+ *   baru mode chip. Terkunci saat connecting/connected/
+ *   disconnecting (HomeViewModel.selectMode false).
  *   UTILITAS -> ToolsScreen + alat langsung
  *   jalan; Impor/Ekspor sama seperti tombol di Home.
  * - Import File: file picker (GetContent) ATAU intent buka
@@ -262,6 +271,16 @@ class MainActivity : ComponentActivity() {
                 // halaman Config + minta dialog tempelnya
                 // tampil; ConfigScreen mengonsumsi bendera ini.
                 var pasteRequested by remember { mutableStateOf(false) }
+
+                // Target editor manual (0.1.29): "new" = drawer
+                // Buat Konfig Baru (mode default editor),
+                // "new:<MODE>" = config BARU mode chip Home,
+                // "edit:<id>" = edit entri itu (config aktif
+                // dari chip mode yang sama). rememberSaveable:
+                // rotasi tidak kehilangan target editor.
+                var editorKey by rememberSaveable {
+                    mutableStateOf("new")
+                }
 
                 // Back Android dari layar selain Home kembali ke
                 // Home (bukan keluar aplikasi). Di Home sendiri
@@ -544,7 +563,30 @@ class MainActivity : ComponentActivity() {
                         Screen.HOME -> HomeScreen(
                             state = homeState,
                             onToggleConnection = homeViewModel::toggleConnection,
-                            onModeSelected = homeViewModel::selectMode,
+                            // Chip mode -> editor mode itu
+                            // (0.1.29). selectMode false =
+                            // terkunci koneksi, editor tidak
+                            // dibuka. Mode sama dengan config
+                            // aktif = edit config aktif; beda
+                            // atau belum ada config = editor
+                            // config BARU mode chip (simpan =
+                            // entri baru, aktif hanya sesuai
+                            // toggle editor).
+                            onModeSelected = { mode ->
+                                if (homeViewModel.selectMode(mode)) {
+                                    val activeId =
+                                        configState.activeConfigId
+                                    editorKey = if (
+                                        configState.activeConfig?.mode ==
+                                            mode && activeId != null
+                                    ) {
+                                        "edit:$activeId"
+                                    } else {
+                                        "new:${mode.name}"
+                                    }
+                                    screen = Screen.CONFIG_EDITOR
+                                }
+                            },
                             onToggleCustomDns = homeViewModel::toggleCustomDns,
                             onToggleLogOverlay = homeViewModel::toggleLogOverlay,
                             onImportClick = { importLauncher.launch("*/*") },
@@ -568,7 +610,10 @@ class MainActivity : ComponentActivity() {
                             onToggleTls = homeViewModel::toggleTls,
                             onToggleReality = homeViewModel::toggleReality,
                             onNavigateToConfig = { screen = Screen.CONFIG },
-                            onCreateNewConfig = { screen = Screen.CONFIG_EDITOR_NEW },
+                            onCreateNewConfig = {
+                                editorKey = "new"
+                                screen = Screen.CONFIG_EDITOR
+                            },
                             onNavigateToTools = { action ->
                                 toolsAction = action
                                 screen = Screen.TOOLS
@@ -595,18 +640,49 @@ class MainActivity : ComponentActivity() {
                                 onPasteConsumed = { pasteRequested = false }
                             )
                         }
-                        // Editor kosong langsung dari drawer
-                        // Buat Konfig Baru (0.1.12). Batal/back
-                        // (BackHandler di form) -> HOME, layar
-                        // asal drawer; simpan berhasil ->
-                        // CONFIG supaya banner hasil + entri
-                        // baru di daftar langsung terlihat.
-                        Screen.CONFIG_EDITOR_NEW -> Column(
+                        // Editor manual langsung (0.1.12 drawer
+                        // Buat Konfig Baru; 0.1.29 chip mode
+                        // Home). Target dari editorKey:
+                        // edit:<id> = edit entri itu (config
+                        // aktif dari chip mode sama), new:<MODE>
+                        // = config BARU mode chip, new = editor
+                        // kosong drawer. Batal/back (BackHandler
+                        // di form) -> HOME + chip dikembalikan ke
+                        // mode config aktif; simpan berhasil ->
+                        // CONFIG supaya banner hasil + entri di
+                        // daftar langsung terlihat.
+                        Screen.CONFIG_EDITOR -> Column(
                             modifier = modifier.fillMaxSize()
                         ) {
+                            val editId = editorKey
+                                .removePrefix("edit:")
+                                .takeIf { editorKey.startsWith("edit:") }
+                            val editEntry = editId?.let { id ->
+                                configState.servers.firstOrNull {
+                                    it.id == id
+                                }
+                            }
+                            val newMode = editorKey
+                                .removePrefix("new:")
+                                .takeIf { editorKey.startsWith("new:") }
+                                ?.let { name ->
+                                    TunnelMode.entries.firstOrNull {
+                                        it.name == name
+                                    }
+                                }
                             ScreenHeader(
-                                "Buat Konfig Baru",
-                                onBackClick = { screen = Screen.HOME }
+                                when {
+                                    editEntry != null ->
+                                        "Edit Konfig Aktif"
+                                    newMode != null ->
+                                        "Buat Konfig ${newMode.label}"
+                                    else -> "Buat Konfig Baru"
+                                },
+                                onBackClick = {
+                                    homeViewModel
+                                        .syncSelectedModeToActive()
+                                    screen = Screen.HOME
+                                }
                             )
                             Column(
                                 modifier = Modifier
@@ -615,17 +691,103 @@ class MainActivity : ComponentActivity() {
                                     .padding(16.dp)
                                     .verticalScroll(rememberScrollState())
                             ) {
-                                ConfigEditorForm(
-                                    initial = null,
-                                    initiallyActive = false,
-                                    onCancel = { screen = Screen.HOME },
-                                    onSave = { config, makeActive ->
-                                        val saved = configViewModel
-                                            .addManualConfig(config, makeActive)
-                                        if (saved) screen = Screen.CONFIG
-                                        saved
-                                    }
-                                )
+                                when {
+                                    editId != null &&
+                                        editEntry == null -> Text(
+                                        "Konfig yang mau diedit sudah " +
+                                            "tidak ada di daftar " +
+                                            "server. Kembali ke Home, " +
+                                            "lalu pilih konfig lain " +
+                                            "di Daftar Server.",
+                                        color = LuwakTokens.Pink,
+                                        fontSize = 14.sp
+                                    )
+                                    editEntry != null ->
+                                        ConfigEditorForm(
+                                            initial = editEntry.config,
+                                            initiallyActive =
+                                                editEntry.id ==
+                                                    configState
+                                                        .activeConfigId,
+                                            editorNote =
+                                                "Mengedit config aktif " +
+                                                    "(${editEntry.config.mode.label}) " +
+                                                    "— simpan memperbarui " +
+                                                    "entri ini.",
+                                            onCancel = {
+                                                homeViewModel
+                                                    .syncSelectedModeToActive()
+                                                screen = Screen.HOME
+                                            },
+                                            onSave = { config, makeActive ->
+                                                val saved = configViewModel
+                                                    .updateConfig(
+                                                        editEntry.id,
+                                                        config,
+                                                        makeActive
+                                                    )
+                                                if (saved) {
+                                                    screen = Screen.CONFIG
+                                                }
+                                                saved
+                                            }
+                                        )
+                                    else -> ConfigEditorForm(
+                                        initial = null,
+                                        initiallyActive = false,
+                                        initialMode = newMode,
+                                        editorNote = if (newMode != null) {
+                                            val active = configState
+                                                .activeConfig
+                                            if (active != null) {
+                                                "Config BARU mode " +
+                                                    "${newMode.label}. " +
+                                                    "Config aktif " +
+                                                    "(${active.mode.label}) " +
+                                                    "tidak diubah — " +
+                                                    "simpan = entri baru, " +
+                                                    "jadi aktif hanya " +
+                                                    "bila toggle 'Jadikan " +
+                                                    "config aktif' di " +
+                                                    "bawah ON."
+                                            } else {
+                                                "Config BARU mode " +
+                                                    "${newMode.label} — " +
+                                                    "belum ada config " +
+                                                    "aktif, jadi config " +
+                                                    "ini jadi aktif " +
+                                                    "setelah disimpan."
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onCancel = {
+                                            homeViewModel
+                                                .syncSelectedModeToActive()
+                                            screen = Screen.HOME
+                                        },
+                                        onSave = { config, makeActive ->
+                                            val saved = configViewModel
+                                                .addManualConfig(
+                                                    config, makeActive
+                                                )
+                                            if (saved) {
+                                                // Disimpan tanpa
+                                                // dijadikan aktif:
+                                                // chip kembali ke
+                                                // mode config aktif
+                                                // supaya CONNECT
+                                                // tidak terblokir.
+                                                if (!makeActive) {
+                                                    homeViewModel
+                                                        .syncSelectedModeToActive()
+                                                }
+                                                screen = Screen.CONFIG
+                                            }
+                                            saved
+                                        }
+                                    )
+                                }
                             }
                         }
                         Screen.TOOLS -> Column(modifier = modifier.fillMaxSize()) {

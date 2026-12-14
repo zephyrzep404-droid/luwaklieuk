@@ -129,7 +129,7 @@ fun LuwakDrawerContent(
         DrawerRow(Icons.Filled.List, "Daftar Server", onServerListClick)
         // 0.1.12: beda nyata dari Daftar Server di atas —
         // langsung membuka editor kosong (MainActivity
-        // Screen.CONFIG_EDITOR_NEW), bukan halaman daftar.
+        // Screen.CONFIG_EDITOR), bukan halaman daftar.
         // Edit konfig yang sudah ada tetap lewat pensil di
         // baris Daftar Server, jadi labelnya tidak lagi
         // menjanjikan "Edit" dari sini.

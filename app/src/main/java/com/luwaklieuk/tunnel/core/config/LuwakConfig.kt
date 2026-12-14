@@ -238,12 +238,12 @@ data class LuwakConfig(
             RemoteProxy.defaultPort(proxyScheme, useTls)
         }
 
-    /** Label metode aktif untuk ringkasan/log, mis. "Payload+TLS". */
+    /** Label metode aktif untuk ringkasan/log, mis. "Payload+TLS/SNI". */
     val methodText: String
         get() = listOfNotNull(
             if (usePayload) "Payload" else null,
             if (useEnhanced) "Enhanced" else null,
-            if (useTls) "TLS" else null,
+            if (useTls) "TLS/SNI" else null,
             if (useSlowDns) "SlowDNS" else null
         ).joinToString("+").ifBlank { "Standar" }
 
