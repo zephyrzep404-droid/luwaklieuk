@@ -22,3 +22,13 @@
 # peringatan missing-class paket itu; minify/shrink tetap
 # jalan penuh untuk semua kelas lain.
 -dontwarn com.google.android.gms.internal.play_billing.**
+# R8 run #50 (0.1.27 fix escape, commit 34941c0): 28 missing class,
+# semuanya dependensi opsional JSch yang tidak dibundel dan tidak
+# dipakai app di Android — Pageant/JNA win32, logger log4j/slf4j,
+# Kerberos jgss, junixsocket. dontwarn hanya membungkam peringatan
+# missing-class paket-paket itu; minify/shrink tetap jalan penuh.
+-dontwarn com.sun.jna.**
+-dontwarn org.apache.logging.log4j.**
+-dontwarn org.ietf.jgss.**
+-dontwarn org.newsclub.net.unix.**
+-dontwarn org.slf4j.**
