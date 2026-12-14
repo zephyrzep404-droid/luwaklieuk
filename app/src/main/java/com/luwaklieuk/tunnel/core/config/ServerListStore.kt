@@ -166,6 +166,10 @@ object ServerListStore {
             obj.put("v2ray_wireguard_private_key", config.v2rayWireguardPrivateKey)
             obj.put("v2ray_wireguard_public_key", config.v2rayWireguardPublicKey)
             obj.put("v2ray_wireguard_preshared_key", config.v2rayWireguardPresharedKey)
+            obj.put("ss_plugin", config.ssPlugin)
+            obj.put("wireguard_address", config.wireguardAddress)
+            obj.put("wireguard_allowed_ips", config.wireguardAllowedIps)
+            obj.put("wireguard_mtu", config.wireguardMtu)
             if (config.expiredInDays != null) {
                 obj.put("expired_in_days", config.expiredInDays)
             }
@@ -260,6 +264,10 @@ object ServerListStore {
                 v2rayWireguardPrivateKey = obj.optString("v2ray_wireguard_private_key"),
                 v2rayWireguardPublicKey = obj.optString("v2ray_wireguard_public_key"),
                 v2rayWireguardPresharedKey = obj.optString("v2ray_wireguard_preshared_key"),
+                ssPlugin = obj.optString("ss_plugin"),
+                wireguardAddress = obj.optString("wireguard_address"),
+                wireguardAllowedIps = obj.optString("wireguard_allowed_ips"),
+                wireguardMtu = obj.optInt("wireguard_mtu"),
                 sourceFormat = sourceFormat,
                 sourceFileName = sourceFileName,
                 // Entri lama tanpa key ini -> default kosong.

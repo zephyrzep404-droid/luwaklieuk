@@ -90,7 +90,17 @@ data class LuwakConfig(
      * engine proxy belum ada", "sebagian config terkunci").
      * Ikut tersimpan di daftar server; UI menampilkannya.
      */
-    val importNote: String = ""
+    val importNote: String = "",
+    // --- Shadowsocks/WireGuard standalone 0.1.7 (ekor) ---
+    // Plugin SIP003 (obfs/v2ray-plugin) dari ss:// / JSON:
+    // disimpan supaya engine bisa GAGAL JUJUR, bukan diam-diam
+    // connect tanpa plugin.
+    val ssPlugin: String = "",
+    // Address lokal WireGuard (CIDR), allowed IPs peer
+    // (koma-terpisah), MTU (0 = default 1420 builder).
+    val wireguardAddress: String = "",
+    val wireguardAllowedIps: String = "",
+    val wireguardMtu: Int = 0
 ) {
     /** Nama file tampilan di Home, misal config-saya.lwk */
     val displayName: String

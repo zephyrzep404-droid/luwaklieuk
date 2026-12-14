@@ -56,11 +56,23 @@ object V2RayConfigBuilder {
                 }
             }
             V2RayProtocol.SHADOWSOCKS -> {
+                if (config.ssPlugin.isNotBlank()) {
+                    return "Config Shadowsocks memakai plugin SIP003 " +
+                        "(${config.ssPlugin.substringBefore(';')}) — plugin " +
+                        "obfs/v2ray-plugin tidak didukung core Xray di " +
+                        "Luwaklieuk. Hapus plugin dari config atau pakai " +
+                        "server Shadowsocks tanpa plugin."
+                }
                 if (config.v2rayPassword.isBlank()) {
                     return "Password Shadowsocks kosong — impor config yang berisi password"
                 }
                 if (config.v2rayMethod.isBlank()) {
                     return "Metode Shadowsocks kosong — impor config yang berisi metode enkripsi"
+                }
+                if (config.v2rayMethod.lowercase() !in SUPPORTED_SS_METHODS) {
+                    return "Metode Shadowsocks '${config.v2rayMethod}' tidak " +
+                        "didukung core Xray — pakai salah satu: " +
+                        SUPPORTED_SS_METHODS.joinToString(", ")
                 }
             }
             // SOCKS5/HTTP: proxy TANPA auth itu valid (noauth) —
@@ -76,6 +88,37 @@ object V2RayConfigBuilder {
                 ) {
                     return "WireGuard butuh private key + public key — " +
                         "impor config yang berisi keduanya"
+                }
+                if (!isWireGuardKey(config.v2rayWireguardPrivateKey)) {
+                    return "Private key WireGuard tidak valid — harus " +
+                        "Base64 32 byte (44 karakter, diakhiri '=')"
+                }
+                if (!isWireGuardKey(config.v2rayWireguardPublicKey)) {
+                    return "Public key WireGuard tidak valid — harus " +
+                        "Base64 32 byte (44 karakter, diakhiri '=')"
+                }
+                if (config.v2rayWireguardPresharedKey.isNotBlank() &&
+                    !isWireGuardKey(config.v2rayWireguardPresharedKey)
+                ) {
+                    return "Preshared key WireGuard tidak valid — harus " +
+                        "Base64 32 byte (44 karakter, diakhiri '=')"
+                }
+                val address = config.wireguardAddress.ifBlank { "10.0.0.2/32" }
+                if (!isCidr(address)) {
+                    return "Address WireGuard '$address' tidak valid — " +
+                        "pakai format CIDR, mis. 10.0.0.2/32"
+                }
+                val allowed = config.wireguardAllowedIps
+                    .split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                    .ifEmpty { listOf("0.0.0.0/0") }
+                val badAllowed = allowed.firstOrNull { !isCidr(it) }
+                if (badAllowed != null) {
+                    return "Allowed IPs WireGuard '$badAllowed' tidak " +
+                        "valid — pakai CIDR koma-terpisah, mis. 0.0.0.0/0"
+                }
+                if (config.wireguardMtu != 0 && config.wireguardMtu !in 576..9000) {
+                    return "MTU WireGuard ${config.wireguardMtu} di luar " +
+                        "576-9000 — kosongkan untuk default 1420"
                 }
             }
             V2RayProtocol.HYSTERIA2 -> {
@@ -213,17 +256,22 @@ object V2RayConfigBuilder {
                 outbound.put("protocol", "wireguard")
                 val settings = JSONObject()
                 settings.put("secretKey", config.v2rayWireguardPrivateKey)
-                settings.put("address", JSONArray().put("10.0.0.2/32"))
+                settings.put("address", JSONArray().put(config.wireguardAddress.ifBlank { "10.0.0.2/32" }))
                 val peer = JSONObject()
                 peer.put("publicKey", config.v2rayWireguardPublicKey)
                 if (config.v2rayWireguardPresharedKey.isNotBlank()) {
                     peer.put("preSharedKey", config.v2rayWireguardPresharedKey)
                 }
                 peer.put("endpoint", "${config.serverHost}:${config.serverPort}")
-                peer.put("allowedIPs", JSONArray().put("0.0.0.0/0"))
+                val allowedIps = JSONArray()
+                config.wireguardAllowedIps.split(',').map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .ifEmpty { listOf("0.0.0.0/0") }
+                    .forEach { allowedIps.put(it) }
+                peer.put("allowedIPs", allowedIps)
                 peer.put("keepAlive", 25)
                 settings.put("peers", JSONArray().put(peer))
-                settings.put("mtu", 1420)
+                settings.put("mtu", if (config.wireguardMtu in 576..9000) config.wireguardMtu else 1420)
                 outbound.put("settings", settings)
             }
             V2RayProtocol.HYSTERIA2 -> {
@@ -326,6 +374,41 @@ object V2RayConfigBuilder {
             }
         }
         return ss
+    }
+
+    /** Cipher Shadowsocks yang dikenal outbound Xray. */
+    val SUPPORTED_SS_METHODS: List<String> = listOf(
+        "aes-128-gcm", "aes-256-gcm", "chacha20-poly1305",
+        "xchacha20-poly1305", "aes-128-ctr", "aes-192-ctr",
+        "aes-256-ctr", "aes-128-cfb", "aes-192-cfb", "aes-256-cfb",
+        "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm",
+        "2022-blake3-chacha20-poly1305", "plain", "none"
+    )
+
+    /** Kunci WireGuard: Base64 standar 32 byte = 44 char, padding "=". */
+    fun isWireGuardKey(key: String): Boolean {
+        val k = key.trim()
+        if (k.length != 44 || !k.endsWith("=")) return false
+        return try {
+            android.util.Base64.decode(k, android.util.Base64.DEFAULT).size == 32
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** CIDR IPv4/IPv6 sederhana: alamat/prefix numerik dalam rentang. */
+    private fun isCidr(value: String): Boolean {
+        val parts = value.trim().split('/')
+        if (parts.size != 2 || parts[0].isBlank()) return false
+        val prefix = parts[1].toIntOrNull() ?: return false
+        val maxPrefix = if (':' in parts[0]) 128 else 32
+        if (prefix !in 0..maxPrefix) return false
+        return if (':' in parts[0]) {
+            parts[0].all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }
+        } else {
+            val octets = parts[0].split('.')
+            octets.size == 4 && octets.all { (it.toIntOrNull() ?: -1) in 0..255 }
+        }
     }
 
     private fun networkName(transport: V2RayTransport): String {

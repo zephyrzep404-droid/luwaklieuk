@@ -126,11 +126,11 @@ class HttpCustomImporter : ConfigImporter {
             }
             "shadowsocks" in modeRaw || modeRaw == "ss" -> {
                 protocolHint = V2RayProtocol.SHADOWSOCKS
-                TunnelMode.V2RAY
+                TunnelMode.SHADOWSOCKS
             }
             "wireguard" in modeRaw -> {
                 protocolHint = V2RayProtocol.WIREGUARD
-                TunnelMode.V2RAY
+                TunnelMode.WIREGUARD
             }
             "socks" in modeRaw -> {
                 protocolHint = V2RayProtocol.SOCKS5
@@ -205,7 +205,7 @@ class HttpCustomImporter : ConfigImporter {
 
         val v2 = V2RayImportKeys.parse(
             merged,
-            isV2RayMode = mode == TunnelMode.V2RAY,
+            isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS || mode == TunnelMode.WIREGUARD,
             protocolHint = protocolHint
         )
         val config = LuwakConfig(
@@ -244,6 +244,10 @@ class HttpCustomImporter : ConfigImporter {
             v2rayWireguardPrivateKey = v2?.wireguardPrivateKey ?: "",
             v2rayWireguardPublicKey = v2?.wireguardPublicKey ?: "",
             v2rayWireguardPresharedKey = v2?.wireguardPresharedKey ?: "",
+            ssPlugin = v2?.ssPlugin ?: "",
+            wireguardAddress = v2?.wireguardAddress ?: "",
+            wireguardAllowedIps = v2?.wireguardAllowedIps ?: "",
+            wireguardMtu = v2?.wireguardMtu ?: 0,
             sourceFormat = ConfigFormat.HTTP_CUSTOM,
             sourceFileName = fileName,
             dnsttServerName = JsonLenient.firstString(

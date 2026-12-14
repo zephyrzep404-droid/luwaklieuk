@@ -10,7 +10,7 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  * V2Ray) memanggil logInit() lalu menghubungkan socket/core
  * sungguhan.
  *
- * Engine SKELETON (7 mode lain) TIDAK BOLEH mengklaim sukses:
+ * Engine SKELETON (5 mode lain) TIDAK BOLEH mengklaim sukses:
  * dulu logHandshake() menulis "TLS handshake completed" dan
  * "Route established • latency: 28ms" padahal tidak ada koneksi,
  * lalu start() mengembalikan Started sehingga VpnService menulis

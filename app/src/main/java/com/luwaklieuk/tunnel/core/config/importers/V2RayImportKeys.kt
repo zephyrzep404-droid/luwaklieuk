@@ -69,6 +69,10 @@ data class V2RayImportFields(
     val wireguardPrivateKey: String = "",
     val wireguardPublicKey: String = "",
     val wireguardPresharedKey: String = "",
+    val ssPlugin: String = "",
+    val wireguardAddress: String = "",
+    val wireguardAllowedIps: String = "",
+    val wireguardMtu: Int = 0,
     val mux: Boolean = false
 )
 
@@ -166,6 +170,10 @@ object V2RayImportKeys {
             wireguardPrivateKey = firstString(json, "v2ray_wireguard_private_key", "wg_private_key", "private_key"),
             wireguardPublicKey = firstString(json, "v2ray_wireguard_public_key", "wg_public_key", "public_key"),
             wireguardPresharedKey = firstString(json, "v2ray_wireguard_preshared_key", "wg_preshared_key", "preshared_key"),
+            ssPlugin = firstString(json, "ss_plugin", "plugin", "pluginOpts", "plugin_opts"),
+            wireguardAddress = firstString(json, "wireguard_address", "wg_address", "local_address", "address"),
+            wireguardAllowedIps = firstString(json, "wireguard_allowed_ips", "wg_allowed_ips", "allowed_ips", "allowedIPs"),
+            wireguardMtu = firstInt(json, "wireguard_mtu", "wg_mtu", "mtu"),
             mux = firstBoolean(json, "v2ray_mux", "mux", default = false)
         )
     }

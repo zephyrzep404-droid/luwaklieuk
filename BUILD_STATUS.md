@@ -20,7 +20,17 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
   user di perangkat (jalan; chip/CONNECT terpotong).
 - Run #24 (2026-12-14): v0.1.5 gagal compile (komentar
   bersarang); diperbaiki dan di-push ulang.
-- Versi sekarang di kode: **0.1.6 (versionCode 7)** —
+- Run #26 (2026-12-14): v0.1.6 hijau, APK terkirim ke user.
+- Versi sekarang di kode: **0.1.7 (versionCode 8)** —
+  engine Shadowsocks + WireGuard standalone lewat outbound
+  Xray (plugin SS gagal jujur; kunci WG tervalidasi Base64
+  32 byte; address/allowed IPs/MTU bisa diedit; impor
+  ss://, .dark SHADOWSOCKS, dan JSON protocol
+  shadowsocks/wireguard masuk mode standalone-nya).
+  Skeleton tersisa 5 mode: UDP Custom, SlowDNS, OpenVPN,
+  Psiphon, Hysteria2. Belum terverifikasi build/perangkat/
+  server asli sampai run CI hijau dan user mengetes.
+  Basis sebelumnya 0.1.6:
   Home tanpa kartu KONFIG AKTIF + tanpa navigasi bawah,
   impor .dark 8 tipe/.hc/.oc/.ehi-jujur/URI, ketuk file
   .dark, editor manual config, plus importer export JSON

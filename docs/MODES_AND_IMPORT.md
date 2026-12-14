@@ -60,8 +60,11 @@ Status Connected / Idle.
 
 **Penting / jujur:** yang BENERAN jalan sekarang: **4 mode SSH**
 (Direct, Websocket, SSL/TLS, Payload — JSch + SOCKS, lihat
-`docs/SSH_WEBSOCKET_CORE.md`) dan **V2Ray** (Xray-core libv2ray —
-lihat `docs/V2RAY_CORE.md`). 7 mode lain masih skeleton dan
+`docs/SSH_WEBSOCKET_CORE.md`), **V2Ray**, dan sejak 0.1.7
+**Shadowsocks + WireGuard standalone** (outbound Xray-core
+libv2ray yang sama — lihat `docs/V2RAY_CORE.md`; plugin
+Shadowsocks tidak didukung). 5 mode lain (UDP Custom,
+SlowDNS, OpenVPN, Psiphon, Hysteria2) masih skeleton dan
 gagal jujur saat CONNECT. `LuwakVpnService` sudah membuat TUN +
 routing paket (hev-socks5-tunnel), tapi belum pernah teruji di
 perangkat nyata — begitu juga V2Ray core-nya. Jangan mengira

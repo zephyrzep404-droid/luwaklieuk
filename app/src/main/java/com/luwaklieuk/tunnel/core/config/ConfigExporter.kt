@@ -73,6 +73,10 @@ object ConfigExporter {
         json.put("v2ray_wireguard_private_key", config.v2rayWireguardPrivateKey)
         json.put("v2ray_wireguard_public_key", config.v2rayWireguardPublicKey)
         json.put("v2ray_wireguard_preshared_key", config.v2rayWireguardPresharedKey)
+        json.put("ss_plugin", config.ssPlugin)
+        json.put("wireguard_address", config.wireguardAddress)
+        json.put("wireguard_allowed_ips", config.wireguardAllowedIps)
+        json.put("wireguard_mtu", config.wireguardMtu)
 
         // Field 0.1.5 — key sama dengan yang dibaca LuwakImporter.
         json.put("dnstt_server_name", config.dnsttServerName)

@@ -44,6 +44,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -119,7 +120,12 @@ data class ConfigDraft(
     val dnsttUdpDnsPort: String = "",
     val payloadEnhanced: Boolean = false,
     val v2rayMux: Boolean = false,
-    val rawV2rayJson: String = ""
+    val rawV2rayJson: String = "",
+    // Shadowsocks/WireGuard standalone 0.1.7
+    val ssPlugin: String = "",
+    val wireguardAddress: String = "",
+    val wireguardAllowedIps: String = "",
+    val wireguardMtu: String = ""
 ) {
     companion object {
         fun fromConfig(config: LuwakConfig): ConfigDraft = ConfigDraft(
@@ -165,7 +171,11 @@ data class ConfigDraft(
             },
             payloadEnhanced = config.payloadEnhanced,
             v2rayMux = config.v2rayMux,
-            rawV2rayJson = config.rawV2rayJson
+            rawV2rayJson = config.rawV2rayJson,
+            ssPlugin = config.ssPlugin,
+            wireguardAddress = config.wireguardAddress,
+            wireguardAllowedIps = config.wireguardAllowedIps,
+            wireguardMtu = if (config.wireguardMtu == 0) "" else config.wireguardMtu.toString()
         )
     }
 }
@@ -181,6 +191,48 @@ data class ConfigDraft(
  * OpenVPN/UDP Custom/Psiphon/SlowDNS boleh disimpan sebagian
  * (engine belum aktif) — form memberi catatan itu.
  */
+private fun validateShadowsocksDraft(draft: ConfigDraft): String? {
+    if (draft.ssPlugin.isNotBlank()) {
+        return "Plugin Shadowsocks (obfs/v2ray-plugin) tidak didukung " +
+            "engine — kosongkan kolom plugin atau pakai server tanpa plugin."
+    }
+    if (draft.v2rayPassword.isBlank()) {
+        return "Password Shadowsocks tidak boleh kosong."
+    }
+    if (draft.v2rayMethod.isBlank()) {
+        return "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm)."
+    }
+    if (draft.v2rayMethod.trim().lowercase() !in V2RayConfigBuilder.SUPPORTED_SS_METHODS) {
+        return "Method '${draft.v2rayMethod.trim()}' tidak didukung core Xray — " +
+            "pilih salah satu chip method."
+    }
+    return null
+}
+
+private fun validateWireGuardDraft(draft: ConfigDraft): String? {
+    if (draft.wireguardPrivateKey.isBlank() || draft.wireguardPublicKey.isBlank()) {
+        return "Private key dan public key WireGuard tidak boleh kosong."
+    }
+    if (!V2RayConfigBuilder.isWireGuardKey(draft.wireguardPrivateKey)) {
+        return "Private key WireGuard harus Base64 32 byte (44 karakter, diakhiri '=')."
+    }
+    if (!V2RayConfigBuilder.isWireGuardKey(draft.wireguardPublicKey)) {
+        return "Public key WireGuard harus Base64 32 byte (44 karakter, diakhiri '=')."
+    }
+    if (draft.wireguardPresharedKey.isNotBlank() &&
+        !V2RayConfigBuilder.isWireGuardKey(draft.wireguardPresharedKey)
+    ) {
+        return "Preshared key WireGuard harus Base64 32 byte (44 karakter, diakhiri '=')."
+    }
+    if (draft.wireguardMtu.isNotBlank()) {
+        val mtu = draft.wireguardMtu.trim().toIntOrNull()
+        if (mtu == null || mtu !in 576..9000) {
+            return "MTU WireGuard harus angka 576–9000, atau kosongkan (default 1420)."
+        }
+    }
+    return null
+}
+
 fun validateDraft(draft: ConfigDraft): String? {
     if (draft.name.isBlank()) return "Nama config tidak boleh kosong."
     if (draft.serverHost.isBlank()) return "Server host tidak boleh kosong."
@@ -225,19 +277,10 @@ fun validateDraft(draft: ConfigDraft): String? {
                     }
                 }
                 V2RayProtocol.SHADOWSOCKS -> {
-                    if (draft.v2rayPassword.isBlank()) {
-                        return "Password Shadowsocks tidak boleh kosong."
-                    }
-                    if (draft.v2rayMethod.isBlank()) {
-                        return "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm)."
-                    }
+                    validateShadowsocksDraft(draft)?.let { return it }
                 }
                 V2RayProtocol.WIREGUARD -> {
-                    if (draft.wireguardPrivateKey.isBlank() ||
-                        draft.wireguardPublicKey.isBlank()
-                    ) {
-                        return "Private key dan public key WireGuard tidak boleh kosong."
-                    }
+                    validateWireGuardDraft(draft)?.let { return it }
                 }
                 // HYSTERIA2: engine V2Ray (Xray-core) tidak
                 // mendukungnya dan gagal jujur saat connect —
@@ -256,19 +299,10 @@ fun validateDraft(draft: ConfigDraft): String? {
             }
         }
         TunnelMode.SHADOWSOCKS -> {
-            if (draft.v2rayPassword.isBlank()) {
-                return "Password Shadowsocks tidak boleh kosong."
-            }
-            if (draft.v2rayMethod.isBlank()) {
-                return "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm)."
-            }
+            validateShadowsocksDraft(draft)?.let { return it }
         }
         TunnelMode.WIREGUARD -> {
-            if (draft.wireguardPrivateKey.isBlank() ||
-                draft.wireguardPublicKey.isBlank()
-            ) {
-                return "Private key dan public key WireGuard tidak boleh kosong."
-            }
+            validateWireGuardDraft(draft)?.let { return it }
         }
         TunnelMode.HYSTERIA2 -> {
             if (draft.v2rayPassword.isBlank()) {
@@ -346,7 +380,11 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         localHttpPort = base?.localHttpPort ?: 0,
         payloadEnhanced = draft.payloadEnhanced,
         v2rayMux = draft.v2rayMux,
-        importNote = base?.importNote ?: ""
+        importNote = base?.importNote ?: "",
+        ssPlugin = draft.ssPlugin.trim(),
+        wireguardAddress = draft.wireguardAddress.trim(),
+        wireguardAllowedIps = draft.wireguardAllowedIps.trim(),
+        wireguardMtu = draft.wireguardMtu.trim().toIntOrNull() ?: 0
     )
 }
 
@@ -526,13 +564,30 @@ fun ConfigEditorForm(
                     value = draft.v2rayPassword,
                     onValueChange = { draft = draft.copy(v2rayPassword = it) }
                 )
+                Text(
+                    "Method (cipher)",
+                    color = LuwakTokens.Muted,
+                    fontSize = 13.sp
+                )
+                ChipGrid(
+                    labels = SS_METHOD_CHIPS,
+                    selectedIndex = SS_METHOD_CHIPS.indexOfFirst {
+                        it.equals(draft.v2rayMethod.trim(), ignoreCase = true)
+                    },
+                    onSelect = { draft = draft.copy(v2rayMethod = SS_METHOD_CHIPS[it]) }
+                )
                 EditorField(
-                    label = "Method",
+                    label = "Method lain (tulis manual bila perlu)",
                     value = draft.v2rayMethod,
                     onValueChange = { draft = draft.copy(v2rayMethod = it) },
                     placeholder = "aes-128-gcm"
                 )
-                SkeletonNote("Shadowsocks standalone")
+                EditorField(
+                    label = "Plugin SIP003 (tidak didukung — kosongkan)",
+                    value = draft.ssPlugin,
+                    onValueChange = { draft = draft.copy(ssPlugin = it) },
+                    placeholder = "obfs-local / v2ray-plugin tidak bisa dipakai"
+                )
             }
             TunnelMode.WIREGUARD -> {
                 SectionLabel("WireGuard")
@@ -540,7 +595,6 @@ fun ConfigEditorForm(
                     draft = draft,
                     onDraftChange = { draft = it }
                 )
-                SkeletonNote("WireGuard standalone")
             }
             TunnelMode.HYSTERIA2 -> {
                 SectionLabel("Hysteria2")
@@ -903,7 +957,33 @@ private fun WireGuardKeyFields(
         value = draft.wireguardPresharedKey,
         onValueChange = { onDraftChange(draft.copy(wireguardPresharedKey = it)) }
     )
+    EditorField(
+        label = "Address lokal (CIDR, kosong = 10.0.0.2/32)",
+        value = draft.wireguardAddress,
+        onValueChange = { onDraftChange(draft.copy(wireguardAddress = it)) },
+        placeholder = "10.0.0.2/32"
+    )
+    EditorField(
+        label = "Allowed IPs peer (kosong = 0.0.0.0/0)",
+        value = draft.wireguardAllowedIps,
+        onValueChange = { onDraftChange(draft.copy(wireguardAllowedIps = it)) },
+        placeholder = "0.0.0.0/0"
+    )
+    EditorField(
+        label = "MTU (kosong = 1420)",
+        value = draft.wireguardMtu,
+        onValueChange = { onDraftChange(draft.copy(wireguardMtu = it)) },
+        placeholder = "1420",
+        keyboardType = KeyboardType.Number
+    )
 }
+
+/** Chip cipher Shadowsocks umum; daftar penuh di V2RayConfigBuilder. */
+private val SS_METHOD_CHIPS = listOf(
+    "aes-128-gcm", "aes-256-gcm", "chacha20-poly1305",
+    "xchacha20-poly1305", "2022-blake3-aes-128-gcm",
+    "2022-blake3-aes-256-gcm"
+)
 
 @Composable
 private fun SkeletonNote(modeLabel: String) {

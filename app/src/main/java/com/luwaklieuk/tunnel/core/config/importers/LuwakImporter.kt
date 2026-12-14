@@ -40,7 +40,7 @@ class LuwakImporter : ConfigImporter {
                 TunnelMode.valueOf(json.optString("mode", "SSH_WEBSOCKET"))
             }.getOrDefault(TunnelMode.SSH_WEBSOCKET)
             // Field V2Ray (.lwk membawa key v2ray_* langsung).
-            val v2 = V2RayImportKeys.parse(json, isV2RayMode = mode == TunnelMode.V2RAY)
+            val v2 = V2RayImportKeys.parse(json, isV2RayMode = mode == TunnelMode.V2RAY || mode == TunnelMode.SHADOWSOCKS || mode == TunnelMode.WIREGUARD)
             val config = LuwakConfig(
                 name = json.optString("name", fileName.substringBeforeLast('.')),
                 mode = mode,
@@ -77,6 +77,10 @@ class LuwakImporter : ConfigImporter {
                 v2rayWireguardPrivateKey = v2?.wireguardPrivateKey ?: "",
                 v2rayWireguardPublicKey = v2?.wireguardPublicKey ?: "",
                 v2rayWireguardPresharedKey = v2?.wireguardPresharedKey ?: "",
+                ssPlugin = v2?.ssPlugin ?: "",
+                wireguardAddress = v2?.wireguardAddress ?: "",
+                wireguardAllowedIps = v2?.wireguardAllowedIps ?: "",
+                wireguardMtu = v2?.wireguardMtu ?: 0,
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = fileName,
                 // Field 0.1.5 — ditulis ConfigExporter supaya

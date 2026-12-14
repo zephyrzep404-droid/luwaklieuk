@@ -245,19 +245,20 @@ class UriImporter : ConfigImporter {
             }
             if (host.isBlank()) return failure(fileName, "ss://", "host server kosong")
             if (port !in 1..65535) return failure(fileName, "ss://", "port $port di luar 1-65535")
-            val hasPlugin = queryText.split('&').any {
-                it.substringBefore('=').equals("plugin", ignoreCase = true)
-            }
+            val pluginValue = queryText.split('&')
+                .firstOrNull { it.substringBefore('=').equals("plugin", ignoreCase = true) }
+                ?.substringAfter('=', "")?.let { pctDecode(it) } ?: ""
+            val hasPlugin = pluginValue.isNotBlank()
             val note = when {
                 hasPlugin -> "Link ss memakai plugin SIP003 — plugin tidak " +
-                    "didukung engine, config tersimpan tanpa plugin."
+                    "didukung engine — CONNECT akan gagal jujur sampai plugin dihapus."
                 password.isBlank() ->
                     "Link ss terbaca tapi password kosong — lengkapi manual sebelum CONNECT."
                 else -> ""
             }
             val config = LuwakConfig(
                 name = name.ifBlank { host },
-                mode = TunnelMode.V2RAY,
+                mode = TunnelMode.SHADOWSOCKS,
                 serverHost = host,
                 serverPort = port,
                 v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
@@ -265,6 +266,7 @@ class UriImporter : ConfigImporter {
                 v2rayTls = false,
                 v2rayPassword = password,
                 v2rayMethod = method.ifBlank { "aes-128-gcm" },
+                ssPlugin = pluginValue,
                 sourceFormat = ConfigFormat.URI_LINK,
                 sourceFileName = fileName,
                 importNote = note

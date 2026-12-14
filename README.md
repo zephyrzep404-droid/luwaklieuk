@@ -34,10 +34,17 @@ Yang mesinnya **beneran**:
   TLS/REALITY. Hysteria2 tidak didukung Xray-core.
   Detail: `docs/V2RAY_CORE.md`.
 
-Yang masih **kerangka** (7 mode): UDP Custom, SlowDNS,
-OpenVPN, Psiphon, Shadowsocks, WireGuard, Hysteria2. CONNECT
-di mode ini gagal dengan pesan jelas — tidak pura-pura
-terhubung.
+- **Shadowsocks + WireGuard standalone** (0.1.7) — outbound
+  Xray yang sama: Shadowsocks (method/password, UDP via UoT;
+  plugin SIP003 obfs/v2ray-plugin TIDAK didukung, config
+  ber-plugin gagal jujur) dan WireGuard (private/public/
+  preshared key tervalidasi Base64 32 byte, endpoint,
+  address, allowed IPs, MTU). "Started" = core jalan + SOCKS
+  siap, BUKAN server sudah menerima kredensial.
+
+Yang masih **kerangka** (5 mode): UDP Custom, SlowDNS,
+OpenVPN, Psiphon, Hysteria2. CONNECT di mode ini gagal
+dengan pesan jelas — tidak pura-pura terhubung.
 
 Traffic semua aplikasi lewat TUN → tun2socks native
 (hev-socks5-tunnel) → SOCKS engine. Detail: `docs/TUN2SOCKS.md`.

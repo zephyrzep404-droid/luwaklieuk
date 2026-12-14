@@ -40,7 +40,7 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * user — dulu mode hanya di drawer). Chip terpilih menyala
  * cyan dengan teks gelap; memilih chip mengubah mode aktif
  * yang sama seperti drawer dulu (HomeViewModel.selectMode).
- * 7 mode kerangka tetap bisa dipilih tapi CONNECT gagal
+ * 5 mode kerangka tetap bisa dipilih tapi CONNECT gagal
  * jujur sampai engine-nya dibuat.
  */
 @Composable

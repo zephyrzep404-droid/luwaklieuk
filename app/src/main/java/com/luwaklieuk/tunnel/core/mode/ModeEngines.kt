@@ -2,98 +2,96 @@ package com.luwaklieuk.tunnel.core.mode
 
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 import libv2ray.CoreController
 
 /**
- * Semua mode di menu Home, cara kerjanya ala HTTP Custom.
- * Masing-masing engine hanya beda di langkah intinya (TODO),
- * langkah awalnya sama lewat BaseTunnelEngine.
+ * Engine berbasis Xray-core (libv2ray AAR 2dust/AndroidLibXrayLite
+ * v26.12.11, diunduh saat build): V2Ray, Shadowsocks standalone,
+ * dan WireGuard standalone — ketiganya outbound Xray yang sama,
+ * beda protokol yang dipaksakan + baris log khasnya.
  *
- * Engine di sini masih SKELETON — KECUALI V2Ray: start()
- * mengembalikan Failed dengan pesan jelas (bukan Started +
- * log "Connected" palsu), supaya CONNECT di mode ini berkata
- * jujur: belum bisa konek. Yang punya core beneran: 4 mode SSH
- * (core/ssh/, runner SshTunnelEngine) dan V2Ray (Xray-core,
- * lihat V2RayEngine di bawah).
- */
-
-/**
- * Engine V2Ray BENERAN — Xray-core lewat libv2ray AAR
- * (2dust/AndroidLibXrayLite v26.12.11, diunduh saat build).
- *
- * Alur:
- *  1. Validasi config per protokol (UUID/password/key kosong
- *     -> Failed jujur, jangan pura-pura connect).
- *  2. V2RayConfigBuilder membangun config JSON Xray dari
- *     LuwakConfig + pilihan UI (protokol, transport, TLS,
- *     REALITY — sudah disalin HomeViewModel ke config).
- *  3. CoreController.startLoop(json, 0): 0 = TANPA TUN
+ * Alur bersama:
+ *  1. prepare() memaksakan protokol outbound sesuai mode
+ *     (chip Home bisa saja menyalin protokol UI V2Ray yang
+ *     tidak relevan — mode standalone tidak boleh ikut-ikutan).
+ *  2. Validasi config per protokol (UUID/password/key kosong,
+ *     plugin Shadowsocks, kunci WireGuard tidak valid ->
+ *     Failed jujur, jangan pura-pura connect).
+ *  3. V2RayConfigBuilder membangun config JSON Xray.
+ *  4. CoreController.startLoop(json, 0): 0 = TANPA TUN
  *     (mode proxy-only). TUN tetap dipegang LuwakVpnService +
  *     hev, yang meneruskan trafik ke SOCKS inbound core di
- *     127.0.0.1:{socksPort} (sama seperti SSH + Websocket).
+ *     127.0.0.1:{socksPort} (jalur yang sama seperti SSH).
  *     startLoop() TIDAK blocking (sumber Go: startCore parse +
  *     Start lalu return), jadi start() boleh memanggilnya
  *     langsung di thread background service, lalu cek
  *     getIsRunning().
- *  4. stop() -> controller.stopLoop().
+ *  5. stop() -> controller.stopLoop().
  *
  * V2RayCore.init() dipanggil MainActivity.onCreate dan
  * LuwakVpnService sebelum engine jalan (idempotent).
  * Kalau core belum ter-init / .so tidak termuat, start()
  * menangkap Throwable dan mengembalikan Failed yang jelas.
+ *
+ * JUJUR: "Started" artinya core jalan dan SOCKS siap — BUKAN
+ * server sudah menerima kredensial. Xray tidak handshake saat
+ * start; koneksi ke server terjadi per permintaan trafik.
+ * Password/UUID/kunci salah bisa tampak Connected tanpa
+ * trafik mengalir. Lihat batasan di docs/V2RAY_CORE.md.
  */
-class V2RayEngine : BaseTunnelEngine() {
-    override val modeName = "V2Ray"
+abstract class XrayCoreEngine : BaseTunnelEngine() {
+
+    /** Paksa protokol outbound + bersihkan flag yang tidak relevan. */
+    protected abstract fun prepare(config: LuwakConfig): LuwakConfig
+
+    /** Baris log khas mode, sesudah logInit. */
+    protected abstract fun modeLog(config: LuwakConfig): String
 
     @Volatile
     private var controller: CoreController? = null
 
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        val problem = V2RayConfigBuilder.validate(config)
+        val prepared = prepare(config)
+        val problem = V2RayConfigBuilder.validate(prepared)
         if (problem != null) {
             onLog(LogLine("Connection failed: $problem", LogKind.PINK))
             return EngineResult.Failed(problem)
         }
-        logInit(config, onLog)
-        onLog(
-            LogLine(
-                "V2Ray: ${config.v2rayProtocol.label} • " +
-                    "${config.v2rayTransport.label} • " +
-                    "TLS ${if (config.v2rayTls) "ON" else "OFF"}" +
-                    if (config.v2rayReality) " • REALITY ON" else "",
-                LogKind.CYAN
-            )
-        )
+        logInit(prepared, onLog)
+        onLog(LogLine(modeLog(prepared), LogKind.CYAN))
         val t0 = System.currentTimeMillis()
         return try {
-            onLog(LogLine("V2Ray core: ${V2RayCore.version()}", LogKind.NORMAL))
-            val json = V2RayConfigBuilder.build(config)
+            onLog(LogLine("$modeName core: Xray ${V2RayCore.version()}", LogKind.NORMAL))
+            val json = V2RayConfigBuilder.build(prepared)
             val c = V2RayCore.newController(onLog)
             // Simpan dulu ke field SEBELUM startLoop — supaya kalau
             // startLoop melempar, jalur catch tetap bisa stopLoop().
             controller = c
             c.startLoop(json, 0)
             if (!c.isRunning) {
-                val reason = "V2Ray core tidak jalan setelah startLoop (tanpa pesan error)"
+                val reason = "$modeName core tidak jalan setelah startLoop (tanpa pesan error)"
                 onLog(LogLine("Connection failed: $reason", LogKind.PINK))
                 stopController()
                 return EngineResult.Failed(reason)
             }
             val ms = System.currentTimeMillis() - t0
-            // JUJUR: angka ms ini waktu START core (lokal), bukan
-            // latensi jaringan. Core Xray tidak handshake saat
-            // start — koneksi ke server terjadi per permintaan
-            // trafik, jadi "Started" di sini artinya core jalan
-            // dan SOCKS siap, bukan server sudah menerima UUID.
-            // Lihat batasan di docs/V2RAY_CORE.md.
-            onLog(LogLine("V2Ray core running • SOCKS 127.0.0.1:${config.socksPort} • start ${ms}ms", LogKind.CYAN))
+            // ms = waktu START core (lokal), bukan latensi jaringan.
+            onLog(
+                LogLine(
+                    "$modeName outbound siap • SOCKS 127.0.0.1:${prepared.socksPort} " +
+                        "• start ${ms}ms — server belum tentu menerima " +
+                        "kredensial, buktikan lewat trafik/statistik",
+                    LogKind.CYAN
+                )
+            )
             EngineResult.Started
         } catch (e: Throwable) {
             stopController()
-            val reason = e.message ?: "V2Ray gagal: ${e.javaClass.simpleName}"
+            val reason = e.message ?: "$modeName gagal: ${e.javaClass.simpleName}"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             EngineResult.Failed(reason)
         }
@@ -111,6 +109,70 @@ class V2RayEngine : BaseTunnelEngine() {
         controller = null
     }
 }
+
+/** Engine V2Ray — protokol/transport/TLS/REALITY dari config + UI Home. */
+class V2RayEngine : XrayCoreEngine() {
+    override val modeName = "V2Ray"
+
+    override fun prepare(config: LuwakConfig): LuwakConfig = config
+
+    override fun modeLog(config: LuwakConfig): String =
+        "V2Ray: ${config.v2rayProtocol.label} • " +
+            "${config.v2rayTransport.label} • " +
+            "TLS ${if (config.v2rayTls) "ON" else "OFF"}" +
+            if (config.v2rayReality) " • REALITY ON" else ""
+}
+
+/**
+ * Engine Shadowsocks standalone — outbound shadowsocks Xray
+ * (server, port, method, password, UoT untuk UDP).
+ * Plugin SIP003 (obfs/v2ray-plugin) TIDAK didukung: config
+ * ber-plugin gagal jujur di validate(), bukan connect diam-diam
+ * tanpa plugin.
+ */
+class ShadowsocksEngine : XrayCoreEngine() {
+    override val modeName = "Shadowsocks"
+
+    override fun prepare(config: LuwakConfig): LuwakConfig = config.copy(
+        v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
+        v2rayTls = false,
+        v2rayReality = false,
+        v2rayFlow = ""
+    )
+
+    override fun modeLog(config: LuwakConfig): String =
+        "Shadowsocks: ${config.v2rayMethod} • " +
+            "${config.serverHost}:${config.serverPort} • UDP via UoT"
+}
+
+/**
+ * Engine WireGuard standalone — outbound wireguard Xray
+ * (secretKey, peer publicKey + presharedKey opsional, endpoint
+ * host:port, address, allowedIPs, MTU, keepAlive 25).
+ * Kunci divalidasi Base64 32 byte di validate().
+ */
+class WireGuardEngine : XrayCoreEngine() {
+    override val modeName = "WireGuard"
+
+    override fun prepare(config: LuwakConfig): LuwakConfig = config.copy(
+        v2rayProtocol = V2RayProtocol.WIREGUARD,
+        v2rayTls = false,
+        v2rayReality = false,
+        v2rayFlow = ""
+    )
+
+    override fun modeLog(config: LuwakConfig): String =
+        "WireGuard: endpoint ${config.serverHost}:${config.serverPort} • " +
+            "address ${config.wireguardAddress.ifBlank { "10.0.0.2/32" }} • " +
+            "allowed ${config.wireguardAllowedIps.ifBlank { "0.0.0.0/0" }}"
+}
+
+/*
+ * Engine SKELETON tersisa (5 mode): UDP Custom, SlowDNS,
+ * OpenVPN, Psiphon, Hysteria2 (lihat AdditionalEngines.kt).
+ * start() mengembalikan Failed dengan pesan jelas — bukan
+ * Started + log "Connected" palsu.
+ */
 
 class UdpCustomEngine : BaseTunnelEngine() {
     override val modeName = "UDP Custom"

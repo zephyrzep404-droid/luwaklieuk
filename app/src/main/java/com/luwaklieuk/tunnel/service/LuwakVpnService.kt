@@ -81,6 +81,10 @@ class LuwakVpnService : VpnService() {
                 putExtra("v2rayWireguardPrivateKey", config.v2rayWireguardPrivateKey)
                 putExtra("v2rayWireguardPublicKey", config.v2rayWireguardPublicKey)
                 putExtra("v2rayWireguardPresharedKey", config.v2rayWireguardPresharedKey)
+                putExtra("ssPlugin", config.ssPlugin)
+                putExtra("wireguardAddress", config.wireguardAddress)
+                putExtra("wireguardAllowedIps", config.wireguardAllowedIps)
+                putExtra("wireguardMtu", config.wireguardMtu)
                 putExtra("sourceFileName", config.sourceFileName)
             }
         }
@@ -121,6 +125,10 @@ class LuwakVpnService : VpnService() {
                 v2rayWireguardPrivateKey = intent.getStringExtra("v2rayWireguardPrivateKey") ?: "",
                 v2rayWireguardPublicKey = intent.getStringExtra("v2rayWireguardPublicKey") ?: "",
                 v2rayWireguardPresharedKey = intent.getStringExtra("v2rayWireguardPresharedKey") ?: "",
+                ssPlugin = intent.getStringExtra("ssPlugin") ?: "",
+                wireguardAddress = intent.getStringExtra("wireguardAddress") ?: "",
+                wireguardAllowedIps = intent.getStringExtra("wireguardAllowedIps") ?: "",
+                wireguardMtu = intent.getIntExtra("wireguardMtu", 0),
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
@@ -172,7 +180,8 @@ class LuwakVpnService : VpnService() {
             // MainActivity juga; ini pengaman kalau service di-restart
             // sistem tanpa MainActivity). Kalau .so tidak termuat /
             // init gagal, batalkan dengan jelas sebelum engine jalan.
-            if (config.mode == TunnelMode.V2RAY) {
+            if (config.mode == TunnelMode.V2RAY || config.mode == TunnelMode.SHADOWSOCKS ||
+                config.mode == TunnelMode.WIREGUARD) {
                 try {
                     V2RayCore.init(this@LuwakVpnService)
                 } catch (e: Throwable) {
