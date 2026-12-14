@@ -21,10 +21,13 @@ SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
 - Run #24 (2026-12-14): v0.1.5 gagal compile (komentar
   bersarang); diperbaiki dan di-push ulang.
 - Run #26 (2026-12-14): v0.1.6 hijau, APK terkirim ke user.
-- Versi sekarang di kode: **0.1.8 (versionCode 9)** —
-  rapih halaman Config (header satu judul, format ringkas,
-  banner hasil impor + tombol Ke Home—CONNECT, pesan tersegel
-  ringkas) di atas 0.1.7:
+- Run #28 (2026-12-14): v0.1.8 hijau, APK terkirim ke user.
+- Versi sekarang di kode: **0.1.9 (versionCode 10)** —
+  CONNECT naik tepat di bawah tab SSH|LOG, Impor/Ekspor
+  hilang dari Home (tetap di drawer + Config), kartu
+  ringkasan config aktif rapi (Server/SNI/Payload/Custom IP,
+  kosong = teks jelas). Di atas 0.1.8 (rapih halaman Config)
+  dan 0.1.7:
   engine Shadowsocks + WireGuard standalone lewat outbound
   Xray (plugin SS gagal jujur; kunci WG tervalidasi Base64
   32 byte; address/allowed IPs/MTU bisa diedit; impor

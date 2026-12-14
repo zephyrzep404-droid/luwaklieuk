@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -122,9 +124,12 @@ private fun ModeChip(
 }
 
 /**
- * Ringkasan config aktif di bawah chip mode: Server, SNI,
- * Payload, Custom IP — dulu di dalam kartu MODE TUNNELING.
- * Tanpa config impor semua tampil "—" (tidak ada contoh).
+ * Kartu ringkasan config aktif di bawah chip mode (0.1.9,
+ * mockup disetujui user): baris label-nilai Server, SNI,
+ * Payload, Custom IP (toggle berfungsi, state yang sama
+ * seperti checkbox dulu). Config kosong (belum ada config
+ * atau host kosong) menampilkan teks jelas, bukan baris
+ * "—" yang membingungkan.
  */
 @Composable
 fun ConfigSummary(
@@ -132,40 +137,86 @@ fun ConfigSummary(
     onToggleCustomIp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            "Server: ${state.config?.serverHost?.ifBlank { null }?.let { "$it:${state.displayPort}" } ?: "—"}",
-            color = LuwakTokens.White,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            "SNI: ${state.config?.sni?.ifBlank { null } ?: "—"}",
-            color = LuwakTokens.White,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            "Payload: ${state.config?.payload?.ifBlank { null } ?: "—"}",
-            color = LuwakTokens.Muted,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = state.customIpEnabled, onCheckedChange = { onToggleCustomIp() })
+    val config = state.config
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(LuwakTokens.Card, RoundedCornerShape(LuwakTokens.CardRadius))
+            .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(LuwakTokens.CardRadius))
+            .padding(LuwakTokens.CardPadding)
+    ) {
+        if (config == null || config.serverHost.isBlank()) {
             Text(
-                "Custom IP: ${state.config?.customIp?.ifBlank { null } ?: "—"}",
+                "Belum ada config aktif — impor atau buat manual lewat drawer",
                 color = LuwakTokens.Muted,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                fontSize = 13.sp
             )
+        } else {
+            SummaryRow("Server", "${config.serverHost}:${state.displayPort}")
+            SummaryDivider()
+            SummaryRow("SNI", config.sni.ifBlank { "—" })
+            SummaryDivider()
+            SummaryRow("Payload", config.payload.ifBlank { "—" }, maxLines = 2)
+            SummaryDivider()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    "Custom IP",
+                    color = LuwakTokens.Muted,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    config.customIp.ifBlank { "—" },
+                    color = LuwakTokens.White,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Switch(
+                    checked = state.customIpEnabled,
+                    onCheckedChange = { onToggleCustomIp() },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = LuwakTokens.White,
+                        checkedTrackColor = LuwakTokens.Cyan
+                    )
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String, maxLines: Int = 1) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+    ) {
+        Text(
+            label,
+            color = LuwakTokens.Muted,
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            value,
+            color = LuwakTokens.White,
+            fontSize = 13.sp,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.4f)
+        )
+    }
+}
+
+@Composable
+private fun SummaryDivider() {
+    HorizontalDivider(color = LuwakTokens.CardBorder)
 }
 
 /**

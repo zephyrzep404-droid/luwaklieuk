@@ -38,7 +38,6 @@ import com.luwaklieuk.tunnel.ui.home.components.ConfigSummary
 import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeTab
-import com.luwaklieuk.tunnel.ui.home.components.ImportExportRow
 import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
 import com.luwaklieuk.tunnel.ui.home.components.LuwakDrawerContent
 import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
@@ -56,11 +55,13 @@ import kotlinx.coroutines.launch
  * drawer + Impor, Tools lewat drawer UTILITAS + titik tiga,
  * Notifikasi lewat titik tiga, log lewat tab LOG.
  *
- * Tab SSH (urutan 0.1.5): baris Impor/Ekspor Konfig (naik ke
- * bekas posisi kartu KONFIG AKTIF yang dihapus), label MODE
- * TUNNELING + SEMUA 12 mode chip kecil 3x4, ringkasan config
- * (Server/SNI/Payload/Custom IP), sub-pilihan V2Ray (kalau
- * mode V2Ray), tombol CONNECT besar, statistik kecil.
+ * Tab SSH (urutan 0.1.9, mockup disetujui user): tombol
+ * CONNECT besar tepat di bawah tab, label MODE TUNNELING +
+ * SEMUA 12 mode chip kecil 3x4, kartu ringkasan config aktif
+ * (Server/SNI/Payload/Custom IP; kosong = teks jelas), sub-
+ * pilihan V2Ray (kalau mode V2Ray), statistik kecil.
+ * Impor/Ekspor Konfig TIDAK lagi di Home (sudah ada di
+ * drawer garis tiga + halaman Config).
  * Panel log mini opt-in (toggle drawer) di paling bawah.
  *
  * Drawer garis tiga: MENU (Luwak Cloud, Daftar Server,
@@ -160,11 +161,14 @@ fun HomeScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Impor/Ekspor naik ke bekas posisi kartu
-                    // KONFIG AKTIF (dihapus 0.1.5, permintaan user).
-                    ImportExportRow(
-                        onImportClick = onImportClick,
-                        onExportClick = onExportClick
+                    // CONNECT naik tepat di bawah tab (0.1.9):
+                    // Impor/Ekspor hilang dari Home, tetap ada
+                    // di drawer garis tiga + halaman Config.
+                    ConnectButton(
+                        buttonText = state.connectButtonText,
+                        isConnected = state.isConnected,
+                        onClick = onToggleConnection,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     ModeChipsGrid(
                         selectedMode = state.selectedMode,
@@ -183,12 +187,6 @@ fun HomeScreen(
                             onToggleReality = onToggleReality
                         )
                     }
-                    ConnectButton(
-                        buttonText = state.connectButtonText,
-                        isConnected = state.isConnected,
-                        onClick = onToggleConnection,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                     StatsCard(
                         stats = state.stats,
                         isConnected = state.isConnected

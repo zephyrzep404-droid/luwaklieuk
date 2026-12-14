@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.6 (7), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.9 (10), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -14,8 +14,13 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > v0.1.6 = importer export JSON terbuka 3 skema asli: HTTP
 > Custom (array config, multi-entri), HTTP Injector (flat),
 > skema Encrypted* bernilai polos — terdeteksi dari isi file.
-> Config tersegel terenkripsi tetap tidak terbaca. Belum dites
-> di perangkat. Belum rilis Play Store.
+> Config tersegel terenkripsi tetap tidak terbaca.
+> v0.1.7 = engine Shadowsocks + WireGuard standalone via
+> outbound Xray. v0.1.8 = rapih halaman Config (banner hasil
+> impor + Ke Home—CONNECT). v0.1.9 = CONNECT naik tepat di
+> bawah tab SSH|LOG, Impor/Ekspor hilang dari Home (tetap di
+> drawer + Config), kartu ringkasan config aktif rapi.
+> Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
 > emulator x86 tidak).
@@ -76,12 +81,14 @@ Detail mode + impor: `docs/MODES_AND_IMPORT.md`.
 
 ## Fitur lain yang sudah jalan
 
-- Splash screen; Home redesign: header LUWAKLIEUK + VPN
-  Tunneling, tab SSH|LOG, kartu KONFIG AKTIF ringkas, semua
-  12 mode sebagai chip kecil 3x4 di depan, statistik kecil
-  di bawah CONNECT ("—" kalau belum terhubung, tanpa angka
-  contoh), panel log bawah dihapus (log layar penuh di tab
-  LOG dengan timestamp per baris).
+- Splash screen; Home: header LUWAKLIEUK + VPN Tunneling,
+  tab SSH|LOG, CONNECT besar tepat di bawah tab, semua 12
+  mode sebagai chip kecil 3x4, kartu ringkasan config aktif
+  (Server/SNI/Payload/Custom IP; kosong = teks jelas),
+  statistik kecil ("—" kalau belum terhubung, tanpa angka
+  contoh), log layar penuh di tab LOG dengan timestamp.
+  Impor/Ekspor Konfig di drawer garis tiga + halaman Config,
+  bukan di Home.
 - Drawer garis tiga: MENU (Luwak Cloud, Daftar Server,
   Impor/Ekspor Konfig), PENGATURAN (Custom DNS + Log Panel
   Overlay toggle, Per-app VPN, Hotspot), UTILITAS (Pencari
@@ -95,7 +102,7 @@ Detail mode + impor: `docs/MODES_AND_IMPORT.md`.
   Overlay, log auto-scroll beneran + Copy/Clear.
 - Tools beneran: Per-app VPN, Hotspot Lokal (tidak membagikan
   internet), Ping, Check IP, Test DNS, Clear Cache.
-- Bottom navigation: Home, Config, Logs, Tools.
+- Tanpa navigasi bawah: Config/Tools lewat drawer, log lewat tab LOG.
 
 Belum ada: UI edit kredensial config, Quick Tile/widget,
 auto-reconnect, riwayat koneksi.
