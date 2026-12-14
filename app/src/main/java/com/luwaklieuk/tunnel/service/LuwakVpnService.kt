@@ -1465,7 +1465,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             }
         }
 
-        private data class EstablishSnapshot(
+        // Bukan data class: Kotlin melarang data class di dalam
+        // inner class ('Class' is prohibited here, run #41).
+        private class EstablishSnapshot(
             val addresses: List<Triple<String, Int, Boolean>>,
             val routes: List<Triple<String, Int, Boolean>>,
             val excludes: List<Triple<String, Int, Boolean>>,
