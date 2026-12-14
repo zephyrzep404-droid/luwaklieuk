@@ -56,13 +56,20 @@ enum class ConfigFormat(
 sealed interface ImportResult {
     /**
      * [extraConfigs] = config tambahan dari file yang sama
-     * (export HTTP Custom berisi array config). UI menyimpan
-     * semuanya ke daftar server; [config] yang jadi aktif.
+     * (export HTTP Custom berisi array config, teks multi-URI).
+     * UI menyimpan semuanya ke daftar server; [config] yang
+     * jadi aktif.
+     *
+     * [failedCount] = jumlah entri/baris kandidat di sumber
+     * yang sama yang GAGAL dibaca (multi-URI sebagian rusak,
+     * entri array tidak valid). Banner UI menyebut jumlah
+     * berhasil + gagal apa adanya; 0 = tidak ada yang gagal.
      */
     data class Success(
         val config: LuwakConfig,
         val note: String = "",
-        val extraConfigs: List<LuwakConfig> = emptyList()
+        val extraConfigs: List<LuwakConfig> = emptyList(),
+        val failedCount: Int = 0
     ) : ImportResult
     data class Failure(val fileName: String, val reason: String) : ImportResult
 }

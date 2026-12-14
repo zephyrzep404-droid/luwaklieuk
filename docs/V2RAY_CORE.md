@@ -164,6 +164,31 @@ tanpa padding, dipad ke 32 byte) karena XUDP base key memang
 harus stabil per perangkat. Kalau gagal dibaca, kirim `""`
 (core tetap jalan — key kosong diizinkan sumber Go-nya).
 
+## JSON Xray mentah (raw, 0.1.17)
+
+Config V2Ray dengan `rawV2rayJson` terisi (DarkTunnel V2Ray
+Custom, skema C `V2RayConfig.EncryptedConfig` bernilai polos,
+paste/file JSON Xray ber-`outbounds`, editor Raw V2Ray JSON)
+TIDAK dibangun dari field: `RawV2rayJson.prepare()` memvalidasi
++ mensanitasi JSON lalu mengumpannya utuh ke
+`CoreController.startLoop(json, 0)` — API yang sama dengan
+jalur field. Yang diganti hanya milik Luwaklieuk: `inbounds`
+diganti satu SOCKS `127.0.0.1:{socksPort}` (inbound asli —
+dokodemo/API/SOCKS terbuka/TUN core — tidak pernah dijalankan),
+`api`/`stats`/`policy`/`reverse`/`observatory`/
+`burstObservatory` dibuang, `log` dipaksa `warning` tanpa
+access log, `sockopt.mark`/`interface`/`tproxy` dibuang
+(`dialerProxy` chaining dipertahankan), rule routing ber-
+outboundTag/balancerTag tak dikenal dibuang + dicatat di log,
+`dns` asli dipertahankan (kosong -> DNS config). Validasi
+presisi: bukan JSON object / tanpa `outbounds` / outbound
+berprotokol tak dikenal (disebut namanya) / tanpa outbound
+tunnel / host-port-kredensial inti outbound utama kosong ->
+Failed menyebut sebabnya. Chip protokol/transport/TLS Home +
+field V2Ray + mux diabaikan selama raw terisi (log + editor +
+ringkasan Home mengatakannya); kosongkan raw untuk jalur
+field. Belum teruji di perangkat/server asli.
+
 ## Config JSON yang dibangun
 
 `V2RayConfigBuilder.build(config)` memakai `org.json`:

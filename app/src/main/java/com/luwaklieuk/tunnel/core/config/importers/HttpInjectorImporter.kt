@@ -16,10 +16,14 @@ import com.luwaklieuk.tunnel.core.config.ImportResult
  *
  * Yang dilakukan importer ini:
  * 1. Kalau isi file ternyata link URI standar (hasil export
- *    URI HTTP Injector) -> parse lenient via UriImporter.
- * 2. Kalau isi file ternyata JSON/Base64-JSON/YAML terbuka
+ *    URI HTTP Injector, satu atau banyak baris) -> parse
+ *    via UriImporter multi.
+ * 2. Kalau isi file ternyata JSON/Base64-JSON terbuka
  *    dengan field server (hasil export JSON) -> parse
- *    lenient via pemetaan HttpCustomImporter.
+ *    lenient via pemetaan HttpCustomImporter. (YAML TIDAK
+ *    ditangani di sini: gerbang looksOpen di bawah hanya
+ *    JSON/Base64-JSON — komentar lama yang menyebut YAML
+ *    adalah overclaim, diperbaiki 0.1.17.)
  * 3. Selain itu -> gagal spesifik per ekstensi + jalan
  *    keluar resmi: export JSON/URI dari HTTP Injector,
  *    minta versi unlock ke pembuat config, atau isi manual.
@@ -35,12 +39,29 @@ class HttpInjectorImporter : ConfigImporter {
             .ifBlank { "ehi" }
         val text = bytes.decodeToString().trim()
 
-        // Export URI resmi: link standar di dalam file.
-        UriImporter.findUri(text)?.let { uri ->
-            return when (val result = UriImporter.parseUri(fileName, uri)) {
-                is ImportResult.Success -> ImportResult.Success(
-                    result.config.copy(sourceFormat = ConfigFormat.HTTP_INJECTOR),
-                    result.note
+        // Export URI resmi: link standar di dalam file,
+        // satu atau banyak baris (multi-URI 0.1.17).
+        if (!text.startsWith("{") && UriImporter.hasKnownCandidates(text)) {
+            return when (val result = UriImporter().import(fileName, bytes)) {
+                is ImportResult.Success -> result.copy(
+                    config = result.config.copy(
+                        sourceFormat = if (
+                            result.config.sourceFormat == ConfigFormat.URI_LINK
+                        ) {
+                            ConfigFormat.HTTP_INJECTOR
+                        } else {
+                            result.config.sourceFormat
+                        }
+                    ),
+                    extraConfigs = result.extraConfigs.map { extra ->
+                        if (extra.sourceFormat == ConfigFormat.URI_LINK) {
+                            extra.copy(
+                                sourceFormat = ConfigFormat.HTTP_INJECTOR
+                            )
+                        } else {
+                            extra
+                        }
+                    }
                 )
                 is ImportResult.Failure -> result
             }
@@ -67,7 +88,8 @@ class HttpInjectorImporter : ConfigImporter {
                     note,
                     result.extraConfigs.map {
                         it.copy(sourceFormat = ConfigFormat.HTTP_INJECTOR)
-                    }
+                    },
+                    result.failedCount
                 )
             }
         }

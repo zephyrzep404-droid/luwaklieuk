@@ -103,7 +103,8 @@ sudah bisa connect.
 | DarkTunnel | `.dark`, `.dtunnel`, `.dt` | `darktunnel://` + Base64 JSON (terverifikasi dari file asli); tidak terkunci: parse lenient + akun gabungan | Config terkunci (`encryptedLockedConfig`) tidak bisa dibaca di luar DarkTunnel — gagal dengan pesan spesifik itu |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
 | OpenVPN | `.ovpn` | Teks profil: remote pertama + proto terbaca, CA inline `<ca>` wajib, direktif berbahaya dibuang + dicatat | `dev tap` ditolak (Android hanya TUN); CA/file eksternal tidak ikut; engine OpenVPN3 MPL-2.0 menyusul, CONNECT gagal jujur |
-| Link URI | teks / clipboard-like | `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://` (`UriImporter.kt`) | Satu link pertama yang terbaca; auth kosong tetap diimpor dengan catatan, lengkapi manual |
+| Link URI / akun teks | file teks / tempel di app / subscription Base64 | SEMUA baris kandidat: `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://`, `darktunnel://`, akun UDP polos `host:1-65535@username:password` — boleh campur dalam satu teks (`UriImporter.kt` multi, 0.1.17) | Semua masuk Daftar Server, pertama aktif, dedup host+port+mode, banner menyebut jumlah berhasil/gagal; auth kosong tetap diimpor dengan catatan, lengkapi manual |
+| JSON Xray mentah | file/tempel JSON ber-`outbounds`, DarkTunnel V2Ray Custom, skema C `V2RayConfig.EncryptedConfig` polos | `rawV2rayJson` mode V2Ray; engine mengumpan JSON utuh ke core Xray (`RawV2rayJson.kt`, 0.1.17) | Inbound asli JSON diganti SOCKS lokal 127.0.0.1 (api/stats/policy/reverse/observatory + sockopt mark/interface/tproxy dibuang, rule ber-tag tak dikenal dibuang + dicatat); chip/field V2Ray diabaikan selama raw terisi; outbound tak dikenal/kredensial kosong gagal presisi |
 
 ### 3.1 Hysteria2 — editor, URI, JSON
 

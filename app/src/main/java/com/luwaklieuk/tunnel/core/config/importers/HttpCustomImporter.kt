@@ -49,28 +49,30 @@ class HttpCustomImporter : ConfigImporter {
             .ifBlank { "hc" }
         val text = bytes.decodeToString().trim()
 
-        // Link URI di dalam file .hc/.oc teks.
-        UriImporter.findUri(text)?.let { uri ->
-            return when (val result = UriImporter.parseUri(fileName, uri)) {
-                is ImportResult.Success -> ImportResult.Success(
-                    result.config.copy(sourceFormat = ConfigFormat.HTTP_CUSTOM),
-                    result.note
-                )
-                is ImportResult.Failure -> result
-            }
-        }
-
-        // Akun UDP Custom polos di file teks .hc/.oc
-        // (host:1-65535@username:password) — bentuk akun
-        // resmi mode itu, bukan JSON.
-        UdpCustom.findAccount(text)?.let { account ->
-            val result = UriImporter.udpAccountResult(fileName, account)
-            return when (result) {
-                is ImportResult.Success -> ImportResult.Success(
-                    result.config.copy(
-                        sourceFormat = ConfigFormat.HTTP_CUSTOM
+        // Link URI / darktunnel:// / akun UDP Custom polos
+        // di file .hc/.oc teks — SEMUA baris kandidat
+        // (multi-URI 0.1.17), bukan cuma yang pertama.
+        // JSON dikecualikan: string URI di dalam JSON
+        // urusan pemetaan JSON di bawah.
+        if (!text.startsWith("{") && UriImporter.hasKnownCandidates(text)) {
+            return when (val result = UriImporter().import(fileName, bytes)) {
+                is ImportResult.Success -> result.copy(
+                    config = result.config.copy(
+                        sourceFormat = if (
+                            result.config.sourceFormat == ConfigFormat.URI_LINK
+                        ) {
+                            ConfigFormat.HTTP_CUSTOM
+                        } else {
+                            result.config.sourceFormat
+                        }
                     ),
-                    result.note
+                    extraConfigs = result.extraConfigs.map { extra ->
+                        if (extra.sourceFormat == ConfigFormat.URI_LINK) {
+                            extra.copy(sourceFormat = ConfigFormat.HTTP_CUSTOM)
+                        } else {
+                            extra
+                        }
+                    }
                 )
                 is ImportResult.Failure -> result
             }

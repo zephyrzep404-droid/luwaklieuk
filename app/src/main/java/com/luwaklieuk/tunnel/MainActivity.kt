@@ -256,6 +256,11 @@ class MainActivity : ComponentActivity() {
                 // sekali saat layar Tools dibuka, lalu dibersihkan.
                 var toolsAction by remember { mutableStateOf<ToolsAction?>(null) }
 
+                // Drawer "Tempel Link/Akun" (0.1.17): buka
+                // halaman Config + minta dialog tempelnya
+                // tampil; ConfigScreen mengonsumsi bendera ini.
+                var pasteRequested by remember { mutableStateOf(false) }
+
                 // Back Android dari layar selain Home kembali ke
                 // Home (bukan keluar aplikasi). Di Home sendiri
                 // back berperilaku bawaan (keluar).
@@ -513,6 +518,10 @@ class MainActivity : ComponentActivity() {
                             onToggleCustomDns = homeViewModel::toggleCustomDns,
                             onToggleLogOverlay = homeViewModel::toggleLogOverlay,
                             onImportClick = { importLauncher.launch("*/*") },
+                            onPasteClick = {
+                                pasteRequested = true
+                                screen = Screen.CONFIG
+                            },
                             onExportClick = ::exportConfig,
                             onShareClick = ::shareConfig,
                             onNotificationsClick = { screen = Screen.NOTIFICATIONS },
@@ -549,7 +558,9 @@ class MainActivity : ComponentActivity() {
                                 onImportClick = { importLauncher.launch("*/*") },
                                 onBackToHome = { screen = Screen.HOME },
                                 modifier = Modifier.weight(1f),
-                                viewModel = configViewModel
+                                viewModel = configViewModel,
+                                pasteRequested = pasteRequested,
+                                onPasteConsumed = { pasteRequested = false }
                             )
                         }
                         // Editor kosong langsung dari drawer

@@ -59,6 +59,7 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
+import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -353,6 +354,23 @@ private fun validateHysteriaDraft(draft: ConfigDraft): String? {
 
 fun validateDraft(draft: ConfigDraft): String? {
     if (draft.name.isBlank()) return "Nama config tidak boleh kosong."
+    // V2Ray raw JSON terisi (0.1.17): JSON itu yang dipakai
+    // CONNECT, jadi divalidasi penuh di sini (persis
+    // validasi engine) dan kolom host/port/kredensial field
+    // tidak diwajibkan — host/port ringkasan diambil dari
+    // outbound utama JSON saat simpan.
+    val rawV2ray = if (draft.mode == TunnelMode.V2RAY &&
+        draft.rawV2rayJson.isNotBlank()
+    ) {
+        when (val prepared = RawV2rayJson.prepare(
+            draft.rawV2rayJson, 1080, "1.1.1.1"
+        )) {
+            is RawV2rayJson.Result.Invalid -> return prepared.reason
+            is RawV2rayJson.Result.Ready -> prepared.summary
+        }
+    } else {
+        null
+    }
     // OpenVPN: host/port diambil dari baris remote profil
     // .ovpn saat simpan, jadi kolom host boleh kosong
     // selama profilnya punya remote terbaca.
@@ -363,13 +381,16 @@ fun validateDraft(draft: ConfigDraft): String? {
     } else {
         null
     }
-    if (draft.serverHost.isBlank() && ovpnRemote == null) {
+    if (draft.serverHost.isBlank() && ovpnRemote == null &&
+        rawV2ray == null
+    ) {
         return "Server host tidak boleh kosong."
     }
     val port = draft.serverPort.trim().toIntOrNull()
     // Port kolom diabaikan bila remote profil valid
     // (disamakan saat simpan), jadi tidak divalidasi.
-    if ((ovpnRemote == null || ovpnRemote.remotePortInvalid) &&
+    if (rawV2ray == null &&
+        (ovpnRemote == null || ovpnRemote.remotePortInvalid) &&
         (port == null || port !in 1..65535)
     ) {
         return "Port harus angka 1–65535."
@@ -404,6 +425,9 @@ fun validateDraft(draft: ConfigDraft): String? {
             if (draft.sshPassword.isBlank()) return "Password SSH tidak boleh kosong."
         }
         TunnelMode.V2RAY -> {
+            // Raw JSON terisi: kredensial ada di dalam JSON
+            // (sudah divalidasi di atas), field diabaikan.
+            if (rawV2ray != null) return null
             when (draft.v2rayProtocol) {
                 V2RayProtocol.VMESS, V2RayProtocol.VLESS -> {
                     if (draft.v2rayUuid.isBlank()) {
@@ -505,13 +529,27 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
     } else {
         null
     }
+    // V2Ray raw JSON: host/port ringkasan = outbound utama
+    // JSON (tujuan sebenarnya), bukan kolom host/port form.
+    val rawSummary = if (draft.mode == TunnelMode.V2RAY &&
+        draft.rawV2rayJson.isNotBlank()
+    ) {
+        RawV2rayJson.summarize(draft.rawV2rayJson)
+            ?.takeIf { it.host.isNotBlank() && it.port in 1..65535 }
+    } else {
+        null
+    }
     return LuwakConfig(
         name = name,
         mode = draft.mode,
-        serverHost = ovpnParsed?.remoteHost ?: draft.serverHost.trim(),
+        serverHost = ovpnParsed?.remoteHost
+            ?: rawSummary?.host
+            ?: draft.serverHost.trim(),
         serverPort = ovpnParsed?.remotePort
+            ?: rawSummary?.port
             ?: hysteriaRange?.first
-            ?: draft.serverPort.trim().toInt(),
+            ?: draft.serverPort.trim().toIntOrNull()
+            ?: TunnelMode.V2RAY.defaultPort,
         sshUsername = draft.sshUsername.trim(),
         sshPassword = if (isProxyAuth) draft.proxyAuthPassword else draft.sshPassword,
         payload = draft.payload,
@@ -1515,8 +1553,12 @@ private fun V2RayFields(
         minLines = 3
     )
     Text(
-        "Disimpan apa adanya. Engine V2Ray saat ini membangun JSON " +
-            "dari field di atas dan belum membaca JSON mentah ini.",
+        "Kalau terisi, JSON ini yang dipakai CONNECT: diumpan " +
+            "utuh ke core Xray dengan inbound SOCKS lokal " +
+            "Luwaklieuk mengganti inbound asli JSON, dan field " +
+            "V2Ray di atas + chip Home diabaikan. Kosongkan " +
+            "untuk memakai field biasa. Host/port ringkasan " +
+            "diambil dari outbound utama JSON saat simpan.",
         color = LuwakTokens.Muted,
         fontSize = 12.sp
     )

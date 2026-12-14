@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Language
@@ -57,7 +58,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * - MENU: Daftar Server, Buat Konfig Baru (langsung editor
  *   kosong, 0.1.12 — dulu "Buat/Edit Konfig" tujuannya sama
  *   persis dengan Daftar Server), Impor Konfig,
- *   Ekspor Konfig.
+ *   Tempel Link/Akun (dialog tempel di halaman Config,
+ *   0.1.17), Ekspor Konfig.
  * - PENGATURAN: DNS Cloudflare 1.1.1.1 (toggle), Panel Log
  *   Mini (toggle), Per-app VPN, Hotspot Lokal.
  * - UTILITAS: Auto Ping Server, Ping Host, Cek IP Publik,
@@ -76,6 +78,7 @@ fun LuwakDrawerContent(
     onServerListClick: () -> Unit,
     onCreateNewConfigClick: () -> Unit,
     onImportClick: () -> Unit,
+    onPasteClick: () -> Unit,
     onExportClick: () -> Unit,
     onPerAppVpnClick: () -> Unit,
     onHotspotClick: () -> Unit,
@@ -127,6 +130,7 @@ fun LuwakDrawerContent(
         // menjanjikan "Edit" dari sini.
         DrawerRow(Icons.Filled.Edit, "Buat Konfig Baru", onCreateNewConfigClick)
         DrawerRow(Icons.Filled.FileDownload, "Impor Konfig", onImportClick)
+        DrawerRow(Icons.Filled.ContentPaste, "Tempel Link/Akun", onPasteClick)
         DrawerRow(Icons.Filled.FileUpload, "Ekspor Konfig", onExportClick)
 
         Spacer(Modifier.height(12.dp))

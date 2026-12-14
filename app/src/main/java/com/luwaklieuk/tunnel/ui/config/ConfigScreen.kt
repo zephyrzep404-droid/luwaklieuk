@@ -25,10 +25,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +57,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * - Tombol Import BEKERJA: file picker di MainActivity
  *   (ActivityResultContracts.GetContent), bytes-nya diteruskan
  *   ke ConfigViewModel.importFile.
+ * - Tombol Tempel Teks (0.1.17): dialog tempel link/akun/
+ *   JSON (satu atau banyak baris campur) -> routing importer
+ *   yang sama lewat ConfigViewModel.importPastedText. Juga
+ *   bisa dibuka dari drawer Home (pasteRequested).
  * - DAFTAR SERVER (multi-config): tiap baris menampilkan
  *   nama, mode, server:port, dan sumber. Ketuk baris = jadikan
  *   aktif; pensil = edit; bintang = favorit; tempat sampah =
@@ -72,7 +78,11 @@ fun ConfigScreen(
     onImportClick: () -> Unit,
     onBackToHome: () -> Unit = {},
     modifier: Modifier = Modifier,
-    viewModel: ConfigViewModel = viewModel()
+    viewModel: ConfigViewModel = viewModel(),
+    // Drawer Home "Tempel Link/Akun": MainActivity meminta
+    // dialog tempel dibuka begitu layar Config tampil.
+    pasteRequested: Boolean = false,
+    onPasteConsumed: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     // Editor manual = state internal halaman ini, bukan route
@@ -116,6 +126,70 @@ fun ConfigScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text("Batal") }
+            }
+        )
+    }
+    // Dialog tempel teks/akun (0.1.17). Isi tempel SENGAJA
+    // remember biasa (bukan rememberSaveable): teks berisi
+    // kredensial tidak boleh ikut saved-state, dan dikosongkan
+    // begitu impor/batal.
+    var showPasteDialog by remember { mutableStateOf(false) }
+    var pasteText by remember { mutableStateOf("") }
+    LaunchedEffect(pasteRequested) {
+        if (pasteRequested) {
+            showPasteDialog = true
+            onPasteConsumed()
+        }
+    }
+    if (showPasteDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showPasteDialog = false
+                pasteText = ""
+            },
+            title = { Text("Tempel Link / Akun / JSON") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Tempel satu atau banyak baris sekaligus: " +
+                            "vmess://, vless://, trojan://, ss://, " +
+                            "ssh://, hysteria2://, darktunnel://, " +
+                            "akun UDP host:1-65535@username:password, " +
+                            "subscription Base64, JSON terbuka, atau " +
+                            "JSON Xray mentah. Semua yang terbaca " +
+                            "masuk Daftar Server, yang pertama jadi " +
+                            "aktif. Konfig tersegel app lain tetap " +
+                            "tidak terbaca isinya.",
+                        color = LuwakTokens.Muted,
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = pasteText,
+                        onValueChange = { pasteText = it },
+                        placeholder = {
+                            Text("Tempel link/akun/JSON di sini")
+                        },
+                        minLines = 5,
+                        maxLines = 10,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.importPastedText(pasteText)
+                        pasteText = ""
+                        showPasteDialog = false
+                    },
+                    enabled = pasteText.isNotBlank()
+                ) { Text("Impor") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pasteText = ""
+                    showPasteDialog = false
+                }) { Text("Batal") }
             }
         )
     }
@@ -192,10 +266,29 @@ fun ConfigScreen(
                 Text("Buat Manual", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
+        OutlinedButton(
+            onClick = { showPasteDialog = true },
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            border = BorderStroke(1.dp, LuwakTokens.Cyan),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = LuwakTokens.Cyan
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text(
+                "Tempel Link / Akun / JSON",
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
         Text(
             "Format file: .lwk • .hc/.oc • .ehi • .dark • .ovpn • JSON terbuka. " +
-                "Konfig tersegel app lain tidak terbaca isinya — " +
-                "minta ekspor terbuka atau isi manual.",
+                "Tempel teks: link URI / akun UDP / JSON, boleh banyak " +
+                "baris sekaligus. Konfig tersegel app lain tidak terbaca " +
+                "isinya — minta ekspor terbuka atau isi manual.",
             color = LuwakTokens.Muted,
             fontSize = 12.sp
         )

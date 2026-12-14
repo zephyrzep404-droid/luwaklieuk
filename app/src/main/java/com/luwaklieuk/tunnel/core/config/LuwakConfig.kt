@@ -75,9 +75,14 @@ data class LuwakConfig(
     // configConnectedMessage) — ditampilkan apa adanya.
     val configMessage: String = "",
     val configConnectedMessage: String = "",
-    // JSON Xray mentah (DarkTunnel V2Ray Custom Config).
-    // Engine V2Ray saat ini membangun JSON dari field, BELUM
-    // membaca raw ini — disimpan supaya tidak hilang.
+    // JSON Xray mentah (DarkTunnel V2Ray Custom Config,
+    // skema C V2RayConfig, paste/file JSON Xray). Sejak
+    // 0.1.17 engine V2Ray MEMBACA raw ini: diumpan utuh ke
+    // core Xray dengan inbound SOCKS lokal kita mengganti
+    // inbound asli (RawV2rayJson). Raw terisi = raw yang
+    // dipakai CONNECT, field V2Ray biasa diabaikan (editor
+    // + log mengatakannya); kosongkan raw untuk memakai
+    // field.
     val rawV2rayJson: String = "",
     // Port lokal tambahan dari config impor: UDPGW (UDP lewat
     // SSH) dan HTTP proxy lokal. 0 = tidak diatur config.

@@ -6,6 +6,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.UdpCustom
+import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 import libv2ray.CoreController
@@ -53,22 +54,77 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
     /** Baris log khas mode, sesudah logInit. */
     protected abstract fun modeLog(config: LuwakConfig): String
 
+    /**
+     * True = config membawa JSON Xray mentah yang harus
+     * diumpan utuh ke core (hanya V2RayEngine; standalone
+     * Shadowsocks/WireGuard selalu jalur field).
+     */
+    protected open fun useRawJson(config: LuwakConfig): Boolean = false
+
     @Volatile
     private var controller: CoreController? = null
 
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         val prepared = prepare(config)
-        val problem = V2RayConfigBuilder.validate(prepared)
-        if (problem != null) {
-            onLog(LogLine("Connection failed: $problem", LogKind.PINK))
-            return EngineResult.Failed(problem)
+        // Jalur raw JSON (0.1.17): validasi + sanitasi
+        // RawV2rayJson menggantikan validate/build field.
+        // Chip protokol/transport/TLS Home + field V2Ray
+        // TIDAK dipakai — log mengatakannya eksplisit.
+        var rawJson: String? = null
+        if (useRawJson(prepared)) {
+            when (val result = RawV2rayJson.prepare(
+                prepared.rawV2rayJson,
+                prepared.socksPort,
+                prepared.dnsServer
+            )) {
+                is RawV2rayJson.Result.Invalid -> {
+                    onLog(
+                        LogLine(
+                            "Connection failed: ${result.reason}",
+                            LogKind.PINK
+                        )
+                    )
+                    return EngineResult.Failed(result.reason)
+                }
+                is RawV2rayJson.Result.Ready -> {
+                    rawJson = result.json
+                    logInit(prepared, onLog)
+                    onLog(
+                        LogLine(
+                            "V2Ray JSON mentah: outbound utama " +
+                                "${result.summary.protocol} " +
+                                "${result.summary.host}:" +
+                                "${result.summary.port} — JSON diumpan " +
+                                "utuh ke core, inbound diganti SOCKS " +
+                                "lokal; chip protokol/transport/TLS " +
+                                "Home + field V2Ray diabaikan" +
+                                if (prepared.v2rayMux) {
+                                    "; Mux config juga diabaikan " +
+                                        "(JSON mentah yang menentukan)"
+                                } else {
+                                    ""
+                                },
+                            LogKind.CYAN
+                        )
+                    )
+                    result.notes.forEach { note ->
+                        onLog(LogLine("JSON mentah: $note", LogKind.NORMAL))
+                    }
+                }
+            }
+        } else {
+            val problem = V2RayConfigBuilder.validate(prepared)
+            if (problem != null) {
+                onLog(LogLine("Connection failed: $problem", LogKind.PINK))
+                return EngineResult.Failed(problem)
+            }
+            logInit(prepared, onLog)
+            onLog(LogLine(modeLog(prepared), LogKind.CYAN))
         }
-        logInit(prepared, onLog)
-        onLog(LogLine(modeLog(prepared), LogKind.CYAN))
         val t0 = System.currentTimeMillis()
         return try {
             onLog(LogLine("$modeName core: Xray ${V2RayCore.version()}", LogKind.NORMAL))
-            val json = V2RayConfigBuilder.build(prepared)
+            val json = rawJson ?: V2RayConfigBuilder.build(prepared)
             val c = V2RayCore.newController(onLog)
             // Simpan dulu ke field SEBELUM startLoop — supaya kalau
             // startLoop melempar, jalur catch tetap bisa stopLoop().
@@ -112,11 +168,19 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
     }
 }
 
-/** Engine V2Ray — protokol/transport/TLS/REALITY dari config + UI Home. */
+/**
+ * Engine V2Ray — protokol/transport/TLS/REALITY dari config
+ * + UI Home, ATAU JSON Xray mentah utuh bila rawV2rayJson
+ * terisi (DarkTunnel V2Ray Custom / skema C / paste JSON;
+ * lihat RawV2rayJson untuk sanitasi inbound-nya).
+ */
 class V2RayEngine : XrayCoreEngine() {
     override val modeName = "V2Ray"
 
     override fun prepare(config: LuwakConfig): LuwakConfig = config
+
+    override fun useRawJson(config: LuwakConfig): Boolean =
+        config.rawV2rayJson.isNotBlank()
 
     override fun modeLog(config: LuwakConfig): String =
         "V2Ray: ${config.v2rayProtocol.label} • " +

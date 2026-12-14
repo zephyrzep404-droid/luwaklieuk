@@ -14,6 +14,7 @@ import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
+import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
 import com.luwaklieuk.tunnel.core.initialLogs
 import kotlinx.coroutines.Job
@@ -113,8 +114,16 @@ class HomeViewModel : ViewModel() {
                     else -> "SNI"
                 },
                 detailValue = when (config.mode) {
-                    TunnelMode.V2RAY -> config.v2rayProtocol.label +
-                        if (config.v2rayReality) " + REALITY" else if (config.v2rayTls) " + TLS" else ""
+                    // Raw JSON terisi: protokol outbound utama
+                    // JSON yang jalan, bukan chip protokol.
+                    TunnelMode.V2RAY -> if (config.rawV2rayJson.isNotBlank()) {
+                        "JSON mentah (" +
+                            (RawV2rayJson.summarize(config.rawV2rayJson)
+                                ?.protocol ?: "?") + ")"
+                    } else {
+                        config.v2rayProtocol.label +
+                            if (config.v2rayReality) " + REALITY" else if (config.v2rayTls) " + TLS" else ""
+                    }
                     TunnelMode.SHADOWSOCKS -> config.v2rayMethod
                     TunnelMode.WIREGUARD -> config.wireguardAddress.ifBlank { "10.0.0.2/32" }
                     TunnelMode.SLOW_DNS -> config.dnsttServerName.ifBlank { "—" }
@@ -149,7 +158,11 @@ class HomeViewModel : ViewModel() {
                     else -> "Payload"
                 },
                 detail2Value = when (config.mode) {
-                    TunnelMode.V2RAY -> config.v2rayTransport.label
+                    TunnelMode.V2RAY -> if (config.rawV2rayJson.isNotBlank()) {
+                        "dari JSON mentah"
+                    } else {
+                        config.v2rayTransport.label
+                    }
                     TunnelMode.SHADOWSOCKS -> config.ssPlugin.ifBlank { "—" }
                     TunnelMode.WIREGUARD -> config.wireguardAllowedIps.ifBlank { "0.0.0.0/0" }
                     TunnelMode.SLOW_DNS -> {

@@ -9,6 +9,7 @@ import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.UdpCustom
+import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONObject
 
 /**
@@ -37,8 +38,9 @@ import org.json.JSONObject
  *   Teks tidak dibuang lagi; direktif berbahaya di dalamnya
  *   ditandai di catatan (sanitasi wajib di engine nanti).
  * - VMESS/VLESS/TROJAN/SHADOWSOCKS -> V2Ray + protokolnya.
- * - V2Ray Custom -> V2Ray + rawV2rayJson tersimpan
- *   (engine belum membaca JSON mentah — catatan jujur).
+ * - V2Ray Custom -> V2Ray + rawV2rayJson tersimpan; engine
+ *   membaca JSON mentah sejak 0.1.17 (diumpan utuh ke core
+ *   Xray dengan inbound SOCKS lokal kita, RawV2rayJson).
  *
  * Field terbaca (bedah §6.3): host/port/username/password,
  * payload/payloadEnhanced/encodedPayload, proxyHost/
@@ -225,9 +227,17 @@ class DarkTunnelImporter : ConfigImporter {
             "CUSTOM" in typeRaw || "V2RAY" in typeRaw -> {
                 rawV2rayJson = extractRawV2rayJson(json, objects)
                 notes.add(
-                    "JSON Xray mentah tersimpan, tapi engine V2Ray " +
-                        "Luwaklieuk belum membaca JSON mentah — CONNECT " +
-                        "akan gagal jujur sampai dukungan itu ada."
+                    if (rawV2rayJson.isNotBlank()) {
+                        "JSON Xray mentah (V2Ray Custom) — engine " +
+                            "mengumpannya utuh ke core Xray dengan " +
+                            "inbound SOCKS lokal Luwaklieuk; inbound " +
+                            "asli JSON tidak dijalankan."
+                    } else {
+                        "Config V2Ray Custom tapi JSON Xray mentahnya " +
+                            "tidak terbaca (mungkin terkunci) — hanya " +
+                            "field terbaca yang diimpor; paste JSON " +
+                            "Xray-nya di editor V2Ray untuk melengkapi."
+                    }
                 )
                 TunnelMode.V2RAY
             }
@@ -302,12 +312,15 @@ class DarkTunnelImporter : ConfigImporter {
         if (mode == TunnelMode.V2RAY && rawV2rayJson.isBlank() && serverHost.isBlank()) {
             rawV2rayJson = extractRawV2rayJson(json, objects)
         }
-        // Host/port tampilan dari raw JSON (outbound pertama)
-        // supaya daftar server + dedup tetap masuk akal.
+        // Host/port tampilan dari raw JSON (outbound tunnel
+        // utama) supaya daftar server + dedup tetap masuk
+        // akal. Ringkasan yang sama dipakai engine/editor.
         if (serverHost.isBlank() && rawV2rayJson.isNotBlank()) {
-            parseRawOutbound(rawV2rayJson)?.let { (host, port) ->
-                serverHost = host
-                if (serverPort == 0) serverPort = port
+            RawV2rayJson.summarize(rawV2rayJson)?.let { summary ->
+                serverHost = summary.host
+                if (serverPort == 0 && summary.port in 1..65535) {
+                    serverPort = summary.port
+                }
             }
         }
         if (serverPort == 0) serverPort = mode.defaultPort
@@ -542,25 +555,6 @@ class DarkTunnelImporter : ConfigImporter {
         return ""
     }
 
-    /** Host/port outbound pertama JSON Xray (vnext/servers). */
-    private fun parseRawOutbound(rawJson: String): Pair<String, Int>? {
-        return try {
-            val outbounds = JSONObject(rawJson).optJSONArray("outbounds") ?: return null
-            for (i in 0 until outbounds.length()) {
-                val settings = outbounds.optJSONObject(i)?.optJSONObject("settings")
-                    ?: continue
-                val vnext = settings.optJSONArray("vnext")?.optJSONObject(0)
-                val server = settings.optJSONArray("servers")?.optJSONObject(0)
-                val node = vnext ?: server ?: continue
-                val host = node.optString("address").trim()
-                val port = node.optInt("port", 0)
-                if (host.isNotBlank()) return host to port
-            }
-            null
-        } catch (e: Exception) {
-            null
-        }
-    }
 
     /**
      * Teks profil .ovpn utuh dari string terbaca mana pun

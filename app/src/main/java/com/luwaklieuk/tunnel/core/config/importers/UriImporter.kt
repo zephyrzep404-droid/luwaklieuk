@@ -13,8 +13,20 @@ import org.json.JSONObject
 /**
  * Link URI standar publik: vmess://, vless://, trojan://,
  * ss:// (SIP002 + legacy), ssh://, hysteria2:// / hy2:// —
- * dari file teks maupun teks clipboard-like (beberapa baris,
- * diambil URI pertama).
+ * dari file teks maupun teks tempel/clipboard-like.
+ *
+ * MULTI (0.1.17): SEMUA baris kandidat dalam satu teks/file
+ * diimpor — link URI di atas, darktunnel:// (didelegasikan
+ * ke DarkTunnelImporter per baris), dan akun UDP Custom
+ * polos boleh campur dalam satu teks. Config pertama jadi
+ * aktif, sisanya masuk Daftar Server lewat extraConfigs;
+ * duplikat (host+port+mode sama) dalam batch yang sama
+ * dilewati + dicatat; baris kandidat yang gagal dibaca
+ * dihitung di ImportResult.Success.failedCount supaya
+ * banner menyebut jumlah berhasil/gagal apa adanya. Baris
+ * teks bebas (label, komentar #) bukan kandidat dan
+ * diabaikan. Satu kandidat yang gagal -> pesan gagal
+ * spesifiknya diteruskan utuh (mis. darktunnel terkunci).
  *
  * Format ini spesifikasi terbuka (link berbagi V2Ray/
  * Shadowsocks/Hysteria2), bukan format terkunci app mana pun.
@@ -50,20 +62,135 @@ class UriImporter : ConfigImporter {
 
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
         val text = bytes.decodeToString()
-        findUri(text)?.let { return parseUri(fileName, it) }
-        // Bukan URI: akun UDP Custom polos di teks
-        // (host:1-65535@username:password / host:port@...).
-        UdpCustom.findAccount(text)?.let { account ->
-            return udpAccountResult(fileName, account)
+        val candidates = candidateLines(text)
+        if (candidates.isEmpty()) {
+            return ImportResult.Failure(
+                fileName,
+                "Tidak ada link vmess://, vless://, trojan://, ss://, ssh://, " +
+                    "hysteria2://, darktunnel://, atau akun UDP Custom " +
+                    "(host:1-65535@username:password) yang terbaca di teks " +
+                    "ini. Tempel link/akun config yang utuh (boleh banyak " +
+                    "baris sekaligus), atau impor file .lwk/.hc/.dark."
+            )
         }
-        return ImportResult.Failure(
-            fileName,
-            "Tidak ada link vmess://, vless://, trojan://, ss://, ssh://, " +
-                "hysteria2://, atau akun UDP Custom " +
-                "(host:1-65535@username:password) yang terbaca di file " +
-                "ini. Tempel satu link/akun config yang utuh, atau " +
-                "impor file .lwk/.hc/.dark."
+        val configs = mutableListOf<LuwakConfig>()
+        val seenKeys = mutableSetOf<String>()
+        var duplicates = 0
+        var failed = 0
+        var firstFailureReason = ""
+        var firstNote = ""
+        for (line in candidates) {
+            when (val result = parseCandidateLine(fileName, line)) {
+                is ImportResult.Success -> {
+                    // Satu baris bisa membawa extraConfigs
+                    // sendiri (tidak saat ini, tapi kontraknya
+                    // dihormati supaya tidak ada yang hilang).
+                    for (config in listOf(result.config) + result.extraConfigs) {
+                        val key = dedupKey(config)
+                        if (key != null && !seenKeys.add(key)) {
+                            duplicates++
+                            continue
+                        }
+                        if (configs.isEmpty()) firstNote = result.note
+                        configs.add(config)
+                    }
+                    failed += result.failedCount
+                }
+                is ImportResult.Failure -> {
+                    failed++
+                    if (firstFailureReason.isBlank()) {
+                        firstFailureReason = result.reason
+                    }
+                }
+            }
+        }
+        if (configs.isEmpty()) {
+            // Semua kandidat gagal. Satu kandidat: pesan
+            // spesifiknya utuh (mis. darktunnel terkunci).
+            // Banyak: jumlah + alasan pertama, tanpa memuat
+            // isi baris/kredensial apa pun.
+            return ImportResult.Failure(
+                fileName,
+                if (candidates.size == 1) {
+                    firstFailureReason
+                } else {
+                    "${candidates.size} link/akun di teks ini semuanya " +
+                        "gagal dibaca. Alasan pertama: $firstFailureReason"
+                }
+            )
+        }
+        val notes = mutableListOf<String>()
+        if (configs.size > 1) {
+            notes.add(
+                "${configs.size} config dari teks ini diimpor ke daftar " +
+                    "server; yang pertama jadi aktif."
+            )
+        }
+        if (duplicates > 0) {
+            notes.add(
+                "$duplicates duplikat (server+port+mode sama) dilewati."
+            )
+        }
+        if (failed > 0) {
+            notes.add(
+                "$failed link/akun gagal dibaca dan dilewati. " +
+                    "Alasan pertama: $firstFailureReason"
+            )
+        }
+        if (firstNote.isNotBlank()) notes.add(firstNote)
+        val note = notes.joinToString(" ")
+        return ImportResult.Success(
+            config = configs.first().copy(
+                importNote = listOf(configs.first().importNote, note)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .joinToString(" ")
+            ),
+            note = note,
+            extraConfigs = configs.drop(1),
+            failedCount = failed
         )
+    }
+
+    /** Satu baris kandidat -> importer yang tepat. */
+    private fun parseCandidateLine(
+        fileName: String,
+        line: String
+    ): ImportResult {
+        val lower = line.lowercase()
+        return when {
+            lower.startsWith("darktunnel://") ->
+                DarkTunnelImporter().import(
+                    fileName, line.encodeToByteArray()
+                )
+            PREFIXES.any { lower.startsWith(it) } ->
+                parseUri(fileName, line)
+            else -> UdpCustom.parseAccountLine(line)
+                ?.let { udpAccountResult(fileName, it) }
+                ?: ImportResult.Failure(
+                    fileName,
+                    "Baris link/akun tidak terbaca formatnya — periksa " +
+                        "link-nya utuh (skema yang didukung: vmess://, " +
+                        "vless://, trojan://, ss://, ssh://, " +
+                        "hysteria2://, darktunnel://, atau akun UDP " +
+                        "host:1-65535@username:password)."
+                )
+        }
+    }
+
+    /**
+     * Kunci dedup intra-batch: host lowercase + port + mode
+     * (sama seperti ServerListStore). Host kosong (raw JSON
+     * tanpa host terbaca) memakai hash raw JSON supaya dua
+     * config mentah berbeda tidak saling menghapus.
+     */
+    private fun dedupKey(config: LuwakConfig): String? = when {
+        config.serverHost.isNotBlank() ->
+            "${config.serverHost.lowercase()}|${config.serverPort}|" +
+                config.mode.name
+        config.rawV2rayJson.isNotBlank() ->
+            "raw|${config.rawV2rayJson.hashCode()}|${config.mode.name}"
+        else -> null
     }
 
     companion object {
@@ -93,6 +220,58 @@ class UriImporter : ConfigImporter {
             }
             return null
         }
+
+        // Baris yang TERLIHAT seperti akun UDP tapi rusak
+        // (host:port@... / host:awal-akhir@...) tetap kandidat
+        // supaya kegagalannya terhitung, bukan hilang diam-diam.
+        private val ACCOUNT_SHAPE =
+            Regex("""^\S+:\d{1,5}(-\d{1,5})?@\S*$""")
+
+        /**
+         * Semua baris kandidat config dalam teks, urut apa
+         * adanya: link URI dikenal, darktunnel://, akun UDP
+         * polos (termasuk yang bentuknya akun tapi rusak),
+         * dan link skema tak dikenal (mengandung "://" —
+         * dihitung gagal, bukan diabaikan). Baris kosong,
+         * komentar #, dan teks bebas bukan kandidat. Spasi
+         * memutus kandidat (link/akun sah tidak berspasi).
+         */
+        fun candidateLines(text: String): List<String> {
+            val result = mutableListOf<String>()
+            for (line in text.lineSequence()) {
+                val trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+                val token = trimmed.substringBefore(' ')
+                    .substringBefore('\t')
+                val lower = token.lowercase()
+                val isCandidate =
+                    PREFIXES.any { lower.startsWith(it) } ||
+                        lower.startsWith("darktunnel://") ||
+                        "://" in token ||
+                        UdpCustom.parseAccountLine(token) != null ||
+                        ACCOUNT_SHAPE.matches(token)
+                if (isCandidate) result.add(token)
+            }
+            return result
+        }
+
+        /**
+         * True kalau ada kandidat yang DIKENAL (link skema
+         * didukung / darktunnel:// / akun UDP). Routing
+         * detector/importer memakai ini supaya baris URL
+         * skema asing yang kebetulan ada di file lain
+         * (YAML/payload) tidak membajak impornya; baris
+         * asing itu hanya terhitung gagal bila sudah berada
+         * di dalam batch multi yang dikenal.
+         */
+        fun hasKnownCandidates(text: String): Boolean =
+            candidateLines(text).any { line ->
+                val lower = line.lowercase()
+                PREFIXES.any { lower.startsWith(it) } ||
+                    lower.startsWith("darktunnel://") ||
+                    UdpCustom.parseAccountLine(line) != null ||
+                    ACCOUNT_SHAPE.matches(line)
+            }
 
         /** Akun UDP Custom polos -> config mode UDP_CUSTOM. */
         fun udpAccountResult(

@@ -70,6 +70,33 @@ class ConfigViewModel : ViewModel() {
     val uiState: StateFlow<ConfigUiState> = _uiState.asStateFlow()
 
     fun importFile(fileName: String, bytes: ByteArray) {
+        importBytes(fileName, bytes)
+    }
+
+    /**
+     * Tempel teks/akun langsung di app (0.1.17): URI tunggal,
+     * multi-URI campur (termasuk darktunnel:// + akun UDP
+     * polos), subscription Base64, JSON terbuka, JSON Xray
+     * mentah, profil .ovpn — routing importer yang SAMA
+     * persis dengan impor file (ConfigDetector). Teks tempel
+     * tidak pernah di-log / masuk notifikasi; yang dicatat
+     * hanya nama sumber + mode + jumlah berhasil/gagal.
+     */
+    fun importPastedText(text: String) {
+        if (text.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessage = "Tempel teks kosong — tempel link/akun/" +
+                        "JSON config dulu."
+                )
+            }
+            return
+        }
+        importBytes("tempel-teks.txt", text.encodeToByteArray())
+    }
+
+    private fun importBytes(fileName: String, bytes: ByteArray) {
         when (val result = ConfigDetector.import(fileName, bytes)) {
             is ImportResult.Success -> {
                 val config = result.config
@@ -138,13 +165,30 @@ class ConfigViewModel : ViewModel() {
                 }
                 val finalServers = ServerListStore.sortServers(allServers)
                 ServerListStore.save(finalServers, activeId)
+                // Banner menyebut jumlah berhasil/gagal apa
+                // adanya untuk impor multi (multi-URI, array
+                // JSON): total config yang masuk + entri yang
+                // gagal dibaca di sumber yang sama.
+                val totalImported = 1 + result.extraConfigs.size
+                val headline = if (totalImported > 1 || result.failedCount > 0) {
+                    "Berhasil: $totalImported config diimpor" +
+                        if (result.failedCount > 0) {
+                            ", ${result.failedCount} gagal dibaca"
+                        } else {
+                            ""
+                        } +
+                        " — yang aktif \"${config.name}\" " +
+                        "(${config.mode.label}) $verb."
+                } else {
+                    "Berhasil: \"${config.name}\" (${config.mode.label}) $verb."
+                }
                 _uiState.update {
                     it.copy(
                         servers = finalServers,
                         activeConfigId = activeId,
                         activeConfig = config,
                         lastImportOk = true,
-                        lastMessage = "Berhasil: \"${config.name}\" (${config.mode.label}) $verb." +
+                        lastMessage = headline +
                             if (result.note.isNotBlank()) "\n${result.note}" else ""
                     )
                 }

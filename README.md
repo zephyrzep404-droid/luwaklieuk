@@ -3,7 +3,7 @@
 Aplikasi VPN tunneling Android (Kotlin / Jetpack Compose) — **Luwaklieuk**.
 Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 
-> **Status: v0.1.16 (17), debug.** APK debug dibangun GitHub Actions.
+> **Status: v0.1.17 (18), debug.** APK debug dibangun GitHub Actions.
 > v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
 > Websocket + teks CONNECT sempat terpotong — diperbaiki di
 > 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
@@ -42,6 +42,17 @@ Gaya tampilan sendiri, cara kerja mode ala HTTP Custom.
 > cincin, LUWAKLIEUK gradien di bawah logo (bukan
 > melingkar), poles tema konsisten mock (palet/radius/
 > kontras chip/editor) tanpa ubah susunan menu/logika.
+> v0.1.17 = celah impor sah: multi-URI satu teks/file
+> (semua link vmess/vless/trojan/ss/ssh/hysteria2/
+> darktunnel + akun UDP polos campur, subscription
+> Base64; semua masuk Daftar Server, pertama aktif,
+> dedup, banner menyebut jumlah berhasil/gagal), tempel
+> teks/akun langsung di app (tombol di Config + drawer),
+> dan engine V2Ray membaca JSON Xray mentah (DarkTunnel
+> V2Ray Custom + skema C V2RayConfig + paste/file JSON
+> Xray) — diumpan utuh ke core dengan inbound SOCKS
+> lokal kita mengganti inbound asli. Config tersegel
+> app lain tetap tidak dibobol.
 > Belum rilis Play Store.
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
@@ -188,6 +199,19 @@ model ini sebelum connect. Format yang diterima:
   terbaca, CA inline wajib, `dev tap` ditolak, direktif
   berbahaya dibuang + dicatat. Engine OpenVPN3 (MPL-2.0)
   menyusul — CONNECT masih gagal jujur.
+- Link/akun teks (0.1.17) — file teks atau tempel langsung
+  di app (tombol **Tempel Link / Akun / JSON** di Config +
+  drawer): `vmess://`, `vless://`, `trojan://`, `ss://`,
+  `ssh://`, `hysteria2://`/`hy2://`, `darktunnel://`, akun
+  UDP polos `host:1-65535@username:password`, boleh banyak
+  baris campur sekaligus dan subscription Base64. Semua
+  yang terbaca masuk Daftar Server (pertama aktif,
+  duplikat dilewati), banner menyebut jumlah
+  berhasil/gagal. JSON terbuka 3 skema + JSON Xray mentah
+  ber-`outbounds` juga diterima dari tempel/file; JSON
+  mentah diumpan utuh ke core Xray dengan inbound SOCKS
+  lokal Luwaklieuk (inbound asli JSON tidak dijalankan,
+  chip/field V2Ray diabaikan selama raw terisi).
 
 Config tersimpan di Daftar Server (lokal di HP): tap untuk
 mengaktifkan, bintang favorit, hapus, Auto Ping semua server

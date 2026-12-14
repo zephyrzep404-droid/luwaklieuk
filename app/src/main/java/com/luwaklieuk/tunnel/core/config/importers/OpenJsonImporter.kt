@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.UdpCustom
+import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -122,7 +123,7 @@ object OpenJsonImporter {
         notes.addAll(configs.map { it.importNote }.filter { it.isNotBlank() })
         val note = notes.distinct().joinToString(" ")
         val first = configs.first().copy(importNote = note)
-        return ImportResult.Success(first, note, configs.drop(1))
+        return ImportResult.Success(first, note, configs.drop(1), skipped)
     }
 
     private fun mapSchemaAEntry(
@@ -544,24 +545,45 @@ object OpenJsonImporter {
                     val inner = JSONObject(v2rayText)
                     parse(fileName, inner, sourceFormat)?.let { return it }
                 } catch (e: Exception) {
-                    // Bukan JSON valid — simpan mentah di bawah.
+                    // Bukan JSON valid — simpan mentah di bawah;
+                    // engine akan gagal presisi menyebut sebabnya.
                 }
+                // JSON Xray mentah: host/port tampilan dari
+                // outbound tunnel utama; engine membaca raw
+                // ini sejak 0.1.17 (RawV2rayJson).
+                val summary = RawV2rayJson.summarize(v2rayText)
+                val note = "JSON Xray mentah dari V2RayConfig — " +
+                    "engine mengumpannya utuh ke core Xray dengan " +
+                    "inbound SOCKS lokal Luwaklieuk; inbound asli " +
+                    "JSON tidak dijalankan." +
+                    if (summary == null) {
+                        " Outbound tunnel tidak terbaca dari JSON " +
+                            "ini — CONNECT akan gagal presisi, " +
+                            "periksa JSON-nya di editor V2Ray."
+                    } else {
+                        ""
+                    }
                 val config = LuwakConfig(
-                    name = fileName.substringBeforeLast('.'),
+                    name = fileName.substringBeforeLast('.')
+                        .ifBlank { summary?.host ?: "V2Ray Custom" },
                     mode = TunnelMode.V2RAY,
-                    serverHost = "",
-                    serverPort = TunnelMode.V2RAY.defaultPort,
+                    serverHost = summary?.host ?: "",
+                    serverPort = summary?.port
+                        ?.takeIf { it in 1..65535 }
+                        ?: TunnelMode.V2RAY.defaultPort,
                     sni = sni,
                     sourceFormat = sourceFormat,
                     sourceFileName = fileName,
                     rawV2rayJson = v2rayText,
-                    importNote = "JSON V2Ray mentah tersimpan, tapi engine " +
-                        "belum membaca raw JSON — CONNECT akan gagal jujur."
+                    importNote = note
                 )
                 return ImportResult.Success(config, config.importNote)
             }
-            UriImporter.findUri(v2rayText)?.let { uri ->
-                return UriImporter.parseUri(fileName, uri)
+            // Isi V2RayConfig bisa link URI (satu/banyak baris).
+            if (UriImporter.hasKnownCandidates(v2rayText)) {
+                return UriImporter().import(
+                    fileName, v2rayText.encodeToByteArray()
+                )
             }
         }
 
