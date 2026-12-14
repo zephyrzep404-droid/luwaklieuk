@@ -13,11 +13,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -60,6 +62,7 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 @Composable
 fun ConfigScreen(
     onImportClick: () -> Unit,
+    onBackToHome: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ConfigViewModel = viewModel()
 ) {
@@ -107,27 +110,79 @@ fun ConfigScreen(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Config", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
-        Text("Impor config dari file:", color = LuwakTokens.Muted, fontSize = 14.sp)
-        state.supportedFormats.forEach { format ->
-            Text("• ${format.label}", color = LuwakTokens.White, fontSize = 14.sp)
-        }
-        Button(
-            onClick = onImportClick,
-            modifier = Modifier.fillMaxWidth()
+        // Dua aksi utama berdampingan; judul halaman ada di
+        // header MainActivity (panah kembali + "Config"),
+        // tidak diulang di sini.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Import File Config")
+            Button(
+                onClick = onImportClick,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Impor Konfig")
+            }
+            OutlinedButton(
+                onClick = { editorTarget = EditorTarget.New },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Buat Manual")
+            }
         }
-        Button(
-            onClick = { editorTarget = EditorTarget.New },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Buat Konfig Manual")
-        }
-        // Pesan terakhir hanya tampil kalau ada isinya —
-        // jangan tampilkan baris kosong / teks basi.
+        Text(
+            "Format: .lwk • .hc/.oc • .ehi • .dark • URI • JSON terbuka. " +
+                "Config tersegel app lain tidak terbaca isinya.",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
+        // Banner hasil aksi terakhir (impor/manual/edit):
+        // berhasil = border cyan + jalan jelas ke Home untuk
+        // CONNECT; gagal = border merah + alasan ringkas.
+        // Bisa ditutup, tidak menempel selamanya.
         if (state.lastMessage.isNotBlank()) {
-            Text(state.lastMessage, color = LuwakTokens.Muted, fontSize = 13.sp)
+            val ok = state.lastImportOk
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LuwakTokens.InnerCard)
+                    .border(
+                        1.dp,
+                        when (ok) {
+                            true -> LuwakTokens.Cyan
+                            false -> LuwakTokens.Danger
+                            null -> LuwakTokens.CardBorder
+                        },
+                        RoundedCornerShape(12.dp)
+                    )
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        state.lastMessage,
+                        color = LuwakTokens.White,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { viewModel.clearMessage() }) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Tutup pesan",
+                            tint = LuwakTokens.Muted
+                        )
+                    }
+                }
+                if (ok == true) {
+                    Button(
+                        onClick = onBackToHome,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Ke Home — CONNECT")
+                    }
+                }
+            }
         }
 
         // Daftar server menggantikan ringkasan "Config aktif"
@@ -135,13 +190,7 @@ fun ConfigScreen(
         // + label "Aktif") di dalam daftar ini.
         if (state.servers.isEmpty()) {
             Text(
-                "Belum ada config",
-                color = LuwakTokens.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Impor file config di atas, atau pakai Buat Konfig Manual untuk mengisi server dan akun sendiri.",
+                "Belum ada config — impor file atau buat manual di atas.",
                 color = LuwakTokens.Muted,
                 fontSize = 13.sp
             )

@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -105,7 +104,7 @@ fun ToolsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Tools", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
+        // Judul "Tools" ada di header MainActivity, tidak diulang.
         state.notice?.let { Text(it, color = LuwakTokens.Cyan, fontSize = 13.sp) }
 
         // ------------------------------------------------------- Per-app VPN ---

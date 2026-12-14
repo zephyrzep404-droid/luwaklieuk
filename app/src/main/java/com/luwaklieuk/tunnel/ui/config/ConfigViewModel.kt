@@ -3,7 +3,6 @@ package com.luwaklieuk.tunnel.ui.config
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.config.ConfigDetector
-import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
@@ -31,6 +30,8 @@ data class ConfigUiState(
      * HomeViewModel + ToolsViewModel — HARUS tetap ada. */
     val activeConfig: LuwakConfig? = null,
     val lastMessage: String = "",
+    /** Hasil impor terakhir: true berhasil, false gagal, null netral. */
+    val lastImportOk: Boolean? = null,
     /** True selama Auto Ping berjalan (tombol dinonaktifkan). */
     val autoPingRunning: Boolean = false,
     /**
@@ -38,8 +39,7 @@ data class ConfigUiState(
      * belum ada hasil / tidak ada yang merespons. UI MENAWARKAN
      * menjadikannya aktif — tidak pindah diam-diam.
      */
-    val fastestServerId: String? = null,
-    val supportedFormats: List<ConfigFormat> = ConfigFormat.entries
+    val fastestServerId: String? = null
 )
 
 /**
@@ -61,11 +61,9 @@ class ConfigViewModel : ViewModel() {
                 // kosong. Dulu teks "Belum ada config diimpor"
                 // tampil terus walau Daftar Server sudah ada
                 // isinya (tes perangkat 2026-12-12).
-                lastMessage = if (state.servers.isEmpty()) {
-                    "Belum ada config diimpor. Pilih file .lwk, .hc, .ehi, atau .dark/.dtunnel/.dt"
-                } else {
-                    ""
-                }
+                // Kosong: empty state halaman yang menjelaskan,
+                // bukan pesan basi di atas daftar.
+                lastMessage = ""
             )
         }
     )
@@ -145,9 +143,9 @@ class ConfigViewModel : ViewModel() {
                         servers = finalServers,
                         activeConfigId = activeId,
                         activeConfig = config,
-                        lastMessage = "Berhasil impor ${config.sourceFileName} " +
-                            "(${config.sourceFormat.label}) -> mode ${config.mode.label}, $verb" +
-                            if (result.note.isNotBlank()) "\nCatatan: ${result.note}" else ""
+                        lastImportOk = true,
+                        lastMessage = "Berhasil: \"${config.name}\" (${config.mode.label}) $verb." +
+                            if (result.note.isNotBlank()) "\n${result.note}" else ""
                     )
                 }
                 NotificationStore.add(
@@ -157,7 +155,11 @@ class ConfigViewModel : ViewModel() {
             }
             is ImportResult.Failure -> {
                 _uiState.update {
-                    it.copy(lastMessage = "Gagal impor ${result.fileName}: ${result.reason}")
+                    it.copy(
+                        lastImportOk = false,
+                        lastMessage = "Gagal impor ${result.fileName}. " +
+                            shortFailureReason(result.reason)
+                    )
                 }
                 NotificationStore.add(
                     "Gagal impor config",
@@ -197,6 +199,7 @@ class ConfigViewModel : ViewModel() {
                 servers = updated,
                 activeConfigId = activeId,
                 activeConfig = if (becameActive) config else it.activeConfig,
+                lastImportOk = null,
                 lastMessage = "Konfig manual \"${config.name}\" " +
                     "(${config.mode.label}) ditambahkan ke daftar server" +
                     if (becameActive) " dan jadi aktif" else ""
@@ -311,6 +314,11 @@ class ConfigViewModel : ViewModel() {
         }
     }
 
+    /** Tutup banner pesan terakhir. */
+    fun clearMessage() {
+        _uiState.update { it.copy(lastMessage = "", lastImportOk = null) }
+    }
+
     /**
      * Auto Ping: ping host SEMUA server di daftar secara
      * paralel terbatas (maks 5 bersamaan), simpan hasilnya
@@ -388,3 +396,19 @@ class ConfigViewModel : ViewModel() {
     }
 
 }
+
+/**
+ * Ringkas alasan gagal impor untuk banner halaman Config.
+ * Config tersegel/terkunci adalah kasus tersering dan
+ * pesannya dari importer panjang — di UI cukup inti +
+ * jalan keluarnya. Alasan lain sudah spesifik, diteruskan
+ * apa adanya. Logika importer tidak diubah.
+ */
+private fun shortFailureReason(reason: String): String =
+    if ("terkunci" in reason || "tersegel" in reason) {
+        "Config-nya tersegel/terkunci, isinya tidak bisa dibaca " +
+            "di luar app asalnya. Pakai ekspor JSON/URI terbuka, " +
+            "atau isi lewat Buat Konfig Manual."
+    } else {
+        reason
+    }

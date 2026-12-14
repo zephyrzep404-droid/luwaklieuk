@@ -373,15 +373,16 @@ class MainActivity : ComponentActivity() {
                         // Notifikasi sudah punya tombol kembali
                         // sendiri di layarnya.
                         Screen.CONFIG -> Column(modifier = modifier.fillMaxSize()) {
-                            BackToHomeHeader(onBackClick = { screen = Screen.HOME })
+                            ScreenHeader("Config", onBackClick = { screen = Screen.HOME })
                             ConfigScreen(
                                 onImportClick = { importLauncher.launch("*/*") },
+                                onBackToHome = { screen = Screen.HOME },
                                 modifier = Modifier.weight(1f),
                                 viewModel = configViewModel
                             )
                         }
                         Screen.TOOLS -> Column(modifier = modifier.fillMaxSize()) {
-                            BackToHomeHeader(onBackClick = { screen = Screen.HOME })
+                            ScreenHeader("Tools", onBackClick = { screen = Screen.HOME })
                             ToolsScreen(
                                 modifier = Modifier.weight(1f),
                                 initialAction = toolsAction,
@@ -421,15 +422,15 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Header kembali untuk layar Config/Tools: panah + "Home",
- * seluruh baris bisa diketuk, kembali ke Home. Pengganti
- * jalan pulang yang dulu disediakan navigasi bawah (dihapus
- * 0.1.5). Judul layar tidak diulang di sini — ConfigScreen
- * dan ToolsScreen sudah punya judulnya sendiri. Back Android
- * juga kembali ke Home (BackHandler di MainActivity).
+ * Header layar Config/Tools: panah kembali + judul layar
+ * ("Config"/"Tools"), satu baris, seluruhnya bisa diketuk
+ * untuk pulang ke Home. Judul TIDAK diulang di isi layar
+ * (dulu "← Home" + judul dobel membingungkan user, 0.1.8).
+ * Back Android juga kembali ke Home (BackHandler).
  */
 @Composable
-private fun BackToHomeHeader(
+private fun ScreenHeader(
+    title: String,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -447,8 +448,8 @@ private fun BackToHomeHeader(
             modifier = Modifier.size(24.dp)
         )
         Text(
-            "Home",
-            fontSize = 16.sp,
+            title,
+            fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
             color = LuwakTokens.White,
             maxLines = 1,
