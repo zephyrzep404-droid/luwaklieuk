@@ -176,6 +176,12 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             s.setPassword(config.sshPassword)
             s.setConfig("StrictHostKeyChecking", "no")
             s.setConfig("PreferredAuthentications", "password")
+            // Keep-alive SSH (0.1.30): server/NAT yang memutus
+            // sesi idle diam-diam membuat tunnel terlihat
+            // Connected padahal mati. Paket keep-alive tiap
+            // 30 detik, putus setelah 3x tanpa balasan.
+            s.setServerAliveInterval(30_000)
+            s.setServerAliveCountMax(3)
             val openSocket: (String, Int) -> Socket = { host, port ->
                 SshSocketConnector.open(
                     config, host, port,
@@ -215,6 +221,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             EngineResult.Failed(reason)
         }
     }
+
+    /** Counter trafik SOCKS lokal untuk log diagnostik. */
+    fun socksCountersText(): String? = socksProxy?.countersText()
 
     final override fun stop() {
         try { socksProxy?.stop() } catch (_: Exception) { }

@@ -18,10 +18,14 @@ import androidx.compose.ui.unit.dp
  * besar tetap kontras.
  */
 object LuwakTokens {
-    val Background = Color(0xFF060D18)
-    val Card = Color(0xFF0F1D2E)
-    val InnerCard = Color(0xFF1B2A3E)
-    val CardBorder = Color(0xFF2E4258)
+    // 0.1.30 neon diperkuat (tes user: Home terasa belum
+    // berubah seperti mock): latar mendekati hitam splash,
+    // kartu sedikit tembus supaya glow nebula cyan/pink
+    // terlihat menembus kartu, border lebih menyala.
+    val Background = Color(0xFF03070F)
+    val Card = Color(0xE60C1A2C)
+    val InnerCard = Color(0xE6172A42)
+    val CardBorder = Color(0xFF2E6E8E)
     val Cyan = Color(0xFF00E5FF)
     val Pink = Color(0xFFFF2D78)
     val PinkBorder = Color(0xFF8A2A5A)
@@ -37,8 +41,8 @@ object LuwakTokens {
     val OnPink = Color.White
 
     val LogBackground = Color(0xFF081422)
-    val NebulaCyan = Color(0xFF00E5FF).copy(alpha = 0.12f)
-    val NebulaPink = Color(0xFFFF2D78).copy(alpha = 0.10f)
+    val NebulaCyan = Color(0xFF00E5FF).copy(alpha = 0.24f)
+    val NebulaPink = Color(0xFFFF2D78).copy(alpha = 0.22f)
 
     // Tint kartu SAMAR (campuran cyan/pink ke warna dasar
     // navy baru). Tetap gelap supaya teks putih/muted

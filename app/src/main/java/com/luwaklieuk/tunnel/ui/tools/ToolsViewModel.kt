@@ -8,6 +8,11 @@ import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.config.ServerListStore
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.net.Ping
 import com.luwaklieuk.tunnel.core.tools.DnsClient
 import com.luwaklieuk.tunnel.core.tools.DnsResult
@@ -21,6 +26,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import javax.net.ssl.HttpsURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.URL
 
 data class ToolsUiState(
@@ -133,22 +140,69 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------- Check IP ---
 
-    /** IP publik BENARAN: GET https://api.ipify.org, baca body sebagai teks IP. */
+    /**
+     * Port SOCKS tunnel yang sedang terhubung, atau null
+     * bila tidak terhubung / mode OpenVPN (tanpa SOCKS;
+     * app sendiri masuk TUN OpenVPN jadi jalur langsung
+     * memang lewat tunnel). Sejak 0.1.30 app sendiri
+     * dikecualikan dari TUN mode SOCKS (anti-loop core),
+     * jadi alat internal HARUS lewat SOCKS lokal supaya
+     * hasil Cek IP/Test DNS benar-benar IP/DNS tunnel,
+     * bukan jaringan asli yang menyamar.
+     */
+    private fun tunnelSocksPort(): Int? {
+        if (TunnelLogBus.connectionState.value != ConnectionState.CONNECTED) {
+            return null
+        }
+        if (TunnelLogBus.currentMode.value == TunnelMode.OPEN_VPN) {
+            return null
+        }
+        val activeId = ServerListStore.loadActiveId() ?: return null
+        return ServerListStore.load()
+            .firstOrNull { it.id == activeId }
+            ?.config?.socksPort
+    }
+
+    /** IP publik BENARAN: GET https://api.ipify.org (lewat
+     * SOCKS tunnel bila terhubung), baca body sebagai teks IP. */
     fun checkIp() {
         viewModelScope.launch(Dispatchers.IO) {
-            val (ip, error) = fetchPublicIp()
+            val socksPort = tunnelSocksPort()
+            val (ip, error) = fetchPublicIp(socksPort)
             if (ip != null) {
-                _uiState.update { it.copy(lastIp = ip, notice = "IP publik saat ini: $ip") }
+                val via = if (socksPort != null) {
+                    " (via tunnel)"
+                } else if (
+                    TunnelLogBus.connectionState.value ==
+                    ConnectionState.CONNECTED
+                ) {
+                    " (via tunnel OpenVPN)"
+                } else {
+                    " (langsung, VPN tidak terhubung)"
+                }
+                _uiState.update {
+                    it.copy(lastIp = ip, notice = "IP publik saat ini: $ip$via")
+                }
             } else {
                 _uiState.update { it.copy(notice = "Gagal cek IP: $error") }
             }
         }
     }
 
-    private fun fetchPublicIp(): Pair<String?, String?> {
+    private fun fetchPublicIp(socksPort: Int?): Pair<String?, String?> {
         var connection: HttpsURLConnection? = null
         return try {
-            connection = URL("https://api.ipify.org").openConnection() as HttpsURLConnection
+            connection = if (socksPort != null) {
+                val proxy = Proxy(
+                    Proxy.Type.SOCKS,
+                    InetSocketAddress("127.0.0.1", socksPort)
+                )
+                URL("https://api.ipify.org").openConnection(proxy)
+                    as HttpsURLConnection
+            } else {
+                URL("https://api.ipify.org").openConnection()
+                    as HttpsURLConnection
+            }
             connection.connectTimeout = 5000
             connection.readTimeout = 5000
             connection.requestMethod = "GET"
@@ -170,10 +224,28 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     // -------------------------------------------------------------- Test DNS ---
 
-    /** Test DNS BENARAN: query UDP sendiri via DnsClient ke server DNS. */
+    /** Test DNS BENARAN: query DNS nyata — lewat SOCKS
+     * tunnel bila terhubung (jalur DNS sistem yang sama),
+     * langsung via DnsClient bila tidak. */
     fun testDns() {
         val server = dnsServer ?: "1.1.1.1"
         viewModelScope.launch(Dispatchers.IO) {
+            val socksPort = tunnelSocksPort()
+            if (socksPort != null) {
+                val (ok, detail) = try {
+                    ConnectivityTest.dnsViaSocksUdp(socksPort, server)
+                } catch (e: Exception) {
+                    false to "DNS gagal: ${e.message ?: e.javaClass.simpleName}"
+                }
+                val text = "$detail (via tunnel)"
+                _uiState.update {
+                    it.copy(
+                        lastDns = text,
+                        notice = if (ok) text else "Test DNS gagal: $detail"
+                    )
+                }
+                return@launch
+            }
             when (val result = DnsClient.queryDns(server)) {
                 is DnsResult.Ok -> {
                     val text = "DNS $server OK • ${result.ms}ms"

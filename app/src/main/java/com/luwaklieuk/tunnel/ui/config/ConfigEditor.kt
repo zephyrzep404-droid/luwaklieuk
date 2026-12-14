@@ -1040,7 +1040,11 @@ private fun configDraftSaver(
 /**
  * Form editor. [initial] null = buat baru; non-null = edit
  * config itu. [initiallyActive] = entri yang diedit sedang
- * jadi config aktif (toggle aktif dikunci menyala).
+ * jadi config aktif. Toggle "Jadikan config aktif" SELALU
+ * bisa dibuka-tutup (0.1.30 — dulu dikunci menyala saat
+ * edit config aktif, temuan tes 0.1.29): mematikannya pada
+ * config aktif berarti sesudah simpan tidak ada config
+ * aktif sampai user memilih di Daftar Server.
  * [initialMode] (0.1.29, chip Home -> editor): mode preset
  * config BARU bila [initial] null — draft kosong mode itu
  * dengan metode kanonisnya, tanpa menyalin config aktif.
@@ -1732,13 +1736,23 @@ fun ConfigEditorForm(
         ToggleRow(
             label = "Jadikan config aktif",
             checked = makeActive,
-            enabled = !initiallyActive,
+            enabled = true,
             onCheckedChange = { makeActive = it }
         )
-        if (initiallyActive) {
+        if (initiallyActive && makeActive) {
             Text(
                 "Config ini sedang aktif — tetap aktif setelah disimpan.",
                 color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        }
+        if (initiallyActive && !makeActive) {
+            Text(
+                "Config ini akan BERHENTI jadi aktif setelah " +
+                    "disimpan — tidak ada config aktif sampai kamu " +
+                    "memilih satu di Daftar Server, dan CONNECT " +
+                    "tidak jalan sebelum itu.",
+                color = LuwakTokens.Pink,
                 fontSize = 12.sp
             )
         }

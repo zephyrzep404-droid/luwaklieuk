@@ -13,15 +13,16 @@ import androidx.compose.ui.unit.dp
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Nebula di gambar referensi: glow cyan di kiri bawah,
- * glow pink di kanan bawah, di atas background navy gelap.
- * Dipakai di MainActivity, di belakang Scaffold, supaya
- * glow-nya tetap di tempat saat konten Home di-scroll.
+ * Nebula neon mock: glow cyan kiri + pink kanan di atas
+ * DAN bawah, di atas background hampir hitam. Dipakai di
+ * MainActivity, di belakang Scaffold, supaya glow tetap di
+ * tempat saat konten Home di-scroll.
  *
- * Revisi 2026-12-12: glow pojok DIKURANGI dominasinya (alpha
- * token diturunkan + ukuran diperkecil) — warna merah + cyan
- * sekarang membaur ke DALAM kartu-kartu menu lewat gradien
- * (lihat LuwakTokens.CardGradient*), bukan cuma di pojok.
+ * 0.1.30: glow diperkuat lagi (alpha token naik, empat
+ * pojok, ukuran besar) — tes user 0.1.29: Home terasa
+ * belum berubah seperti mock karena glow lama terlalu
+ * samar. Kartu sedikit tembus (LuwakTokens.Card) supaya
+ * neon terlihat menembus, teks tetap kontras di atasnya.
  */
 @Composable
 fun NebulaBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -32,8 +33,8 @@ fun NebulaBackground(modifier: Modifier = Modifier, content: @Composable () -> U
     ) {
         Box(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .size(300.dp)
+                .align(Alignment.TopStart)
+                .size(380.dp)
                 .background(
                     Brush.radialGradient(
                         listOf(LuwakTokens.NebulaCyan, Color.Transparent)
@@ -42,11 +43,31 @@ fun NebulaBackground(modifier: Modifier = Modifier, content: @Composable () -> U
         )
         Box(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .size(300.dp)
+                .align(Alignment.TopEnd)
+                .size(380.dp)
                 .background(
                     Brush.radialGradient(
                         listOf(LuwakTokens.NebulaPink, Color.Transparent)
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .size(380.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(LuwakTokens.NebulaPink, Color.Transparent)
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(380.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(LuwakTokens.NebulaCyan, Color.Transparent)
                     )
                 )
         )

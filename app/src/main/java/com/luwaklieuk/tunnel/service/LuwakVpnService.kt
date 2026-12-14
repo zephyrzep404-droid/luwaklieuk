@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.service
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -27,13 +28,19 @@ import com.luwaklieuk.tunnel.core.mode.EngineResult
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import com.luwaklieuk.tunnel.MainActivity
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
+import com.luwaklieuk.tunnel.core.net.ConnectivityTest
+import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnHostProvider
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnTunHost
 import java.math.BigInteger
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.atomic.AtomicInteger
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 
@@ -346,6 +353,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      */
     private val statsGeneration = AtomicInteger(0)
 
+    /** Total [uploadBytes, downloadBytes] sesi terakhir,
+     * untuk log penutup saat disconnect. */
+    @Volatile
+    private var lastStatsTotals: LongArray? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopTunnel()
@@ -387,6 +399,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         val generation = synchronized(stateLock) {
             running = true
             currentMode = config.mode
+            TunnelLogBus.setCurrentMode(config.mode)
             // Konfirmasi CONNECTING dari service (UI sudah
             // menandainya saat tombol ditekan).
             TunnelLogBus.setConnectionState(ConnectionState.CONNECTING)
@@ -455,6 +468,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             generationAfter = connectGeneration.incrementAndGet()
             TunnelLogBus.emit(LogLine(reason, LogKind.PINK))
             TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+            TunnelLogBus.setCurrentMode(null)
             val fwd = forwarder
             val fd = tunFd
             forwarder = null
@@ -481,6 +495,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             isDaemon = true
             name = "luwak-teardown"
         }.start()
+        cancelTunnelNotification()
         // stopSelf(startId): kalau user sudah CONNECT lagi dan
         // start command baru sudah diterima, kegagalan lama ini
         // tidak boleh membunuh service percobaan baru.
@@ -557,33 +572,6 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             excludedServerIps = resolved.second
         }
         if (!isCurrent(generation)) return
-        val fd = establishTun(effectiveConfig, allowedApps, excludedServerIps)
-        if (fd == null) {
-            failConnect(
-                generation,
-                startId,
-                config.mode,
-                "Connection failed: TUN tidak bisa dibuka (izin VPN dicabut?)"
-            )
-            return
-        }
-        val fwd = TunForwarderFactory.create(this) { line -> TunnelLogBus.emit(line) }
-        val adopted = synchronized(stateLock) {
-            if (running && connectGeneration.get() == generation) {
-                tunFd = fd
-                forwarder = fwd
-                true
-            } else {
-                false
-            }
-        }
-        if (!adopted) {
-            // Dibatalkan saat TUN dibuka: tutup milik sendiri,
-            // jangan sentuh status/resource generasi lain.
-            try { fd.close() } catch (_: Exception) { }
-            return
-        }
-        fwd.start(fd, effectiveConfig.socksPort) { line -> TunnelLogBus.emit(line) }
         // V2Ray: inisialisasi core (idempotent — sudah dipanggil
         // MainActivity juga; ini pengaman kalau service di-restart
         // sistem tanpa MainActivity). Kalau .so tidak termuat /
@@ -603,17 +591,70 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 return
             }
         }
-        if (!isCurrent(generation)) {
-            // Dibatalkan sebelum engine mulai. stopTunnel sudah
-            // membersihkan status, tapi forwarder bisa saja
-            // baru start SETELAH stopTunnel melewatinya —
-            // hentikan milik sendiri di sini (stop idempoten).
-            try { fwd.stop() } catch (_: Exception) { }
-            try { fd.close() } catch (_: Exception) { }
-            return
-        }
+        if (!isCurrent(generation)) return
+        // URUTAN BARU 0.1.30 (tes 0.1.29: Connected tapi tidak
+        // bisa internetan): ENGINE DULU sampai SOCKS lokal
+        // benar-benar menerima koneksi, BARU TUN + hev naik.
+        // Dulu TUN+hev naik duluan: selama engine menghubungkan,
+        // semua trafik aplikasi masuk TUN menuju SOCKS yang
+        // belum ada (blackhole), dan resolusi DNS host server
+        // sendiri ikut lewat TUN yang belum jadi. Socket engine
+        // tetap di-protect() sebelum TUN ada — protect menandai
+        // socket ke jaringan asli dan tetap berlaku sesudah TUN
+        // naik. Konsekuensi jujur: selama CONNECTING trafik
+        // aplikasi masih lewat jaringan asli (belum ditunnel),
+        // sama seperti kebanyakan aplikasi tunnel.
         when (val result = TunnelEngineManager.start(effectiveConfig, this) { line -> TunnelLogBus.emit(line) }) {
+            is EngineResult.Failed -> {
+                failConnect(
+                    generation,
+                    startId,
+                    config.mode,
+                    "Status: Idle • ${result.reason}"
+                )
+            }
             is EngineResult.Started -> {
+                if (!isCurrent(generation)) {
+                    // Dibatalkan saat engine menghubungkan:
+                    // hentikan engine yang baru jalan, jangan
+                    // naikkan TUN untuk sesi yang sudah batal.
+                    try { TunnelEngineManager.stop(effectiveConfig.mode) } catch (_: Exception) { }
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Koneksi dibatalkan sebelum selesai — engine dihentikan",
+                            LogKind.PINK
+                        )
+                    )
+                    return
+                }
+                val fd = establishTun(effectiveConfig, allowedApps, excludedServerIps)
+                if (fd == null) {
+                    // failConnect menghentikan engine juga —
+                    // tidak ada SOCKS zombie tanpa TUN.
+                    failConnect(
+                        generation,
+                        startId,
+                        config.mode,
+                        "Connection failed: TUN tidak bisa dibuka (izin VPN dicabut?)"
+                    )
+                    return
+                }
+                val fwd = TunForwarderFactory.create(this) { line -> TunnelLogBus.emit(line) }
+                val adopted = synchronized(stateLock) {
+                    if (running && connectGeneration.get() == generation) {
+                        tunFd = fd
+                        forwarder = fwd
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (!adopted) {
+                    try { TunnelEngineManager.stop(effectiveConfig.mode) } catch (_: Exception) { }
+                    try { fd.close() } catch (_: Exception) { }
+                    return
+                }
+                fwd.start(fd, effectiveConfig.socksPort) { line -> TunnelLogBus.emit(line) }
                 // Transisi CONNECTED atomik terhadap stopTunnel:
                 // yang mengambil kunci duluan yang menang. Kalau
                 // batal menang, engine yang baru jalan ini
@@ -630,6 +671,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 if (mine) {
                     startStatsPolling { fwd.stats() }
                     TunnelLogBus.emit(LogLine("Status: Connected • ${effectiveConfig.mode.engineName}", LogKind.CYAN))
+                    updateNotification(connectedNotificationText(effectiveConfig))
+                    runConnectivityTestAsync(generation, effectiveConfig, fwd)
+                    startAutoPing(generation, effectiveConfig)
                 } else {
                     try { TunnelEngineManager.stop(effectiveConfig.mode) } catch (_: Exception) { }
                     try { fwd.stop() } catch (_: Exception) { }
@@ -641,14 +685,6 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         )
                     )
                 }
-            }
-            is EngineResult.Failed -> {
-                failConnect(
-                    generation,
-                    startId,
-                    config.mode,
-                    "Status: Idle • ${result.reason}"
-                )
             }
         }
     }
@@ -690,6 +726,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             LogKind.CYAN
                         )
                     )
+                    updateNotification(connectedNotificationText(config))
+                    runConnectivityTestAsync(generation, config, null)
+                    startAutoPing(generation, config)
                 } else {
                     try {
                         TunnelEngineManager.stop(TunnelMode.OPEN_VPN)
@@ -744,6 +783,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.PINK
                     )
                 )
+                updateNotification("Menghubungkan ulang OpenVPN...")
             }
         }
     }
@@ -760,6 +800,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 TunnelLogBus.emit(
                     LogLine("Status: Connected • OpenVPN", LogKind.CYAN)
                 )
+                updateNotification("Terhubung • OpenVPN")
             }
         }
     }
@@ -1650,6 +1691,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             val builder = Builder()
                 .setSession("Luwaklieuk")
                 .addAddress("10.8.0.2", 32)
+                // Dual-stack (0.1.30): alamat + route IPv6
+                // supaya trafik IPv6 aplikasi masuk TUN juga
+                // (hev tunnel.ipv6 fd00::2), bukan bocor di
+                // luar tunnel seperti sebelumnya.
+                .addAddress("fd00::2", 128)
+                .addRoute("::", 0)
                 .addDnsServer(dns)
                 .setMtu(1500)
             // DNS kedua hanya bila IP literal valid (addDnsServer
@@ -1703,7 +1750,42 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 }
             }
+            if (allowedApps.isEmpty()) {
+                // App sendiri DI LUAR TUN (0.1.30, pola
+                // v2rayNG): socket outbound core native
+                // (Xray/Hysteria2/dnstt) tidak bisa di-protect
+                // satu per satu; tanpa ini trafik mereka masuk
+                // TUN sendiri -> hev -> SOCKS -> core lagi
+                // (loop, internet mati). Socket SSH tetap
+                // di-protect() juga. Konsekuensi jujur: alat
+                // internal app (Cek IP/Test DNS) tidak lagi
+                // otomatis lewat tunnel — Tools mengarahkannya
+                // lewat SOCKS lokal saat terhubung.
+                try {
+                    builder.addDisallowedApplication(packageName)
+                } catch (e: Exception) {
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Pengecualian app sendiri dari TUN gagal " +
+                                "(${e.message}) — core native bisa loop",
+                            LogKind.PINK
+                        )
+                    )
+                }
+            }
             for (pkg in allowedApps) {
+                if (pkg == packageName) {
+                    // Per-app VPN: app sendiri tidak boleh ikut
+                    // (loop core native, lihat di atas).
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Per-app VPN: Luwaklieuk sendiri dilewati " +
+                                "(anti-loop core)",
+                            LogKind.NORMAL
+                        )
+                    )
+                    continue
+                }
                 try {
                     builder.addAllowedApplication(pkg)
                 } catch (e: Exception) {
@@ -2044,40 +2126,190 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         "${(value shr 24) and 0xff}.${(value shr 16) and 0xff}." +
             "${(value shr 8) and 0xff}.${value and 0xff}"
 
-    private fun startForegroundWithNotification(config: LuwakConfig) {
+    /**
+     * Teks dasar notifikasi sesi ini ("Terhubung • mode •
+     * host"), dipakai update sesudah tes koneksi supaya
+     * hasilnya menempel di teks yang sama.
+     */
+    @Volatile
+    private var notificationBaseText: String = ""
+
+    private fun connectedNotificationText(config: LuwakConfig): String =
+        "Terhubung • ${config.mode.label}" +
+            if (config.serverHost.isNotBlank()) {
+                " • ${config.serverHost}"
+            } else {
+                ""
+            }
+
+    private fun buildNotification(text: String): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(CHANNEL_ID, "Luwaklieuk Tunnel", NotificationManager.IMPORTANCE_LOW)
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
-        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        // Ketuk notifikasi membuka app (bukan notifikasi mati).
+        val contentIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL_ID)
-                .setContentTitle("Luwaklieuk Tunnel")
-                .setContentText("Menghubungkan ${config.mode.label}" +
-                        if (config.serverHost.isNotBlank()) {
-                            " • ${config.serverHost}"
-                        } else {
-                            ""
-                        })
-                .setSmallIcon(android.R.drawable.ic_lock_lock)
-                .build()
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-                .setContentTitle("Luwaklieuk Tunnel")
-                .setContentText("Menghubungkan ${config.mode.label}" +
-                        if (config.serverHost.isNotBlank()) {
-                            " • ${config.serverHost}"
-                        } else {
-                            ""
-                        })
-                .setSmallIcon(android.R.drawable.ic_lock_lock)
-                .build()
         }
+        return builder
+            .setContentTitle("Luwaklieuk Tunnel")
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentIntent(contentIntent)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun startForegroundWithNotification(config: LuwakConfig) {
+        val text = "Menghubungkan ${config.mode.label}" +
+            if (config.serverHost.isNotBlank()) {
+                " • ${config.serverHost}"
+            } else {
+                ""
+            }
+        notificationBaseText = text
+        val notification = buildNotification(text)
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIF_ID, notification)
         }
+    }
+
+    /**
+     * Perbarui teks notifikasi foreground yang sedang tampil
+     * (0.1.30: dulu teks selamanya "Menghubungkan ..." walau
+     * app sudah Connected — temuan tes 0.1.29). Hanya
+     * dipanggil selama service foreground hidup; saat
+     * terputus notifikasi dicabut (cancelTunnelNotification),
+     * bukan ditinggal sebagai notifikasi biasa yang harus
+     * dibersihkan user manual.
+     */
+    private fun updateNotification(text: String) {
+        notificationBaseText = text
+        try {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE)
+                as NotificationManager
+            manager.notify(NOTIF_ID, buildNotification(text))
+        } catch (_: Exception) {
+            // Notifikasi gagal diperbarui tidak boleh
+            // menjatuhkan tunnel.
+        }
+    }
+
+    private fun cancelTunnelNotification() {
+        try {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE)
+                as NotificationManager
+            manager.cancel(NOTIF_ID)
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Tes koneksi internal sesudah Connected (0.1.30):
+     * DNS + HTTP nyata lewat SOCKS lokal (OpenVPN: langsung
+     * lewat TUN-nya), hasil di-log apa adanya. Gagal tes
+     * TIDAK memutus tunnel (server tujuan tes bisa saja
+     * diblokir), tapi status tidak diklaim "internet jalan":
+     * log + notifikasi menyatakan internet belum terbukti.
+     * Generasi basi (user sudah disconnect / connect baru)
+     * tidak menyentuh log/notifikasi sesi lain.
+     */
+    private fun runConnectivityTestAsync(
+        generation: Int,
+        config: LuwakConfig,
+        fwd: TunForwarder?
+    ) {
+        Thread {
+            val viaSocks = config.mode != TunnelMode.OPEN_VPN
+            TunnelLogBus.emit(
+                LogLine(
+                    if (viaSocks) {
+                        "Tes koneksi internal: DNS + HTTP lewat SOCKS " +
+                            "127.0.0.1:${config.socksPort} ..."
+                    } else {
+                        "Tes koneksi internal: DNS + HTTP lewat TUN OpenVPN ..."
+                    },
+                    LogKind.NORMAL
+                )
+            )
+            val dnsServer = config.dnsServer.ifBlank { "1.1.1.1" }
+            val result = ConnectivityTest.run(
+                socksPort = if (viaSocks) config.socksPort else null,
+                dnsServer = dnsServer
+            )
+            if (!isCurrent(generation)) return@Thread
+            TunnelLogBus.emit(
+                LogLine(
+                    "Tes koneksi: ${result.dnsDetail}",
+                    if (result.dnsOk) LogKind.CYAN else LogKind.PINK
+                )
+            )
+            TunnelLogBus.emit(
+                LogLine(
+                    "Tes koneksi: ${result.httpDetail}",
+                    if (result.httpOk) LogKind.CYAN else LogKind.PINK
+                )
+            )
+            // Diagnostik trafik jujur: byte TUN (hev) + counter
+            // SOCKS SSH bila ada.
+            val tunStats = try { fwd?.stats() } catch (_: Exception) { null }
+            if (tunStats != null && tunStats.size >= 4) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Trafik TUN: ↑${tunStats[1]}B ↓${tunStats[3]}B " +
+                            "(${tunStats[0]} paket naik, ${tunStats[2]} paket turun)",
+                        LogKind.NORMAL
+                    )
+                )
+            }
+            val socksCounters = (
+                TunnelEngineManager.engineFor(config.mode) as? SshTunnelEngine
+                )?.socksCountersText()
+            if (socksCounters != null) {
+                TunnelLogBus.emit(LogLine(socksCounters, LogKind.NORMAL))
+            }
+            if (!isCurrent(generation)) return@Thread
+            if (result.allOk) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Internet terbukti jalan lewat tunnel (DNS + HTTP OK)",
+                        LogKind.CYAN
+                    )
+                )
+                updateNotification(
+                    connectedNotificationText(config) + " • internet OK"
+                )
+            } else {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Tunnel naik tapi internet BELUM terbukti jalan " +
+                            "(tes di atas gagal) — coba buka situs; " +
+                            "bila tetap gagal, kirim log ini",
+                        LogKind.PINK
+                    )
+                )
+                updateNotification(
+                    connectedNotificationText(config) +
+                        " • tes internet gagal, lihat log"
+                )
+            }
+        }.apply {
+            isDaemon = true
+            name = "luwak-connectivity-test"
+        }.start()
     }
 
     /**
@@ -2111,6 +2343,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             Triple(mode, fwd, fd)
         }
         stopStatsPolling()
+        updateNotification("Memutuskan koneksi...")
         // Teardown asinkron tanpa ANR: stopTunnel dipanggil
         // dari main thread (ACTION_STOP/onDestroy/onRevoke)
         // dan stop engine native (OpenVPN menunggu core
@@ -2158,6 +2391,19 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     TunnelLogBus.setConnectionState(
                         ConnectionState.DISCONNECTED
                     )
+                    TunnelLogBus.setCurrentMode(null)
+                }
+            }
+            if (connectGeneration.get() == generationAfter) {
+                cancelTunnelNotification()
+                val totals = lastStatsTotals
+                if (totals != null) {
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Total trafik sesi: ↑${totals[0]}B ↓${totals[1]}B",
+                            LogKind.NORMAL
+                        )
+                    )
                 }
             }
             if (connectGeneration.get() == generationAfter) {
@@ -2184,6 +2430,113 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     /**
+     * Ping otomatis berkala ke log (0.1.30, mandat user):
+     * selama Connected dan toggle Pengaturan ON, tiap
+     * interval terpilih (5/10/30/60 detik, dibaca ulang tiap
+     * siklus jadi perubahan langsung berlaku) tulis satu
+     * baris log berisi dua pengukuran BERLABEL JUJUR:
+     * - "server TCP ... (langsung, di luar tunnel)": TCP
+     *   connect ke host:port config dengan socket di-protect
+     *   — latensi jaringan asli ke server, BUKAN lewat tunnel.
+     * - "tunnel HTTP ... (via SOCKS)": HTTP GET lewat SOCKS
+     *   lokal (OpenVPN: lewat TUN) — bukti trafik tunnel
+     *   benar-benar sampai internet + latensinya.
+     * Berhenti sendiri saat disconnect/generasi basi; toggle
+     * OFF = siklus dilewati (loop tetap hidup supaya ON lagi
+     * saat masih terhubung langsung jalan).
+     */
+    private fun startAutoPing(generation: Int, config: LuwakConfig) {
+        Thread {
+            var announced = false
+            while (isCurrent(generation)) {
+                val intervalSec = AppSettingsStore
+                    .readAutoPingIntervalSec(this)
+                // Tidur per 500ms supaya disconnect/toggle
+                // cepat terasa, bukan menunggu interval penuh.
+                var sleptMs = 0L
+                val targetMs = intervalSec * 1000L
+                while (sleptMs < targetMs && isCurrent(generation)) {
+                    try {
+                        Thread.sleep(500)
+                    } catch (_: InterruptedException) {
+                        return@Thread
+                    }
+                    sleptMs += 500
+                }
+                if (!isCurrent(generation)) break
+                if (!AppSettingsStore.readAutoPingEnabled(this)) {
+                    announced = false
+                    continue
+                }
+                if (!announced) {
+                    announced = true
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Ping otomatis ON: tiap ${intervalSec} detik " +
+                                "(atur di drawer PENGATURAN)",
+                            LogKind.NORMAL
+                        )
+                    )
+                }
+                val serverPart = tcpPingServer(config)
+                val viaSocks = config.mode != TunnelMode.OPEN_VPN
+                val tunnelPing = ConnectivityTest.httpPing(
+                    if (viaSocks) config.socksPort else null
+                )
+                if (!isCurrent(generation)) break
+                val tunnelLabel = if (viaSocks) {
+                    "tunnel HTTP via SOCKS"
+                } else {
+                    "tunnel HTTP via TUN OpenVPN"
+                }
+                val tunnelPart = if (tunnelPing.first) {
+                    "$tunnelLabel ${tunnelPing.second}"
+                } else {
+                    "$tunnelLabel GAGAL (${tunnelPing.second})"
+                }
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Ping otomatis: $serverPart • $tunnelPart",
+                        if (tunnelPing.first) LogKind.CYAN else LogKind.PINK
+                    )
+                )
+            }
+        }.apply {
+            isDaemon = true
+            name = "luwak-auto-ping"
+        }.start()
+    }
+
+    /**
+     * TCP connect ping ke host:port config, socket
+     * di-protect() supaya jalurnya jaringan asli (di luar
+     * tunnel) di semua mode. Host kosong (profil OpenVPN /
+     * raw JSON tanpa host) dilaporkan apa adanya.
+     */
+    private fun tcpPingServer(config: LuwakConfig): String {
+        val host = config.serverHost.trim()
+        if (host.isEmpty()) {
+            return "server TCP dilewati (host config kosong)"
+        }
+        val t0 = System.currentTimeMillis()
+        return try {
+            Socket().use { socket ->
+                protect(socket)
+                socket.connect(
+                    InetSocketAddress(host, config.serverPort),
+                    5_000
+                )
+                val ms = System.currentTimeMillis() - t0
+                "server TCP $host:${config.serverPort} ${ms}ms " +
+                    "(langsung, di luar tunnel)"
+            }
+        } catch (e: Exception) {
+            "server TCP $host:${config.serverPort} GAGAL " +
+                "(${e.message ?: e.javaClass.simpleName}, langsung)"
+        }
+    }
+
+    /**
      * Polling statistik tiap 1 detik selama terhubung.
      * Supplier: hev TunForwarder untuk mode SOCKS, statistik
      * native OpenVPN3 untuk OpenVPN — format sama
@@ -2196,10 +2549,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      */
     private fun startStatsPolling(statsSupplier: () -> LongArray?) {
         val generation = statsGeneration.incrementAndGet()
+        lastStatsTotals = null
         Thread {
             var prevTx: Long? = null
             var prevRx: Long? = null
             var prevAtMs = 0L
+            val startedAtMs = System.currentTimeMillis()
+            var zeroRxWarned = false
             while (statsGeneration.get() == generation) {
                 val raw = try { statsSupplier() } catch (_: Exception) { null }
                 if (raw != null && raw.size >= 4) {
@@ -2215,6 +2571,27 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     val downloadPerSec = if (prevRxVal != null && dtMs > 0) {
                         (rxBytes - prevRxVal).coerceAtLeast(0) * 1000 / dtMs
                     } else 0L
+                    lastStatsTotals = longArrayOf(txBytes, rxBytes)
+                    // Diagnostik jujur (0.1.30): 20 detik
+                    // terhubung, upload jalan tapi download
+                    // nol = trafik tidak kembali (DNS/UDP/
+                    // route bermasalah), katakan sekali di log
+                    // alih-alih diam terlihat Connected.
+                    if (!zeroRxWarned &&
+                        System.currentTimeMillis() - startedAtMs > 20_000 &&
+                        txBytes > 0 && rxBytes == 0L
+                    ) {
+                        zeroRxWarned = true
+                        TunnelLogBus.emit(
+                            LogLine(
+                                "Diagnostik trafik: upload ${txBytes}B " +
+                                    "tapi download 0B setelah 20 detik — " +
+                                    "trafik tidak kembali lewat tunnel " +
+                                    "(cek hasil tes koneksi di log)",
+                                LogKind.PINK
+                            )
+                        )
+                    }
                     TunnelLogBus.setStats(
                         TunnelStats(
                             downloadBytesPerSec = downloadPerSec,

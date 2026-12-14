@@ -52,10 +52,23 @@ fun ModeChipsGrid(
     onModeSelected: (TunnelMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                LuwakTokens.CardGradientPinkToCyan,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
+            .border(
+                1.dp,
+                LuwakTokens.AccentGradient,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
+            .padding(LuwakTokens.CardPadding)
+    ) {
         Text(
             "MODE TUNNELING",
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.Cyan,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -118,11 +131,27 @@ private fun ModeChip(
         modifier = modifier
             .height(LuwakTokens.ChipHeight)
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-            .background(if (selected) LuwakTokens.Cyan else LuwakTokens.InnerCard)
-            .border(
-                1.dp,
-                if (selected) LuwakTokens.Cyan else LuwakTokens.CardBorder,
-                RoundedCornerShape(LuwakTokens.ChipRadius)
+            .then(
+                if (selected) {
+                    Modifier.background(LuwakTokens.ConnectGradient)
+                } else {
+                    Modifier.background(LuwakTokens.InnerCard)
+                }
+            )
+            .then(
+                if (selected) {
+                    Modifier.border(
+                        2.dp,
+                        LuwakTokens.AccentGradient,
+                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                    )
+                } else {
+                    Modifier.border(
+                        1.dp,
+                        LuwakTokens.CardBorderTintCyan,
+                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                    )
+                }
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 2.dp),
@@ -130,7 +159,7 @@ private fun ModeChip(
     ) {
         Text(
             if (engineReady) label else "$label •",
-            color = if (selected) LuwakTokens.OnCyan else LuwakTokens.White,
+            color = LuwakTokens.White,
             // 11sp (dulu 12sp): label terpanjang "SSH Websocket"
             // terpotong jadi "SSH Websock..." di HP user pada
             // 0.1.4. 11sp + padding horizontal 2dp + jarak antar
@@ -168,8 +197,15 @@ fun ConfigSummary(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(LuwakTokens.Card, RoundedCornerShape(LuwakTokens.CardRadius))
-            .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(LuwakTokens.CardRadius))
+            .background(
+                LuwakTokens.CardGradientCyanToPink,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
+            .border(
+                1.dp,
+                LuwakTokens.AccentGradient,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
             .padding(LuwakTokens.CardPadding)
     ) {
         Text(

@@ -41,7 +41,15 @@ fun SshLogTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(LuwakTokens.Card, RoundedCornerShape(LuwakTokens.ChipRadius))
+            .background(
+                LuwakTokens.CardGradientCyanToPink,
+                RoundedCornerShape(LuwakTokens.ChipRadius)
+            )
+            .border(
+                1.dp,
+                LuwakTokens.AccentGradient,
+                RoundedCornerShape(LuwakTokens.ChipRadius)
+            )
             .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
         TabItem(
@@ -87,9 +95,18 @@ private fun TabItem(
                 .padding(top = 8.dp)
                 .fillMaxWidth()
                 .height(3.dp)
-                .background(
-                    if (selected) LuwakTokens.Cyan else LuwakTokens.Card,
-                    RoundedCornerShape(2.dp)
+                .then(
+                    if (selected) {
+                        Modifier.background(
+                            LuwakTokens.ConnectGradient,
+                            RoundedCornerShape(2.dp)
+                        )
+                    } else {
+                        Modifier.background(
+                            LuwakTokens.Card,
+                            RoundedCornerShape(2.dp)
+                        )
+                    }
                 )
         )
     }

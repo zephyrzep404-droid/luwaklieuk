@@ -83,9 +83,9 @@ fun HomeHeader(
                 contentDescription = "Logo Luwaklieuk",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, LuwakTokens.AccentGradient, RoundedCornerShape(12.dp))
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .border(2.dp, LuwakTokens.AccentGradient, CircleShape)
             )
             Column(
                 modifier = Modifier
@@ -187,6 +187,11 @@ fun HomeHeader(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(pillBackground)
+                    .border(
+                        1.dp,
+                        LuwakTokens.AccentGradient,
+                        RoundedCornerShape(999.dp)
+                    )
                     .padding(horizontal = 12.dp, vertical = 5.dp)
             )
         }

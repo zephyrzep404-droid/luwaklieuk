@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -71,7 +72,17 @@ fun ConnectButton(
         // user teks CONNECT/"Tap to Tunnel" terpotong vertikal
         // pada 0.1.4 karena padding bawaan Button memakan ruang
         // dua baris teks di dalam tinggi 64dp.
-        modifier = modifier.height(LuwakTokens.ConnectHeight),
+        // Glow neon di sekeliling tombol (0.1.30): bayangan
+        // berwarna cyan/pink mengikuti bentuk pill.
+        modifier = modifier
+            .height(LuwakTokens.ConnectHeight)
+            .shadow(
+                elevation = 18.dp,
+                shape = RoundedCornerShape(LuwakTokens.ConnectRadius),
+                clip = false,
+                ambientColor = LuwakTokens.Cyan,
+                spotColor = LuwakTokens.Pink
+            ),
         contentPadding = PaddingValues(0.dp),
         shape = RoundedCornerShape(LuwakTokens.ConnectRadius),
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent)

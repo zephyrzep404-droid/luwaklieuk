@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.core.mode
 
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.TunnelMode
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -104,4 +105,17 @@ object TunnelLogBus {
     }
 
     fun setStats(value: TunnelStats?) { _stats.value = value }
+
+    /**
+     * Mode tunnel yang sedang menghubungkan/terhubung
+     * (0.1.30), diisi LuwakVpnService saat CONNECT diterima
+     * dan dibersihkan saat DISCONNECTED. Tools memakainya
+     * untuk memutuskan jalur cek IP/DNS: mode SOCKS lewat
+     * SOCKS lokal (app sendiri dikecualikan dari TUN),
+     * OpenVPN langsung lewat TUN-nya.
+     */
+    private val _currentMode = MutableStateFlow<TunnelMode?>(null)
+    val currentMode: StateFlow<TunnelMode?> = _currentMode.asStateFlow()
+
+    fun setCurrentMode(mode: TunnelMode?) { _currentMode.value = mode }
 }

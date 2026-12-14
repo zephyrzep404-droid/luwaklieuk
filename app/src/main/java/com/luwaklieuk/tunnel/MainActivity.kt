@@ -233,12 +233,18 @@ class MainActivity : ComponentActivity() {
                     ) {
                         homeViewModel.toggleLogOverlay()
                     }
+                    homeViewModel.restoreAutoPing(
+                        AppSettingsStore.readAutoPingEnabled(context),
+                        AppSettingsStore.readAutoPingIntervalSec(context)
+                    )
                     homeViewModel.clearNotice()
                     togglesRestored = true
                 }
                 LaunchedEffect(
                     homeState.customDnsEnabled,
                     homeState.logOverlayEnabled,
+                    homeState.autoPingEnabled,
+                    homeState.autoPingIntervalSec,
                     togglesRestored
                 ) {
                     if (togglesRestored) {
@@ -247,6 +253,12 @@ class MainActivity : ComponentActivity() {
                         )
                         AppSettingsStore.saveLogPanelMiniEnabled(
                             context, homeState.logOverlayEnabled
+                        )
+                        AppSettingsStore.saveAutoPingEnabled(
+                            context, homeState.autoPingEnabled
+                        )
+                        AppSettingsStore.saveAutoPingIntervalSec(
+                            context, homeState.autoPingIntervalSec
                         )
                     }
                 }
@@ -539,11 +551,11 @@ class MainActivity : ComponentActivity() {
 
                 // Splash screen neon luwak (mock disetujui):
                 // cincin gradien cyan-pink + LUWAKLIEUK + VPN
-                // TUNNELING + 2026 © bhod team. 1,4 detik
-                // (0.1.28) — dulu 0,9 detik dan splash sistem
-                // navy mendominasi, jadi mock neon nyaris tidak
-                // terlihat; windowBackground/splash sistem
-                // sekarang hitam+logo menyambung ke sini.
+                // TUNNELING + 2026 © bhod team, 1,4 detik.
+                // Satu-satunya splash (0.1.30): splash sistem
+                // Android 12 + windowBackground hitam polos
+                // tanpa logo, jadi tidak ada lagi logo kotak
+                // sebelum splash neon (splash dobel 0.1.29).
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
                     delay(1400)
@@ -589,6 +601,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onToggleCustomDns = homeViewModel::toggleCustomDns,
                             onToggleLogOverlay = homeViewModel::toggleLogOverlay,
+                            onToggleAutoPing = homeViewModel::toggleAutoPing,
+                            onCycleAutoPingInterval = homeViewModel::cycleAutoPingInterval,
                             onImportClick = { importLauncher.launch("*/*") },
                             onPasteClick = {
                                 pasteRequested = true
@@ -754,9 +768,10 @@ class MainActivity : ComponentActivity() {
                                                 "Config BARU mode " +
                                                     "${newMode.label} — " +
                                                     "belum ada config " +
-                                                    "aktif, jadi config " +
-                                                    "ini jadi aktif " +
-                                                    "setelah disimpan."
+                                                    "aktif; config ini " +
+                                                    "jadi aktif bila " +
+                                                    "toggle 'Jadikan " +
+                                                    "config aktif' ON."
                                             }
                                         } else {
                                             null

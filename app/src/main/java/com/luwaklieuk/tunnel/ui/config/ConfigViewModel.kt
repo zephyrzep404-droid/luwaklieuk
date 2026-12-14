@@ -222,9 +222,11 @@ class ConfigViewModel : ViewModel() {
      * diam-diam akan menghapus salah satunya. Impor file
      * berikutnya tetap memakai aturan dedup ServerListStore.
      *
-     * Kalau belum ada config aktif sama sekali, entri baru ini
-     * jadi aktif walau [makeActive] false — daftar tidak boleh
-     * berisi tapi tanpa config aktif.
+     * Toggle editor dihormati penuh (0.1.30): [makeActive]
+     * false = entri baru TIDAK jadi aktif, termasuk saat
+     * belum ada config aktif sama sekali (keadaan tanpa
+     * config aktif sah; Home/CONNECT menanganinya dengan
+     * pesan jelas). Dulu toggle OFF diam-diam dipaksa aktif.
      */
     fun addManualConfig(config: LuwakConfig, makeActive: Boolean): Boolean {
         val current = _uiState.value
@@ -235,7 +237,7 @@ class ConfigViewModel : ViewModel() {
             addedAtMillis = System.currentTimeMillis()
         )
         val updated = ServerListStore.sortServers(current.servers + entry)
-        val becameActive = makeActive || current.activeConfigId == null
+        val becameActive = makeActive
         val activeId = if (becameActive) entry.id else current.activeConfigId
         ServerListStore.save(updated, activeId)
         _uiState.update {
@@ -285,13 +287,26 @@ class ConfigViewModel : ViewModel() {
                 }
             }
         )
-        val activeId = if (makeActive) id else current.activeConfigId
+        // Toggle dihormati penuh (0.1.30): makeActive false
+        // pada entri yang sedang aktif = tidak ada config
+        // aktif sesudah simpan; pada entri lain = config
+        // aktif lama tidak berubah.
+        val wasActive = current.activeConfigId == id
+        val activeId = when {
+            makeActive -> id
+            wasActive -> null
+            else -> current.activeConfigId
+        }
         ServerListStore.save(updated, activeId)
         _uiState.update {
             it.copy(
                 servers = updated,
                 activeConfigId = activeId,
-                activeConfig = if (activeId == id) config else it.activeConfig,
+                activeConfig = when {
+                    activeId == id -> config
+                    wasActive && !makeActive -> null
+                    else -> it.activeConfig
+                },
                 fastestServerId = if (it.fastestServerId == id) {
                     null
                 } else {
@@ -299,7 +314,13 @@ class ConfigViewModel : ViewModel() {
                 },
                 lastImportOk = activeId == id,
                 lastMessage = "Konfig \"${config.name}\" (${config.mode.label}) diperbarui" +
-                    if (activeId == id) " dan jadi aktif" else ""
+                    when {
+                        activeId == id -> " dan jadi aktif"
+                        wasActive && !makeActive ->
+                            " dan berhenti jadi aktif — pilih config " +
+                                "aktif di Daftar Server"
+                        else -> ""
+                    }
             )
         }
         NotificationStore.add(

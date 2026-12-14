@@ -5,10 +5,14 @@ package com.luwaklieuk.tunnel.service
  * upstream). Ditulis ke filesDir/hev-socks5-tunnel.yaml oleh
  * HevTunForwarder sebelum TProxyStartService dipanggil.
  *
- * tunnel.ipv4 HARUS sama dengan alamat yang dipakai
+ * tunnel.ipv4/ipv6 HARUS sama dengan alamat yang dipakai
  * VpnService.Builder.addAddress() di LuwakVpnService
- * (10.8.0.2). socks5 menunjuk ke SOCKS lokal yang dibuat
- * engine (127.0.0.1:{socksPort}, udp relay).
+ * (10.8.0.2 + fd00::2, dual-stack sejak 0.1.30 — dulu
+ * IPv6 tidak ditangkap TUN sama sekali, trafik IPv6
+ * bocor di luar tunnel). socks5 menunjuk ke SOCKS lokal
+ * yang dibuat engine (127.0.0.1:{socksPort}, udp relay:
+ * DNS UDP diteruskan SOCKS SSH sebagai DNS-over-TCP,
+ * lihat SocksProxyServer).
  */
 object HevConfigBuilder {
     fun build(
@@ -23,6 +27,7 @@ object HevConfigBuilder {
             appendLine("  mtu: $mtu")
             appendLine("  multi-queue: false")
             appendLine("  ipv4: $tunIpv4")
+            appendLine("  ipv6: 'fd00::2'")
             appendLine("  icmp: 'off'")
             appendLine()
             appendLine("socks5:")
@@ -36,8 +41,9 @@ object HevConfigBuilder {
             appendLine("  connect-timeout: 5000")
             appendLine("  read-write-timeout: 300000")
             appendLine("  log-level: warn")
-            // DNS sistem sudah diarahkan VpnService ke dnsServer;
-            // hev meneruskan query DNS (UDP/53) lewat SOCKS relay.
+            // DNS sistem diarahkan VpnService ke dnsServer;
+            // query UDP/53 masuk TUN -> hev -> SOCKS UDP
+            // ASSOCIATE (mode SSH: DNS-over-TCP, 0.1.30).
             appendLine("  # dns: $dnsServer (via VpnService addDnsServer)")
         }
     }

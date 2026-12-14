@@ -41,8 +41,15 @@ fun StatsCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(LuwakTokens.Card, RoundedCornerShape(LuwakTokens.CardRadius))
-            .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(LuwakTokens.CardRadius))
+            .background(
+                LuwakTokens.CardGradientPinkToCyan,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
+            .border(
+                1.dp,
+                LuwakTokens.AccentGradient,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
             .padding(horizontal = LuwakTokens.CardPadding, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

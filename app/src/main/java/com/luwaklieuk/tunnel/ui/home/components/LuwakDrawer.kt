@@ -78,6 +78,10 @@ fun LuwakDrawerContent(
     onToggleCustomDns: () -> Unit,
     logOverlayEnabled: Boolean,
     onToggleLogOverlay: () -> Unit,
+    autoPingEnabled: Boolean,
+    onToggleAutoPing: () -> Unit,
+    autoPingIntervalSec: Int,
+    onCycleAutoPingInterval: () -> Unit,
     onServerListClick: () -> Unit,
     onCreateNewConfigClick: () -> Unit,
     onImportClick: () -> Unit,
@@ -154,6 +158,20 @@ fun LuwakDrawerContent(
             label = "Panel Log Mini",
             checked = logOverlayEnabled,
             onToggle = onToggleLogOverlay
+        )
+        // Ping otomatis berkala ke log saat Connected
+        // (0.1.30): toggle + interval bergilir 5/10/30/60
+        // detik, persisten, berlaku langsung saat terhubung.
+        DrawerToggleRow(
+            icon = Icons.Filled.Speed,
+            label = "Ping Otomatis ke Log",
+            checked = autoPingEnabled,
+            onToggle = onToggleAutoPing
+        )
+        DrawerRow(
+            Icons.Filled.ShowChart,
+            "Interval Ping: $autoPingIntervalSec detik",
+            onCycleAutoPingInterval
         )
         DrawerRow(Icons.Filled.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerRow(Icons.Filled.Wifi, "Hotspot Lokal", onHotspotClick)
