@@ -43,7 +43,6 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
-import com.luwaklieuk.tunnel.ui.home.components.ConfigSummary
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeTab
 import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
@@ -290,7 +289,6 @@ fun HomeScreen(
                                 .padding(LuwakTokens.CardPadding)
                         )
                     }
-                    ConfigSummary(state = state)
                     if (state.selectedMode == TunnelMode.V2RAY) {
                         V2RayOptions(
                             state = state,
