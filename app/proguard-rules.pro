@@ -42,3 +42,7 @@
 }
 # Application dipasang lewat manifest (pencatat crash).
 -keep class com.luwaklieuk.tunnel.LuwakApplication { *; }
+# 0.1.39: komponen manifest tidak boleh di-rename R8.
+-keep class com.luwaklieuk.tunnel.MainActivity { *; }
+-keep class com.luwaklieuk.tunnel.CrashActivity { *; }
+-keep class com.luwaklieuk.tunnel.core.CrashLog { *; }

@@ -73,6 +73,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Halaman crash (0.1.39): proses terpisah supaya
+             tetap tampil sesudah proses utama mati crash;
+             polos tanpa Compose/resource. -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
         <!-- Quick Settings Tile (0.1.12, API 24+): ketuk membuka
              aplikasi; status tile mengikuti koneksi nyata.
              BUKAN toggle CONNECT — izin VPN hanya bisa diminta

@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.core
 
 import android.content.Context
+import android.content.Intent
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -54,6 +55,22 @@ object CrashLog {
                     append(trace)
                 }.take(MAX_CHARS)
                 File(appContext.filesDir, FILE_NAME).writeText(text)
+                // 0.1.39: tampilkan halaman crash SEKARANG
+                // (proses :crash terpisah, tetap hidup sesudah
+                // proses utama mati) — crash startup yang
+                // berulang tidak pernah sempat menampilkan
+                // laporan di pembukaan berikutnya.
+                val intent = Intent().apply {
+                    setClassName(
+                        appContext.packageName,
+                        "com.luwaklieuk.tunnel.CrashActivity"
+                    )
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    )
+                }
+                appContext.startActivity(intent)
             }
             // Crash tetap crash: serahkan ke handler bawaan.
             if (previous != null) {

@@ -72,7 +72,6 @@ import com.luwaklieuk.tunnel.ui.feedback.FeedbackScreen
 import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
 import com.luwaklieuk.tunnel.ui.settings.AutoPingSettingsScreen
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
-import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.tools.ToolsViewModel
 import com.luwaklieuk.tunnel.ui.config.ConfigViewModel
@@ -173,7 +172,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // 0.1.39 isolasi crash startup: saved-state dari
+        // versi lama (task recents sesudah install-over,
+        // enum Screen Serializable 0.1.29 vs saver String
+        // sekarang) TIDAK direstore — tipe yang tidak cocok
+        // di rememberSaveable bisa crash sebelum splash.
+        // Harga jujurnya: rotasi me-reset layar ke Home.
+        super.onCreate(null)
         // Aplikasi dibuka dari ketukan file config: antrekan
         // URI-nya; komposisi memprosesnya begitu ViewModel siap.
         pendingImportUri.value = ImportIntent.uriFrom(intent)
@@ -198,11 +203,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-        // V2Ray core: init SEKALI (idempotent — LuwakVpnService
-        // juga memanggilnya sebagai pengaman). Kegagalan di sini
-        // TIDAK menghentikan aplikasi: engine akan gagal dengan
-        // jujur saat CONNECT dan menulis alasannya ke log.
-        runCatching { V2RayCore.init(applicationContext) }
+        // 0.1.39: V2RayCore.init TIDAK lagi di onCreate.
+        // Init itu memuat native lib Go (libgojni) — crash
+        // native di sana membunuh proses sebelum splash dan
+        // melewati handler Java. LuwakVpnService sudah
+        // memanggil init yang sama sebelum engine jalan,
+        // jadi CONNECT tidak kehilangan apa pun.
         setContent {
             LuwaklieukTheme {
                 // rememberSaveable: rotasi tidak melempar user

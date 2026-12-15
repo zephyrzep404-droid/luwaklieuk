@@ -29,8 +29,8 @@ android {
         applicationId = "com.luwaklieuk.tunnel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 39
-        versionName = "0.1.38"
+        versionCode = 40
+        versionName = "0.1.39"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -74,12 +74,14 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
-            // Diet ukuran 0.1.27: R8 membuang ikon/kelas tak terpakai
-            // (material-icons-extended saja belasan MB dex). Signing
-            // tetap debug keystore tetap -> install-over aman.
-            // Keep-rules JNI/refleksi di proguard-rules.pro.
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // 0.1.39 ISOLASI crash startup: R8 minify+shrink
+            // DIMATIKAN di debug. 0.1.29 (R8) bisa dibuka,
+            // 0.1.33+ crash sebelum splash; mematikan R8 di
+            // build yang dites user membuktikan/menyingkirkan
+            // R8 sebagai penyebab. Harga jujurnya: APK debug
+            // lebih besar sementara. Release tetap minify.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

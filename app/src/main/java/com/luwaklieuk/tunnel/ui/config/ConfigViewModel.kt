@@ -50,10 +50,16 @@ data class ConfigUiState(
  */
 class ConfigViewModel : ViewModel() {
 
+    // 0.1.39: ViewModel ini dibuat di komposisi pertama,
+    // sebelum splash tampil — baca daftar tidak boleh
+    // melempar apa pun ke startup.
     private val _uiState = MutableStateFlow(
         ConfigUiState(
-            servers = ServerListStore.load(),
-            activeConfigId = ServerListStore.loadActiveId()
+            servers = runCatching { ServerListStore.load() }
+                .getOrDefault(emptyList()),
+            activeConfigId = runCatching {
+                ServerListStore.loadActiveId()
+            }.getOrNull()
         ).let { state ->
             state.copy(
                 activeConfig = state.servers.firstOrNull { it.id == state.activeConfigId }?.config,
