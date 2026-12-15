@@ -2,7 +2,6 @@ package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -102,11 +101,6 @@ fun StatusDetailCard(
             .fillMaxWidth()
             .background(
                 LuwakTokens.InnerCard,
-                RoundedCornerShape(LuwakTokens.ChipRadius)
-            )
-            .border(
-                1.dp,
-                LuwakTokens.CardBorderTintCyan,
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
             .goldCornerLines(LuwakTokens.ChipRadius)

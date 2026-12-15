@@ -1,7 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,7 +71,6 @@ private fun StatColumn(
     Row(
         modifier = modifier
             .background(LuwakTokens.InnerCard, RoundedCornerShape(LuwakTokens.ChipRadius))
-            .border(1.dp, border, RoundedCornerShape(LuwakTokens.ChipRadius))
             .goldCornerLines(LuwakTokens.ChipRadius)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,

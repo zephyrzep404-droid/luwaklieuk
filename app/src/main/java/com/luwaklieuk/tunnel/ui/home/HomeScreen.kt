@@ -2,7 +2,6 @@ package com.luwaklieuk.tunnel.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -287,11 +286,6 @@ fun HomeScreen(
                                     LuwakTokens.CardTintPink,
                                     RoundedCornerShape(LuwakTokens.CardRadius)
                                 )
-                                .border(
-                                    1.dp,
-                                    LuwakTokens.CardBorderTintPink,
-                                    RoundedCornerShape(LuwakTokens.CardRadius)
-                                )
                                 .goldCornerLines()
                                 .padding(LuwakTokens.CardPadding)
                         )
@@ -383,7 +377,6 @@ private fun LogOverlayPanel(
         modifier = modifier
             .fillMaxWidth()
             .background(LuwakTokens.CardTintPink, RoundedCornerShape(LuwakTokens.CardRadius))
-            .border(1.dp, LuwakTokens.CardBorderTintPink, RoundedCornerShape(LuwakTokens.CardRadius))
             .goldCornerLines()
             .padding(LuwakTokens.CardPadding)
     ) {

@@ -32,8 +32,8 @@ android {
         // 0.1.46 diet aman: teks aplikasi Indonesia hardcoded;
         // resource library cukup en+in, locale lain dibuang.
         resConfigs("en", "in")
-        versionCode = 64
-        versionName = "0.1.63"
+        versionCode = 65
+        versionName = "0.1.64"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

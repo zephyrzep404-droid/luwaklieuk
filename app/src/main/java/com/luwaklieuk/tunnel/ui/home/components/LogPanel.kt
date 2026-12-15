@@ -3,7 +3,6 @@ package com.luwaklieuk.tunnel.ui.home.components
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,7 +67,6 @@ fun LogTabContent(
                 .weight(1f)
                 .fillMaxWidth()
                 .background(LuwakTokens.LogGradientCyanToPink, RoundedCornerShape(LuwakTokens.CardRadius))
-                .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(LuwakTokens.CardRadius))
                 .goldCornerLines()
                 .padding(10.dp)
                 .verticalScroll(scrollState)

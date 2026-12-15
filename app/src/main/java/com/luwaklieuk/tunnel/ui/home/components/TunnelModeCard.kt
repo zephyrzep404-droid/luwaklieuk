@@ -62,11 +62,6 @@ fun ModeChipsGrid(
                 LuwakTokens.CardGradientPinkToCyan,
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
-            .border(
-                1.dp,
-                LuwakTokens.AccentGradient,
-                RoundedCornerShape(LuwakTokens.CardRadius)
-            )
             .goldCornerLines()
             .padding(12.dp)
     ) {

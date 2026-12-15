@@ -1,7 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +43,6 @@ fun SectionCard(
                     Modifier.background(background, RoundedCornerShape(LuwakTokens.CardRadius))
                 }
             )
-            .border(1.dp, border, RoundedCornerShape(LuwakTokens.CardRadius))
             .goldCornerLines()
             .padding(LuwakTokens.CardPadding)
     ) {

@@ -1,7 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,11 +43,6 @@ fun SshLogTabs(
             .fillMaxWidth()
             .background(
                 LuwakTokens.CardGradientCyanToPink,
-                RoundedCornerShape(LuwakTokens.ChipRadius)
-            )
-            .border(
-                1.dp,
-                LuwakTokens.AccentGradient,
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
             .goldCornerLines(LuwakTokens.ChipRadius)
