@@ -108,6 +108,16 @@ object TunnelLogBus {
 
     fun setTunnelIp(value: String?) { _tunnelIp.value = value }
 
+    /** Provider IP tunnel 0.1.52 (null = belum dicek,
+     * "" = gagal — UI jujur). */
+    private val _tunnelProvider = MutableStateFlow<String?>(null)
+    val tunnelProvider: StateFlow<String?> =
+        _tunnelProvider.asStateFlow()
+
+    fun setTunnelProvider(value: String?) {
+        _tunnelProvider.value = value
+    }
+
     /** Satu-satunya jalan mengubah status; [connected] ikut. */
     fun setConnectionState(state: ConnectionState) {
         _connectionState.value = state
@@ -123,6 +133,7 @@ object TunnelLogBus {
                 _sessionStartedAtMs.value = null
                 _lastPingMs.value = null
                 _tunnelIp.value = null
+                _tunnelProvider.value = null
             }
             else -> Unit
         }

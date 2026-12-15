@@ -45,6 +45,7 @@ data class HomeUiState(
     val sessionStartedAtMs: Long? = null,
     val lastPingMs: Long? = null,
     val tunnelIp: String? = null,
+    val tunnelProvider: String? = null,
     val notice: String? = null
 ) {
     /** Turunan: true hanya saat engine benar-benar terhubung. */

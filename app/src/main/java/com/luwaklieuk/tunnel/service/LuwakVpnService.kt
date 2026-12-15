@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.ProxyInfo
 import android.net.Uri
 import android.net.VpnService
@@ -2968,6 +2969,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     ) {
         if (!autoPingSleep(token, 1)) return
         var ipCheckCountdown = 0
+        var lastNetworkKey: String? = null
         while (autoPingAlive(token) && isCurrent(generation)) {
             if (TunnelLogBus.connectionState.value ==
                 ConnectionState.CONNECTED
@@ -2977,10 +2979,24 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 // ~30 detik. "" = gagal (UI jujur), bukan IP
                 // karangan. Jalur sama seperti Tools Cek IP:
                 // SOCKS lokal, OpenVPN langsung lewat TUN.
+                // 0.1.52: jaringan berubah (mis. mode
+                // pesawat mati) -> IP/provider dicek ulang
+                // apa adanya, tidak menampilkan data lama.
+                val networkKey = activeNetworkKey()
+                if (lastNetworkKey != null &&
+                    networkKey != lastNetworkKey
+                ) {
+                    TunnelLogBus.setTunnelIp(null)
+                    TunnelLogBus.setTunnelProvider(null)
+                    ipCheckCountdown = 0
+                }
+                lastNetworkKey = networkKey
                 if (TunnelLogBus.tunnelIp.value.isNullOrEmpty() &&
                     ipCheckCountdown <= 0
                 ) {
-                    TunnelLogBus.setTunnelIp(fetchTunnelIp(config))
+                    val info = fetchTunnelIpInfo(config)
+                    TunnelLogBus.setTunnelIp(info.first)
+                    TunnelLogBus.setTunnelProvider(info.second)
                     ipCheckCountdown = 10
                 }
                 if (ipCheckCountdown > 0) ipCheckCountdown--
@@ -3049,7 +3065,68 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * langsung, TUN-nya yang membawa). Mengembalikan IP, atau
      * "" bila gagal — UI menampilkan gagal apa adanya.
      */
-    private fun fetchTunnelIp(config: LuwakConfig): String {
+    private fun activeNetworkKey(): String? = try {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        cm?.activeNetwork?.toString()
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * IP + provider lewat tunnel (0.1.52): ip-api.com JSON
+     * lewat SOCKS lokal (OpenVPN: langsung lewat TUN).
+     * Gagal = ("","") — UI menampilkan gagal apa adanya,
+     * bukan data karangan. Cadangan ipify bila ip-api gagal
+     * memberi IP saja, provider tetap "" jujur.
+     */
+    private fun fetchTunnelIpInfo(
+        config: LuwakConfig
+    ): Pair<String, String> {
+        var connection: java.net.HttpURLConnection? = null
+        try {
+            val url = URL(
+                "http://ip-api.com/json/" +
+                    "?fields=status,query,isp,org"
+            )
+            connection = (if (config.mode != TunnelMode.OPEN_VPN) {
+                val proxy = Proxy(
+                    Proxy.Type.SOCKS,
+                    InetSocketAddress("127.0.0.1", config.socksPort)
+                )
+                url.openConnection(proxy)
+            } else {
+                url.openConnection()
+            }) as java.net.HttpURLConnection
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+            connection.requestMethod = "GET"
+            if (connection.responseCode ==
+                java.net.HttpURLConnection.HTTP_OK
+            ) {
+                val body = connection.inputStream.bufferedReader()
+                    .use { it.readText() }
+                val json = org.json.JSONObject(body)
+                if (json.optString("status") == "success") {
+                    val ip = json.optString("query").trim()
+                    val provider = json.optString("isp")
+                        .ifBlank { json.optString("org") }.trim()
+                    if (ip.matches(
+                            Regex("""\d{1,3}(\.\d{1,3}){3}""")
+                        )
+                    ) {
+                        return ip to provider
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // jatuh ke cadangan ipify di bawah
+        } finally {
+            connection?.disconnect()
+        }
+        return fetchTunnelIpOnly(config) to ""
+    }
+
+    private fun fetchTunnelIpOnly(config: LuwakConfig): String {
         var connection: HttpsURLConnection? = null
         return try {
             connection = if (config.mode != TunnelMode.OPEN_VPN) {

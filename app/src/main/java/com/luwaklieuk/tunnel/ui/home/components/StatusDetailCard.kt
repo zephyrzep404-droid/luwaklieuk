@@ -58,7 +58,9 @@ fun StatusDetailCard(
         !state.isConnected -> "IP tunnel: —"
         state.tunnelIp == null -> "IP tunnel: mengecek…"
         state.tunnelIp.isEmpty() -> "IP tunnel: gagal dicek"
-        else -> "IP tunnel: ${state.tunnelIp}"
+        else -> "IP tunnel: ${state.tunnelIp}" +
+            (state.tunnelProvider?.takeIf { it.isNotEmpty() }
+                ?.let { " · $it" } ?: "")
     }
     val pingLine = when {
         !state.isConnected -> "Ping: —"

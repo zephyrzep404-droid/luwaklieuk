@@ -329,6 +329,11 @@ class HomeViewModel : ViewModel() {
             }
         }
         viewModelScope.launch {
+            TunnelLogBus.tunnelProvider.collect { value ->
+                _uiState.update { it.copy(tunnelProvider = value) }
+            }
+        }
+        viewModelScope.launch {
             NotificationStore.unreadCount.collect { count ->
                 _uiState.update { it.copy(unreadNotifications = count) }
             }

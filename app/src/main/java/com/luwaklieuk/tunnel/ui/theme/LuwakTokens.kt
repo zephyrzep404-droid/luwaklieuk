@@ -26,6 +26,7 @@ object LuwakTokens {
     val InnerCard = Color(0xE6172A42)
     val CardBorder = Color(0xFF2E6E8E)
     val Cyan = Color(0xFF00E5FF)
+    val Gold = Color(0xFFF5C542) // emas logo (0.1.52 grafik trafik)
     val Pink = Color(0xFFFF1E2D) // merah menyala (nama lama dipertahankan)
     val PinkBorder = Color(0xFF8A1A1A)
     val Danger = Color(0xFFFF6B6B)
