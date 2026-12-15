@@ -9,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -125,7 +125,7 @@ fun ToolsScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                     .background(LuwakTokens.InnerCardTintCyan)
-                    .border(1.dp, LuwakTokens.Cyan, RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .goldCornerLines(LuwakTokens.ChipRadius)
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             )
         }
@@ -210,8 +210,10 @@ fun ToolsScreen(
 }
 
 /** Tombol toggle Tools: ON = isi cyan + teks gelap
- * (kontras tinggi), OFF = outline slate + teks putih.
- * Radius/tinggi seragam dengan tombol lain. */
+ * (kontras tinggi, tanpa garis emas seperti tombol
+ * CONNECT), OFF = kartu InnerCard + garis emas sudut
+ * (0.1.65) + teks putih. Radius/tinggi seragam dengan
+ * tombol lain. */
 @Composable
 private fun ToggleToolButton(
     enabled: Boolean,
@@ -243,7 +245,7 @@ private fun ToggleToolButton(
         OutlinedButton(
             onClick = onClick,
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            border = BorderStroke(1.dp, LuwakTokens.CardBorder),
+            border = null,
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = LuwakTokens.InnerCard,
                 contentColor = LuwakTokens.White
@@ -251,6 +253,7 @@ private fun ToggleToolButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
+                .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
                 offLabel,
@@ -263,13 +266,14 @@ private fun ToggleToolButton(
     }
 }
 
-/** Tombol pengukuran Tools: outline cyan, 1 baris ellipsis. */
+/** Tombol pengukuran Tools: kartu InnerCard + garis emas
+ * sudut (0.1.65, border lama diganti), 1 baris ellipsis. */
 @Composable
 private fun ToolButton(label: String, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-        border = BorderStroke(1.dp, LuwakTokens.CardBorder),
+        border = null,
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = LuwakTokens.InnerCard,
             contentColor = LuwakTokens.White
@@ -277,6 +281,7 @@ private fun ToolButton(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
+            .goldCornerLines(LuwakTokens.ButtonRadius)
     ) {
         Text(
             label,

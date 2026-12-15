@@ -18,8 +18,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * (0.1.63, mock user): dua garis saja, tidak putus-putus,
  * mengikuti lekukan sudut kartu, dan ujung akhir garisnya
  * MEMUDAR (gradien radial dari sudut: emas penuh di sudut,
- * transparan di ujung garis). Dipakai semua kartu Home dan
- * tiap baris teks drawer garis tiga.
+ * transparan di ujung garis). Dipakai semua kartu Home,
+ * tiap baris teks drawer garis tiga, dan sejak 0.1.65
+ * kartu halaman Ekspor/Lisensi/Kritik & Saran/Daftar
+ * Server/editor manual/Utilitas.
  *
  * Digambar sesudah isi (drawWithContent) supaya garis selalu
  * terlihat di atas latar/border kartu; murni dekorasi, tidak

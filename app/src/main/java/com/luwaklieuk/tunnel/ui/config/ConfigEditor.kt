@@ -63,6 +63,7 @@ import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -2556,11 +2557,7 @@ private fun AdvancedToggleRow(open: Boolean, onToggle: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
             .background(LuwakTokens.InnerCard)
-            .border(
-                1.dp,
-                LuwakTokens.CardBorder,
-                RoundedCornerShape(LuwakTokens.ButtonRadius)
-            )
+            .goldCornerLines(LuwakTokens.ButtonRadius)
             .clickable(onClick = onToggle)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -2691,11 +2688,7 @@ private fun ModeDescriptionCard(mode: TunnelMode) {
                 LuwakTokens.CardGradientCyanToPink,
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
-            .border(
-                1.dp,
-                LuwakTokens.AccentGradient,
-                RoundedCornerShape(LuwakTokens.CardRadius)
-            )
+            .goldCornerLines()
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Text(

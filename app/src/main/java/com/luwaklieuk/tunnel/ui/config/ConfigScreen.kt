@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.core.config.StoredServer
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -294,6 +295,9 @@ fun ConfigScreen(
         // Banner hasil aksi terakhir (impor/manual/edit):
         // berhasil = border cyan + jalan jelas ke Home untuk
         // CONNECT; gagal = border merah + alasan ringkas.
+        // Border status itu dipertahankan (0.1.65) karena
+        // warnanya membawa arti; garis emas sudut ditambah
+        // seperti kartu lain, keadaan netral hanya garis emas.
         // Bisa ditutup, tidak menempel selamanya.
         if (state.lastMessage.isNotBlank()) {
             val ok = state.lastImportOk
@@ -302,15 +306,24 @@ fun ConfigScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                     .background(LuwakTokens.InnerCard)
-                    .border(
-                        1.dp,
-                        when (ok) {
-                            true -> LuwakTokens.Cyan
-                            false -> LuwakTokens.Danger
-                            null -> LuwakTokens.CardBorder
-                        },
-                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                    .then(
+                        if (ok == null) {
+                            Modifier
+                        } else {
+                            Modifier.border(
+                                1.dp,
+                                if (ok) {
+                                    LuwakTokens.Cyan
+                                } else {
+                                    LuwakTokens.Danger
+                                },
+                                RoundedCornerShape(
+                                    LuwakTokens.ChipRadius
+                                )
+                            )
+                        }
                     )
+                    .goldCornerLines(LuwakTokens.ChipRadius)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -450,11 +463,21 @@ private fun ServerRow(
             .background(
                 if (isActive) LuwakTokens.InnerCardTintCyan else LuwakTokens.InnerCard
             )
-            .border(
-                1.dp,
-                if (isActive) LuwakTokens.Cyan else LuwakTokens.CardBorder,
-                RoundedCornerShape(LuwakTokens.ChipRadius)
+            // 0.1.65: garis emas sudut seperti kartu Home;
+            // border cyan penuh hanya untuk server AKTIF
+            // (penanda status, bersama tint + label "Aktif").
+            .then(
+                if (isActive) {
+                    Modifier.border(
+                        1.dp,
+                        LuwakTokens.Cyan,
+                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                    )
+                } else {
+                    Modifier
+                }
             )
+            .goldCornerLines(LuwakTokens.ChipRadius)
             .clickable(onClick = onSelect)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically

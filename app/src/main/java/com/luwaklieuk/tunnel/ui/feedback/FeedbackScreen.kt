@@ -55,6 +55,7 @@ import com.luwaklieuk.tunnel.core.feedback.FeedbackCategory
 import com.luwaklieuk.tunnel.core.feedback.feedbackBody
 import com.luwaklieuk.tunnel.core.feedback.feedbackSubject
 import com.luwaklieuk.tunnel.core.feedback.feedbackTechnicalInfo
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -207,11 +208,7 @@ fun FeedbackScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                     .background(LuwakTokens.CardGradientCyanToPink)
-                    .border(
-                        1.dp,
-                        LuwakTokens.AccentGradient,
-                        RoundedCornerShape(LuwakTokens.CardRadius)
-                    )
+                    .goldCornerLines()
                     .padding(LuwakTokens.CardPadding)
             ) {
                 Text(

@@ -411,6 +411,19 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     private val autoPingUserStop = AtomicBoolean(false)
     private val autoPingKeepService = AtomicBoolean(false)
 
+    /**
+     * Jeda log ping sesudah TERHUBUNG (0.1.65): waktu baris
+     * "TERHUBUNG" keluar dan waktu tes konektivitas selesai
+     * (sukses/gagal), 0 = belum. speedLogLoop menahan baris
+     * laporan ping pertamanya sampai tes selesai + 3 detik
+     * sesudah TERHUBUNG, supaya urutan log terbaca: status,
+     * TERHUBUNG, jeda, baru ping ms berkala. Direset
+     * sinkron di awal runConnectivityTestAsync (sebelum
+     * thread tes + supervisor dimulai, tanpa balapan).
+     */
+    @Volatile private var terhubungAtMs: Long = 0L
+    @Volatile private var connectivitySettledAtMs: Long = 0L
+
     /** Total [uploadBytes, downloadBytes] sesi terakhir,
      * untuk log penutup saat disconnect. */
     @Volatile
@@ -2666,6 +2679,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         config: LuwakConfig,
         fwd: TunForwarder?
     ) {
+        // Reset jeda log ping 0.1.65 sinkron di sini:
+        // pemanggil memulai supervisor (speedLogLoop)
+        // sesudah fungsi ini, jadi tidak ada balapan reset
+        // melawan timestamp selesai dari thread tes.
+        terhubungAtMs = 0L
+        connectivitySettledAtMs = 0L
         Thread {
             val viaSocks = config.mode != TunnelMode.OPEN_VPN
             TunnelLogBus.emit(
@@ -2717,9 +2736,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             }
             if (!isCurrent(generation)) return@Thread
             if (result.allOk) {
+                // 0.1.65: baris sukses dipersingkat jadi
+                // TERHUBUNG saja (detail DNS/HTTP sudah di
+                // baris tes di atas); timestamp dicatat
+                // sebelum emit supaya speedLogLoop memberi
+                // jeda 3 detik sebelum laporan ping pertama.
+                terhubungAtMs = System.currentTimeMillis()
+                connectivitySettledAtMs = terhubungAtMs
                 TunnelLogBus.emit(
                     LogLine(
-                        "Internet terbukti jalan lewat tunnel (DNS + HTTP OK)",
+                        "TERHUBUNG",
                         LogKind.CYAN
                     )
                 )
@@ -2727,6 +2753,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     connectedNotificationText(config) + " • internet OK"
                 )
             } else {
+                connectivitySettledAtMs =
+                    System.currentTimeMillis()
                 TunnelLogBus.emit(
                     LogLine(
                         "Tunnel naik tapi internet BELUM terbukti jalan " +
@@ -2961,6 +2989,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * Toggle "Tampilkan laporan di log" OFF menyembunyikan
      * baris laporan ini (dan baris hasil Auto Ping) —
      * monitor tetap jalan.
+     * 0.1.65: laporan pertama ditahan sampai tes
+     * konektivitas selesai + jeda 3 detik sesudah baris
+     * TERHUBUNG (permintaan user); ping monitor sendiri
+     * tetap jalan dan kartu status tetap diperbarui.
+     * Batas tunggu 30 detik: bila tes tidak pernah selesai
+     * (thread mati), laporan tetap keluar sesudahnya.
      */
     private fun speedLogLoop(
         token: Int,
@@ -2968,6 +3002,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         config: LuwakConfig
     ) {
         if (!autoPingSleep(token, 1)) return
+        val loopStartedAtMs = System.currentTimeMillis()
         var ipCheckCountdown = 0
         var lastNetworkKey: String? = null
         while (autoPingAlive(token) && isCurrent(generation)) {
@@ -3026,6 +3061,39 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     if (outcome.ok) outcome.latencyMs else -1L
                 )
                 if (settings.showReportInLog) {
+                    // Jeda 0.1.65 di thread daemon ini saja
+                    // (bukan thread utama): tunggu tes
+                    // konektivitas selesai, lalu 3 detik
+                    // sesudah TERHUBUNG, sebelum laporan
+                    // ping pertama. Sesudah itu syarat ini
+                    // selalu lewat tanpa menunggu. Tes gagal
+                    // = settled tanpa TERHUBUNG, laporan
+                    // langsung jalan; tes tidak pernah
+                    // selesai = batas 30 detik dari loop ini.
+                    while (true) {
+                        val nowMs = System.currentTimeMillis()
+                        val terhubung = terhubungAtMs
+                        val readyAtMs = when {
+                            terhubung > 0L -> terhubung + 3_000L
+                            connectivitySettledAtMs > 0L -> nowMs
+                            nowMs - loopStartedAtMs >= 30_000L ->
+                                nowMs
+                            else -> nowMs + 250L
+                        }
+                        if (nowMs >= readyAtMs) break
+                        if (!autoPingAlive(token) ||
+                            !isCurrent(generation)
+                        ) {
+                            return
+                        }
+                        try {
+                            Thread.sleep(
+                                minOf(readyAtMs - nowMs, 250L)
+                            )
+                        } catch (_: InterruptedException) {
+                            return
+                        }
+                    }
                     val stats = TunnelLogBus.stats.value
                     val speed = if (stats == null) {
                         "↓— Mbps ↑— Mbps (statistik belum tersedia)"

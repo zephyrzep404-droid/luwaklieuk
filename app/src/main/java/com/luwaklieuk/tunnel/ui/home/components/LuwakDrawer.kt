@@ -159,15 +159,13 @@ fun LuwakDrawerContent(
         )
         // Keamanan & Koneksi 0.1.47: kill switch, sambung
         // ulang otomatis, keep-alive, enkripsi konfig,
-        // riwayat koneksi (satu halaman).
+        // riwayat koneksi (satu halaman). Baris terpisah
+        // "Riwayat Koneksi" dihapus 0.1.65 (isinya sama,
+        // membuka halaman ini juga); riwayat tetap ada di
+        // dalam halaman Keamanan & Koneksi.
         DrawerRow(
             LuwakIcons.Security,
             "Keamanan & Koneksi",
-            onSecurityClick
-        )
-        DrawerRow(
-            LuwakIcons.History,
-            "Riwayat Koneksi",
             onSecurityClick
         )
         // Pengaturan Log 0.1.50: hapus log otomatis menurut

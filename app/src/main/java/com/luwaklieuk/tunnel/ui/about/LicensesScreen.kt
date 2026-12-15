@@ -3,7 +3,6 @@ package com.luwaklieuk.tunnel.ui.about
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -144,11 +144,7 @@ fun LicensesScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(LuwakTokens.Card)
-                        .border(
-                            1.dp,
-                            LuwakTokens.CardBorder,
-                            RoundedCornerShape(12.dp)
-                        )
+                        .goldCornerLines(12.dp)
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {

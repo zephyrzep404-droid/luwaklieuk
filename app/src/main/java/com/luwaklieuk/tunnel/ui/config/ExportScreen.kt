@@ -3,7 +3,6 @@ package com.luwaklieuk.tunnel.ui.config
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.config.ExportField
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import java.util.Calendar
 import java.util.TimeZone
@@ -262,7 +262,7 @@ private fun ExportCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(LuwakTokens.Card)
-            .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(14.dp))
+            .goldCornerLines(14.dp)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {

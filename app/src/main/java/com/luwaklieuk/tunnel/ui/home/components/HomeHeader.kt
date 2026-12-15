@@ -52,7 +52,13 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Pill status TIDAK lagi di header (0.1.40): pindah ke
  * StatusConnectRow di bawah header, sejajar sama besar
  * dengan tombol CONNECT.
+ *
+ * 0.1.65: ikon Share + titik tiga DISEMBUNYIKAN sementara
+ * atas permintaan user — logika share/menu utuh di bawah
+ * [SHOW_HEADER_ACTIONS], tinggal ubah jadi true untuk
+ * menampilkan lagi.
  */
+private const val SHOW_HEADER_ACTIONS = false
 @Composable
 fun HomeHeader(
     state: HomeUiState,
@@ -111,51 +117,53 @@ fun HomeHeader(
                     softWrap = false
                 )
             }
-            HeaderIconButton(LuwakIcons.Share, "Share", onShareClick)
-            Box {
-                HeaderIconButton(
-                    LuwakIcons.MoreVert,
-                    "Menu lainnya",
-                    onClick = { menuExpanded = true },
-                )
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false }
-                ) {
-                    // Titik tiga 0.1.58 (mock disetujui):
-                    // Notifikasi/log aktivitas dihapus;
-                    // isi Bagikan aman, Salin ringkasan,
-                    // Hapus log. Tools tetap di drawer.
-                    DropdownMenuItem(
-                        text = { Text(tr("Bagikan konfig (tanpa password)")) },
-                        leadingIcon = {
-                            Icon(LuwakIcons.Share, contentDescription = null)
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onShareClick()
-                        }
+            if (SHOW_HEADER_ACTIONS) {
+                HeaderIconButton(LuwakIcons.Share, "Share", onShareClick)
+                Box {
+                    HeaderIconButton(
+                        LuwakIcons.MoreVert,
+                        "Menu lainnya",
+                        onClick = { menuExpanded = true },
                     )
-                    DropdownMenuItem(
-                        text = { Text(tr("Salin ringkasan")) },
-                        leadingIcon = {
-                            Icon(LuwakIcons.ContentPaste, contentDescription = null)
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onCopySummaryClick()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(tr("Hapus log aktivitas")) },
-                        leadingIcon = {
-                            Icon(LuwakIcons.Delete, contentDescription = null)
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onClearLogsClick()
-                        }
-                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        // Titik tiga 0.1.58 (mock disetujui):
+                        // Notifikasi/log aktivitas dihapus;
+                        // isi Bagikan aman, Salin ringkasan,
+                        // Hapus log. Tools tetap di drawer.
+                        DropdownMenuItem(
+                            text = { Text(tr("Bagikan konfig (tanpa password)")) },
+                            leadingIcon = {
+                                Icon(LuwakIcons.Share, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onShareClick()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(tr("Salin ringkasan")) },
+                            leadingIcon = {
+                                Icon(LuwakIcons.ContentPaste, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onCopySummaryClick()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(tr("Hapus log aktivitas")) },
+                            leadingIcon = {
+                                Icon(LuwakIcons.Delete, contentDescription = null)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onClearLogsClick()
+                            }
+                        )
+                    }
                 }
             }
         }
