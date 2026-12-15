@@ -137,10 +137,18 @@ fun ToolsScreen(
             offLabel = "Per-app VPN: OFF — ketuk untuk ON",
             onClick = viewModel::togglePerAppVpn
         )
-        Text(
-            "Kalau OFF, daftar aplikasi di bawah diabaikan — semua aplikasi lewat VPN.",
-            color = LuwakTokens.Muted, fontSize = 12.sp
-        )
+        if (state.perAppVpnEnabled && state.selectedAppCount == 0) {
+            // ON tapi kosong membingungkan: semua aplikasi tetap lewat VPN.
+            Text(
+                tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN. Ketuk Pilih Aplikasi."),
+                color = LuwakTokens.Gold, fontSize = 12.sp
+            )
+        } else {
+            Text(
+                tr("Kalau OFF, daftar aplikasi di bawah diabaikan — semua aplikasi lewat VPN."),
+                color = LuwakTokens.Muted, fontSize = 12.sp
+            )
+        }
         OutlinedButton(
             onClick = { showAppPicker = true },
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
@@ -152,12 +160,11 @@ fun ToolsScreen(
                 .fillMaxWidth()
                 .height(48.dp)
         ) {
-            Text(tr("Pilih Aplikasi (Per-app VPN)"), maxLines = 1, softWrap = false)
+            Text(
+                "${tr("Pilih Aplikasi")} (${state.selectedAppCount} ${tr("dipilih")})",
+                maxLines = 1, softWrap = false
+            )
         }
-        Text(
-            "${state.selectedAppCount} aplikasi dipilih — kosong = semua aplikasi lewat VPN",
-            color = LuwakTokens.Muted, fontSize = 12.sp
-        )
 
         // -------------------------------------------------- Hotspot lokal ---
         ToggleToolButton(
@@ -169,8 +176,7 @@ fun ToolsScreen(
             }
         )
         Text(
-            "Hotspot Lokal — perangkat lain bisa terhubung ke SSID ini, " +
-                "tidak membagikan internet.",
+            tr("Perangkat lain bisa terhubung ke SSID ini — internet TIDAK dibagikan."),
             color = LuwakTokens.Muted, fontSize = 12.sp
         )
         if (state.hotspotEnabled) {
@@ -183,9 +189,22 @@ fun ToolsScreen(
         }
 
         // ------------------------------------------------- Pengukuran nyata ---
-        ToolButton("Ping Host" + (state.lastPingMs?.let { " — ${it}ms" } ?: ""), viewModel::runPing)
-        ToolButton("Cek IP Publik — ${state.lastIp}", viewModel::checkIp)
-        ToolButton("Tes DNS — ${state.lastDns}", viewModel::testDns)
+        // Belum dicek: label ajakan ketuk; sesudah dicek: hasil nyata tampil.
+        ToolButton(
+            "Ping Host" + (state.lastPingMs?.let { " — ${it}ms" }
+                ?: " · ${tr("ketuk untuk cek")}"),
+            viewModel::runPing
+        )
+        ToolButton(
+            if (state.lastIp == "—") "${tr("Cek IP Publik")} · ${tr("ketuk untuk cek")}"
+            else "${tr("Cek IP Publik")} — ${state.lastIp}",
+            viewModel::checkIp
+        )
+        ToolButton(
+            if (state.lastDns == "—") "${tr("Tes DNS")} · ${tr("ketuk untuk cek")}"
+            else "${tr("Tes DNS")} — ${state.lastDns}",
+            viewModel::testDns
+        )
         ToolButton("Bersihkan Cache Aplikasi Ini", viewModel::clearCache)
     }
 }
