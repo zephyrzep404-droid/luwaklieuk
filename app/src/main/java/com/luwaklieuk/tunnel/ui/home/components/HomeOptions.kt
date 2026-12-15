@@ -51,6 +51,7 @@ fun SshLogTabs(
                 LuwakTokens.AccentGradient,
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
+            .goldCornerLines(LuwakTokens.ChipRadius)
             .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
         TabItem(

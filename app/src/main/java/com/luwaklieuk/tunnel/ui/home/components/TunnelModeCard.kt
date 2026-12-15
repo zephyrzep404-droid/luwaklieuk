@@ -67,6 +67,7 @@ fun ModeChipsGrid(
                 LuwakTokens.AccentGradient,
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
+            .goldCornerLines()
             .padding(12.dp)
     ) {
         Text(

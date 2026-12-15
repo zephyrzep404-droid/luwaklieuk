@@ -1,0 +1,104 @@
+package com.luwaklieuk.tunnel.ui.home.components
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+
+/**
+ * Garis emas tipis di ujung kiri atas + kanan bawah kartu
+ * (0.1.63, mock user): dua garis saja, tidak putus-putus,
+ * mengikuti lekukan sudut kartu, dan ujung akhir garisnya
+ * MEMUDAR (gradien radial dari sudut: emas penuh di sudut,
+ * transparan di ujung garis). Dipakai semua kartu Home dan
+ * tiap baris teks drawer garis tiga.
+ *
+ * Digambar sesudah isi (drawWithContent) supaya garis selalu
+ * terlihat di atas latar/border kartu; murni dekorasi, tidak
+ * mengubah ukuran, urutan, atau sentuhan.
+ */
+fun Modifier.goldCornerLines(
+    cornerRadius: Dp = LuwakTokens.CardRadius
+): Modifier = drawWithContent {
+    drawContent()
+    val strokeWidth = 1.6.dp.toPx()
+    val inset = strokeWidth / 2f
+    val radius = cornerRadius.toPx().coerceAtMost(
+        minOf(size.width, size.height) / 2f
+    )
+    // Panjang garis dari sudut: sekitar 42% lebar kartu,
+    // dibatasi tinggi supaya tidak melewati sisi seberang.
+    val length = minOf(size.width * 0.42f, size.height * 0.9f)
+        .coerceAtLeast(radius + 8.dp.toPx())
+    val gold = LuwakTokens.Gold
+    val fadeStops = arrayOf(
+        0f to gold,
+        0.55f to gold.copy(alpha = 0.85f),
+        1f to Color.Transparent
+    )
+
+    // Ujung kiri atas: dari ujung atas memudar ke sudut,
+    // lalu turun sisi kiri memudar di ujung bawah garis.
+    val arcRadius = radius - inset
+    val topLeft = Path().apply {
+        moveTo(length, inset)
+        lineTo(radius, inset)
+        arcTo(
+            rect = Rect(
+                left = inset,
+                top = inset,
+                right = inset + 2f * arcRadius,
+                bottom = inset + 2f * arcRadius
+            ),
+            startAngleDegrees = -90f,
+            sweepAngleDegrees = -90f,
+            forceMoveTo = false
+        )
+        lineTo(inset, length)
+    }
+    drawPath(
+        path = topLeft,
+        brush = Brush.radialGradient(
+            colorStops = fadeStops,
+            center = Offset.Zero,
+            radius = length
+        ),
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    )
+
+    // Ujung kanan bawah: kebalikannya, emas penuh di sudut
+    // kanan bawah, memudar ke ujung garis di bawah dan kanan.
+    val bottomRight = Path().apply {
+        moveTo(size.width - length, size.height - inset)
+        lineTo(size.width - radius, size.height - inset)
+        arcTo(
+            rect = Rect(
+                left = size.width - inset - 2f * arcRadius,
+                top = size.height - inset - 2f * arcRadius,
+                right = size.width - inset,
+                bottom = size.height - inset
+            ),
+            startAngleDegrees = 90f,
+            sweepAngleDegrees = -90f,
+            forceMoveTo = false
+        )
+        lineTo(size.width - inset, size.height - length)
+    }
+    drawPath(
+        path = bottomRight,
+        brush = Brush.radialGradient(
+            colorStops = fadeStops,
+            center = Offset(size.width, size.height),
+            radius = length
+        ),
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    )
+}

@@ -89,6 +89,7 @@ fun TrafficChartCard(
                 LuwakTokens.CardBorderTintCyan,
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
+            .goldCornerLines(LuwakTokens.ChipRadius)
             .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(

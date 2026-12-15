@@ -271,6 +271,7 @@ private fun DrawerRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
+            .goldCornerLines(LuwakTokens.ButtonRadius)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
@@ -293,6 +294,7 @@ private fun DrawerToggleRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
+            .goldCornerLines(LuwakTokens.ButtonRadius)
             .clickable(onClick = onToggle)
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {

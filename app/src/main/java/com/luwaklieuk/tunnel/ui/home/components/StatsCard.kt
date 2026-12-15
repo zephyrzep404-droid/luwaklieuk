@@ -73,6 +73,7 @@ private fun StatColumn(
         modifier = modifier
             .background(LuwakTokens.InnerCard, RoundedCornerShape(LuwakTokens.ChipRadius))
             .border(1.dp, border, RoundedCornerShape(LuwakTokens.ChipRadius))
+            .goldCornerLines(LuwakTokens.ChipRadius)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically

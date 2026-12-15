@@ -69,6 +69,7 @@ fun LogTabContent(
                 .fillMaxWidth()
                 .background(LuwakTokens.LogGradientCyanToPink, RoundedCornerShape(LuwakTokens.CardRadius))
                 .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(LuwakTokens.CardRadius))
+                .goldCornerLines()
                 .padding(10.dp)
                 .verticalScroll(scrollState)
         ) {

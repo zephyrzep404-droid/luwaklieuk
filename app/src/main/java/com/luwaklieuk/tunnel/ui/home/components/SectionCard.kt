@@ -45,6 +45,7 @@ fun SectionCard(
                 }
             )
             .border(1.dp, border, RoundedCornerShape(LuwakTokens.CardRadius))
+            .goldCornerLines()
             .padding(LuwakTokens.CardPadding)
     ) {
         Text(

@@ -43,6 +43,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeTab
 import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
@@ -291,6 +292,7 @@ fun HomeScreen(
                                     LuwakTokens.CardBorderTintPink,
                                     RoundedCornerShape(LuwakTokens.CardRadius)
                                 )
+                                .goldCornerLines()
                                 .padding(LuwakTokens.CardPadding)
                         )
                     }
@@ -382,6 +384,7 @@ private fun LogOverlayPanel(
             .fillMaxWidth()
             .background(LuwakTokens.CardTintPink, RoundedCornerShape(LuwakTokens.CardRadius))
             .border(1.dp, LuwakTokens.CardBorderTintPink, RoundedCornerShape(LuwakTokens.CardRadius))
+            .goldCornerLines()
             .padding(LuwakTokens.CardPadding)
     ) {
         Row(
