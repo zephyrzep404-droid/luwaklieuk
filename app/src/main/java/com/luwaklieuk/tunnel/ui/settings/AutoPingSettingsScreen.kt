@@ -20,6 +20,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -268,6 +270,41 @@ fun AutoPingSettingsScreen(
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
+        }
+
+        SettingsCard(title = "LAPORAN DI LOG") {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Tampilkan laporan Auto Ping di log",
+                        color = LuwakTokens.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Baris ping (ms) + kecepatan Mbps untuk " +
+                            "semua metode (STUN/DNS/TCP/HTTP). " +
+                            "OFF = laporan disembunyikan, " +
+                            "monitor tetap jalan.",
+                        color = LuwakTokens.Muted,
+                        fontSize = 12.sp
+                    )
+                }
+                Switch(
+                    checked = settings.showReportInLog,
+                    onCheckedChange = {
+                        settings = settings.copy(showReportInLog = it)
+                        notice = null
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = LuwakTokens.OnCyan,
+                        checkedTrackColor = LuwakTokens.Cyan
+                    )
+                )
+            }
         }
 
         notice?.let { text ->

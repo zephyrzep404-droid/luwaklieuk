@@ -80,7 +80,9 @@ data class AutoPingSettings(
     val intervalSec: Int = DEFAULT_INTERVAL_SEC,
     val timeoutSec: Int = DEFAULT_TIMEOUT_SEC,
     val failThreshold: Int = DEFAULT_FAIL_THRESHOLD,
-    val retryDelaySec: Int = DEFAULT_RETRY_DELAY_SEC
+    val retryDelaySec: Int = DEFAULT_RETRY_DELAY_SEC,
+    /** Tampilkan baris laporan Auto Ping + kecepatan di log. */
+    val showReportInLog: Boolean = true
 ) {
     /** Nilai dirapikan ke rentang aman; teks di-trim. */
     fun sanitized(): AutoPingSettings = copy(
@@ -133,6 +135,20 @@ data class AutoPingSettings(
                 "$MIN_RETRY_DELAY_SEC-$MAX_RETRY_DELAY_SEC detik"
         }
         return null
+    }
+
+    /** Target aktif sesuai metode, untuk baris laporan log. */
+    fun targetLabel(): String = when (method) {
+        AutoPingMethod.STUN -> "$stunHost:$stunPort"
+        AutoPingMethod.DNS, AutoPingMethod.HTTP ->
+            runCatching { URL(url.trim()).host }
+                .getOrNull()?.ifBlank { null } ?: url.trim()
+        AutoPingMethod.TCP -> runCatching {
+            val parsed = URL(url.trim())
+            val port = if (parsed.port > 0) parsed.port
+                else if (parsed.protocol == "https") 443 else 80
+            "${parsed.host}:$port"
+        }.getOrDefault(url.trim())
     }
 
     /** Ringkasan satu baris untuk log/drawer. */

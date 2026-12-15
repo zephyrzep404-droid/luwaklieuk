@@ -2617,12 +2617,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     /**
-     * Log kecepatan 0.1.43 (permintaan conk): selama
-     * Connected, tiap ~3 detik ping HTTP ke google.com
-     * lewat tunnel + kecepatan trafik NYATA dari statistik
-     * TUN (byte/detik -> Mbps). Hijau = ping OK <=800ms,
-     * merah = gagal/lambat. Statistik belum tersedia
-     * ditulis jujur, bukan angka karangan.
+     * Log kecepatan 0.1.43, diperluas 0.1.44: selama
+     * Connected, tiap ~3 detik ping metode Auto Ping
+     * AKTIF (STUN/DNS/TCP/HTTP, target sesuai pengaturan —
+     * bukan Google saja) lewat tunnel + kecepatan trafik
+     * NYATA dari statistik TUN (byte/detik -> Mbps).
+     * Hijau = ping OK <=800ms, merah = gagal/lambat.
+     * Toggle "Tampilkan laporan di log" OFF menyembunyikan
+     * baris laporan ini (dan baris hasil Auto Ping) —
+     * monitor tetap jalan.
      */
     private fun speedLogLoop(
         token: Int,
@@ -2634,45 +2637,55 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             if (TunnelLogBus.connectionState.value ==
                 ConnectionState.CONNECTED
             ) {
+                val settings =
+                    AppSettingsStore.readAutoPingSettings(this)
                 val outcome = AutoPingEngine.ping(
-                    settings = AutoPingSettings(
-                        method = AutoPingMethod.HTTP,
-                        url = "https://www.google.com",
-                        timeoutSec = 5
-                    ),
+                    settings = settings,
                     socksPort = if (config.mode != TunnelMode.OPEN_VPN) {
                         config.socksPort
                     } else {
                         null
                     },
                     dnsServer = config.dnsServer,
-                    udpSupported = true,
+                    udpSupported = config.mode in setOf(
+                        TunnelMode.V2RAY,
+                        TunnelMode.SHADOWSOCKS,
+                        TunnelMode.WIREGUARD,
+                        TunnelMode.HYSTERIA2,
+                        TunnelMode.OPEN_VPN
+                    ),
                     modeLabel = config.mode.label
                 )
                 if (!autoPingAlive(token) || !isCurrent(generation)) return
-                val stats = TunnelLogBus.stats.value
-                val speed = if (stats == null) {
-                    "↓— Mbps ↑— Mbps (statistik belum tersedia)"
-                } else {
-                    "↓${mbps(stats.downloadBytesPerSec)} Mbps " +
-                        "↑${mbps(stats.uploadBytesPerSec)} Mbps"
-                }
-                val ms = outcome.latencyMs
-                val line = if (outcome.ok && ms != null) {
-                    "Ping google.com: ${ms} ms • $speed"
-                } else {
-                    "Ping google.com: gagal • $speed"
-                }
-                TunnelLogBus.emit(
-                    LogLine(
-                        line,
-                        if (outcome.ok && (ms ?: Long.MAX_VALUE) <= 800L) {
-                            LogKind.GREEN
-                        } else {
-                            LogKind.PINK
-                        }
+                if (settings.showReportInLog) {
+                    val stats = TunnelLogBus.stats.value
+                    val speed = if (stats == null) {
+                        "↓— Mbps ↑— Mbps (statistik belum tersedia)"
+                    } else {
+                        "↓${mbps(stats.downloadBytesPerSec)} Mbps " +
+                            "↑${mbps(stats.uploadBytesPerSec)} Mbps"
+                    }
+                    val ms = outcome.latencyMs
+                    val target = "${settings.method.label} " +
+                        settings.targetLabel()
+                    val line = if (outcome.ok && ms != null) {
+                        "Ping $target: ${ms} ms • $speed"
+                    } else {
+                        "Ping $target: gagal • $speed"
+                    }
+                    TunnelLogBus.emit(
+                        LogLine(
+                            line,
+                            if (outcome.ok &&
+                                (ms ?: Long.MAX_VALUE) <= 800L
+                            ) {
+                                LogKind.GREEN
+                            } else {
+                                LogKind.PINK
+                            }
+                        )
                     )
-                )
+                }
             }
             if (!autoPingSleep(token, 3)) return
         }
@@ -2753,7 +2766,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 failStreak = 0
                 reconnectAttempts = 0
                 exhaustedLogged = false
-                TunnelLogBus.emit(
+                if (cycle.showReportInLog) TunnelLogBus.emit(
                     LogLine(
                         "Auto Ping: ${outcome.detail}",
                         if ((outcome.latencyMs ?: 0L) <= 800L) {
@@ -2771,7 +2784,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             } else {
                 " (gagal beruntun $failStreak/${cycle.failThreshold})"
             }
-            TunnelLogBus.emit(
+            if (cycle.showReportInLog) TunnelLogBus.emit(
                 LogLine(
                     "Auto Ping: ${outcome.detail}$streakNote",
                     LogKind.PINK

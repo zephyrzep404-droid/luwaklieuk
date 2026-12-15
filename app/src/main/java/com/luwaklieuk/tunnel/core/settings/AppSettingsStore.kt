@@ -46,6 +46,8 @@ object AppSettingsStore {
         "auto_ping_fail_threshold"
     private const val KEY_AUTO_PING_RETRY_DELAY_SEC =
         "auto_ping_retry_delay_sec"
+    private const val KEY_AUTO_PING_SHOW_REPORT =
+        "auto_ping_show_report_in_log"
 
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
@@ -142,6 +144,9 @@ object AppSettingsStore {
             ),
             retryDelaySec = prefs.safeInt(
                 KEY_AUTO_PING_RETRY_DELAY_SEC, defaults.retryDelaySec
+            ),
+            showReportInLog = prefs.safeBoolean(
+                KEY_AUTO_PING_SHOW_REPORT, true
             )
         ).sanitized()
     }
@@ -163,6 +168,7 @@ object AppSettingsStore {
             .putInt(KEY_AUTO_PING_TIMEOUT_SEC, safe.timeoutSec)
             .putInt(KEY_AUTO_PING_FAIL_THRESHOLD, safe.failThreshold)
             .putInt(KEY_AUTO_PING_RETRY_DELAY_SEC, safe.retryDelaySec)
+            .putBoolean(KEY_AUTO_PING_SHOW_REPORT, safe.showReportInLog)
             .apply()
     }
 }
