@@ -46,7 +46,7 @@ import com.luwaklieuk.tunnel.ui.i18n.tr
  * mode TIDAK lagi di drawer (semua 12 mode chip di Home).
  * Isi drawer:
  * - Header: logo + LUWAKLIEUK + VPN Tunneling +
- *   "2026 © bhod team" + versi BuildConfig.
+ *   "2026 © aconk&bhod team" + versi BuildConfig.
  * - MENU (urutan 0.1.40, koreksi user): Daftar Server,
  *   Buat Konfig Baru (langsung editor kosong), Tempel
  *   Link/Akun (ikon clipboard, dialog tempel di halaman
@@ -122,7 +122,7 @@ fun LuwakDrawerContent(
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(tr("LUWAKLIEUK"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White, maxLines = 1, softWrap = false)
                 Text(tr("VPN Tunneling"), fontSize = 13.sp, color = LuwakTokens.Cyan, maxLines = 1, softWrap = false)
-                Text(tr("2026 © bhod team"), fontSize = 12.sp, color = LuwakTokens.Muted)
+                Text(tr("2026 © aconk&bhod team"), fontSize = 12.sp, color = LuwakTokens.Muted)
                 Text(tr("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), fontSize = 12.sp, color = LuwakTokens.Muted)
             }
         }

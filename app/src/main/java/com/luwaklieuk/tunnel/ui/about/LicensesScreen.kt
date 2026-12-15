@@ -132,7 +132,7 @@ fun LicensesScreen(
         }
         Text(
             "Luwaklieuk Tunnel VPN v${BuildConfig.VERSION_NAME} " +
-                "(${BuildConfig.VERSION_CODE})\n2026 © bhod team",
+                "(${BuildConfig.VERSION_CODE})\n2026 © aconk&bhod team",
             color = LuwakTokens.Muted,
             fontSize = 14.sp,
             modifier = Modifier.padding(horizontal = 4.dp)

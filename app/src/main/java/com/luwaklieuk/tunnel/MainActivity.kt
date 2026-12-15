@@ -658,7 +658,7 @@ class MainActivity : ComponentActivity() {
 
                 // Splash screen neon luwak (mock disetujui):
                 // cincin gradien cyan-pink + LUWAKLIEUK + VPN
-                // TUNNELING + 2026 © bhod team, 1,4 detik.
+                // TUNNELING + 2026 © aconk&bhod team, 1,4 detik.
                 // Satu-satunya splash (0.1.30): splash sistem
                 // Android 12 + windowBackground hitam polos
                 // tanpa logo, jadi tidak ada lagi logo kotak

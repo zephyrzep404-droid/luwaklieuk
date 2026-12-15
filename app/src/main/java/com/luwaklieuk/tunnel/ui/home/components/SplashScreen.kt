@@ -50,7 +50,7 @@ import kotlin.math.sin
  * "LUWAKLIEUK" melengkung di dalam lingkaran, jadi teks besar
  * di bawah emblem dihilangkan agar tidak dobel; subjudul
  * "V P N   T U N N E L I N G" berjarak tetap di bawah emblem,
- * dan "2026 © bhod team" di bawah.
+ * dan "2026 © aconk&bhod team" di bawah.
  *
  * Logo memakai emblem existing dari LuwakLogoData (Base64 yang sama
  * dengan header/drawer) — tidak ada file biner baru. Cincin, glow,
@@ -266,7 +266,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         }
 
         Text(
-            text = "2026 © bhod team",
+            text = "2026 © aconk&bhod team",
             color = LuwakTokens.Muted.copy(alpha = 0.75f),
             fontSize = 12.sp,
             modifier = Modifier
