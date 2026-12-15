@@ -32,8 +32,8 @@ android {
         // 0.1.46 diet aman: teks aplikasi Indonesia hardcoded;
         // resource library cukup en+in, locale lain dibuang.
         resConfigs("en", "in")
-        versionCode = 57
-        versionName = "0.1.56"
+        versionCode = 58
+        versionName = "0.1.57"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -83,11 +83,14 @@ android {
             // build yang dites user membuktikan/menyingkirkan
             // R8 sebagai penyebab. Harga jujurnya: APK debug
             // lebih besar sementara. Release tetap minify.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // 0.1.57 diet langkah 1: R8 shrink saja,
+            // tanpa rename (proguard-debug.pro).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
+                "proguard-debug.pro"
             )
         }
         release {

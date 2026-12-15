@@ -788,43 +788,55 @@ class HomeViewModel : ViewModel() {
         const val DISCONNECT_TIMEOUT_MS = 10_000L
     }
 
-    /** IP + provider jaringan sendiri (tanpa tunnel). */
+    /** IP + provider jaringan sendiri (tanpa tunnel).
+     * 0.1.57: HTTPS — HTTP polos diblokir cleartext
+     * targetSdk 34, itu penyebab "gagal dicek" 22:43.
+     * Dua layanan HTTPS dicoba berurutan, jujur bila
+     * keduanya gagal. */
     private suspend fun fetchLocalIpInfo(): Pair<String, String> =
         withContext(Dispatchers.IO) {
-            var connection: java.net.HttpURLConnection? = null
-            try {
-                val url = java.net.URL(
-                    "http://ip-api.com/json/" +
-                        "?fields=status,query,isp,org"
-                )
-                connection = url.openConnection()
-                    as java.net.HttpURLConnection
-                connection.connectTimeout = 5000
-                connection.readTimeout = 5000
-                connection.requestMethod = "GET"
-                if (connection.responseCode ==
-                    java.net.HttpURLConnection.HTTP_OK
-                ) {
-                    val body = connection.inputStream
-                        .bufferedReader().use { it.readText() }
-                    val json = org.json.JSONObject(body)
-                    if (json.optString("status") == "success") {
-                        val ip = json.optString("query").trim()
-                        val provider = json.optString("isp")
-                            .ifBlank { json.optString("org") }.trim()
-                        if (ip.matches(
-                                Regex("""\d{1,3}(\.\d{1,3}){3}""")
-                            )
-                        ) {
-                            return@withContext ip to provider
-                        }
-                    }
+            fetchHttpsIpInfo("https://ipwho.is/") { json ->
+                if (json.optBoolean("success", true)) {
+                    val conn = json.optJSONObject("connection")
+                    json.optString("ip").trim() to
+                        (conn?.optString("isp")?.ifBlank {
+                            conn.optString("org")
+                        } ?: "").trim()
+                } else "" to ""
+            }.takeIf { it.first.isNotEmpty() }
+                ?: fetchHttpsIpInfo("https://ipapi.co/json/") { json ->
+                    json.optString("ip").trim() to
+                        json.optString("org").trim()
                 }
-                "" to ""
-            } catch (e: Exception) {
-                "" to ""
-            } finally {
-                connection?.disconnect()
-            }
         }
+
+    private fun fetchHttpsIpInfo(
+        urlText: String,
+        parse: (org.json.JSONObject) -> Pair<String, String>
+    ): Pair<String, String> {
+        var connection: java.net.HttpURLConnection? = null
+        return try {
+            connection = java.net.URL(urlText).openConnection()
+                as java.net.HttpURLConnection
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+            connection.requestMethod = "GET"
+            connection.setRequestProperty(
+                "User-Agent", "Luwaklieuk"
+            )
+            if (connection.responseCode !=
+                java.net.HttpURLConnection.HTTP_OK
+            ) return "" to ""
+            val body = connection.inputStream
+                .bufferedReader().use { it.readText() }
+            val (ip, provider) = parse(org.json.JSONObject(body))
+            if (ip.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) {
+                ip to provider
+            } else "" to ""
+        } catch (e: Exception) {
+            "" to ""
+        } finally {
+            connection?.disconnect()
+        }
+    }
 }
