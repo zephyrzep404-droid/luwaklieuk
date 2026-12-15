@@ -1,0 +1,157 @@
+package com.luwaklieuk.tunnel.ui.home.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.ui.home.HomeUiState
+import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Kartu status Home lengkap (0.1.49, mock disetujui user):
+ * status + mode, IP tunnel, ping terakhir, durasi sesi,
+ * trafik sesi, sisa masa berlaku konfig aktif. Semua nilai
+ * nyata dari TunnelLogBus/statistik; yang belum ada tampil
+ * "—", cek IP gagal tampil jujur "gagal dicek".
+ */
+@Composable
+fun StatusDetailCard(
+    state: HomeUiState,
+    modifier: Modifier = Modifier
+) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.isConnected) {
+        while (state.isConnected) {
+            nowMs = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+    val modeLabel = state.config?.mode?.label ?: state.selectedMode.label
+    val statusLine = when (state.connectionState) {
+        ConnectionState.CONNECTED -> "🟢 CONNECTED · $modeLabel"
+        ConnectionState.CONNECTING -> "🟡 CONNECTING · $modeLabel"
+        ConnectionState.DISCONNECTING -> "🟡 DISCONNECTING · $modeLabel"
+        ConnectionState.DISCONNECTED -> "🔴 DISCONNECTED · $modeLabel"
+    }
+    val ipLine = when {
+        !state.isConnected -> "IP tunnel: —"
+        state.tunnelIp == null -> "IP tunnel: mengecek…"
+        state.tunnelIp.isEmpty() -> "IP tunnel: gagal dicek"
+        else -> "IP tunnel: ${state.tunnelIp}"
+    }
+    val pingLine = when {
+        !state.isConnected -> "Ping: —"
+        state.lastPingMs == null -> "Ping: —"
+        state.lastPingMs < 0L -> "Ping: gagal"
+        else -> "Ping: ${state.lastPingMs} ms"
+    }
+    val durationLine = if (state.isConnected &&
+        state.sessionStartedAtMs != null
+    ) {
+        val seconds = ((nowMs - state.sessionStartedAtMs) / 1000L)
+            .coerceAtLeast(0L)
+        "Durasi: %02d:%02d:%02d".format(
+            seconds / 3600, (seconds % 3600) / 60, seconds % 60
+        )
+    } else {
+        "Durasi: —"
+    }
+    val stats = state.stats
+    val trafficLine = if (stats != null) {
+        "Trafik sesi: ↓ ${formatStatusBytes(stats.totalDownloadBytes)}" +
+            " · ↑ ${formatStatusBytes(stats.totalUploadBytes)}"
+    } else {
+        "Trafik sesi: —"
+    }
+    val expiresAt = state.config?.expiresAtEpochMs ?: 0L
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                LuwakTokens.InnerCard,
+                RoundedCornerShape(LuwakTokens.ChipRadius)
+            )
+            .border(
+                1.dp,
+                LuwakTokens.CardBorderTintCyan,
+                RoundedCornerShape(LuwakTokens.ChipRadius)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = statusLine,
+            color = LuwakTokens.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "$ipLine · $pingLine",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(
+            text = "$durationLine · $trafficLine",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp,
+            maxLines = 1,
+            softWrap = false
+        )
+        if (expiresAt > 0L) {
+            val remainingMs = expiresAt - nowMs
+            val expiryText = if (remainingMs <= 0L) {
+                "⚠ Masa berlaku konfig sudah habis"
+            } else {
+                val days = remainingMs / 86_400_000L
+                val hours = (remainingMs % 86_400_000L) / 3_600_000L
+                val format = SimpleDateFormat(
+                    "dd MMM yyyy HH:mm", Locale("in", "ID")
+                )
+                format.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+                "⚠ Sisa masa berlaku: ${days} hari ${hours} jam" +
+                    " (s/d ${format.format(Date(expiresAt))} WIB)"
+            }
+            Text(
+                text = expiryText,
+                color = LuwakTokens.Pink,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+private fun formatStatusBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
+    val mb = kb / 1024.0
+    if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
+    return String.format(Locale.US, "%.2f GB", mb / 1024.0)
+}

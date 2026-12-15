@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.config
 
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+
 import androidx.activity.compose.BackHandler
 
 import androidx.compose.foundation.BorderStroke
@@ -18,9 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -2871,9 +2870,9 @@ private fun PasswordField(
             IconButton(onClick = { visible = !visible }) {
                 Icon(
                     imageVector = if (visible) {
-                        Icons.Filled.VisibilityOff
+                        LuwakIcons.VisibilityOff
                     } else {
-                        Icons.Filled.Visibility
+                        LuwakIcons.Visibility
                     },
                     contentDescription = if (visible) {
                         "Sembunyikan $label"

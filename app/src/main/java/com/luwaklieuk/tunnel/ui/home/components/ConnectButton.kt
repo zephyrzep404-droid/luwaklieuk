@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -89,7 +89,7 @@ fun ConnectButton(
                     )
                 } else {
                     Icon(
-                        Icons.Filled.PowerSettingsNew,
+                        LuwakIcons.PowerSettingsNew,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)

@@ -38,7 +38,10 @@ data class TunnelConfig(
     // Metode gabungan 0.1.23 untuk baris ringkasan Home:
     // mis. "Payload+TLS" / "Standar", plus SSH Standard/HCR.
     val methodText: String = "",
-    val sshModeText: String = ""
+    val sshModeText: String = "",
+    // Masa berlaku absolut konfig aktif (0.1.49 kartu status
+    // Home); 0 = tanpa masa berlaku.
+    val expiresAtEpochMs: Long = 0L
 ) {
     val currentTunnelModeText: String
         get() = "Current Tunnel Mode: ${mode.engineName} • Port: $serverPort"

@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.feedback
 
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -22,9 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -183,7 +182,7 @@ fun FeedbackScreen(
         ) {
             IconButton(onClick = onBackClick) {
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
+                    LuwakIcons.ArrowBack,
                     contentDescription = "Kembali ke Home",
                     tint = LuwakTokens.Cyan
                 )
@@ -417,7 +416,7 @@ fun FeedbackScreen(
                         .clickable { sendViaEmail() }
                 ) {
                     Icon(
-                        Icons.Filled.Email,
+                        LuwakIcons.Email,
                         contentDescription = null,
                         tint = LuwakTokens.White,
                         modifier = Modifier.size(20.dp)

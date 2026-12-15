@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.config
 
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,12 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -325,7 +321,7 @@ fun ConfigScreen(
                     )
                     IconButton(onClick = { viewModel.clearMessage() }) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = LuwakIcons.Close,
                             contentDescription = "Tutup pesan",
                             tint = LuwakTokens.Muted
                         )
@@ -529,21 +525,21 @@ private fun ServerRow(
         }
         IconButton(onClick = onEdit) {
             Icon(
-                imageVector = Icons.Filled.Edit,
+                imageVector = LuwakIcons.Edit,
                 contentDescription = "Edit konfig ${config.name}",
                 tint = LuwakTokens.Cyan
             )
         }
         IconButton(onClick = onToggleFavorite) {
             Icon(
-                imageVector = if (server.favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                imageVector = if (server.favorite) LuwakIcons.Star else LuwakIcons.StarBorder,
                 contentDescription = if (server.favorite) "Hapus dari favorit" else "Jadikan favorit",
                 tint = if (server.favorite) LuwakTokens.Cyan else LuwakTokens.Muted
             )
         }
         IconButton(onClick = onDelete) {
             Icon(
-                imageVector = Icons.Filled.Delete,
+                imageVector = LuwakIcons.Delete,
                 contentDescription = "Hapus konfig ${config.name}",
                 tint = LuwakTokens.Danger
             )

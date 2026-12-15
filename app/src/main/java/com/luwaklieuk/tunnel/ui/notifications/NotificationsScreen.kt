@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.notifications
 
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -50,7 +50,7 @@ fun NotificationsScreen(
     Column(modifier = modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBackClick) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = LuwakTokens.White)
+                Icon(LuwakIcons.ArrowBack, contentDescription = "Kembali", tint = LuwakTokens.White)
             }
             Text("Notifikasi", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
         }

@@ -40,6 +40,11 @@ data class HomeUiState(
     /** Statistik traffic live dari LuwakVpnService; null =
      * tidak terhubung / statistik tidak tersedia -> UI "—". */
     val stats: TunnelStats? = null,
+    /** Kartu status Home 0.1.49: awal sesi, ping terakhir
+     * (-1 = gagal), IP tunnel ("" = cek gagal). */
+    val sessionStartedAtMs: Long? = null,
+    val lastPingMs: Long? = null,
+    val tunnelIp: String? = null,
     val notice: String? = null
 ) {
     /** Turunan: true hanya saat engine benar-benar terhubung. */

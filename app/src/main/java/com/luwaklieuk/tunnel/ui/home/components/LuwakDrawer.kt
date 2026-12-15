@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,25 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Feedback
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -142,17 +125,17 @@ fun LuwakDrawerContent(
         Spacer(Modifier.height(12.dp))
 
         DrawerSectionTitle("MENU")
-        DrawerRow(Icons.Filled.List, "Daftar Server", onServerListClick)
+        DrawerRow(LuwakIcons.List, "Daftar Server", onServerListClick)
         // 0.1.12: beda nyata dari Daftar Server di atas —
         // langsung membuka editor kosong (MainActivity
         // Screen.CONFIG_EDITOR), bukan halaman daftar.
         // Edit konfig yang sudah ada tetap lewat pensil di
         // baris Daftar Server, jadi labelnya tidak lagi
         // menjanjikan "Edit" dari sini.
-        DrawerRow(Icons.Filled.Edit, "Buat Konfig Baru", onCreateNewConfigClick)
-        DrawerRow(Icons.Filled.ContentPaste, "Tempel Link/Akun", onPasteClick)
-        DrawerRow(Icons.Filled.Download, "Impor Konfig", onImportClick)
-        DrawerRow(Icons.Filled.Upload, "Ekspor Konfig", onExportClick)
+        DrawerRow(LuwakIcons.Edit, "Buat Konfig Baru", onCreateNewConfigClick)
+        DrawerRow(LuwakIcons.ContentPaste, "Tempel Link/Akun", onPasteClick)
+        DrawerRow(LuwakIcons.Download, "Impor Konfig", onImportClick)
+        DrawerRow(LuwakIcons.Upload, "Ekspor Konfig", onExportClick)
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
@@ -164,7 +147,7 @@ fun LuwakDrawerContent(
         // STUN/DNS/TCP/HTTP, target + waktu). Label baris
         // menunjukkan mode tersimpan saat ini.
         DrawerRow(
-            Icons.Filled.Speed,
+            LuwakIcons.Speed,
             "Auto Ping: $autoPingModeLabel",
             onAutoPingSettingsClick
         )
@@ -172,24 +155,24 @@ fun LuwakDrawerContent(
         // ulang otomatis, keep-alive, enkripsi konfig,
         // riwayat koneksi (satu halaman).
         DrawerRow(
-            Icons.Filled.Security,
+            LuwakIcons.Security,
             "Keamanan & Koneksi",
             onSecurityClick
         )
         DrawerRow(
-            Icons.Filled.History,
+            LuwakIcons.History,
             "Riwayat Koneksi",
             onSecurityClick
         )
-        DrawerRow(Icons.Filled.Apps, "Per-app VPN", onPerAppVpnClick)
+        DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(
-            icon = Icons.Filled.Language,
+            icon = LuwakIcons.Language,
             label = "DNS Cloudflare 1.1.1.1",
             checked = customDnsEnabled,
             onToggle = onToggleCustomDns
         )
         DrawerToggleRow(
-            icon = Icons.Filled.Description,
+            icon = LuwakIcons.Description,
             label = "Panel Log Mini",
             checked = logOverlayEnabled,
             onToggle = onToggleLogOverlay
@@ -203,12 +186,12 @@ fun LuwakDrawerContent(
         // Ping Semua Server (0.1.40): aksi sekali jalan di
         // Daftar Server, BUKAN Auto Ping berkala di
         // PENGATURAN — namanya dibedakan supaya tidak dobel.
-        DrawerRow(Icons.Filled.ShowChart, "Ping Semua Server", onAutoPingClick)
-        DrawerRow(Icons.Filled.Speed, "Ping Host", onPingClick)
-        DrawerRow(Icons.Filled.Public, "Cek IP Publik", onCheckIpClick)
-        DrawerRow(Icons.Filled.Dns, "Tes DNS", onTestDnsClick)
-        DrawerRow(Icons.Filled.Wifi, "Hotspot Lokal", onHotspotClick)
-        DrawerRow(Icons.Filled.Delete, "Bersihkan Cache Aplikasi", onClearCacheClick)
+        DrawerRow(LuwakIcons.ShowChart, "Ping Semua Server", onAutoPingClick)
+        DrawerRow(LuwakIcons.Speed, "Ping Host", onPingClick)
+        DrawerRow(LuwakIcons.Public, "Cek IP Publik", onCheckIpClick)
+        DrawerRow(LuwakIcons.Dns, "Tes DNS", onTestDnsClick)
+        DrawerRow(LuwakIcons.Wifi, "Hotspot Lokal", onHotspotClick)
+        DrawerRow(LuwakIcons.Delete, "Bersihkan Cache Aplikasi", onClearCacheClick)
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
@@ -216,16 +199,16 @@ fun LuwakDrawerContent(
 
         DrawerSectionTitle("TENTANG")
         DrawerRow(
-            Icons.Filled.Description,
+            LuwakIcons.Description,
             "Panduan Token & Proxy",
             onGuideClick
         )
         DrawerRow(
-            Icons.Filled.Feedback,
+            LuwakIcons.Feedback,
             "Kritik & Saran",
             onFeedbackClick
         )
-        DrawerRow(Icons.Filled.Info, "Lisensi & Tentang", onLicensesClick)
+        DrawerRow(LuwakIcons.Info, "Lisensi & Tentang", onLicensesClick)
     }
 }
 

@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,12 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -71,7 +67,7 @@ fun HomeHeader(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HeaderIconButton(Icons.Filled.Menu, "Menu", onMenuClick)
+            HeaderIconButton(LuwakIcons.Menu, "Menu", onMenuClick)
             // Logo luwak asli dari user: emblem kepala luwak
             // geometris cyan/pink, dari LuwakLogoData (Base64)
             // supaya sama di build lokal maupun GitHub.
@@ -113,10 +109,10 @@ fun HomeHeader(
                     softWrap = false
                 )
             }
-            HeaderIconButton(Icons.Filled.Share, "Share", onShareClick)
+            HeaderIconButton(LuwakIcons.Share, "Share", onShareClick)
             Box {
                 HeaderIconButton(
-                    Icons.Filled.MoreVert,
+                    LuwakIcons.MoreVert,
                     "Menu lainnya",
                     onClick = { menuExpanded = true },
                     badgeCount = state.unreadNotifications
@@ -136,7 +132,7 @@ fun HomeHeader(
                             )
                         },
                         leadingIcon = {
-                            Icon(Icons.Filled.Notifications, contentDescription = null)
+                            Icon(LuwakIcons.Notifications, contentDescription = null)
                         },
                         onClick = {
                             menuExpanded = false
@@ -146,7 +142,7 @@ fun HomeHeader(
                     DropdownMenuItem(
                         text = { Text("Tools") },
                         leadingIcon = {
-                            Icon(Icons.Filled.Tune, contentDescription = null)
+                            Icon(LuwakIcons.Tune, contentDescription = null)
                         },
                         onClick = {
                             menuExpanded = false

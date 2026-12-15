@@ -192,7 +192,8 @@ class HomeViewModel : ViewModel() {
                     else -> config.payload.ifBlank { "—" }
                 },
                 methodText = config.methodText,
-                sshModeText = config.sshMode.label
+                sshModeText = config.sshMode.label,
+                expiresAtEpochMs = config.expiresAtEpochMs
             )
             _uiState.update { state ->
                 state.copy(
@@ -308,6 +309,22 @@ class HomeViewModel : ViewModel() {
         viewModelScope.launch {
             TunnelLogBus.stats.collect { stats ->
                 _uiState.update { it.copy(stats = stats) }
+            }
+        }
+        // Kartu status Home 0.1.49.
+        viewModelScope.launch {
+            TunnelLogBus.sessionStartedAtMs.collect { value ->
+                _uiState.update { it.copy(sessionStartedAtMs = value) }
+            }
+        }
+        viewModelScope.launch {
+            TunnelLogBus.lastPingMs.collect { value ->
+                _uiState.update { it.copy(lastPingMs = value) }
+            }
+        }
+        viewModelScope.launch {
+            TunnelLogBus.tunnelIp.collect { value ->
+                _uiState.update { it.copy(tunnelIp = value) }
             }
         }
         viewModelScope.launch {

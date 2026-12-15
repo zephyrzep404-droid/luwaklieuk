@@ -47,6 +47,10 @@ import com.luwaklieuk.tunnel.core.openvpn.OpenVpnTunHost
 import java.math.BigInteger
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
@@ -2963,10 +2967,23 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         config: LuwakConfig
     ) {
         if (!autoPingSleep(token, 1)) return
+        var ipCheckCountdown = 0
         while (autoPingAlive(token) && isCurrent(generation)) {
             if (TunnelLogBus.connectionState.value ==
                 ConnectionState.CONNECTED
             ) {
+                // Kartu status Home 0.1.49: IP publik lewat
+                // tunnel dicek sekali, gagal dicoba lagi tiap
+                // ~30 detik. "" = gagal (UI jujur), bukan IP
+                // karangan. Jalur sama seperti Tools Cek IP:
+                // SOCKS lokal, OpenVPN langsung lewat TUN.
+                if (TunnelLogBus.tunnelIp.value.isNullOrEmpty() &&
+                    ipCheckCountdown <= 0
+                ) {
+                    TunnelLogBus.setTunnelIp(fetchTunnelIp(config))
+                    ipCheckCountdown = 10
+                }
+                if (ipCheckCountdown > 0) ipCheckCountdown--
                 val settings =
                     AppSettingsStore.readAutoPingSettings(this)
                 val outcome = AutoPingEngine.ping(
@@ -2987,6 +3004,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     modeLabel = config.mode.label
                 )
                 if (!autoPingAlive(token) || !isCurrent(generation)) return
+                // Ping terakhir untuk kartu status Home,
+                // terlepas dari toggle laporan log.
+                TunnelLogBus.setLastPingMs(
+                    if (outcome.ok) outcome.latencyMs else -1L
+                )
                 if (settings.showReportInLog) {
                     val stats = TunnelLogBus.stats.value
                     val speed = if (stats == null) {
@@ -3018,6 +3040,49 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }
             }
             if (!autoPingSleep(token, 3)) return
+        }
+    }
+
+    /**
+     * IP publik lewat tunnel (kartu status Home 0.1.49):
+     * GET https://api.ipify.org lewat SOCKS lokal (OpenVPN:
+     * langsung, TUN-nya yang membawa). Mengembalikan IP, atau
+     * "" bila gagal — UI menampilkan gagal apa adanya.
+     */
+    private fun fetchTunnelIp(config: LuwakConfig): String {
+        var connection: HttpsURLConnection? = null
+        return try {
+            connection = if (config.mode != TunnelMode.OPEN_VPN) {
+                val proxy = Proxy(
+                    Proxy.Type.SOCKS,
+                    InetSocketAddress("127.0.0.1", config.socksPort)
+                )
+                URL("https://api.ipify.org").openConnection(proxy)
+                    as HttpsURLConnection
+            } else {
+                URL("https://api.ipify.org").openConnection()
+                    as HttpsURLConnection
+            }
+            connection.connectTimeout = 5000
+            connection.readTimeout = 5000
+            connection.requestMethod = "GET"
+            if (connection.responseCode !=
+                HttpsURLConnection.HTTP_OK
+            ) {
+                ""
+            } else {
+                val ip = connection.inputStream.bufferedReader()
+                    .use { it.readText() }.trim()
+                if (ip.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) {
+                    ip
+                } else {
+                    ""
+                }
+            }
+        } catch (e: Exception) {
+            ""
+        } finally {
+            connection?.disconnect()
         }
     }
 

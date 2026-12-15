@@ -86,10 +86,46 @@ object TunnelLogBus {
 
     fun emit(line: LogLine) { _logs.tryEmit(line) }
 
+    /**
+     * Kartu status Home 0.1.49: awal sesi CONNECTED (epoch
+     * ms, untuk durasi), ping terakhir dari monitor kecepatan
+     * (null = belum ada, -1 = gagal), dan IP publik lewat
+     * tunnel (null = belum dicek, "" = cek gagal — UI jujur
+     * menampilkan gagal, bukan IP karangan). Semua dibersihkan
+     * saat DISCONNECTED supaya sesi lama tidak tampil live.
+     */
+    private val _sessionStartedAtMs = MutableStateFlow<Long?>(null)
+    val sessionStartedAtMs: StateFlow<Long?> =
+        _sessionStartedAtMs.asStateFlow()
+
+    private val _lastPingMs = MutableStateFlow<Long?>(null)
+    val lastPingMs: StateFlow<Long?> = _lastPingMs.asStateFlow()
+
+    private val _tunnelIp = MutableStateFlow<String?>(null)
+    val tunnelIp: StateFlow<String?> = _tunnelIp.asStateFlow()
+
+    fun setLastPingMs(value: Long?) { _lastPingMs.value = value }
+
+    fun setTunnelIp(value: String?) { _tunnelIp.value = value }
+
     /** Satu-satunya jalan mengubah status; [connected] ikut. */
     fun setConnectionState(state: ConnectionState) {
         _connectionState.value = state
         _connected.value = state == ConnectionState.CONNECTED
+        when (state) {
+            ConnectionState.CONNECTED -> {
+                if (_sessionStartedAtMs.value == null) {
+                    _sessionStartedAtMs.value =
+                        System.currentTimeMillis()
+                }
+            }
+            ConnectionState.DISCONNECTED -> {
+                _sessionStartedAtMs.value = null
+                _lastPingMs.value = null
+                _tunnelIp.value = null
+            }
+            else -> Unit
+        }
     }
 
     /**

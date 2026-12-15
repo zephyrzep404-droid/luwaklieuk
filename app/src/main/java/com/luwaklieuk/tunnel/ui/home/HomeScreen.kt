@@ -43,6 +43,7 @@ import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
 import com.luwaklieuk.tunnel.ui.home.components.SshLogTabs
 import com.luwaklieuk.tunnel.ui.home.components.StatsCard
 import com.luwaklieuk.tunnel.ui.home.components.StatusConnectRow
+import com.luwaklieuk.tunnel.ui.home.components.StatusDetailCard
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import com.luwaklieuk.tunnel.ui.tools.ToolsAction
@@ -178,6 +179,10 @@ fun HomeScreen(
                 stats = state.stats,
                 isConnected = state.isConnected
             )
+            Spacer(Modifier.height(8.dp))
+            // Kartu status lengkap 0.1.49: IP tunnel, ping,
+            // durasi, trafik sesi, sisa masa berlaku.
+            StatusDetailCard(state = state)
             Spacer(Modifier.height(12.dp))
             SshLogTabs(selected = homeTab, onSelect = { homeTab = it })
             Spacer(Modifier.height(12.dp))

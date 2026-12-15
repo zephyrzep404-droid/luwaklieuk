@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel
 
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+
 import android.app.Activity
 import android.content.ClipData
 import android.content.ComponentName
@@ -26,8 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.AlertDialog
@@ -1065,7 +1065,7 @@ private fun ScreenHeader(
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
+            LuwakIcons.ArrowBack,
             contentDescription = "Kembali ke Home",
             tint = LuwakTokens.Cyan,
             modifier = Modifier.size(24.dp)
