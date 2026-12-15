@@ -90,6 +90,9 @@ object AppSettingsStore {
     private const val KEY_LOG_MAX_LINES = "log_max_lines"
     private const val KEY_LOG_MAX_AGE_HOURS = "log_max_age_hours"
 
+    // Kunci bahasa UI 0.1.51 (SYSTEM/INDONESIA/ENGLISH).
+    private const val KEY_APP_LANGUAGE = "app_language"
+
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -249,6 +252,18 @@ object AppSettingsStore {
             .putInt(KEY_LOG_MAX_LINES, safe.maxLines)
             .putInt(KEY_LOG_MAX_AGE_HOURS, safe.maxAgeHours)
             .apply()
+    }
+
+    /** Bahasa UI tersimpan (default SYSTEM = ikut HP). */
+    fun readAppLanguage(context: Context): String =
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .safeString(KEY_APP_LANGUAGE, "SYSTEM") ?: "SYSTEM"
+        }.getOrDefault("SYSTEM")
+
+    fun saveAppLanguage(context: Context, language: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_APP_LANGUAGE, language).apply()
     }
 
     fun saveConnectionSettings(

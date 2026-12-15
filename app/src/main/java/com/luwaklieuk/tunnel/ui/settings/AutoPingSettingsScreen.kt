@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.settings
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -349,7 +351,7 @@ fun AutoPingSettingsScreen(
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Simpan Pengaturan Auto Ping", fontWeight = FontWeight.Bold)
+            Text(tr("Simpan Pengaturan Auto Ping"), fontWeight = FontWeight.Bold)
         }
         OutlinedButton(
             onClick = {
@@ -361,7 +363,7 @@ fun AutoPingSettingsScreen(
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Kembalikan Bawaan", color = LuwakTokens.Pink)
+            Text(tr("Kembalikan Bawaan"), color = LuwakTokens.Pink)
         }
         Spacer(Modifier.height(16.dp))
     }

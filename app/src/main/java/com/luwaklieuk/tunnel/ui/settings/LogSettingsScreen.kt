@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.settings
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -207,7 +209,7 @@ fun LogSettingsScreen(
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Simpan", fontWeight = FontWeight.Bold)
+                Text(tr("Simpan"), fontWeight = FontWeight.Bold)
             }
         }
     }

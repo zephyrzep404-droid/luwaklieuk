@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -374,7 +376,7 @@ fun V2RayOptions(
         border = LuwakTokens.CardBorderTintPink,
         backgroundBrush = LuwakTokens.CardGradientPinkToCyan
     ) {
-        Text("Protokol V2Ray:", color = LuwakTokens.White, fontSize = 13.sp)
+        Text(tr("Protokol V2Ray:"), color = LuwakTokens.White, fontSize = 13.sp)
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             V2RayProtocol.entries.filter { it != V2RayProtocol.HYSTERIA2 }.forEach { p ->
@@ -386,7 +388,7 @@ fun V2RayOptions(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text("Transport:", color = LuwakTokens.White, fontSize = 13.sp)
+        Text(tr("Transport:"), color = LuwakTokens.White, fontSize = 13.sp)
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             V2RayTransport.entries.forEach { t ->

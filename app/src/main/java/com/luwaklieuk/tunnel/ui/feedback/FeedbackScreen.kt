@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.feedback
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import android.content.ActivityNotFoundException
@@ -134,7 +136,7 @@ fun FeedbackScreen(
             Context.CLIPBOARD_SERVICE
         ) as ClipboardManager
         clipboard.setPrimaryClip(
-            ClipData.newPlainText("Kritik & Saran Luwaklieuk", text)
+            ClipData.newPlainText(tr("Kritik & Saran Luwaklieuk"), text)
         )
     }
 
@@ -285,9 +287,9 @@ fun FeedbackScreen(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Judul") },
+                    label = { Text(tr("Judul")) },
                     placeholder = {
-                        Text("Ringkasan singkat, mis. CONNECT gagal di mode SSH TLS")
+                        Text(tr("Ringkasan singkat, mis. CONNECT gagal di mode SSH TLS"))
                     },
                     singleLine = true,
                     colors = feedbackFieldColors(),
@@ -298,7 +300,7 @@ fun FeedbackScreen(
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it },
-                    label = { Text("Isi") },
+                    label = { Text(tr("Isi")) },
                     placeholder = {
                         Text(
                             "Ceritakan kritik/saranmu, atau untuk " +

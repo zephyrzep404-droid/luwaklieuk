@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.config
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.BorderStroke
@@ -114,16 +116,16 @@ fun ConfigScreen(
     pendingDelete?.let { server ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Hapus konfig?") },
-            text = { Text("\"${server.config.name}\" akan dihapus dari daftar server.") },
+            title = { Text(tr("Hapus konfig?")) },
+            text = { Text(tr("\"${server.config.name}\" akan dihapus dari daftar server.")) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteConfig(server.id)
                     pendingDelete = null
-                }) { Text("Hapus") }
+                }) { Text(tr("Hapus")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Batal") }
+                TextButton(onClick = { pendingDelete = null }) { Text(tr("Batal")) }
             }
         )
     }
@@ -145,7 +147,7 @@ fun ConfigScreen(
                 showPasteDialog = false
                 pasteText = ""
             },
-            title = { Text("Tempel Link / Akun / JSON") },
+            title = { Text(tr("Tempel Link / Akun / JSON")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -166,7 +168,7 @@ fun ConfigScreen(
                         value = pasteText,
                         onValueChange = { pasteText = it },
                         placeholder = {
-                            Text("Tempel link/akun/JSON di sini")
+                            Text(tr("Tempel link/akun/JSON di sini"))
                         },
                         minLines = 5,
                         maxLines = 10,
@@ -182,13 +184,13 @@ fun ConfigScreen(
                         showPasteDialog = false
                     },
                     enabled = pasteText.isNotBlank()
-                ) { Text("Impor") }
+                ) { Text(tr("Impor")) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     pasteText = ""
                     showPasteDialog = false
-                }) { Text("Batal") }
+                }) { Text(tr("Batal")) }
             }
         )
     }
@@ -249,7 +251,7 @@ fun ConfigScreen(
                     .weight(1f)
                     .height(48.dp)
             ) {
-                Text("Impor Konfig", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(tr("Impor Konfig"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             OutlinedButton(
                 onClick = { setEditorTarget(EditorTarget.New) },
@@ -262,7 +264,7 @@ fun ConfigScreen(
                     .weight(1f)
                     .height(48.dp)
             ) {
-                Text("Buat Manual", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(tr("Buat Manual"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
         OutlinedButton(
@@ -339,7 +341,7 @@ fun ConfigScreen(
                             .fillMaxWidth()
                             .height(48.dp)
                     ) {
-                        Text("Ke Home — CONNECT", fontWeight = FontWeight.Bold)
+                        Text(tr("Ke Home — CONNECT"), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -408,7 +410,7 @@ fun ConfigScreen(
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Text("Pakai yang tercepat: ${fastest.config.name} (${fastest.lastPingMs}ms)")
+                    Text(tr("Pakai yang tercepat: ${fastest.config.name} (${fastest.lastPingMs}ms)"))
                 }
             }
         }

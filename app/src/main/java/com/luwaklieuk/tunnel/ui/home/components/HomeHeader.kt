@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.Image
@@ -140,7 +142,7 @@ fun HomeHeader(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Tools") },
+                        text = { Text(tr("Tools")) },
                         leadingIcon = {
                             Icon(LuwakIcons.Tune, contentDescription = null)
                         },

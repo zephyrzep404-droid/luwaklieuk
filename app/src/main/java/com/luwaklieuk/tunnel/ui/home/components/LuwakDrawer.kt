@@ -35,6 +35,11 @@ import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+import androidx.compose.ui.platform.LocalContext
+import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.ui.i18n.AppLanguage
+import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
+import com.luwaklieuk.tunnel.ui.i18n.tr
 
 /**
  * Navigation drawer Luwaklieuk redesign 0.1.4 (mockup user):
@@ -115,10 +120,10 @@ fun LuwakDrawerContent(
                     .border(1.dp, LuwakTokens.AccentGradient, RoundedCornerShape(LuwakTokens.ChipRadius))
             )
             Column(modifier = Modifier.padding(start = 12.dp)) {
-                Text("LUWAKLIEUK", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White, maxLines = 1, softWrap = false)
-                Text("VPN Tunneling", fontSize = 13.sp, color = LuwakTokens.Cyan, maxLines = 1, softWrap = false)
-                Text("2026 © bhod team", fontSize = 12.sp, color = LuwakTokens.Muted)
-                Text("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontSize = 12.sp, color = LuwakTokens.Muted)
+                Text(tr("LUWAKLIEUK"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White, maxLines = 1, softWrap = false)
+                Text(tr("VPN Tunneling"), fontSize = 13.sp, color = LuwakTokens.Cyan, maxLines = 1, softWrap = false)
+                Text(tr("2026 © bhod team"), fontSize = 12.sp, color = LuwakTokens.Muted)
+                Text(tr("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), fontSize = 12.sp, color = LuwakTokens.Muted)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -171,6 +176,26 @@ fun LuwakDrawerContent(
             LuwakIcons.Delete,
             "Pengaturan Log",
             onLogSettingsClick
+        )
+        // Bahasa UI 0.1.51: ketuk untuk ganti Sistem ->
+        // Indonesia -> English, persisten, langsung berlaku.
+        val drawerContext = LocalContext.current
+        DrawerRow(
+            LuwakIcons.Language,
+            when (LuwakI18n.language) {
+                AppLanguage.SYSTEM -> "Bahasa: Sistem (ikut HP)"
+                AppLanguage.INDONESIA -> "Bahasa: Indonesia"
+                AppLanguage.ENGLISH -> "Bahasa: English"
+            },
+            {
+                val next = when (LuwakI18n.language) {
+                    AppLanguage.SYSTEM -> AppLanguage.INDONESIA
+                    AppLanguage.INDONESIA -> AppLanguage.ENGLISH
+                    AppLanguage.ENGLISH -> AppLanguage.SYSTEM
+                }
+                LuwakI18n.language = next
+                AppSettingsStore.saveAppLanguage(drawerContext, next.name)
+            }
         )
         DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(
@@ -250,7 +275,7 @@ private fun DrawerRow(
             .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
         Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(24.dp))
-        Text(label, color = LuwakTokens.White, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp))
+        Text(tr(label), color = LuwakTokens.White, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp))
     }
 }
 
@@ -273,7 +298,7 @@ private fun DrawerToggleRow(
     ) {
         Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(24.dp))
         Text(
-            label,
+            tr(label),
             color = LuwakTokens.White,
             fontSize = 15.sp,
             modifier = Modifier

@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.settings
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -139,7 +141,7 @@ fun SecurityConnectionScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Hapus Riwayat", color = LuwakTokens.Cyan)
+                    Text(tr("Hapus Riwayat"), color = LuwakTokens.Cyan)
                 }
             }
         }

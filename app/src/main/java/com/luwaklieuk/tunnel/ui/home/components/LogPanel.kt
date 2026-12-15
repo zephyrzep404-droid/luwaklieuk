@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +96,7 @@ fun LogTabContent(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("${logs.size} baris log", color = LuwakTokens.Muted, fontSize = 12.sp)
+        Text(tr("${logs.size} baris log"), color = LuwakTokens.Muted, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
         // Tiga tombol satu baris: weight membagi lebar layar
         // (Auto-scroll porsi lebih besar, labelnya terpanjang).
@@ -108,13 +110,13 @@ fun LogTabContent(
                 ),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-            ) { Text("Copy", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("Copy"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onClearLogs,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-            ) { Text("Clear", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            ) { Text(tr("Clear"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onToggleAutoScroll,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),

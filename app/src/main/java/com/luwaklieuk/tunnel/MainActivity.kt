@@ -91,6 +91,8 @@ import com.luwaklieuk.tunnel.ui.home.HomeViewModel
 import com.luwaklieuk.tunnel.ui.theme.LuwaklieukTheme
 import com.luwaklieuk.tunnel.ui.tools.ToolsAction
 import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
+import com.luwaklieuk.tunnel.ui.i18n.AppLanguage
+import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
 
 /**
  * Layar yang bisa dibuka dari Home. Navigasi bawah
@@ -182,6 +184,7 @@ class MainActivity : ComponentActivity() {
         // di rememberSaveable bisa crash sebelum splash.
         // Harga jujurnya: rotasi me-reset layar ke Home.
         super.onCreate(null)
+        LuwakI18n.language = runCatching { AppLanguage.valueOf(AppSettingsStore.readAppLanguage(this)) }.getOrDefault(AppLanguage.SYSTEM)
         // Aplikasi dibuka dari ketukan file config: antrekan
         // URI-nya; komposisi memprosesnya begitu ViewModel siap.
         pendingImportUri.value = ImportIntent.uriFrom(intent)

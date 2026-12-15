@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.notifications
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +54,7 @@ fun NotificationsScreen(
             IconButton(onClick = onBackClick) {
                 Icon(LuwakIcons.ArrowBack, contentDescription = "Kembali", tint = LuwakTokens.White)
             }
-            Text("Notifikasi", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
+            Text(tr("Notifikasi"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
         }
         if (notifications.isEmpty()) {
             Text(

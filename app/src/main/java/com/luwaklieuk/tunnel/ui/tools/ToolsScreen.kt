@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.tools
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -150,7 +152,7 @@ fun ToolsScreen(
                 .fillMaxWidth()
                 .height(48.dp)
         ) {
-            Text("Pilih Aplikasi (Per-app VPN)", maxLines = 1, softWrap = false)
+            Text(tr("Pilih Aplikasi (Per-app VPN)"), maxLines = 1, softWrap = false)
         }
         Text(
             "${state.selectedAppCount} aplikasi dipilih — kosong = semua aplikasi lewat VPN",
@@ -173,10 +175,10 @@ fun ToolsScreen(
         )
         if (state.hotspotEnabled) {
             state.hotspotSsid?.let {
-                Text("SSID: $it", color = LuwakTokens.White, fontSize = 14.sp)
+                Text(tr("SSID: $it"), color = LuwakTokens.White, fontSize = 14.sp)
             }
             state.hotspotPassword?.let {
-                Text("Password: $it", color = LuwakTokens.White, fontSize = 14.sp)
+                Text(tr("Password: $it"), color = LuwakTokens.White, fontSize = 14.sp)
             }
         }
 

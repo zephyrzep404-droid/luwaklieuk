@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.config
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +112,7 @@ fun ExportScreen(
                 value = promo,
                 onValueChange = { promo = it },
                 placeholder = {
-                    Text("Kosong — isi & edit sendiri…")
+                    Text(tr("Kosong — isi & edit sendiri…"))
                 },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3
@@ -190,7 +192,7 @@ fun ExportScreen(
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Kata sandi") },
+                label = { Text(tr("Kata sandi")) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -198,7 +200,7 @@ fun ExportScreen(
             OutlinedTextField(
                 value = passwordConfirm,
                 onValueChange = { passwordConfirm = it },
-                label = { Text("Ulangi kata sandi") },
+                label = { Text(tr("Ulangi kata sandi")) },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -236,7 +238,7 @@ fun ExportScreen(
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Ekspor Terkunci", fontWeight = FontWeight.Bold)
+            Text(tr("Ekspor Terkunci"), fontWeight = FontWeight.Bold)
         }
         OutlinedButton(
             onClick = onExportPlain,

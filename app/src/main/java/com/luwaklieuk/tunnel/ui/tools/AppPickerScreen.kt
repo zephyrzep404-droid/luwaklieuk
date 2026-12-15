@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.tools
 
+import com.luwaklieuk.tunnel.ui.i18n.tr
+
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -90,7 +92,7 @@ fun AppPickerScreen(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Pilih Aplikasi (Per-app VPN)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
+        Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
         Text(
             "Hanya aplikasi yang dicentang yang lewat VPN saat Per-app VPN ON. " +
                 "Kosong = semua aplikasi lewat VPN.",
@@ -99,7 +101,7 @@ fun AppPickerScreen(
         TextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Cari aplikasi") },
+            label = { Text(tr("Cari aplikasi")) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -108,9 +110,9 @@ fun AppPickerScreen(
             color = LuwakTokens.Cyan, fontSize = 13.sp
         )
         if (loadedApps == null) {
-            Text("Memuat aplikasi…", color = LuwakTokens.Muted, fontSize = 13.sp)
+            Text(tr("Memuat aplikasi…"), color = LuwakTokens.Muted, fontSize = 13.sp)
         } else if (filtered.isEmpty()) {
-            Text("Tidak ada aplikasi yang cocok.", color = LuwakTokens.Muted, fontSize = 13.sp)
+            Text(tr("Tidak ada aplikasi yang cocok."), color = LuwakTokens.Muted, fontSize = 13.sp)
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -151,10 +153,10 @@ fun AppPickerScreen(
                 },
                 modifier = Modifier.weight(1f)
             ) {
-                Text("Simpan")
+                Text(tr("Simpan"))
             }
             OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) {
-                Text("Batal")
+                Text(tr("Batal"))
             }
         }
     }
