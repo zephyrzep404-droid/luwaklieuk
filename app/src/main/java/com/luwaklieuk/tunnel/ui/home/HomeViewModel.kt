@@ -695,9 +695,10 @@ class HomeViewModel : ViewModel() {
             notice("Belum ada konfig")
             return null
         }
+        // Aman (0.1.58): hanya nama + mode, tanpa
+        // server/port/password.
         val text = "Luwaklieuk konfig: ${config.displayName}\n" +
-            "Mode: ${config.mode.label}\n" +
-            "Server: ${config.serverHost}:${config.serverPort}"
+            "Mode: ${config.mode.label}"
         appendLog(LogLine("Bagikan ringkasan konfig (tanpa password): ${config.displayName}", LogKind.NORMAL))
         return text
     }

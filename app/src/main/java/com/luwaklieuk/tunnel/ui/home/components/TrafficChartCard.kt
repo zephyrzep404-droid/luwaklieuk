@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -41,8 +40,10 @@ fun TrafficChartCard(
     onToggleExpanded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val downHistory = remember { mutableStateListOf<Long>() }
-    val upHistory = remember { mutableStateListOf<Long>() }
+    // Riwayat di holder proses (0.1.58): grafik tidak
+    // kosong lagi sesudah balik dari halaman lain.
+    val downHistory = TrafficHistory.down
+    val upHistory = TrafficHistory.up
     val stats = state.stats
     LaunchedEffect(stats, state.isConnected) {
         if (!state.isConnected) {
@@ -166,4 +167,11 @@ fun TrafficChartCard(
             )
         }
     }
+}
+
+/** Riwayat grafik selama proses hidup; dibersihkan
+ * saat disconnect oleh LaunchedEffect di kartu. */
+private object TrafficHistory {
+    val down = mutableStateListOf<Long>()
+    val up = mutableStateListOf<Long>()
 }

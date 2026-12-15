@@ -58,8 +58,8 @@ fun HomeHeader(
     state: HomeUiState,
     onMenuClick: () -> Unit,
     onShareClick: () -> Unit,
-    onNotificationsClick: () -> Unit,
-    onTuneClick: () -> Unit,
+    onCopySummaryClick: () -> Unit,
+    onClearLogsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -117,38 +117,43 @@ fun HomeHeader(
                     LuwakIcons.MoreVert,
                     "Menu lainnya",
                     onClick = { menuExpanded = true },
-                    badgeCount = state.unreadNotifications
                 )
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
+                    // Titik tiga 0.1.58 (mock disetujui):
+                    // Notifikasi/log aktivitas dihapus;
+                    // isi Bagikan aman, Salin ringkasan,
+                    // Hapus log. Tools tetap di drawer.
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                if (state.unreadNotifications > 0) {
-                                    "Notifikasi (${state.unreadNotifications} belum dibaca)"
-                                } else {
-                                    "Notifikasi"
-                                }
-                            )
-                        },
+                        text = { Text(tr("Bagikan konfig (tanpa password)")) },
                         leadingIcon = {
-                            Icon(LuwakIcons.Notifications, contentDescription = null)
+                            Icon(LuwakIcons.Share, contentDescription = null)
                         },
                         onClick = {
                             menuExpanded = false
-                            onNotificationsClick()
+                            onShareClick()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(tr("Tools")) },
+                        text = { Text(tr("Salin ringkasan")) },
                         leadingIcon = {
-                            Icon(LuwakIcons.Tune, contentDescription = null)
+                            Icon(LuwakIcons.ContentPaste, contentDescription = null)
                         },
                         onClick = {
                             menuExpanded = false
-                            onTuneClick()
+                            onCopySummaryClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(tr("Hapus log aktivitas")) },
+                        leadingIcon = {
+                            Icon(LuwakIcons.Delete, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onClearLogsClick()
                         }
                     )
                 }

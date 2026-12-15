@@ -101,8 +101,7 @@ fun HomeScreen(
     onPasteClick: () -> Unit,
     onExportClick: () -> Unit,
     onShareClick: () -> Unit,
-    onNotificationsClick: () -> Unit,
-    onTuneClick: () -> Unit,
+    onCopySummaryClick: () -> Unit,
     onToggleAutoScroll: () -> Unit,
     onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit,
@@ -196,8 +195,8 @@ fun HomeScreen(
                 state = state,
                 onMenuClick = { scope.launch { drawerState.open() } },
                 onShareClick = onShareClick,
-                onNotificationsClick = onNotificationsClick,
-                onTuneClick = onTuneClick
+                onCopySummaryClick = onCopySummaryClick,
+                onClearLogsClick = onClearLogs
             )
             // Notice hanya Snackbar (MainActivity) — teks
             // inline lama membuat pesan tampil dobel.

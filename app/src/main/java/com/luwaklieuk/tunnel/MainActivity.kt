@@ -367,6 +367,18 @@ class MainActivity : ComponentActivity() {
                     startActivity(Intent.createChooser(sendIntent, "Bagikan config"))
                 }
 
+                // Salin ringkasan aman (0.1.58): nama +
+                // mode saja dari shareText(), tanpa
+                // server/port/password.
+                fun copySummaryToClipboard() {
+                    val text = homeViewModel.shareText() ?: return
+                    val clipboard =
+                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText("Luwaklieuk konfig", text)
+                    )
+                }
+
                 // Salin log BENARAN ke clipboard sistem: semua baris
                 // log sebagai teks dipisah "\n", lalu notice jumlah
                 // baris lewat HomeViewModel.
@@ -713,11 +725,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onExportClick = ::exportConfig,
                             onShareClick = ::shareConfig,
-                            onNotificationsClick = { screen = Screen.NOTIFICATIONS },
-                            // Titik tiga > Tools membuka layar
-                            // Tools (dulu tab Tools; navigasi
-                            // bawah dihapus 0.1.5).
-                            onTuneClick = { screen = Screen.TOOLS },
+                            onCopySummaryClick = ::copySummaryToClipboard,
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
                             onCopyLogs = ::copyLogsToClipboard,
                             onClearLogs = homeViewModel::clearLogs,
