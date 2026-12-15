@@ -29,8 +29,8 @@ android {
         applicationId = "com.luwaklieuk.tunnel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 43
-        versionName = "0.1.42"
+        versionCode = 44
+        versionName = "0.1.43"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

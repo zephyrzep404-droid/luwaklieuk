@@ -39,7 +39,7 @@ import javax.net.ssl.SSLSocketFactory
  */
 object AutoPingEngine {
 
-    data class Outcome(val ok: Boolean, val detail: String)
+    data class Outcome(val ok: Boolean, val detail: String, val latencyMs: Long? = null)
 
     /**
      * @param dnsServer server DNS config (metode DNS).
@@ -147,7 +147,8 @@ object AutoPingEngine {
             true,
             "STUN OK • ${settings.stunHost}:${settings.stunPort} • " +
                 "${ms}ms" +
-                (if (mapped != null) " • alamat publik $mapped" else "")
+                (if (mapped != null) " • alamat publik $mapped" else ""),
+            ms
         )
     }
 
@@ -208,7 +209,8 @@ object AutoPingEngine {
         return if (rcode == 0 && answers > 0) {
             Outcome(
                 true,
-                "DNS OK • $host via $server • $answers jawaban • ${ms}ms"
+                "DNS OK • $host via $server • $answers jawaban • ${ms}ms",
+                ms
             )
         } else {
             Outcome(
@@ -256,7 +258,8 @@ object AutoPingEngine {
             val ms = System.currentTimeMillis() - t0
             return Outcome(
                 true,
-                "TCP OK • ${target.first}:${target.second} • ${ms}ms"
+                "TCP OK • ${target.first}:${target.second} • ${ms}ms",
+                ms
             )
         }
     }
@@ -313,7 +316,8 @@ object AutoPingEngine {
                 Outcome(
                     true,
                     "HTTP OK • ${settings.url.trim()} • " +
-                        "$statusLine • ${ms}ms"
+                        "$statusLine • ${ms}ms",
+                    ms
                 )
             } else {
                 Outcome(

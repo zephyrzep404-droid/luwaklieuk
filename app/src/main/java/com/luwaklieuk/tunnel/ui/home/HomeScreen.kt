@@ -315,6 +315,7 @@ private fun LogOverlayPanel(
                     LogKind.NORMAL -> LuwakTokens.White
                     LogKind.CYAN -> LuwakTokens.Cyan
                     LogKind.PINK -> LuwakTokens.Pink
+                    LogKind.GREEN -> LuwakTokens.Green
                 }
                 Text(
                     line.displayText,

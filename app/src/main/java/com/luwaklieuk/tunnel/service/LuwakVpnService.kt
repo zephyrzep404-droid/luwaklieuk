@@ -34,7 +34,9 @@ import com.luwaklieuk.tunnel.core.net.AutoPingEngine
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.settings.AUTO_PING_MAX_RECONNECT_ATTEMPTS
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.settings.AutoPingMethod
 import com.luwaklieuk.tunnel.core.settings.AutoPingMode
+import com.luwaklieuk.tunnel.core.settings.AutoPingSettings
 import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnHostProvider
@@ -2583,6 +2585,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             isDaemon = true
             name = "luwak-auto-ping"
         }.start()
+        Thread {
+            speedLogLoop(token, generation, config)
+        }.apply {
+            isDaemon = true
+            name = "luwak-speed-log"
+        }.start()
     }
 
     /** Supervisor ini masih pemilik sesi? */
@@ -2607,6 +2615,74 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         }
         return autoPingAlive(token)
     }
+
+    /**
+     * Log kecepatan 0.1.43 (permintaan conk): selama
+     * Connected, tiap ~3 detik ping HTTP ke google.com
+     * lewat tunnel + kecepatan trafik NYATA dari statistik
+     * TUN (byte/detik -> Mbps). Hijau = ping OK <=800ms,
+     * merah = gagal/lambat. Statistik belum tersedia
+     * ditulis jujur, bukan angka karangan.
+     */
+    private fun speedLogLoop(
+        token: Int,
+        generation: Int,
+        config: LuwakConfig
+    ) {
+        if (!autoPingSleep(token, 1)) return
+        while (autoPingAlive(token) && isCurrent(generation)) {
+            if (TunnelLogBus.connectionState.value ==
+                ConnectionState.CONNECTED
+            ) {
+                val outcome = AutoPingEngine.ping(
+                    settings = AutoPingSettings(
+                        method = AutoPingMethod.HTTP,
+                        url = "https://www.google.com",
+                        timeoutSec = 5
+                    ),
+                    socksPort = if (config.mode != TunnelMode.OPEN_VPN) {
+                        config.socksPort
+                    } else {
+                        null
+                    },
+                    dnsServer = config.dnsServer,
+                    udpSupported = true,
+                    modeLabel = config.mode.label
+                )
+                if (!autoPingAlive(token) || !isCurrent(generation)) return
+                val stats = TunnelLogBus.stats.value
+                val speed = if (stats == null) {
+                    "↓— Mbps ↑— Mbps (statistik belum tersedia)"
+                } else {
+                    "↓${mbps(stats.downloadBytesPerSec)} Mbps " +
+                        "↑${mbps(stats.uploadBytesPerSec)} Mbps"
+                }
+                val ms = outcome.latencyMs
+                val line = if (outcome.ok && ms != null) {
+                    "Ping google.com: ${ms} ms • $speed"
+                } else {
+                    "Ping google.com: gagal • $speed"
+                }
+                TunnelLogBus.emit(
+                    LogLine(
+                        line,
+                        if (outcome.ok && (ms ?: Long.MAX_VALUE) <= 800L) {
+                            LogKind.GREEN
+                        } else {
+                            LogKind.PINK
+                        }
+                    )
+                )
+            }
+            if (!autoPingSleep(token, 3)) return
+        }
+    }
+
+    private fun mbps(bytesPerSec: Long): String =
+        String.format(
+            java.util.Locale.US, "%.2f",
+            bytesPerSec * 8.0 / 1_000_000.0
+        )
 
     private fun autoPingLoop(
         token: Int,
@@ -2678,7 +2754,14 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 reconnectAttempts = 0
                 exhaustedLogged = false
                 TunnelLogBus.emit(
-                    LogLine("Auto Ping: ${outcome.detail}", LogKind.CYAN)
+                    LogLine(
+                        "Auto Ping: ${outcome.detail}",
+                        if ((outcome.latencyMs ?: 0L) <= 800L) {
+                            LogKind.GREEN
+                        } else {
+                            LogKind.PINK
+                        }
+                    )
                 )
                 continue
             }

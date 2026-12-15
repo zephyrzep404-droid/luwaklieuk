@@ -44,7 +44,7 @@ data class TunnelConfig(
         get() = "Current Tunnel Mode: ${mode.engineName} • Port: $serverPort"
 }
 
-enum class LogKind { NORMAL, CYAN, PINK }
+enum class LogKind { NORMAL, CYAN, PINK, GREEN }
 
 /**
  * Satu baris log. [timestampMillis] terisi otomatis saat baris

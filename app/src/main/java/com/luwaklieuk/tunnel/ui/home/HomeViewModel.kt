@@ -317,7 +317,7 @@ class HomeViewModel : ViewModel() {
 
     private fun appendLog(line: LogLine) {
         showingInitialLogs = false
-        _uiState.update { it.copy(logs = it.logs + line) }
+        _uiState.update { it.copy(logs = (it.logs + line).takeLast(1000)) }
     }
     private fun notice(text: String) {
         _uiState.update { it.copy(notice = text) }

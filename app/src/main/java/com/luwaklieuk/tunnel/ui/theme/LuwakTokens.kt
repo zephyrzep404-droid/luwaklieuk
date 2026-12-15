@@ -29,6 +29,7 @@ object LuwakTokens {
     val Pink = Color(0xFFFF1E2D) // merah menyala (nama lama dipertahankan)
     val PinkBorder = Color(0xFF8A1A1A)
     val Danger = Color(0xFFFF6B6B)
+    val Green = Color(0xFF4ADE80)
     val Muted = Color(0xFF9FB4C8)
     val White = Color.White
 
