@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,12 +19,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -43,6 +47,7 @@ fun StatusDetailCard(
     state: HomeUiState,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
+    onEditClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -165,6 +170,24 @@ fun StatusDetailCard(
                 softWrap = false
             )
         }
+        }
+        // Ikon pensil 0.1.61 (permintaan user): edit konfig
+        // aktif, membuka editor manual sesuai mode konfig
+        // yang dipakai (jalur chip mode yang sama).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = LuwakIcons.Edit,
+                contentDescription = "Edit konfig aktif",
+                tint = LuwakTokens.Cyan,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clickable { onEditClick() }
+                    .padding(2.dp)
+            )
         }
     }
 }

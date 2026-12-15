@@ -236,6 +236,11 @@ fun HomeScreen(
                     AppSettingsStore.saveHomeStatusExpanded(
                         homeContext, statusExpanded
                     )
+                },
+                onEditClick = {
+                    onModeSelected(
+                        state.config?.mode ?: state.selectedMode
+                    )
                 }
             )
             Spacer(Modifier.height(8.dp))

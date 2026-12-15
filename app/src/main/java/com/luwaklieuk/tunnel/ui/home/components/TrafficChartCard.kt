@@ -115,7 +115,7 @@ fun TrafficChartCard(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .height(56.dp)
                     .background(
                         LuwakTokens.LogBackground,
                         RoundedCornerShape(10.dp)
