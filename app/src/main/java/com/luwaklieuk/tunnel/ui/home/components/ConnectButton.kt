@@ -3,7 +3,6 @@ package com.luwaklieuk.tunnel.ui.home.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -29,26 +28,20 @@ import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Tombol CONNECT — gradient cyan -> pink, sesuai referensi.
- * Ikon power di kiri teks, "Tap to Tunnel" di bawah CONNECT.
- * onClick membalik koneksi lewat HomeViewModel: engine mode yang
- * dipilih jalan beneran (4 mode SSH + V2Ray) lewat VpnService;
- * mode kerangka gagal jujur. Lebar diatur pemanggil
- * (fillMaxWidth di Home), tinggi 76dp di sini.
+ * Tombol CONNECT/DISCONNECT — gradient merah -> cyan.
  *
- * Perbaikan dari tes APK di HP user: ikon power dulu ditulis
- * sebagai karakter Unicode "⏻" (U+23FB) — font Android tidak
- * punya glif itu, jadi tampil sebagai kotak kosong. Sekarang
- * memakai ikon Material PowerSettingsNew yang selalu ter-render.
+ * 0.1.40 (mock connect-atas): tombol ini separuh lebar Home,
+ * sejajar sama besar dengan pill status di kirinya
+ * (StatusConnectRow di ConnectRow.kt) — satu baris teks
+ * seperti pill, subteks "Ketuk untuk ..." dihapus supaya
+ * ukurannya persis pill. Status tetap terbaca dari pill
+ * kiri; ketukan saat CONNECTING tetap membatalkan (arti
+ * ketukan diputuskan HomeViewModel per status, tombol
+ * SENGAJA selalu enabled).
  *
- * Status CONNECTING (0.1.12): teks MENGHUBUNGKAN... + spinner +
- * subteks "Ketuk untuk membatalkan". Tombol SENGAJA tetap
- * enabled di semua status — ketukan saat CONNECTING adalah
- * cara user membatalkan, dan HomeViewModel yang memutuskan
- * arti ketukan per status (CONNECT / batal / DISCONNECT /
- * abaikan saat MEMUTUS). [connectionState] boleh null untuk
- * pemanggil lama; status lalu ditebak dari [buttonText] /
- * [isConnected] supaya subteks batal tetap benar.
+ * Teks panjang status proses ("MENGHUBUNGKAN...") memakai
+ * font lebih kecil supaya utuh muat di separuh lebar layar
+ * 360dp, bukan terpotong ellipsis.
  */
 @Composable
 fun ConnectButton(
@@ -68,16 +61,10 @@ fun ConnectButton(
         state == ConnectionState.DISCONNECTING
     Button(
         onClick = onClick,
-        // 76dp (token lama 64dp) + contentPadding nol: di HP
-        // user teks CONNECT/"Tap to Tunnel" terpotong vertikal
-        // pada 0.1.4 karena padding bawaan Button memakan ruang
-        // dua baris teks di dalam tinggi 64dp.
-        // Glow neon di sekeliling tombol (0.1.30): bayangan
-        // berwarna cyan/pink mengikuti bentuk pill.
         modifier = modifier
             .height(LuwakTokens.ConnectHeight)
             .shadow(
-                elevation = 18.dp,
+                elevation = 12.dp,
                 shape = RoundedCornerShape(LuwakTokens.ConnectRadius),
                 clip = false,
                 ambientColor = LuwakTokens.Cyan,
@@ -97,44 +84,29 @@ fun ConnectButton(
                 if (busy) {
                     CircularProgressIndicator(
                         color = Color.White,
-                        strokeWidth = 3.dp,
-                        modifier = Modifier.size(28.dp)
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(18.dp)
                     )
                 } else {
                     Icon(
                         Icons.Filled.PowerSettingsNew,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(start = 12.dp)
-                ) {
-                    Text(
-                        buttonText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        lineHeight = 24.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        color = Color.White
-                    )
-                    Text(
-                        when (state) {
-                            ConnectionState.CONNECTED -> "Ketuk untuk putuskan"
-                            ConnectionState.CONNECTING -> "Ketuk untuk membatalkan"
-                            ConnectionState.DISCONNECTING -> "Memutus koneksi..."
-                            ConnectionState.DISCONNECTED -> "Ketuk untuk connect"
-                        },
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        color = Color.White.copy(alpha = 0.92f)
-                    )
-                }
+                Text(
+                    buttonText,
+                    fontWeight = FontWeight.Bold,
+                    // CONNECT/DISCONNECT 15sp seperti pill
+                    // status; teks proses yang panjang turun
+                    // ke 11sp supaya tidak terpotong.
+                    fontSize = if (buttonText.length > 10) 11.sp else 15.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = Color.White,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
             }
         }
     }

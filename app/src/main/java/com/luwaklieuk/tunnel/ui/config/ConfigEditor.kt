@@ -1151,27 +1151,15 @@ fun ConfigEditorForm(
             fontWeight = FontWeight.Bold,
             color = LuwakTokens.White
         )
-        if (!editorNote.isNullOrBlank()) {
-            Text(
-                editorNote,
-                color = LuwakTokens.Cyan,
-                fontSize = 13.sp
-            )
-        }
-        Text(
-            "Isi bagian inti dulu: nama, server, port, username, " +
-                "password. Metode gabungan, proxy, dan DNS ada di " +
-                "bagian Lanjutan di bawah. Cari SNI? SNI ada di " +
-                "mode SSH + SSL/TLS (SNI) / metode TLS/SNI " +
-                "(Lanjutan > Metode Gabungan) — field SNI tampil " +
-                "di bagian inti bila TLS aktif.",
-            color = LuwakTokens.Muted,
-            fontSize = 13.sp
-        )
-
+        // Chip mode di ATAS editor (0.1.40, mock
+        // editor-mode-atas): tepat di bawah judul, sebelum
+        // field apa pun. Keterangan singkat mode terpilih
+        // tampil di bawah chip (ModeDescriptionCard) dan
+        // BERBEDA tiap mode — menggantikan paragraf intro
+        // panjang lama.
         SectionLabel("Mode Tunneling")
         ChipGrid(
-            labels = TunnelMode.entries.map { it.label },
+            labels = TunnelMode.entries.map { it.editorChipLabel() },
             selectedIndex = TunnelMode.entries.indexOf(draft.mode),
             onSelect = { index ->
                 val newMode = TunnelMode.entries[index]
@@ -1204,6 +1192,14 @@ fun ConfigEditorForm(
                 )
             }
         )
+        ModeDescriptionCard(mode = draft.mode)
+        if (!editorNote.isNullOrBlank()) {
+            Text(
+                editorNote,
+                color = LuwakTokens.Cyan,
+                fontSize = 13.sp
+            )
+        }
 
         EditorField(
             label = "Nama Konfig",
@@ -2603,6 +2599,121 @@ private fun SectionLabel(text: String) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 4.dp)
     )
+}
+
+/** Label chip mode di editor — versi pendek supaya muat utuh
+ * 1 baris di grid 3 kolom (nama penuh ada di judul kartu
+ * keterangan di bawah chip). Urutan mengikuti TunnelMode. */
+private fun TunnelMode.editorChipLabel(): String = when (this) {
+    TunnelMode.SSH_DIRECT -> "SSH Direct"
+    TunnelMode.SSH_WEBSOCKET -> "SSH WS"
+    TunnelMode.SSH_SSL_TLS -> "SSH TLS/SNI"
+    TunnelMode.SSH_PAYLOAD -> "SSH Payload"
+    TunnelMode.V2RAY -> "V2Ray"
+    TunnelMode.UDP_CUSTOM -> "UDP Custom"
+    TunnelMode.SLOW_DNS -> "SlowDNS"
+    TunnelMode.OPEN_VPN -> "OpenVPN"
+    TunnelMode.PSIPHON -> "Psiphon"
+    TunnelMode.SHADOWSOCKS -> "Shadowsocks"
+    TunnelMode.WIREGUARD -> "WireGuard"
+    TunnelMode.HYSTERIA2 -> "Hysteria2"
+}
+
+/** Keterangan singkat BERBEDA tiap mode (0.1.40), tampil di
+ * bawah chip mode terpilih: cara kerja + field wajibnya.
+ * Jujur untuk mode kerangka: engine menyusul, CONNECT
+ * gagal — tidak dijanjikan bisa connect. */
+private fun TunnelMode.modeDescription(): String = when (this) {
+    TunnelMode.SSH_DIRECT ->
+        "SSH langsung ke server:port tanpa payload/TLS. " +
+            "Wajib: host, port, username, password. Cari SNI? " +
+            "Pakai mode SSH TLS/SNI, atau metode TLS/SNI di " +
+            "Lanjutan > Metode Gabungan."
+    TunnelMode.SSH_WEBSOCKET ->
+        "SSH lewat WebSocket dengan payload upgrade HTTP. " +
+            "Wajib: host, port, username, password, dan " +
+            "payload WebSocket yang benar."
+    TunnelMode.SSH_SSL_TLS ->
+        "SSH dibungkus TLS dengan SNI (bug host). Wajib: " +
+            "host, port, username, password, dan SNI — field " +
+            "SNI ada di bagian inti di bawah. Payload opsional."
+    TunnelMode.SSH_PAYLOAD ->
+        "SSH dengan payload HTTP custom yang dikirim sebelum " +
+            "handshake SSH. Wajib: host, port, username, " +
+            "password, dan payload."
+    TunnelMode.V2RAY ->
+        "Tunneling serbaguna: VMess/VLESS/Trojan/Shadowsocks/" +
+            "WireGuard/SOCKS5/HTTP dengan transport (WS/gRPC/" +
+            "dll) + TLS/REALITY. Pilih protokol & transport di " +
+            "bawah, isi UUID/password sesuai protokolnya."
+    TunnelMode.UDP_CUSTOM ->
+        "Akun UDP Custom (host:range port, username, " +
+            "password) bisa disimpan dan diimpor, tapi engine " +
+            "menyusul — CONNECT akan gagal jujur, mode ini " +
+            "belum bisa dipakai connect."
+    TunnelMode.SLOW_DNS ->
+        "SSH lewat DNS (DNSTT). Wajib: nameserver (NS), " +
+            "kunci publik server (hex 64), dan akun SSH. " +
+            "Host/port SSH di atas hanya info akun — tujuan " +
+            "SSH ditentukan server DNSTT."
+    TunnelMode.OPEN_VPN ->
+        "Profil OpenVPN (.ovpn) ditempel utuh di bawah, " +
+            "plus username/password bila profil memintanya. " +
+            "Hasil connect tergantung profil dan servernya."
+    TunnelMode.PSIPHON ->
+        "Fondasi saja: region dan server entry kustom bisa " +
+            "disimpan, tapi engine menyusul — CONNECT akan " +
+            "gagal jujur. Server entry harus dari server " +
+            "Psiphon milik sendiri."
+    TunnelMode.SHADOWSOCKS ->
+        "Proxy Shadowsocks standalone. Wajib: host, port, " +
+            "password, dan metode enkripsi yang sama dengan " +
+            "server. Plugin SIP003 tidak didukung."
+    TunnelMode.WIREGUARD ->
+        "WireGuard standalone. Wajib: private key, public " +
+            "key peer, alamat tunnel, dan endpoint server " +
+            "(host:port)."
+    TunnelMode.HYSTERIA2 ->
+        "Hysteria2 lewat QUIC/UDP. Wajib: host, port, dan " +
+            "auth/password. SNI, obfs, dan insecure opsional " +
+            "di bawah."
+}
+
+/** Kartu keterangan mode terpilih di bawah chip editor
+ * (0.1.40): judul "Mode Terpilih: <nama penuh>" + keterangan
+ * singkat mode itu. Mode kerangka judulnya merah supaya
+ * status engine-menyusul langsung terlihat. */
+@Composable
+private fun ModeDescriptionCard(mode: TunnelMode) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                LuwakTokens.CardGradientCyanToPink,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
+            .border(
+                1.dp,
+                LuwakTokens.AccentGradient,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Text(
+            "Mode Terpilih: ${mode.label}",
+            color = if (mode.engineReady) LuwakTokens.Cyan else LuwakTokens.Pink,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            mode.modeDescription(),
+            color = LuwakTokens.White,
+            fontSize = 13.sp
+        )
+    }
 }
 
 /** Grid chip 3 kolom (tanpa FlowRow supaya tidak bergantung API eksperimental).

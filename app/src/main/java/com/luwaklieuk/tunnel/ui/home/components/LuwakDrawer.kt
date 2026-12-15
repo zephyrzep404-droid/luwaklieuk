@@ -24,8 +24,8 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Public
@@ -57,15 +57,21 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Isi drawer:
  * - Header: logo + LUWAKLIEUK + VPN Tunneling +
  *   "2026 © bhod team" + versi BuildConfig.
- * - MENU: Daftar Server, Buat Konfig Baru (langsung editor
- *   kosong, 0.1.12 — dulu "Buat/Edit Konfig" tujuannya sama
- *   persis dengan Daftar Server), Impor Konfig,
- *   Tempel Link/Akun (dialog tempel di halaman Config,
- *   0.1.17), Ekspor Konfig.
- * - PENGATURAN: DNS Cloudflare 1.1.1.1 (toggle), Panel Log
- *   Mini (toggle), Per-app VPN, Hotspot Lokal.
- * - UTILITAS: Auto Ping Server, Ping Host, Cek IP Publik,
- *   Tes DNS, Bersihkan Cache Aplikasi.
+ * - KONFIG (urutan 0.1.40, koreksi user): Daftar Server,
+ *   Buat Konfig Baru (langsung editor kosong), Tempel
+ *   Link/Akun (ikon clipboard, dialog tempel di halaman
+ *   Config), Impor Konfig (panah turun), Ekspor Konfig
+ *   (panah naik) — Impor/Ekspor berdekatan.
+ * - PENGATURAN: Auto Ping (ping berkala/keep-alive),
+ *   Per-app VPN, DNS Cloudflare 1.1.1.1 (toggle), Panel
+ *   Log Mini (toggle).
+ * - UTILITAS: Ping Semua Server (sekali jalan, tandai
+ *   tercepat di Daftar Server — dulu "Auto Ping Server",
+ *   diganti nama 0.1.40 supaya tidak dobel arti dengan
+ *   Auto Ping pengaturan), Ping Host, Cek IP Publik,
+ *   Tes DNS, Hotspot Lokal, Bersihkan Cache.
+ * Panel SOLID (0.1.40, LuwakTokens.DrawerSolid): panel
+ * tembus lama membuat teks Home terlihat menembus.
  * - TENTANG: Panduan Token & Proxy, Kritik & Saran (form
  *   email ke pengembang, info teknis hanya atas centang
  *   persetujuan, 0.1.33), Lisensi & Tentang (atribusi
@@ -105,7 +111,7 @@ fun LuwakDrawerContent(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth(0.78f)
-            .background(LuwakTokens.Card)
+            .background(LuwakTokens.DrawerSolid)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 20.dp)
     ) {
@@ -132,7 +138,7 @@ fun LuwakDrawerContent(
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(12.dp))
 
-        DrawerSectionTitle("MENU")
+        DrawerSectionTitle("KONFIG")
         DrawerRow(Icons.Filled.List, "Daftar Server", onServerListClick)
         // 0.1.12: beda nyata dari Daftar Server di atas —
         // langsung membuka editor kosong (MainActivity
@@ -141,15 +147,25 @@ fun LuwakDrawerContent(
         // baris Daftar Server, jadi labelnya tidak lagi
         // menjanjikan "Edit" dari sini.
         DrawerRow(Icons.Filled.Edit, "Buat Konfig Baru", onCreateNewConfigClick)
-        DrawerRow(Icons.Filled.FileDownload, "Impor Konfig", onImportClick)
         DrawerRow(Icons.Filled.ContentPaste, "Tempel Link/Akun", onPasteClick)
-        DrawerRow(Icons.Filled.FileUpload, "Ekspor Konfig", onExportClick)
+        DrawerRow(Icons.Filled.Download, "Impor Konfig", onImportClick)
+        DrawerRow(Icons.Filled.Upload, "Ekspor Konfig", onExportClick)
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(12.dp))
 
         DrawerSectionTitle("PENGATURAN")
+        // Auto Ping 0.1.31: halaman Pengaturan sendiri
+        // (mode Nonaktif/Keep-alive/Reset/Agresif, metode
+        // STUN/DNS/TCP/HTTP, target + waktu). Label baris
+        // menunjukkan mode tersimpan saat ini.
+        DrawerRow(
+            Icons.Filled.Speed,
+            "Auto Ping: $autoPingModeLabel",
+            onAutoPingSettingsClick
+        )
+        DrawerRow(Icons.Filled.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(
             icon = Icons.Filled.Language,
             label = "DNS Cloudflare 1.1.1.1",
@@ -162,28 +178,21 @@ fun LuwakDrawerContent(
             checked = logOverlayEnabled,
             onToggle = onToggleLogOverlay
         )
-        // Auto Ping 0.1.31: halaman Pengaturan sendiri
-        // (mode Nonaktif/Keep-alive/Reset/Agresif, metode
-        // STUN/DNS/TCP/HTTP, target + waktu). Label baris
-        // menunjukkan mode tersimpan saat ini.
-        DrawerRow(
-            Icons.Filled.Speed,
-            "Auto Ping: $autoPingModeLabel",
-            onAutoPingSettingsClick
-        )
-        DrawerRow(Icons.Filled.Apps, "Per-app VPN", onPerAppVpnClick)
-        DrawerRow(Icons.Filled.Wifi, "Hotspot Lokal", onHotspotClick)
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(12.dp))
 
         DrawerSectionTitle("UTILITAS")
-        DrawerRow(Icons.Filled.ShowChart, "Auto Ping Server", onAutoPingClick)
+        // Ping Semua Server (0.1.40): aksi sekali jalan di
+        // Daftar Server, BUKAN Auto Ping berkala di
+        // PENGATURAN — namanya dibedakan supaya tidak dobel.
+        DrawerRow(Icons.Filled.ShowChart, "Ping Semua Server", onAutoPingClick)
         DrawerRow(Icons.Filled.Speed, "Ping Host", onPingClick)
         DrawerRow(Icons.Filled.Public, "Cek IP Publik", onCheckIpClick)
         DrawerRow(Icons.Filled.Dns, "Tes DNS", onTestDnsClick)
-        DrawerRow(Icons.Filled.Delete, "Bersihkan Cache Aplikasi", onClearCacheClick)
+        DrawerRow(Icons.Filled.Wifi, "Hotspot Lokal", onHotspotClick)
+        DrawerRow(Icons.Filled.Delete, "Bersihkan Cache", onClearCacheClick)
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)

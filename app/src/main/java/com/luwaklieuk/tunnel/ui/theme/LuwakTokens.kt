@@ -23,6 +23,10 @@ object LuwakTokens {
     // terlihat menembus kartu, border lebih menyala.
     val Background = Color(0xFF03070F)
     val Card = Color(0xE60C1A2C)
+    // Panel drawer SOLID (0.1.40): Card tembus (alpha E6)
+    // membuat teks Home terlihat menembus drawer dan
+    // mengganggu baca — drawer memakai warna pekat ini.
+    val DrawerSolid = Color(0xFF0A1626)
     val InnerCard = Color(0xE6172A42)
     val CardBorder = Color(0xFF2E6E8E)
     val Cyan = Color(0xFF00E5FF)
@@ -102,6 +106,9 @@ object LuwakTokens {
     val ChipHeight = 42.dp
     val ButtonRadius = 14.dp
     val FieldRadius = 12.dp
-    val ConnectHeight = 76.dp
-    val ConnectRadius = 38.dp
+    // 0.1.40: pill status + tombol CONNECT sejajar sama
+    // besar setengah lebar Home (mock connect-atas) —
+    // tinggi 52dp, radius pill = setengah tinggi.
+    val ConnectHeight = 52.dp
+    val ConnectRadius = 26.dp
 }

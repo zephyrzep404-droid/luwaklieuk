@@ -413,7 +413,7 @@ class ConfigViewModel : ViewModel() {
         val current = _uiState.value
         if (current.autoPingRunning) return
         if (current.servers.isEmpty()) {
-            _uiState.update { it.copy(lastMessage = "Auto Ping: belum ada server di daftar") }
+            _uiState.update { it.copy(lastMessage = "Ping Semua Server: belum ada server di daftar") }
             return
         }
         val targets = current.servers
@@ -421,7 +421,7 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 autoPingRunning = true,
                 fastestServerId = null,
-                lastMessage = "Auto Ping: mengecek ${targets.size} server (ping host)..."
+                lastMessage = "Ping Semua Server: mengecek ${targets.size} server (ping host)..."
             )
         }
         viewModelScope.launch {
@@ -464,10 +464,10 @@ class ConfigViewModel : ViewModel() {
                     autoPingRunning = false,
                     fastestServerId = fastest?.id,
                     lastMessage = if (fastest != null) {
-                        "Auto Ping selesai • tercepat: ${fastest.config.name} " +
+                        "Ping Semua Server selesai • tercepat: ${fastest.config.name} " +
                             "(${fastest.lastPingMs}ms) — ping host, bukan kecepatan tunnel"
                     } else {
-                        "Auto Ping selesai • tidak ada server yang merespons ping host"
+                        "Ping Semua Server selesai • tidak ada server yang merespons ping host"
                     }
                 )
             }

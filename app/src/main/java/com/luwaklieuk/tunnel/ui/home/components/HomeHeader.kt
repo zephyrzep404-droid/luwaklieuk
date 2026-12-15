@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
@@ -32,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
@@ -40,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
-import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -54,8 +51,9 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * share Android, Notifikasi = layar daftar notifikasi,
  * Tools = buka layar Tools (semua di MainActivity;
  * navigasi bawah sudah dihapus di 0.1.5).
- * Baris kedua: pill status (CONNECTED/CONNECTING/
- * DISCONNECTING/DISCONNECTED) rata kanan.
+ * Pill status TIDAK lagi di header (0.1.40): pindah ke
+ * StatusConnectRow di bawah header, sejajar sama besar
+ * dengan tombol CONNECT.
  */
 @Composable
 fun HomeHeader(
@@ -157,43 +155,6 @@ fun HomeHeader(
                     )
                 }
             }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.End
-        ) {
-            // Pill status terisi seperti mock (DISCONNECTED
-            // pink + teks putih): CONNECTED cyan + teks
-            // gelap, proses pink + teks putih.
-            val pillBackground: Color = when (state.connectionState) {
-                ConnectionState.CONNECTED -> LuwakTokens.Cyan
-                ConnectionState.CONNECTING,
-                ConnectionState.DISCONNECTING,
-                ConnectionState.DISCONNECTED -> LuwakTokens.Pink
-            }
-            Text(
-                text = state.statusText,
-                color = if (state.connectionState == ConnectionState.CONNECTED) {
-                    LuwakTokens.OnCyan
-                } else {
-                    LuwakTokens.OnPink
-                },
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(pillBackground)
-                    .border(
-                        1.dp,
-                        LuwakTokens.AccentGradient,
-                        RoundedCornerShape(999.dp)
-                    )
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            )
         }
     }
 }

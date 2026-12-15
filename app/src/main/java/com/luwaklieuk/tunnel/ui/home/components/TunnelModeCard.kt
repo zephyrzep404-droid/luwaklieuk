@@ -37,14 +37,16 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
  * SEMUA 12 mode tunneling tampil di depan Home sebagai chip
- * kecil rapat 3 kolom x 4 baris (redesign 0.1.4, permintaan
- * user — dulu mode hanya di drawer). Chip terpilih menyala
- * cyan dengan teks gelap. Ketuk chip (0.1.29) langsung
- * membuka editor manual mode itu (MainActivity): mode sama
- * dengan config aktif = edit config aktif; beda = editor
- * config BARU mode chip, config aktif tidak diubah diam-diam.
- * Mode kerangka yang tersisa tetap bisa dipilih tapi
- * CONNECT gagal jujur sampai engine-nya dibuat.
+ * 4 sebaris x 3 baris (0.1.40, mock home-mode4) — HANYA
+ * nama mode, tanpa keterangan di kartu (keterangan tiap
+ * mode ada di editor, di bawah chip mode terpilih). Chip
+ * terpilih menyala gradien merah->cyan. Ketuk chip (0.1.29)
+ * langsung membuka editor manual mode itu (MainActivity):
+ * mode sama dengan config aktif = edit config aktif; beda =
+ * editor config BARU mode chip, config aktif tidak diubah
+ * diam-diam. Mode kerangka (tanda •) tetap bisa dipilih
+ * tapi CONNECT gagal jujur sampai engine-nya dibuat —
+ * keterangan jujurnya di editor mode itu.
  */
 @Composable
 fun ModeChipsGrid(
@@ -64,7 +66,7 @@ fun ModeChipsGrid(
                 LuwakTokens.AccentGradient,
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
-            .padding(LuwakTokens.CardPadding)
+            .padding(12.dp)
     ) {
         Text(
             "MODE TUNNELING",
@@ -74,11 +76,12 @@ fun ModeChipsGrid(
             maxLines = 1,
             softWrap = false
         )
-        Spacer(Modifier.height(8.dp))
-        TunnelMode.entries.chunked(3).forEach { rowModes ->
+        Spacer(Modifier.height(6.dp))
+        val modeRows = TunnelMode.entries.chunked(4)
+        modeRows.forEachIndexed { rowIndex, rowModes ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 rowModes.forEach { mode ->
                     ModeChip(
@@ -89,29 +92,16 @@ fun ModeChipsGrid(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                // Baris terakhir selalu 3 (12 mode), tapi jaga
+                // Baris terakhir selalu 4 (12 mode), tapi jaga
                 // lebar chip tetap sama kalau jumlah berubah.
-                repeat(3 - rowModes.size) {
+                repeat(4 - rowModes.size) {
                     Spacer(Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            if (rowIndex < modeRows.lastIndex) {
+                Spacer(Modifier.height(6.dp))
+            }
         }
-        Text(
-            "• = engine menyusul, CONNECT gagal jujur",
-            color = LuwakTokens.Muted,
-            fontSize = 11.sp
-        )
-        // Panduan chip->editor (0.1.29): user bingung mencari
-        // mode/metode SNI — sebut jalurnya persis di bawah chip.
-        Text(
-            "Ketuk chip mode = buka editor mode itu. Cari SNI? " +
-                "Chip SSH TLS/SNI, atau metode TLS/SNI di editor " +
-                "(Lanjutan > Metode Gabungan) — field SNI tampil " +
-                "di bagian inti editor bila TLS aktif.",
-            color = LuwakTokens.Cyan,
-            fontSize = 11.sp
-        )
     }
 }
 
@@ -154,18 +144,17 @@ private fun ModeChip(
                 }
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 2.dp),
+            .padding(horizontal = 1.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             if (engineReady) label else "$label •",
             color = LuwakTokens.White,
-            // 11sp (dulu 12sp): label terpanjang "SSH Websocket"
-            // terpotong jadi "SSH Websock..." di HP user pada
-            // 0.1.4. 11sp + padding horizontal 2dp + jarak antar
-            // chip 6dp membuat teks utuh muat di layar 360dp
-            // tanpa memendekkan label.
-            fontSize = 11.sp,
+            // 10sp + label disingkat (chipLabel): 4 chip
+            // sebaris di layar 360dp = chip ±71dp; label
+            // terpanjang "Shadowsocks"/"SSH TLS/SNI" utuh
+            // muat tanpa ellipsis.
+            fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
             softWrap = false,
@@ -206,17 +195,17 @@ fun ConfigSummary(
                 LuwakTokens.AccentGradient,
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
-            .padding(LuwakTokens.CardPadding)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Text(
             "Ringkasan Konfig Aktif",
             color = LuwakTokens.Cyan,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         if (config == null ||
             (config.serverHost.isBlank() &&
                 config.mode != TunnelMode.PSIPHON)
@@ -225,7 +214,7 @@ fun ConfigSummary(
                 "Belum ada konfig aktif — ketuk chip mode di atas untuk " +
                             "buat manual, atau impor lewat drawer",
                 color = LuwakTokens.Muted,
-                fontSize = 13.sp
+                fontSize = 12.sp
             )
         } else {
             SummaryRow("Mode konfig", config.mode.label, valueColor = LuwakTokens.Cyan)
@@ -315,11 +304,11 @@ fun ConfigSummary(
                 )
             }
             if (!config.mode.engineReady) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     "Engine mode ini menyusul — CONNECT akan gagal jujur.",
                     color = LuwakTokens.Pink,
-                    fontSize = 12.sp
+                    fontSize = 11.sp
                 )
             }
         }
@@ -336,18 +325,18 @@ private fun SummaryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = 3.dp)
     ) {
         Text(
             label,
             color = LuwakTokens.Muted,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             modifier = Modifier.weight(1f)
         )
         Text(
             value,
             color = valueColor,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
@@ -452,12 +441,12 @@ private fun OptionChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 /** Label chip mode di Home — versi pendek dari TunnelMode.label
- * ("SSH + Websocket" -> "SSH Websocket") supaya muat di chip
- * kecil 3 kolom. Dulu di ActiveConfigCard.kt; kartu itu dihapus
- * di 0.1.5 (permintaan user), label chip pindah ke sini. */
+ * supaya muat utuh di chip 4 sebaris (0.1.40): nama panjang
+ * disingkat tapi tetap terbaca ("SSH + Websocket" -> "SSH WS").
+ * Nama penuh tetap tampil di editor + ringkasan konfig. */
 fun TunnelMode.chipLabel(): String = when (this) {
     TunnelMode.SSH_DIRECT -> "SSH Direct"
-    TunnelMode.SSH_WEBSOCKET -> "SSH Websocket"
+    TunnelMode.SSH_WEBSOCKET -> "SSH WS"
     TunnelMode.SSH_SSL_TLS -> "SSH TLS/SNI"
     TunnelMode.SSH_PAYLOAD -> "SSH Payload"
     TunnelMode.V2RAY -> "V2Ray"

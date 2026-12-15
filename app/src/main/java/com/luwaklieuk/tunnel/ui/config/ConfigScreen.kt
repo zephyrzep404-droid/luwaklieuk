@@ -383,7 +383,7 @@ fun ConfigScreen(
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text(if (state.autoPingRunning) "Auto Ping berjalan..." else "Auto Ping Semua Server")
+                Text(if (state.autoPingRunning) "Ping semua server berjalan..." else "Ping Semua Server")
             }
             Text(
                 "Ping host (ICMP) ke tiap server — bukan kecepatan tunnel.",
