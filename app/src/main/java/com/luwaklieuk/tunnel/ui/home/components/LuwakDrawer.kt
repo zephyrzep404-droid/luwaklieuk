@@ -57,7 +57,7 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Isi drawer:
  * - Header: logo + LUWAKLIEUK + VPN Tunneling +
  *   "2026 © bhod team" + versi BuildConfig.
- * - KONFIG (urutan 0.1.40, koreksi user): Daftar Server,
+ * - MENU (urutan 0.1.40, koreksi user): Daftar Server,
  *   Buat Konfig Baru (langsung editor kosong), Tempel
  *   Link/Akun (ikon clipboard, dialog tempel di halaman
  *   Config), Impor Konfig (panah turun), Ekspor Konfig
@@ -70,8 +70,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *   diganti nama 0.1.40 supaya tidak dobel arti dengan
  *   Auto Ping pengaturan), Ping Host, Cek IP Publik,
  *   Tes DNS, Hotspot Lokal, Bersihkan Cache.
- * Panel SOLID (0.1.40, LuwakTokens.DrawerSolid): panel
- * tembus lama membuat teks Home terlihat menembus.
+ * Tema/panel PERSIS v0.1.39 (koreksi user 0.1.41):
+ * hanya urutan menu + ikon yang diperbaiki.
  * - TENTANG: Panduan Token & Proxy, Kritik & Saran (form
  *   email ke pengembang, info teknis hanya atas centang
  *   persetujuan, 0.1.33), Lisensi & Tentang (atribusi
@@ -111,7 +111,7 @@ fun LuwakDrawerContent(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth(0.78f)
-            .background(LuwakTokens.DrawerSolid)
+            .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 20.dp)
     ) {
@@ -138,7 +138,7 @@ fun LuwakDrawerContent(
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(12.dp))
 
-        DrawerSectionTitle("KONFIG")
+        DrawerSectionTitle("MENU")
         DrawerRow(Icons.Filled.List, "Daftar Server", onServerListClick)
         // 0.1.12: beda nyata dari Daftar Server di atas —
         // langsung membuka editor kosong (MainActivity
@@ -192,7 +192,7 @@ fun LuwakDrawerContent(
         DrawerRow(Icons.Filled.Public, "Cek IP Publik", onCheckIpClick)
         DrawerRow(Icons.Filled.Dns, "Tes DNS", onTestDnsClick)
         DrawerRow(Icons.Filled.Wifi, "Hotspot Lokal", onHotspotClick)
-        DrawerRow(Icons.Filled.Delete, "Bersihkan Cache", onClearCacheClick)
+        DrawerRow(Icons.Filled.Delete, "Bersihkan Cache Aplikasi", onClearCacheClick)
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
