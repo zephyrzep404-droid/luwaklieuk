@@ -45,8 +45,10 @@ import kotlin.math.sin
  * Splash screen Luwaklieuk — tampil saat aplikasi pertama dibuka,
  * sebelum Home. Desain mengikuti mockup neon yang disetujui user
  * (2026-12-14): layar hitam pekat, emblem luwak di tengah di dalam
- * cincin gradien cyan -> pink dengan glow halus, teks "LUWAKLIEUK"
- * gradien cyan -> pink DI BAWAH logo (bukan melingkar seperti
+ * background merah menyala + biru cyan (sama seperti logo,
+ * disetujui user 2026-12-15), teks "LUWAKLIEUK" DI BAWAH logo
+ * (teks hanya di splash ini, logo launcher tanpa teks; bukan
+ * melingkar seperti
  * desain lama), subjudul "V P N   T U N N E L I N G" berjarak,
  * dan "2026 © bhod team" di bawah.
  *
@@ -86,19 +88,30 @@ fun SplashScreen(modifier: Modifier = Modifier) {
 
     // Sweep gradient mulai dari jam 3 searah jarum jam: pink di
     // kanan, cyan di kiri, kembali pink — sesuai mockup.
+    // Merah menyala + biru cyan, sama seperti background logo.
+    val splashRed = Color(0xFFFF2D2D)
     val ringBrush = remember {
         Brush.sweepGradient(
-            listOf(LuwakTokens.Pink, LuwakTokens.Cyan, LuwakTokens.Pink)
+            listOf(splashRed, LuwakTokens.Cyan, splashRed)
         )
     }
     val textBrush = remember {
-        Brush.horizontalGradient(listOf(LuwakTokens.Cyan, LuwakTokens.Pink))
+        Brush.horizontalGradient(listOf(LuwakTokens.Cyan, splashRed))
+    }
+    val splashBackground = remember {
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xFF4A0000),
+                Color.Black,
+                Color(0xFF003A4A)
+            )
+        )
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(splashBackground),
         contentAlignment = Alignment.Center
     ) {
         // Glow radial lembut di belakang emblem: cyan dari kiri,
@@ -111,7 +124,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 .graphicsLayer { alpha = p }
                 .background(
                     Brush.radialGradient(
-                        listOf(LuwakTokens.SplashGlowCyan, Color.Transparent)
+                        listOf(splashRed.copy(alpha = 0.30f), Color.Transparent)
                     )
                 )
         )
@@ -123,7 +136,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 .graphicsLayer { alpha = p }
                 .background(
                     Brush.radialGradient(
-                        listOf(LuwakTokens.SplashGlowPink, Color.Transparent)
+                        listOf(LuwakTokens.SplashGlowCyan, Color.Transparent)
                     )
                 )
         )
@@ -193,7 +206,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                         style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
                     )
                     drawArc(
-                        color = LuwakTokens.Pink,
+                        color = splashRed,
                         startAngle = -30f,
                         sweepAngle = 130f * p,
                         useCenter = false,
@@ -215,7 +228,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                             color = if (i % 2 == 0) {
                                 LuwakTokens.Cyan
                             } else {
-                                LuwakTokens.Pink
+                                splashRed
                             },
                             radius = if (i % 3 == 0) 2.5.dp.toPx() else 1.5.dp.toPx(),
                             center = Offset(
