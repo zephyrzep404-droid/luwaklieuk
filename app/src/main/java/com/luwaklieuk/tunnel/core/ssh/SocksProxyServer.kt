@@ -107,6 +107,9 @@ class SocksProxyServer(
     @Volatile
     private var udpGw: UdpGwClient? = null
     private val udpGwConnecting = AtomicBoolean(false)
+    // 0.1.46: kegagalan UDPGW dicatat SEKALI per sesi,
+    // percobaan ulang tetap jalan diam-diam.
+    private val udpGwFailLogged = AtomicBoolean(false)
 
     @Volatile
     private var udpGwLastFailMs: Long = 0L
@@ -619,31 +622,22 @@ class SocksProxyServer(
                 udpGw = client
                 onLog(
                     LogLine(
-                        "UDPGW tersambung via SSH channel ke " +
-                            "$udpGwHost:$udpGwPort (badvpn " +
-                            "udpgw) — UDP non-DNS diteruskan " +
-                            "ke sana. Ini bukan protokol UDP " +
-                            "Custom; akun UDP Custom tidak " +
-                            "kompatibel dengan jalur ini",
+                        "UDPGW tersambung — UDP non-DNS " +
+                            "diteruskan lewat SSH",
                         LogKind.CYAN
                     )
                 )
             } catch (e: Exception) {
                 udpGwLastFailMs = System.currentTimeMillis()
-                onLog(
-                    LogLine(
-                        "UDPGW tidak tersedia: channel SSH ke " +
-                            "$udpGwHost:$udpGwPort gagal " +
-                            "(${e.message}) — server SSH " +
-                            "mungkin tidak menjalankan " +
-                            "badvpn-udpgw. UDP non-DNS dibuang " +
-                            "(TCP + DNS tetap jalan); ini " +
-                            "bukan protokol UDP Custom. " +
-                            "Percobaan ulang otomatis berjeda " +
-                            "${UDPGW_RETRY_COOLDOWN_MS / 1000} dtk",
-                        LogKind.PINK
+                if (udpGwFailLogged.compareAndSet(false, true)) {
+                    onLog(
+                        LogLine(
+                            "UDPGW tidak tersedia di server — " +
+                                "UDP non-DNS dibuang, TCP + DNS tetap jalan",
+                            LogKind.PINK
+                        )
                     )
-                )
+                }
             } finally {
                 udpGwConnecting.set(false)
             }

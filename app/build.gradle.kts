@@ -29,8 +29,11 @@ android {
         applicationId = "com.luwaklieuk.tunnel"
         minSdk = 24
         targetSdk = 34
-        versionCode = 46
-        versionName = "0.1.45"
+        // 0.1.46 diet aman: teks aplikasi Indonesia hardcoded;
+        // resource library cukup en+in, locale lain dibuang.
+        resConfigs("en", "in")
+        versionCode = 47
+        versionName = "0.1.46"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -946,6 +949,7 @@ dependencies {
     // belum ada saat konfigurasi, dan preBuild memastikan file itu
     // sudah terunduh sebelum kompilasi.
     implementation(files("build/libs/libv2ray.aar"))
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // 0.1.46 diet aman: ui-tooling/ui-test-manifest dihapus —
+    // hanya untuk preview IDE, tidak ada @Preview di aplikasi,
+    // tapi ikut masuk APK debug yang dites user.
 }

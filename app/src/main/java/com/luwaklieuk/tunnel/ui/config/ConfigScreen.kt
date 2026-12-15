@@ -287,13 +287,9 @@ fun ConfigScreen(
                 softWrap = false
             )
         }
+        // 0.1.46: satu baris saja (mock disetujui user).
         Text(
-            "Format resmi Luwaklieuk: .lwk • ekspor " +
-                "terbuka JSON • link URI • tempel teks/akun • " +
-                "profil .ovpn. File native tersegel tidak " +
-                "terbaca isinya — yang diimpor hanya bentuk " +
-                "terbukanya; minta ekspor terbuka JSON/URI " +
-                "atau isi manual.",
+            ".lwk • JSON terbuka • link URI • .ovpn",
             color = LuwakTokens.Muted,
             fontSize = 12.sp
         )
@@ -364,11 +360,22 @@ fun ConfigScreen(
             )
         } else {
             Text(
-                "Daftar Server (${state.servers.size}) — ketuk baris untuk jadikan aktif",
+                "Daftar Server (${state.servers.size})",
                 color = LuwakTokens.Cyan,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
+            state.servers.forEach { server ->
+                ServerRow(
+                    server = server,
+                    isActive = server.id == state.activeConfigId,
+                    isFastest = server.id == state.fastestServerId,
+                    onSelect = { viewModel.selectConfig(server.id) },
+                    onEdit = { setEditorTarget(EditorTarget.Edit(server)) },
+                    onToggleFavorite = { viewModel.toggleFavorite(server.id) },
+                    onDelete = { pendingDelete = server }
+                )
+            }
             // Auto Ping: ping host semua server, tandai tercepat.
             // JUJUR: ping ICMP ke host, bukan kecepatan tunnel.
             Button(
@@ -381,7 +388,7 @@ fun ConfigScreen(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(40.dp)
             ) {
                 Text(if (state.autoPingRunning) "Ping semua server berjalan..." else "Ping Semua Server")
             }
@@ -407,17 +414,6 @@ fun ConfigScreen(
                 ) {
                     Text("Pakai yang tercepat: ${fastest.config.name} (${fastest.lastPingMs}ms)")
                 }
-            }
-            state.servers.forEach { server ->
-                ServerRow(
-                    server = server,
-                    isActive = server.id == state.activeConfigId,
-                    isFastest = server.id == state.fastestServerId,
-                    onSelect = { viewModel.selectConfig(server.id) },
-                    onEdit = { setEditorTarget(EditorTarget.Edit(server)) },
-                    onToggleFavorite = { viewModel.toggleFavorite(server.id) },
-                    onDelete = { pendingDelete = server }
-                )
             }
         }
     }
@@ -462,7 +458,7 @@ private fun ServerRow(
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
             .clickable(onClick = onSelect)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -511,29 +507,24 @@ private fun ServerRow(
                     )
                 }
             }
-            Text("Mode: ${config.mode.label}", color = LuwakTokens.Muted, fontSize = 13.sp)
+            // 0.1.46 kartu ringkas: mode + port satu baris,
+            // hasil ping ditempel bila sudah pernah dicek.
             Text(
-                if (config.serverHost.isBlank()) "Server: —" else "Server: ${config.serverHost}:${config.serverPort}",
-                color = LuwakTokens.Muted,
-                fontSize = 13.sp
-            )
-            Text(
-                "Sumber: ${config.sourceFormat.label} — ${config.sourceFileName}",
-                color = LuwakTokens.Muted,
-                fontSize = 13.sp
-            )
-            // Hasil Auto Ping terakhir untuk baris ini. Host
-            // kosong dilewati dengan label jelas; belum pernah
-            // dicek dibedakan dari timeout.
-            Text(
-                text = when {
-                    config.serverHost.isBlank() -> "Ping host: dilewati (host kosong)"
-                    server.lastPingMs != null -> "Ping host: ${server.lastPingMs}ms"
-                    server.lastPingAtMillis != null -> "Ping host: timeout"
-                    else -> "Ping host: belum dicek"
+                text = buildString {
+                    append(config.mode.label)
+                    if (config.serverPort > 0) append(" · ${config.serverPort}")
+                    when {
+                        server.lastPingMs != null ->
+                            append(" · ping ${server.lastPingMs}ms")
+                        server.lastPingAtMillis != null &&
+                            config.serverHost.isNotBlank() ->
+                            append(" · ping timeout")
+                    }
                 },
                 color = if (isFastest) LuwakTokens.Pink else LuwakTokens.Muted,
-                fontSize = 13.sp
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         IconButton(onClick = onEdit) {
