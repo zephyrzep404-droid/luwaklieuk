@@ -1,8 +1,10 @@
 package com.luwaklieuk.tunnel.ui.home
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
@@ -25,6 +29,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +42,7 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
+import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
 import com.luwaklieuk.tunnel.ui.home.components.ConfigSummary
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeTab
@@ -171,6 +179,14 @@ fun HomeScreen(
         },
         modifier = modifier
     ) {
+        // Watermark logo 0.1.56 (mock disetujui user): emblem
+        // luwak emas besar samar di belakang menu awal, merah
+        // kiri cyan kanan seperti logo. Aset logo yang sudah
+        // ada (LuwakLogoData base64), tanpa aset/ukuran baru.
+        // Kartu di atasnya semi-transparan dan teks tetap
+        // terbaca; watermark tidak menerima sentuhan.
+        Box(modifier = Modifier.fillMaxSize()) {
+            HomeWatermark()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -308,6 +324,42 @@ fun HomeScreen(
                 )
             }
         }
+        }
+    }
+}
+
+/**
+ * Watermark Home 0.1.56: gradien merah (kiri) -> latar ->
+ * cyan (kanan) sangat samar + emblem luwak emas besar
+ * opacity rendah di tengah layar. Murni dekorasi di
+ * belakang konten; tidak mengubah urutan/menu apa pun.
+ */
+@Composable
+private fun HomeWatermark() {
+    val logoBitmap = remember { LuwakLogoData.imageBitmap() }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        LuwakTokens.Pink.copy(alpha = 0.13f),
+                        LuwakTokens.Background,
+                        LuwakTokens.Cyan.copy(alpha = 0.13f)
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            bitmap = logoBitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = 0.12f,
+            modifier = Modifier
+                .size(360.dp)
+                .clip(CircleShape)
+        )
     }
 }
 
