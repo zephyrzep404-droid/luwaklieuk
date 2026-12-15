@@ -7,9 +7,9 @@ package com.luwaklieuk.tunnel.service
  *
  * tunnel.ipv4/ipv6 HARUS sama dengan alamat yang dipakai
  * VpnService.Builder.addAddress() di LuwakVpnService
- * (10.8.0.2 + fd00::2, dual-stack sejak 0.1.30 — dulu
- * IPv6 tidak ditangkap TUN sama sekali, trafik IPv6
- * bocor di luar tunnel). socks5 menunjuk ke SOCKS lokal
+ * (10.8.0.2, plus fd00::2 hanya mode dual-stack
+ * V2Ray/SS/WG/Hysteria2; jalur SSH IPv4 saja sejak
+ * 0.1.42). socks5 menunjuk ke SOCKS lokal
  * yang dibuat engine (127.0.0.1:{socksPort}, udp relay:
  * DNS UDP diteruskan SOCKS SSH sebagai DNS-over-TCP,
  * lihat SocksProxyServer).
@@ -19,7 +19,8 @@ object HevConfigBuilder {
         tunIpv4: String,
         mtu: Int,
         socksPort: Int,
-        dnsServer: String
+        dnsServer: String,
+        ipv6: Boolean = true
     ): String {
         return buildString {
             appendLine("tunnel:")
@@ -27,7 +28,9 @@ object HevConfigBuilder {
             appendLine("  mtu: $mtu")
             appendLine("  multi-queue: false")
             appendLine("  ipv4: $tunIpv4")
-            appendLine("  ipv6: 'fd00::2'")
+            // IPv6 hanya bila TUN memang dual-stack
+            // (mode SSH/SlowDNS IPv4 saja, 0.1.42).
+            if (ipv6) appendLine("  ipv6: 'fd00::2'")
             appendLine("  icmp: 'off'")
             appendLine()
             appendLine("socks5:")

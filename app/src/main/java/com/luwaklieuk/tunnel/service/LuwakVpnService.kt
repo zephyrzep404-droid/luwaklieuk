@@ -52,6 +52,26 @@ private val SSH_MODES = setOf(
 )
 
 /**
+ * Mode yang SOCKS core-nya sanggup membuka koneksi IPv6
+ * keluar (Xray / Hysteria2): TUN dual-stack aman.
+ * Jalur SSH (termasuk SlowDNS = SSH over DNSTT) TIDAK:
+ * bukti log perangkat 0.1.39 — DNS + HTTP IPv4 OK, tapi
+ * semua channel direct-tcpip ke alamat IPv6 gagal
+ * "channel is not opened" (server SSH akun tidak membuka
+ * channel IPv6), dan aplikasi yang prefer IPv6 terasa
+ * tidak bisa internetan. Untuk jalur SSH TUN dibuat
+ * IPv4 saja (0.1.42): IPv6 tidak diarahkan ke tunnel,
+ * jawaban AAAA disaring di SOCKS DNS, aplikasi jatuh
+ * ke IPv4. OpenVPN tidak lewat establishTun (TUN core
+ * sendiri), jadi tidak terpengaruh helper ini.
+ */
+private fun tunSupportsIpv6(mode: TunnelMode): Boolean =
+    mode == TunnelMode.V2RAY ||
+        mode == TunnelMode.SHADOWSOCKS ||
+        mode == TunnelMode.WIREGUARD ||
+        mode == TunnelMode.HYSTERIA2
+
+/**
  * VpnService Luwaklieuk — BENERAN, untuk semua mode ber-engine.
  *
  * Alur:
@@ -702,7 +722,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     try { fd.close() } catch (_: Exception) { }
                     return
                 }
-                fwd.start(fd, effectiveConfig.socksPort) { line -> TunnelLogBus.emit(line) }
+                fwd.start(fd, effectiveConfig.socksPort, tunSupportsIpv6(effectiveConfig.mode)) { line -> TunnelLogBus.emit(line) }
                 // Transisi CONNECTED atomik terhadap stopTunnel:
                 // yang mengambil kunci duluan yang menang. Kalau
                 // batal menang, engine yang baru jalan ini
@@ -1750,17 +1770,38 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     ): ParcelFileDescriptor? {
         return try {
             val dns = config.dnsServer.ifBlank { "1.1.1.1" }
+            val ipv6Tun = tunSupportsIpv6(config.mode)
             val builder = Builder()
                 .setSession("Luwaklieuk")
                 .addAddress("10.8.0.2", 32)
-                // Dual-stack (0.1.30): alamat + route IPv6
-                // supaya trafik IPv6 aplikasi masuk TUN juga
-                // (hev tunnel.ipv6 fd00::2), bukan bocor di
-                // luar tunnel seperti sebelumnya.
-                .addAddress("fd00::2", 128)
-                .addRoute("::", 0)
                 .addDnsServer(dns)
                 .setMtu(1500)
+            if (ipv6Tun) {
+                // Dual-stack: alamat + route IPv6 supaya
+                // trafik IPv6 aplikasi masuk TUN juga (hev
+                // tunnel.ipv6 fd00::2), bukan bocor di luar
+                // tunnel. Hanya mode yang core SOCKS-nya
+                // sanggup IPv6 keluar (lihat tunSupportsIpv6).
+                builder.addAddress("fd00::2", 128)
+                builder.addRoute("::", 0)
+            } else {
+                // Jalur SSH/SlowDNS (0.1.42): TUN IPv4 saja.
+                // Tanpa alamat/route IPv6 di VPN, aplikasi
+                // tidak punya jalur IPv6 lewat tunnel dan
+                // jatuh ke IPv4 — bukan blackhole channel
+                // IPv6 yang gagal berulang seperti log
+                // perangkat 0.1.39. AAAA juga disaring di
+                // SOCKS DNS (SocksProxyServer).
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Mode ${config.mode.engineName}: TUN IPv4 " +
+                            "saja — IPv6 tidak diarahkan ke tunnel " +
+                            "(server SSH tidak membuka channel " +
+                            "IPv6), aplikasi memakai IPv4",
+                        LogKind.CYAN
+                    )
+                )
+            }
             // DNS kedua hanya bila IP literal valid (addDnsServer
             // menolak hostname) dan berbeda dari DNS pertama.
             val dns2 = config.dnsServer2.trim()

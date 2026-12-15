@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicLong
  * dibuka sebagai channel "direct-tcpip" ke host tujuan.
  *
  * Dukungan:
- * - CONNECT (TCP), alamat IPv4 / domain / IPv6, tanpa
+ * - CONNECT (TCP), alamat IPv4 / domain, tanpa
  *   autentikasi (proxy lokal, hanya diakses tun2socks di
  *   perangkat yang sama).
  * - UDP ASSOCIATE (0.1.30) KHUSUS DNS (port tujuan 53):
@@ -52,6 +52,17 @@ import java.util.concurrent.atomic.AtomicLong
  *   berjeda 30 dtk). Tujuan domain dibuang: protokol
  *   udpgw hanya membawa alamat IP, dan resolve lokal akan
  *   membocorkan DNS di luar tunnel.
+ *
+ * IPv6 (0.1.42): CONNECT/UDP ke alamat IPv6 ditolak
+ * CEPAT dan query DNS AAAA dijawab kosong (NOERROR tanpa
+ * jawaban) supaya aplikasi langsung jatuh ke IPv4.
+ * Alasan bukti log perangkat 0.1.39: server SSH akun
+ * tidak membuka channel direct-tcpip IPv6 ("channel is
+ * not opened" berulang) sementara IPv4/DNS/HTTP sehat —
+ * aplikasi yang prefer IPv6 terasa tidak bisa
+ * internetan. TUN jalur SSH juga IPv4 saja
+ * (LuwakVpnService.tunSupportsIpv6); penolakan di sini
+ * jaring pengaman untuk klien SOCKS langsung.
  *
  * Batas jujur: UDPGW BUKAN protokol UDP Custom dan akun
  * UDP Custom tidak kompatibel dengannya. Tanpa udpgw di
@@ -88,6 +99,8 @@ class SocksProxyServer(
     private val udpGwUpCount = AtomicLong(0)
     private val udpGwDownCount = AtomicLong(0)
     private val udpDomainDropLogged = AtomicBoolean(false)
+    private val ipv6RejectLogged = AtomicBoolean(false)
+    private val aaaaFilterLogged = AtomicBoolean(false)
 
     // --- UDPGW (0.1.32) ---
     // Client dibuka malas; null = belum/gagal tersambung.
@@ -225,7 +238,7 @@ class SocksProxyServer(
             val destPort = input.readUnsignedShort()
 
             when (cmd) {
-                0x01 -> channel = handleConnect(socket, input, output, host, destPort)
+                0x01 -> channel = handleConnect(socket, input, output, host, destPort, atyp == 0x04)
                 0x03 -> handleUdpAssociate(socket, input, output)
                 else -> replyError(output, 0x07)
             }
@@ -245,8 +258,28 @@ class SocksProxyServer(
         input: DataInputStream,
         output: OutputStream,
         host: String,
-        destPort: Int
+        destPort: Int,
+        isIpv6: Boolean = false
     ): ChannelDirectTCPIP? {
+        if (isIpv6) {
+            // Tolak cepat (0.1.42): channel IPv6 ke server
+            // SSH akun gagal berulang di perangkat; balas
+            // connection refused sekarang juga supaya
+            // aplikasi fallback IPv4, bukan menunggu.
+            replyError(output, 0x05)
+            if (ipv6RejectLogged.compareAndSet(false, true)) {
+                onLog(
+                    LogLine(
+                        "SOCKS IPv6 ditolak cepat — jalur SSH " +
+                            "memakai IPv4 (server SSH tidak " +
+                            "membuka channel IPv6); aplikasi " +
+                            "jatuh ke IPv4",
+                        LogKind.CYAN
+                    )
+                )
+            }
+            return null
+        }
         val ch: ChannelDirectTCPIP
         val channelIn: InputStream
         val channelOut: OutputStream
@@ -410,6 +443,22 @@ class SocksProxyServer(
         if (destPort != 53) {
             // UDP non-DNS (0.1.32): via UDPGW bila server
             // mendukung; selain itu dibuang + dihitung.
+            if (atyp == 0x04) {
+                // IPv6 UDP dibuang cepat (0.1.42) supaya
+                // aplikasi (mis. QUIC) jatuh ke IPv4.
+                udpDroppedCount.incrementAndGet()
+                if (ipv6RejectLogged.compareAndSet(false, true)) {
+                    onLog(
+                        LogLine(
+                            "UDP IPv6 dibuang — jalur SSH " +
+                                "memakai IPv4; aplikasi jatuh " +
+                                "ke IPv4",
+                            LogKind.CYAN
+                        )
+                    )
+                }
+                return
+            }
             if (atyp == 0x03) {
                 udpDroppedCount.incrementAndGet()
                 if (udpDomainDropLogged.compareAndSet(false, true)) {
@@ -438,7 +487,28 @@ class SocksProxyServer(
         val clientAddress = packet.address
         val clientPort = packet.port
         Thread({
-            val response = dnsOverTcp(host, payload)
+            // Saring AAAA (0.1.42): jawab kosong NOERROR
+            // lokal, jangan diteruskan — aplikasi langsung
+            // memakai A/IPv4. Query lain diteruskan biasa.
+            val filtered = emptyAaaaResponse(payload)
+            val response = if (filtered != null) {
+                if (aaaaFilterLogged.compareAndSet(false, true)) {
+                    onLog(
+                        LogLine(
+                            "DNS AAAA disaring di tunnel SSH — " +
+                                "aplikasi memakai IPv4",
+                            LogKind.CYAN
+                        )
+                    )
+                }
+                filtered
+            } else if (atyp == 0x04) {
+                // Server DNS tujuan IPv6: channel-nya akan
+                // gagal seperti CONNECT IPv6; buang saja.
+                null
+            } else {
+                dnsOverTcp(host, payload)
+            }
             if (response == null) {
                 dnsFailCount.incrementAndGet()
                 return@Thread
@@ -624,6 +694,43 @@ class SocksProxyServer(
                 LogKind.PINK
             )
         )
+    }
+
+    /**
+     * Bila [query] adalah query AAAA (qtype 28) satu
+     * pertanyaan, buat respons kosong NOERROR: header
+     * disalin, QR+RA diset, ancount/nscount/arcount = 0,
+     * pertanyaan dipertahankan. Null bila bukan AAAA /
+     * bentuk query tidak dikenali (diteruskan apa adanya).
+     */
+    private fun emptyAaaaResponse(query: ByteArray): ByteArray? {
+        if (query.size < 12) return null
+        val qdCount = ((query[4].toInt() and 0xFF) shl 8) or
+            (query[5].toInt() and 0xFF)
+        if (qdCount != 1) return null
+        var offset = 12
+        while (offset < query.size) {
+            val len = query[offset].toInt() and 0xFF
+            if (len == 0) {
+                offset += 1
+                break
+            }
+            if (len and 0xC0 != 0) return null // pointer: tidak di query
+            offset += 1 + len
+        }
+        // qtype(2) + qclass(2) sesudah nama.
+        if (offset + 4 > query.size) return null
+        val qtype = ((query[offset].toInt() and 0xFF) shl 8) or
+            (query[offset + 1].toInt() and 0xFF)
+        if (qtype != 28) return null
+        val questionEnd = offset + 4
+        val response = query.copyOf(questionEnd)
+        // Flags: QR=1, opcode+RD dari query, RA=1, rcode=0.
+        response[2] = (response[2].toInt() or 0x80).toByte()
+        response[3] = (response[3].toInt() and 0x70 or 0x80).toByte()
+        // ancount, nscount, arcount = 0.
+        for (i in 6..11) response[i] = 0
+        return response
     }
 
     /**

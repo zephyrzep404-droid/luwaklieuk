@@ -23,13 +23,14 @@ class HevTunForwarder(private val context: Context) : TunForwarder {
     @Volatile
     private var started = false
 
-    override fun start(tunFd: ParcelFileDescriptor, socksPort: Int, onLog: (LogLine) -> Unit) {
+    override fun start(tunFd: ParcelFileDescriptor, socksPort: Int, ipv6Tun: Boolean, onLog: (LogLine) -> Unit) {
         try {
             val config = HevConfigBuilder.build(
                 tunIpv4 = "10.8.0.2",
                 mtu = 1500,
                 socksPort = socksPort,
-                dnsServer = "1.1.1.1"
+                dnsServer = "1.1.1.1",
+                ipv6 = ipv6Tun
             )
             val configFile = File(context.filesDir, "hev-socks5-tunnel.yaml").apply {
                 writeText(config)
