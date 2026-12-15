@@ -46,10 +46,10 @@ import kotlin.math.sin
  * sebelum Home. Desain mengikuti mockup neon yang disetujui user
  * (2026-12-14): layar hitam pekat, emblem luwak di tengah di dalam
  * background merah menyala + biru cyan (sama seperti logo,
- * disetujui user 2026-12-15), teks "LUWAKLIEUK" DI BAWAH logo
- * (teks hanya di splash ini, logo launcher tanpa teks; bukan
- * melingkar seperti
- * desain lama), subjudul "V P N   T U N N E L I N G" berjarak,
+ * disetujui user 2026-12-15). Logo kini memuat teks
+ * "LUWAKLIEUK" melengkung di dalam lingkaran, jadi teks besar
+ * di bawah emblem dihilangkan agar tidak dobel; subjudul
+ * "V P N   T U N N E L I N G" berjarak tetap di bawah emblem,
  * dan "2026 © bhod team" di bawah.
  *
  * Logo memakai emblem existing dari LuwakLogoData (Base64 yang sama
@@ -251,20 +251,6 @@ fun SplashScreen(modifier: Modifier = Modifier) {
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            Text(
-                text = "LUWAKLIEUK",
-                style = TextStyle(
-                    brush = textBrush,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.sp
-                ),
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.graphicsLayer { alpha = textAlpha }
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = "V P N   T U N N E L I N G",
