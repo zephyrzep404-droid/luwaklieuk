@@ -71,7 +71,7 @@ object LuwakI18n {
         "Memuat aplikasi…" to "Loading app…",
         "Ringkasan Konfig Aktif" to "Active Config Summary",
         "Belum ada konfig aktif — impor atau buat konfig dulu." to "No active config — import or create a config first.",
-        "Engine mode ini menyusul — CONNECT akan gagal jujur." to "This mode"s engine is coming — CONNECT will fail honestly.",
+        "Engine mode ini menyusul — CONNECT akan gagal jujur." to "This mode's engine is coming — CONNECT will fail honestly.",
         "MODE TUNNELING" to "TUNNELING MODE",
         "Cari aplikasi" to "Search apps",
         "Pilih Aplikasi (Per-app VPN)" to "Choose Apps (Per-app VPN)",
