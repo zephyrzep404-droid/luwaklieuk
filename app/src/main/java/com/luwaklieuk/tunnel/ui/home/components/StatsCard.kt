@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
@@ -60,22 +58,6 @@ fun StatsCard(
                 modifier = Modifier.weight(1f)
             )
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = when {
-                stats != null ->
-                    "Total sesi: ↓ ${formatBytes(stats.totalDownloadBytes)} • " +
-                        "↑ ${formatBytes(stats.totalUploadBytes)}"
-                isConnected -> "Statistik tidak tersedia — tun2socks native tidak jalan"
-                else -> "Belum terhubung"
-            },
-            color = LuwakTokens.Muted,
-            fontSize = 10.sp,
-            maxLines = 1,
-            softWrap = false,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
@@ -91,13 +73,13 @@ private fun StatColumn(
         modifier = modifier
             .background(LuwakTokens.InnerCard, RoundedCornerShape(LuwakTokens.ChipRadius))
             .border(1.dp, border, RoundedCornerShape(LuwakTokens.ChipRadius))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = label,
             color = accent,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false
@@ -105,7 +87,7 @@ private fun StatColumn(
         Text(
             text = value,
             color = LuwakTokens.White,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false

@@ -93,6 +93,12 @@ object AppSettingsStore {
     // Kunci bahasa UI 0.1.51 (SYSTEM/INDONESIA/ENGLISH).
     private const val KEY_APP_LANGUAGE = "app_language"
 
+    // Kunci buka-tutup kolom Home 0.1.54 (Trafik/CONNECTED).
+    private const val KEY_HOME_TRAFFIC_EXPANDED =
+        "home_traffic_expanded"
+    private const val KEY_HOME_STATUS_EXPANDED =
+        "home_status_expanded"
+
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -260,6 +266,32 @@ object AppSettingsStore {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .safeString(KEY_APP_LANGUAGE, "SYSTEM") ?: "SYSTEM"
         }.getOrDefault("SYSTEM")
+
+    /** Kolom Trafik Home terbuka (default true, 0.1.54). */
+    fun readHomeTrafficExpanded(context: Context): Boolean =
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .safeBoolean(KEY_HOME_TRAFFIC_EXPANDED, true)
+        }.getOrDefault(true)
+
+    fun saveHomeTrafficExpanded(context: Context, expanded: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HOME_TRAFFIC_EXPANDED, expanded)
+            .apply()
+    }
+
+    /** Kolom CONNECTED Home terbuka (default true, 0.1.54). */
+    fun readHomeStatusExpanded(context: Context): Boolean =
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .safeBoolean(KEY_HOME_STATUS_EXPANDED, true)
+        }.getOrDefault(true)
+
+    fun saveHomeStatusExpanded(context: Context, expanded: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HOME_STATUS_EXPANDED, expanded)
+            .apply()
+    }
 
     fun saveAppLanguage(context: Context, language: String) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

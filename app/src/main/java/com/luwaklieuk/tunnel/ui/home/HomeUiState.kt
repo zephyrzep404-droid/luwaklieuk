@@ -46,6 +46,10 @@ data class HomeUiState(
     val lastPingMs: Long? = null,
     val tunnelIp: String? = null,
     val tunnelProvider: String? = null,
+    /** IP + provider jaringan sendiri sebelum connect
+     * (0.1.54, cek nyata tanpa tunnel; "" = gagal). */
+    val localIp: String? = null,
+    val localProvider: String? = null,
     val notice: String? = null
 ) {
     /** Turunan: true hanya saat engine benar-benar terhubung. */

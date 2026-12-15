@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import com.luwaklieuk.tunnel.ui.home.components.StatusConnectRow
 import com.luwaklieuk.tunnel.ui.home.components.StatusDetailCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficChartCard
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
+import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import com.luwaklieuk.tunnel.ui.tools.ToolsAction
 import kotlinx.coroutines.launch
@@ -113,6 +115,18 @@ fun HomeScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var homeTab by remember { mutableStateOf(HomeTab.SSH) }
+    // Buka-tutup kolom Trafik/CONNECTED 0.1.54 (persisten).
+    val homeContext = LocalContext.current
+    var trafficExpanded by remember {
+        mutableStateOf(
+            AppSettingsStore.readHomeTrafficExpanded(homeContext)
+        )
+    }
+    var statusExpanded by remember {
+        mutableStateOf(
+            AppSettingsStore.readHomeStatusExpanded(homeContext)
+        )
+    }
     fun closeDrawer() { scope.launch { drawerState.close() } }
     fun drawerAction(action: () -> Unit) {
         closeDrawer()
@@ -187,11 +201,29 @@ fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             // Grafik trafik 0.1.52: gelombang emas/merah,
             // IP + provider otomatis.
-            TrafficChartCard(state = state)
+            TrafficChartCard(
+                state = state,
+                expanded = trafficExpanded,
+                onToggleExpanded = {
+                    trafficExpanded = !trafficExpanded
+                    AppSettingsStore.saveHomeTrafficExpanded(
+                        homeContext, trafficExpanded
+                    )
+                }
+            )
             Spacer(Modifier.height(8.dp))
             // Kartu status lengkap 0.1.49: IP tunnel, ping,
             // durasi, trafik sesi, sisa masa berlaku.
-            StatusDetailCard(state = state)
+            StatusDetailCard(
+                state = state,
+                expanded = statusExpanded,
+                onToggleExpanded = {
+                    statusExpanded = !statusExpanded
+                    AppSettingsStore.saveHomeStatusExpanded(
+                        homeContext, statusExpanded
+                    )
+                }
+            )
             Spacer(Modifier.height(12.dp))
             SshLogTabs(selected = homeTab, onSelect = { homeTab = it })
             Spacer(Modifier.height(12.dp))

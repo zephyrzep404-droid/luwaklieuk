@@ -1,8 +1,11 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +41,8 @@ import java.util.TimeZone
 @Composable
 fun StatusDetailCard(
     state: HomeUiState,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -99,28 +104,42 @@ fun StatusDetailCard(
                 LuwakTokens.CardBorderTintCyan,
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
-        Text(
-            text = statusLine,
-            color = LuwakTokens.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false
-        )
-        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleExpanded() },
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = statusLine,
+                color = LuwakTokens.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = if (expanded) "⌃" else "⌄",
+                color = LuwakTokens.Cyan,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        if (expanded) {
+        Spacer(Modifier.height(3.dp))
         Text(
             text = "$ipLine · $pingLine",
             color = LuwakTokens.Muted,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             maxLines = 1,
             softWrap = false
         )
         Text(
             text = "$durationLine · $trafficLine",
             color = LuwakTokens.Muted,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             maxLines = 1,
             softWrap = false
         )
@@ -141,10 +160,11 @@ fun StatusDetailCard(
             Text(
                 text = expiryText,
                 color = LuwakTokens.Pink,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 softWrap = false
             )
+        }
         }
     }
 }

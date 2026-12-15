@@ -21,6 +21,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigExporter
 import com.luwaklieuk.tunnel.core.config.ExportField
 import com.luwaklieuk.tunnel.core.config.LockedExport
 import com.luwaklieuk.tunnel.core.initialLogs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Semua tombol Home bekerja lewat sini. Setiap aksi:
@@ -331,6 +333,23 @@ class HomeViewModel : ViewModel() {
         viewModelScope.launch {
             TunnelLogBus.tunnelProvider.collect { value ->
                 _uiState.update { it.copy(tunnelProvider = value) }
+            }
+        }
+        // IP provider sendiri sebelum connect (0.1.54):
+        // cek nyata langsung tanpa tunnel, jujur bila
+        // gagal (""), dicek ulang berkala selama belum
+        // terhubung (termasuk sesudah mode pesawat).
+        viewModelScope.launch {
+            while (true) {
+                if (!_uiState.value.isConnected &&
+                    !_uiState.value.isBusy
+                ) {
+                    val (ip, provider) = fetchLocalIpInfo()
+                    _uiState.update {
+                        it.copy(localIp = ip, localProvider = provider)
+                    }
+                }
+                delay(30_000L)
             }
         }
         viewModelScope.launch {
@@ -768,4 +787,44 @@ class HomeViewModel : ViewModel() {
          * [disconnectWatchdog]. */
         const val DISCONNECT_TIMEOUT_MS = 10_000L
     }
+
+    /** IP + provider jaringan sendiri (tanpa tunnel). */
+    private suspend fun fetchLocalIpInfo(): Pair<String, String> =
+        withContext(Dispatchers.IO) {
+            var connection: java.net.HttpURLConnection? = null
+            try {
+                val url = java.net.URL(
+                    "http://ip-api.com/json/" +
+                        "?fields=status,query,isp,org"
+                )
+                connection = url.openConnection()
+                    as java.net.HttpURLConnection
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                connection.requestMethod = "GET"
+                if (connection.responseCode ==
+                    java.net.HttpURLConnection.HTTP_OK
+                ) {
+                    val body = connection.inputStream
+                        .bufferedReader().use { it.readText() }
+                    val json = org.json.JSONObject(body)
+                    if (json.optString("status") == "success") {
+                        val ip = json.optString("query").trim()
+                        val provider = json.optString("isp")
+                            .ifBlank { json.optString("org") }.trim()
+                        if (ip.matches(
+                                Regex("""\d{1,3}(\.\d{1,3}){3}""")
+                            )
+                        ) {
+                            return@withContext ip to provider
+                        }
+                    }
+                }
+                "" to ""
+            } catch (e: Exception) {
+                "" to ""
+            } finally {
+                connection?.disconnect()
+            }
+        }
 }
