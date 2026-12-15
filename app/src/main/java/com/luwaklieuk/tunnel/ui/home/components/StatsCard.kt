@@ -41,17 +41,17 @@ fun StatsCard(
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             StatColumn(
-                label = "↓ Download",
+                label = "↓ Download ",
                 value = stats?.let { "${formatBytes(it.downloadBytesPerSec)}/s" } ?: "—",
                 accent = LuwakTokens.Cyan,
                 border = LuwakTokens.CardBorderTintCyan,
                 modifier = Modifier.weight(1f)
             )
             StatColumn(
-                label = "↑ Upload",
+                label = "↑ Upload ",
                 value = stats?.let { "${formatBytes(it.uploadBytesPerSec)}/s" } ?: "—",
                 accent = LuwakTokens.Pink,
                 border = LuwakTokens.CardBorderTintPink,
@@ -69,12 +69,13 @@ private fun StatColumn(
     border: Color,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Row(
         modifier = modifier
             .background(LuwakTokens.InnerCard, RoundedCornerShape(LuwakTokens.ChipRadius))
             .border(1.dp, border, RoundedCornerShape(LuwakTokens.ChipRadius))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
@@ -87,7 +88,7 @@ private fun StatColumn(
         Text(
             text = value,
             color = LuwakTokens.White,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false

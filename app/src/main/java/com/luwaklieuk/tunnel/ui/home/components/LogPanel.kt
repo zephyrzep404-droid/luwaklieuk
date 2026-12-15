@@ -69,7 +69,7 @@ fun LogTabContent(
                 .fillMaxWidth()
                 .background(LuwakTokens.LogGradientCyanToPink, RoundedCornerShape(LuwakTokens.CardRadius))
                 .border(1.dp, LuwakTokens.CardBorderTintCyan, RoundedCornerShape(LuwakTokens.CardRadius))
-                .padding(12.dp)
+                .padding(10.dp)
                 .verticalScroll(scrollState)
         ) {
             if (logs.isEmpty()) {
@@ -95,9 +95,9 @@ fun LogTabContent(
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Text(tr("${logs.size} baris log"), color = LuwakTokens.Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(tr("${logs.size} baris log"), color = LuwakTokens.Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(6.dp))
         // Tiga tombol satu baris: weight membagi lebar layar
         // (Auto-scroll porsi lebih besar, labelnya terpanjang).
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,27 +109,27 @@ fun LogTabContent(
                     contentColor = LuwakTokens.OnCyan
                 ),
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-            ) { Text(tr("Copy"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            ) { Text(tr("Copy"), fontSize = 11.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onClearLogs,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
-            ) { Text(tr("Clear"), fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            ) { Text(tr("Clear"), fontSize = 11.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onToggleAutoScroll,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 modifier = Modifier.weight(1.3f),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 Text(
                     if (autoScrollEnabled) "Auto-scroll: ON" else "Auto-scroll: OFF",
-                    fontSize = 12.sp, maxLines = 1, softWrap = false
+                    fontSize = 11.sp, maxLines = 1, softWrap = false
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         // Baris sendiri: empat tombol sebaris terlalu sempit
         // untuk label yang jujur di layar kecil.
         OutlinedButton(
@@ -137,11 +137,11 @@ fun LogTabContent(
             enabled = logs.isNotEmpty(),
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
         ) {
             Text(
                 "Ekspor Log (.txt)",
-                fontSize = 12.sp, maxLines = 1, softWrap = false
+                fontSize = 11.sp, maxLines = 1, softWrap = false
             )
         }
     }

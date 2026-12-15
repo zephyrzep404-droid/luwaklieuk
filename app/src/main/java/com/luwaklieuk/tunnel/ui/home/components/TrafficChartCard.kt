@@ -89,7 +89,7 @@ fun TrafficChartCard(
                 LuwakTokens.CardBorderTintCyan,
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
-            .padding(horizontal = 10.dp, vertical = 7.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(
             modifier = Modifier
@@ -100,7 +100,7 @@ fun TrafficChartCard(
             Text(
                 text = "Trafik",
                 color = LuwakTokens.White,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -115,7 +115,7 @@ fun TrafficChartCard(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(40.dp)
                     .background(
                         LuwakTokens.LogBackground,
                         RoundedCornerShape(10.dp)

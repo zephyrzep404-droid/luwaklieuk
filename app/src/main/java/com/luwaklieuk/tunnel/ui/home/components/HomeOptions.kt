@@ -79,13 +79,13 @@ private fun TabItem(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(top = 10.dp),
+            .padding(top = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             label,
             color = if (selected) LuwakTokens.Cyan else LuwakTokens.Muted,
-            fontSize = 16.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
@@ -93,7 +93,7 @@ private fun TabItem(
         )
         Box(
             modifier = Modifier
-                .padding(top = 8.dp)
+                .padding(top = 5.dp)
                 .fillMaxWidth()
                 .height(3.dp)
                 .then(

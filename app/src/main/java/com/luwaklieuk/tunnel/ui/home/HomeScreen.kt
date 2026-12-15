@@ -200,7 +200,7 @@ fun HomeScreen(
             )
             // Notice hanya Snackbar (MainActivity) — teks
             // inline lama membuat pesan tampil dobel.
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             // Baris atas 0.1.40: DISCONNECTED kiri, CONNECT
             // kanan, sejajar sama besar; statistik kecil
             // ramping tepat di bawah tombol.
@@ -208,12 +208,12 @@ fun HomeScreen(
                 state = state,
                 onToggleConnection = onToggleConnection
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             StatsCard(
                 stats = state.stats,
                 isConnected = state.isConnected
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             // Grafik trafik 0.1.52: gelombang emas/merah,
             // IP + provider otomatis.
             TrafficChartCard(
@@ -226,7 +226,7 @@ fun HomeScreen(
                     )
                 }
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             // Kartu status lengkap 0.1.49: IP tunnel, ping,
             // durasi, trafik sesi, sisa masa berlaku.
             StatusDetailCard(
@@ -239,14 +239,14 @@ fun HomeScreen(
                     )
                 }
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             SshLogTabs(selected = homeTab, onSelect = { homeTab = it })
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
 
             when (homeTab) {
                 HomeTab.SSH -> Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .weight(1f)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
                 ) {
@@ -319,7 +319,7 @@ fun HomeScreen(
                     onClearLogs = onClearLogs,
                     onExportLogs = onExportLogs,
                     onToggleAutoScroll = onToggleAutoScroll,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.weight(1f)
                 )
             }
         }

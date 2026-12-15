@@ -104,7 +104,7 @@ fun StatusDetailCard(
                 LuwakTokens.CardBorderTintCyan,
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
-            .padding(horizontal = 10.dp, vertical = 7.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
         Row(
             modifier = Modifier
@@ -115,7 +115,7 @@ fun StatusDetailCard(
             Text(
                 text = statusLine,
                 color = LuwakTokens.White,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false
@@ -132,14 +132,14 @@ fun StatusDetailCard(
         Text(
             text = "$ipLine · $pingLine",
             color = LuwakTokens.Muted,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             maxLines = 1,
             softWrap = false
         )
         Text(
             text = "$durationLine · $trafficLine",
             color = LuwakTokens.Muted,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             maxLines = 1,
             softWrap = false
         )
@@ -160,7 +160,7 @@ fun StatusDetailCard(
             Text(
                 text = expiryText,
                 color = LuwakTokens.Pink,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 maxLines = 1,
                 softWrap = false
             )
