@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon logo pilihan user nomor 6: emblem luwak emas
+     (drawable/luwak_logo dari logo-b64). Inset 16% supaya cincin
+     emblem utuh di dalam zona aman mask launcher. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background"/>
-    <foreground android:drawable="@drawable/ic_luwak_launcher"/>
+    <foreground>
+        <inset android:drawable="@drawable/luwak_logo" android:inset="16%"/>
+    </foreground>
 </adaptive-icon>

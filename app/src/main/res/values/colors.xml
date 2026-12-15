@@ -4,5 +4,5 @@
     <color name="card_background">#12233D</color>
     <color name="cyan_accent">#00E5FF</color>
     <color name="pink_accent">#FF2D78</color>
-    <color name="ic_launcher_background">#0A1628</color>
+    <color name="ic_launcher_background">#000000</color>
 </resources>
