@@ -76,6 +76,7 @@ fun LuwakDrawerContent(
     autoPingModeLabel: String,
     onAutoPingSettingsClick: () -> Unit,
     onSecurityClick: () -> Unit,
+    onLogSettingsClick: () -> Unit,
     onServerListClick: () -> Unit,
     onCreateNewConfigClick: () -> Unit,
     onImportClick: () -> Unit,
@@ -163,6 +164,13 @@ fun LuwakDrawerContent(
             LuwakIcons.History,
             "Riwayat Koneksi",
             onSecurityClick
+        )
+        // Pengaturan Log 0.1.50: hapus log otomatis menurut
+        // batas baris + umur jam yang diisi sendiri.
+        DrawerRow(
+            LuwakIcons.Delete,
+            "Pengaturan Log",
+            onLogSettingsClick
         )
         DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(

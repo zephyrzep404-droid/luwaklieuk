@@ -30,6 +30,23 @@ import com.luwaklieuk.tunnel.core.safeString
  * membaca ulang tiap kejadian, jadi perubahan langsung
  * berlaku tanpa restart aplikasi.
  */
+/**
+ * Pengaturan Log (0.1.50, mock disetujui user): hapus log
+ * otomatis menurut batas baris + umur jam, keduanya diisi
+ * sendiri pembuat/pengguna. Toggle OFF = perilaku lama
+ * (cap tetap 1000 baris, tanpa batas umur).
+ */
+data class LogSettings(
+    val autoDelete: Boolean = true,
+    val maxLines: Int = 500,
+    val maxAgeHours: Int = 24
+) {
+    fun sanitized(): LogSettings = copy(
+        maxLines = maxLines.coerceIn(10, 10000),
+        maxAgeHours = maxAgeHours.coerceIn(1, 8760)
+    )
+}
+
 data class ConnectionSettings(
     val killSwitch: Boolean = true,
     val autoReconnect: Boolean = true,
@@ -67,6 +84,11 @@ object AppSettingsStore {
     private const val KEY_KILL_SWITCH = "kill_switch_enabled"
     private const val KEY_AUTO_RECONNECT = "auto_reconnect_enabled"
     private const val KEY_KEEP_ALIVE = "keep_alive_enabled"
+
+    // Kunci Pengaturan Log 0.1.50.
+    private const val KEY_LOG_AUTO_DELETE = "log_auto_delete_enabled"
+    private const val KEY_LOG_MAX_LINES = "log_max_lines"
+    private const val KEY_LOG_MAX_AGE_HOURS = "log_max_age_hours"
 
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
@@ -205,6 +227,29 @@ object AppSettingsStore {
                 keepAlive = prefs.safeBoolean(KEY_KEEP_ALIVE, true)
             )
         }.getOrDefault(ConnectionSettings())
+
+    /** Pengaturan Log tersimpan (default ON, 500 baris, 24 jam). */
+    fun readLogSettings(context: Context): LogSettings =
+        runCatching {
+            val prefs = context.getSharedPreferences(
+                PREFS_NAME, Context.MODE_PRIVATE
+            )
+            LogSettings(
+                autoDelete = prefs.safeBoolean(KEY_LOG_AUTO_DELETE, true),
+                maxLines = prefs.safeInt(KEY_LOG_MAX_LINES, 500),
+                maxAgeHours = prefs.safeInt(KEY_LOG_MAX_AGE_HOURS, 24)
+            ).sanitized()
+        }.getOrDefault(LogSettings())
+
+    fun saveLogSettings(context: Context, settings: LogSettings) {
+        val safe = settings.sanitized()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_LOG_AUTO_DELETE, safe.autoDelete)
+            .putInt(KEY_LOG_MAX_LINES, safe.maxLines)
+            .putInt(KEY_LOG_MAX_AGE_HOURS, safe.maxAgeHours)
+            .apply()
+    }
 
     fun saveConnectionSettings(
         context: Context,

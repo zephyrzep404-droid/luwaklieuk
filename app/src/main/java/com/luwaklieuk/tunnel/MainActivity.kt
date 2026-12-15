@@ -73,6 +73,7 @@ import com.luwaklieuk.tunnel.ui.feedback.FeedbackScreen
 import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
 import com.luwaklieuk.tunnel.ui.settings.AutoPingSettingsScreen
 import com.luwaklieuk.tunnel.ui.settings.SecurityConnectionScreen
+import com.luwaklieuk.tunnel.ui.settings.LogSettingsScreen
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.tools.ToolsViewModel
@@ -113,7 +114,7 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
  */
 enum class Screen {
     HOME, CONFIG, CONFIG_EDITOR, TOOLS, NOTIFICATIONS,
-    LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK, SECURITY, EXPORT
+    LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK, SECURITY, EXPORT, LOG_SETTINGS
 }
 
 /**
@@ -277,6 +278,9 @@ class MainActivity : ComponentActivity() {
                     ) {
                         homeViewModel.toggleLogOverlay()
                     }
+                    homeViewModel.setLogSettings(
+                        AppSettingsStore.readLogSettings(context)
+                    )
                     homeViewModel.clearNotice()
                   }
                     togglesRestored = true
@@ -696,6 +700,9 @@ class MainActivity : ComponentActivity() {
                             onSecurityClick = {
                                 screen = Screen.SECURITY
                             },
+                            onLogSettingsClick = {
+                                screen = Screen.LOG_SETTINGS
+                            },
                             onImportClick = { importLauncher.launch("*/*") },
                             onPasteClick = {
                                 pasteRequested = true
@@ -954,6 +961,22 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onExportPlain = {
                                     showExportConfirm = true
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        // Pengaturan Log 0.1.50 dari drawer
+                        // PENGATURAN.
+                        Screen.LOG_SETTINGS -> Column(
+                            modifier = modifier.fillMaxSize()
+                        ) {
+                            ScreenHeader(
+                                "Pengaturan Log",
+                                onBackClick = { screen = Screen.HOME }
+                            )
+                            LogSettingsScreen(
+                                onSaved = { saved ->
+                                    homeViewModel.setLogSettings(saved)
                                 },
                                 modifier = Modifier.weight(1f)
                             )

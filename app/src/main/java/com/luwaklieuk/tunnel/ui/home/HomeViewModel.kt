@@ -15,6 +15,7 @@ import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
+import com.luwaklieuk.tunnel.core.settings.LogSettings
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
 import com.luwaklieuk.tunnel.core.config.ExportField
@@ -334,9 +335,29 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    // Pengaturan Log 0.1.50: disinkronkan MainActivity dari
+    // AppSettingsStore saat start + sesudah halaman Pengaturan
+    // Log disimpan. Default sama dengan store.
+    private var logSettings: LogSettings = LogSettings()
+
+    fun setLogSettings(settings: LogSettings) {
+        logSettings = settings.sanitized()
+        _uiState.update { it.copy(logs = pruneLogs(it.logs)) }
+    }
+
+    private fun pruneLogs(lines: List<LogLine>): List<LogLine> {
+        val s = logSettings
+        if (!s.autoDelete) return lines.takeLast(1000)
+        val cutoff = System.currentTimeMillis() -
+            s.maxAgeHours.toLong() * 60L * 60L * 1000L
+        return lines
+            .filter { it.timestampMillis >= cutoff }
+            .takeLast(s.maxLines)
+    }
+
     private fun appendLog(line: LogLine) {
         showingInitialLogs = false
-        _uiState.update { it.copy(logs = (it.logs + line).takeLast(1000)) }
+        _uiState.update { it.copy(logs = pruneLogs(it.logs + line)) }
     }
     private fun notice(text: String) {
         _uiState.update { it.copy(notice = text) }
