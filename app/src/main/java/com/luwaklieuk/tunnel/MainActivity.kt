@@ -42,7 +42,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -214,14 +213,12 @@ class MainActivity : ComponentActivity() {
                 // versi ini jatuh aman ke HOME, bukan crash
                 // saat restore.
                 var screen by rememberSaveable(
-                    stateSaver = Saver<MutableState<Screen>, String>(
-                        save = { it.value.name },
+                    stateSaver = Saver<Screen, String>(
+                        save = { it.name },
                         restore = { name ->
-                            mutableStateOf(
-                                Screen.entries.firstOrNull {
-                                    it.name == name
-                                } ?: Screen.HOME
-                            )
+                            Screen.entries.firstOrNull {
+                                it.name == name
+                            } ?: Screen.HOME
                         }
                     )
                 ) { mutableStateOf(Screen.HOME) }

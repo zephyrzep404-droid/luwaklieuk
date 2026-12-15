@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -89,14 +88,12 @@ fun FeedbackScreen(
     // dengan Screen di MainActivity): saved state lama
     // yang tidak dikenal jatuh ke SARAN, bukan crash.
     var category by rememberSaveable(
-        stateSaver = Saver<MutableState<FeedbackCategory>, String>(
-            save = { it.value.name },
+        stateSaver = Saver<FeedbackCategory, String>(
+            save = { it.name },
             restore = { name ->
-                mutableStateOf(
-                    FeedbackCategory.entries.firstOrNull {
-                        it.name == name
-                    } ?: FeedbackCategory.SARAN
-                )
+                FeedbackCategory.entries.firstOrNull {
+                    it.name == name
+                } ?: FeedbackCategory.SARAN
             }
         )
     ) { mutableStateOf(FeedbackCategory.SARAN) }
