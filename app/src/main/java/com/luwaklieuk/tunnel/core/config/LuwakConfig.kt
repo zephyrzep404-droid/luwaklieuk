@@ -238,8 +238,20 @@ data class LuwakConfig(
     // channel direct-tcpip. Kosong = default 127.0.0.1
     // (udpgw yang listen di localhost server). Ini BUKAN
     // protokol UDP Custom; akun UDP Custom tidak kompatibel.
-    val udpGwHost: String = ""
+    val udpGwHost: String = "",
+    // --- Ekspor penjual 0.1.48 (ekor) ---
+    // Teks promo HTML pembuat konfig (kosong = tidak ada);
+    // dirender tersanitasi, tanpa script.
+    val promoHtml: String = "",
+    // Masa berlaku absolut (epoch ms, zona Asia/Jakarta saat
+    // diisi); 0 = tanpa masa berlaku. Lewat waktu ini CONNECT
+    // ditolak jujur (bergantung jam HP).
+    val expiresAtEpochMs: Long = 0L
 ) {
+    val isExpired: Boolean
+        get() = expiresAtEpochMs > 0L &&
+            System.currentTimeMillis() > expiresAtEpochMs
+
     /** Host UDPGW efektif: terisi, else 127.0.0.1. */
     val effectiveUdpGwHost: String
         get() = udpGwHost.trim().ifBlank { "127.0.0.1" }

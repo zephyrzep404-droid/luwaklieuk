@@ -34,7 +34,11 @@ object ConfigExporter {
     }
 
     /** Isi file .lwk (JSON terindentasi) untuk [config]. */
-    fun toLwkJson(config: LuwakConfig): String {
+    fun toLwkJson(config: LuwakConfig): String =
+        toJsonObject(config).toString(2)
+
+    /** Objek JSON .lwk utuh (dipakai ekspor terkunci). */
+    fun toJsonObject(config: LuwakConfig): JSONObject {
         val json = JSONObject()
         json.put("name", config.name)
         json.put("mode", config.mode.name)
@@ -129,8 +133,12 @@ object ConfigExporter {
         json.put("payload_enhanced", config.payloadEnhanced || config.useEnhanced)
         json.put("v2ray_mux", config.v2rayMux)
         json.put("import_note", config.importNote)
+        json.put("promo_html", config.promoHtml)
+        if (config.expiresAtEpochMs > 0L) {
+            json.put("expires_at_epoch_ms", config.expiresAtEpochMs)
+        }
 
-        return json.toString(2)
+        return json
     }
 
     private fun protocolText(protocol: V2RayProtocol): String = when (protocol) {

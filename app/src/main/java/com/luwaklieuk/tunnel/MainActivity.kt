@@ -58,6 +58,7 @@ import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.service.LuwakTileService
 import com.luwaklieuk.tunnel.ui.config.ConfigEditorForm
 import com.luwaklieuk.tunnel.ui.config.ConfigScreen
+import com.luwaklieuk.tunnel.ui.config.ExportScreen
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.LogLine
@@ -112,7 +113,7 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
  */
 enum class Screen {
     HOME, CONFIG, CONFIG_EDITOR, TOOLS, NOTIFICATIONS,
-    LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK, SECURITY
+    LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK, SECURITY, EXPORT
 }
 
 /**
@@ -491,7 +492,7 @@ class MainActivity : ComponentActivity() {
                 // berupa dialog yang tidak bisa terlewat, bukan
                 // snackbar yang tertutup dialog simpan sistem.
                 var showExportConfirm by remember { mutableStateOf(false) }
-                fun exportConfig() { showExportConfirm = true }
+                fun exportConfig() { screen = Screen.EXPORT }
                 if (showExportConfirm) {
                     AlertDialog(
                         onDismissRequest = { showExportConfirm = false },
@@ -518,6 +519,48 @@ class MainActivity : ComponentActivity() {
                             TextButton(onClick = { showExportConfirm = false }) {
                                 Text("Batal")
                             }
+                        }
+                    )
+                }
+
+                // Impor file terkunci (0.1.48): minta kata sandi.
+                if (configState.pendingLockedName != null) {
+                    var unlockPassword by remember { mutableStateOf("") }
+                    AlertDialog(
+                        onDismissRequest = {
+                            configViewModel.cancelPendingImport()
+                        },
+                        title = { Text("Konfig terkunci") },
+                        text = {
+                            Column {
+                                Text(
+                                    "File ini terkunci kata sandi. " +
+                                        "Masukkan kata sandi dari " +
+                                        "pembuat konfig."
+                                )
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = unlockPassword,
+                                    onValueChange = {
+                                        unlockPassword = it
+                                    },
+                                    label = { Text("Kata sandi") },
+                                    visualTransformation =
+                                        androidx.compose.ui.text.input
+                                            .PasswordVisualTransformation(),
+                                    singleLine = true
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                configViewModel
+                                    .unlockPendingImport(unlockPassword)
+                            }) { Text("Buka") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                configViewModel.cancelPendingImport()
+                            }) { Text("Batal") }
                         }
                     )
                 }
@@ -887,6 +930,34 @@ class MainActivity : ComponentActivity() {
                         // Keamanan & Koneksi 0.1.47 dari drawer
                         // PENGATURAN (kill switch, sambung ulang,
                         // keep-alive, enkripsi, riwayat).
+                        // Ekspor Konfig 0.1.48: promo HTML,
+                        // masa berlaku WIB, Tampil/Private,
+                        // terkunci kata sandi / polos.
+                        Screen.EXPORT -> Column(
+                            modifier = modifier.fillMaxSize()
+                        ) {
+                            ScreenHeader(
+                                "Ekspor Konfig",
+                                onBackClick = { screen = Screen.HOME }
+                            )
+                            ExportScreen(
+                                config = configState.activeConfig,
+                                onExportLocked = { pw, promo, expiry, visible ->
+                                    val pending = homeViewModel
+                                        .exportLockedConfig(
+                                            pw, promo, expiry, visible
+                                        )
+                                    if (pending != null) {
+                                        pendingExport = pending
+                                        exportLauncher.launch(pending.first)
+                                    }
+                                },
+                                onExportPlain = {
+                                    showExportConfirm = true
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         Screen.SECURITY -> Column(
                             modifier = modifier.fillMaxSize()
                         ) {

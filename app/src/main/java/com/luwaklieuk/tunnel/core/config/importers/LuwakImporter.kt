@@ -186,7 +186,9 @@ class LuwakImporter : ConfigImporter {
                     .ifBlank { json.optString("psiphonServerEntryJson") },
                 psiphonUsePayload = json.optBoolean("psiphon_use_payload", false),
                 psiphonUseTls = json.optBoolean("psiphon_use_tls", false),
-                psiphonUseSlowDns = json.optBoolean("psiphon_use_slowdns", false)
+                psiphonUseSlowDns = json.optBoolean("psiphon_use_slowdns", false),
+                promoHtml = json.optString("promo_html"),
+                expiresAtEpochMs = json.optLong("expires_at_epoch_ms", 0L)
             )
             // .lwk lama tanpa key metode: default turunan mode
             // dipertahankan; key baru menang bila ada.

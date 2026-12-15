@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ImportResult
+import com.luwaklieuk.tunnel.core.config.LockedExport
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.config.StoredServer
@@ -39,7 +40,9 @@ data class ConfigUiState(
      * belum ada hasil / tidak ada yang merespons. UI MENAWARKAN
      * menjadikannya aktif — tidak pindah diam-diam.
      */
-    val fastestServerId: String? = null
+    val fastestServerId: String? = null,
+    /** File .lwk terkunci menunggu kata sandi (0.1.48). */
+    val pendingLockedName: String? = null
 )
 
 /**
@@ -102,7 +105,52 @@ class ConfigViewModel : ViewModel() {
         importBytes("tempel-teks.txt", text.encodeToByteArray())
     }
 
+    private var pendingLockedBytes: ByteArray? = null
+
+    /** Buka file terkunci dengan kata sandi dari dialog. */
+    fun unlockPendingImport(password: String) {
+        val bytes = pendingLockedBytes ?: return
+        val name = _uiState.value.pendingLockedName ?: "config.lwk"
+        val unlocked = LockedExport.unlock(bytes, password)
+        if (unlocked == null) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessage = "Kata sandi salah atau file " +
+                        "terkunci rusak — konfig tidak diimpor."
+                )
+            }
+            return
+        }
+        pendingLockedBytes = null
+        _uiState.update { it.copy(pendingLockedName = null) }
+        importBytes(name, unlocked)
+    }
+
+    fun cancelPendingImport() {
+        pendingLockedBytes = null
+        _uiState.update {
+            it.copy(
+                pendingLockedName = null,
+                lastImportOk = null,
+                lastMessage = "Impor file terkunci dibatalkan."
+            )
+        }
+    }
+
     private fun importBytes(fileName: String, bytes: ByteArray) {
+        if (LockedExport.isLocked(bytes)) {
+            pendingLockedBytes = bytes
+            _uiState.update {
+                it.copy(
+                    pendingLockedName = fileName,
+                    lastImportOk = null,
+                    lastMessage = "File konfig terkunci — " +
+                        "masukkan kata sandi untuk membuka."
+                )
+            }
+            return
+        }
         when (val result = ConfigDetector.import(fileName, bytes)) {
             is ImportResult.Success -> {
                 val config = result.config

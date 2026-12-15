@@ -67,7 +67,8 @@ class LuwakWidgetProvider : AppWidgetProvider() {
         val activeId = ServerListStore.loadActiveId()
         val config = ServerListStore.load()
             .firstOrNull { it.id == activeId }?.config
-        if (config == null || VpnService.prepare(context) != null) {
+        if (config == null || config.isExpired ||
+            VpnService.prepare(context) != null) {
             openApp(context)
             return
         }

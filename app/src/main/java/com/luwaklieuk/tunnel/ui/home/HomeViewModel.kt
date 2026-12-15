@@ -17,6 +17,8 @@ import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
+import com.luwaklieuk.tunnel.core.config.ExportField
+import com.luwaklieuk.tunnel.core.config.LockedExport
 import com.luwaklieuk.tunnel.core.initialLogs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -399,6 +401,14 @@ class HomeViewModel : ViewModel() {
             appendLog(LogLine("CONNECT dibatalkan: belum ada konfig yang valid", LogKind.PINK))
             return
         }
+        if (config.isExpired) {
+            val msg = "Konfig \"${config.name}\" sudah lewat " +
+                "masa berlaku — CONNECT tidak dijalankan. " +
+                "Hubungi pembuat konfig untuk perpanjangan."
+            _uiState.update { it.copy(notice = msg) }
+            appendLog(LogLine(msg, LogKind.PINK))
+            return
+        }
         // CONNECT SELALU memakai mode config aktif (0.1.28).
         // Dulu mode chip menimpa mode config (config.copy(mode =
         // chip)): config SSH yang dijalankan sebagai V2Ray bisa
@@ -662,6 +672,37 @@ class HomeViewModel : ViewModel() {
         )
         notice("File ekspor berisi kredensial — simpan/bagikan hati-hati")
         return ConfigExporter.suggestedFileName(config) to ConfigExporter.toLwkJson(config)
+    }
+
+    /**
+     * Ekspor terkunci kata sandi (0.1.48): promo + masa
+     * berlaku dari halaman Ekspor menimpa salinan konfig;
+     * field Tampil terbaca, Private terenkripsi.
+     */
+    fun exportLockedConfig(
+        password: String,
+        promoHtml: String,
+        expiresAtEpochMs: Long,
+        visibleFields: Set<ExportField>
+    ): Pair<String, String>? {
+        val config = activeConfig
+        if (config == null || !config.isValid) {
+            notice("Belum ada konfig aktif — impor konfig dulu sebelum ekspor")
+            return null
+        }
+        val effective = config.copy(
+            promoHtml = promoHtml,
+            expiresAtEpochMs = expiresAtEpochMs
+        )
+        appendLog(
+            LogLine(
+                "Ekspor terkunci ${config.displayName}: field " +
+                    "Private terenkripsi kata sandi",
+                LogKind.NORMAL
+            )
+        )
+        return ConfigExporter.suggestedFileName(config) to
+            LockedExport.toLockedJson(effective, password, visibleFields)
     }
 
     /** Hasil penulisan file ekspor dari MainActivity. */

@@ -358,6 +358,8 @@ object ServerListStore {
             obj.put("payload_enhanced", config.payloadEnhanced || config.useEnhanced)
             obj.put("v2ray_mux", config.v2rayMux)
             obj.put("import_note", config.importNote)
+            obj.put("promo_html", config.promoHtml)
+            obj.put("expires_at_epoch_ms", config.expiresAtEpochMs)
             obj.put("source_format", config.sourceFormat.name)
             obj.put("source_file_name", config.sourceFileName)
             array.put(obj)
@@ -475,7 +477,9 @@ object ServerListStore {
                 psiphonServerEntryJson = obj.optString("psiphon_server_entry_json"),
                 psiphonUsePayload = obj.optBoolean("psiphon_use_payload", false),
                 psiphonUseTls = obj.optBoolean("psiphon_use_tls", false),
-                psiphonUseSlowDns = obj.optBoolean("psiphon_use_slowdns", false)
+                psiphonUseSlowDns = obj.optBoolean("psiphon_use_slowdns", false),
+                promoHtml = obj.optString("promo_html"),
+                expiresAtEpochMs = obj.optLong("expires_at_epoch_ms", 0L)
             )
             // Entri lama tanpa key metode: default turunan mode
             // dari baseConfig dipertahankan (migrasi aman).
