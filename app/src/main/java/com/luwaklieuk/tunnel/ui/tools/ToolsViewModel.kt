@@ -45,7 +45,7 @@ data class ToolsUiState(
 )
 
 /** Alat Tools yang bisa dibuka langsung dari drawer Home. */
-enum class ToolsAction { CHECK_IP, PING, HOTSPOT, TEST_DNS, CLEAR_CACHE }
+enum class ToolsAction { CHECK_IP, PING, HOTSPOT, TEST_DNS, CLEAR_CACHE, PER_APP_VPN }
 
 /**
  * Tools — semua tombol melakukan pengukuran/aksi nyata di
@@ -127,6 +127,8 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             ToolsAction.HOTSPOT -> startHotspot()
             ToolsAction.TEST_DNS -> testDns()
             ToolsAction.CLEAR_CACHE -> clearCache()
+            // Dibuka langsung sebagai AppPicker di ToolsScreen.
+            ToolsAction.PER_APP_VPN -> Unit
         }
     }
 

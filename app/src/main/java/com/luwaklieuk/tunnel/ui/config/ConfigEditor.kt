@@ -1613,7 +1613,7 @@ fun ConfigEditorForm(
                     "UDP Custom",
                     "Engine UDP Custom belum aktif — client resmi " +
                         "tertutup, jadi belum bisa dibuat tanpa " +
-                        "source/izin ePro atau server uji. Config " +
+                        "source/izin resmi atau server uji. Config " +
                         "tetap bisa disimpan; CONNECT akan gagal " +
                         "dengan pesan jelas."
                 )

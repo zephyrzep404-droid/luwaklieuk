@@ -85,6 +85,23 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 )
             )
         }
+        // TLS stored-only 0.1.66: SS/WG/Hysteria2 standalone
+        // tidak membangun TLS dari useTls — katakan apa adanya.
+        if (config.useTls && config.mode in setOf(
+                TunnelMode.SHADOWSOCKS,
+                TunnelMode.WIREGUARD,
+                TunnelMode.HYSTERIA2
+            )
+        ) {
+            onLog(
+                LogLine(
+                    "Metode TLS/SNI tersimpan tapi mode $modeName " +
+                        "tidak memakainya — koneksi jalan tanpa " +
+                        "TLS tambahan dari config",
+                    LogKind.PINK
+                )
+            )
+        }
         if (config.allowInsecure && !config.useTls &&
             config.mode != TunnelMode.V2RAY
         ) {

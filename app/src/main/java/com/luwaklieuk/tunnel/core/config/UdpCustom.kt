@@ -25,18 +25,18 @@ object UdpCustom {
     /** Catatan impor/editor: engine belum jalan + alasannya. */
     const val ENGINE_NOTE: String =
         "UDP Custom tersimpan, tapi engine-nya belum jalan: " +
-            "client resmi UDP Custom tertutup (fork Hysteria v1 " +
-            "ePro, obfs/sertifikat hard-coded, login diubah), " +
-            "jadi belum bisa dibuat tanpa source/izin ePro atau " +
+            "client resmi mode ini tertutup (fork Hysteria v1 " +
+            "dengan obfs/sertifikat hard-coded, login diubah), " +
+            "jadi belum bisa dibuat tanpa source/izin resminya atau " +
             "akun/server uji — CONNECT akan gagal jujur."
 
     /** Pesan gagal presisi engine skeleton UDP Custom. */
     const val ENGINE_FAIL_REASON: String =
         "UDP Custom engine belum bisa dibuat: client resminya " +
-            "tertutup (fork Hysteria v1 ePro dengan obfs + " +
+            "tertutup (fork Hysteria v1 dengan obfs + " +
             "sertifikat hard-coded dan control message login " +
             "yang diubah; client Hysteria stok macet di login). " +
-            "Butuh source/izin ePro atau akun/server uji dari " +
+            "Butuh source/izin resmi atau akun/server uji dari " +
             "user — config tetap tersimpan apa adanya."
 
     /**

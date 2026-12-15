@@ -185,10 +185,31 @@ class V2RayEngine : XrayCoreEngine() {
     override fun modeLog(config: LuwakConfig): String =
         "V2Ray: ${config.v2rayProtocol.label} • " +
             "${config.v2rayTransport.label} • " +
-            "TLS ${if (config.v2rayTls || config.useTls) "ON" else "OFF"}" +
+            tlsLog(config) +
             (if (config.allowInsecure) " • allowInsecure ON (tanpa verifikasi sertifikat)" else "") +
             (if (config.v2rayReality) " • REALITY ON" else "") +
             muxLog(config)
+
+    /**
+     * TLS disebut apa adanya (0.1.66): streamSettings TLS
+     * hanya dibangun untuk VMess/VLESS/Trojan. Sub-protokol
+     * SS/WG/SOCKS5/HTTP tidak membawa TLS — log tidak boleh
+     * mengklaim "TLS ON" untuk mereka.
+     */
+    private fun tlsLog(config: LuwakConfig): String {
+        val tlsWanted = config.v2rayTls || config.useTls
+        val tlsBuilt = config.v2rayProtocol in setOf(
+            V2RayProtocol.VMESS,
+            V2RayProtocol.VLESS,
+            V2RayProtocol.TROJAN
+        )
+        return when {
+            tlsWanted && tlsBuilt -> "TLS ON"
+            tlsWanted -> "TLS tersimpan saja — protokol " +
+                "${config.v2rayProtocol.label} tidak memakai TLS, diabaikan"
+            else -> "TLS OFF"
+        }
+    }
 
     /** Mux disebut apa adanya: jalan, atau ON tapi diabaikan + alasannya. */
     private fun muxLog(config: LuwakConfig): String = when {

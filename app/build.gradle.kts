@@ -32,8 +32,8 @@ android {
         // 0.1.46 diet aman: teks aplikasi Indonesia hardcoded;
         // resource library cukup en+in, locale lain dibuang.
         resConfigs("en", "in")
-        versionCode = 66
-        versionName = "0.1.65"
+        versionCode = 67
+        versionName = "0.1.66"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -243,6 +243,11 @@ val decodeLogoResources by tasks.registering {
 // File hasil unduhan ada di build/ (di-gitignore, tidak ikut push).
 val libV2rayUrl = "https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.11/libv2ray.aar"
 val libV2rayExpectedSize = 61990203L
+// Pin SHA256 0.1.66 (audit): ukuran saja tidak cukup untuk
+// biner terbesar; hash dihitung dari rilis resmi v26.12.11
+// yang ukurannya cocok pin di atas.
+val libV2raySha256 =
+    "228e169a49c44a7f49474c8eff900201c035f2e1abe16088dfeeaee491544d20"
 // File biasa (bukan Provider<RegularFile> — Provider tidak punya
 // .asFile langsung, harus .get().asFile).
 val libV2rayFile = File(layout.projectDirectory.asFile, "build/libs/libv2ray.aar")
@@ -252,7 +257,9 @@ val downloadLibV2ray by tasks.registering {
     outputs.file(libV2rayFile)
     // Skip kalau sudah ada dengan ukuran yang benar.
     outputs.upToDateWhen {
-        libV2rayFile.exists() && libV2rayFile.length() == libV2rayExpectedSize
+        libV2rayFile.exists() &&
+            libV2rayFile.length() == libV2rayExpectedSize &&
+            sha256Hex(libV2rayFile) == libV2raySha256
     }
     doLast {
         val outFile = libV2rayFile
@@ -266,11 +273,16 @@ val downloadLibV2ray by tasks.registering {
         connection.getInputStream().use { input ->
             outFile.outputStream().use { output -> input.copyTo(output) }
         }
-        if (outFile.length() != libV2rayExpectedSize) {
+        if (outFile.length() != libV2rayExpectedSize ||
+            sha256Hex(outFile) != libV2raySha256
+        ) {
             val got = outFile.length()
+            val gotSha = if (outFile.exists()) sha256Hex(outFile) else "-"
             outFile.delete()
             throw GradleException(
-                "libv2ray.aar size mismatch: expected $libV2rayExpectedSize bytes, got $got. " +
+                "libv2ray.aar pin mismatch: expected " +
+                    "$libV2rayExpectedSize bytes sha256 $libV2raySha256, " +
+                    "got $got bytes sha256 $gotSha. " +
                     "URL mungkin sudah tidak valid — lihat docs/V2RAY_CORE.md."
             )
         }

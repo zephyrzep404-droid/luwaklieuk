@@ -460,7 +460,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }.getOrNull()?.takeIf { it.isNotBlank() }
                         ?: uri.lastPathSegment?.substringAfterLast('/')
-                        ?: "imported.hc"
+                        ?: "konfig-impor"
                     val bytes = runCatching {
                         context.contentResolver.openInputStream(uri)?.readBytes()
                     }.getOrNull() ?: ByteArray(0)
@@ -743,7 +743,14 @@ class MainActivity : ComponentActivity() {
                                 toolsAction = action
                                 screen = Screen.TOOLS
                             },
-                            onOpenTools = { screen = Screen.TOOLS },
+                            // Ping Semua Server drawer 0.1.66:
+                            // langsung jalankan ping (bukan hanya
+                            // membuka halaman Config), hasilnya
+                            // tampil di Daftar Server.
+                            onPingAllServersClick = {
+                                configViewModel.autoPing()
+                                screen = Screen.CONFIG
+                            },
                             onLicensesClick = { screen = Screen.LICENSES },
                             onGuideClick = { screen = Screen.GUIDE },
                             onFeedbackClick = { screen = Screen.FEEDBACK },

@@ -90,6 +90,9 @@ fun ToolsScreen(
         if (initialAction != null) {
             when (initialAction) {
                 ToolsAction.HOTSPOT -> requestHotspot()
+                // Per-app VPN drawer 0.1.66: langsung buka
+                // pilihan aplikasi, bukan halaman generik.
+                ToolsAction.PER_APP_VPN -> showAppPicker = true
                 else -> viewModel.runAction(initialAction)
             }
             onActionConsumed()
