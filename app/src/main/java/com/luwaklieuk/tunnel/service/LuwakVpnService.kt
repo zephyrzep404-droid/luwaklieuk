@@ -2666,12 +2666,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             "↑${mbps(stats.uploadBytesPerSec)} Mbps"
                     }
                     val ms = outcome.latencyMs
-                    val target = "${settings.method.label} " +
-                        settings.targetLabel()
+                    // 0.1.45: tanpa nama target — user sudah
+                    // memilih metodenya sendiri.
                     val line = if (outcome.ok && ms != null) {
-                        "Ping $target: ${ms} ms • $speed"
+                        "Ping: ${ms} ms • $speed"
                     } else {
-                        "Ping $target: gagal • $speed"
+                        "Ping: gagal • $speed"
                     }
                     TunnelLogBus.emit(
                         LogLine(

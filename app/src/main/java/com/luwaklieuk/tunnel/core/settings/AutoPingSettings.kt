@@ -137,20 +137,6 @@ data class AutoPingSettings(
         return null
     }
 
-    /** Target aktif sesuai metode, untuk baris laporan log. */
-    fun targetLabel(): String = when (method) {
-        AutoPingMethod.STUN -> "$stunHost:$stunPort"
-        AutoPingMethod.DNS, AutoPingMethod.HTTP ->
-            runCatching { URL(url.trim()).host }
-                .getOrNull()?.ifBlank { null } ?: url.trim()
-        AutoPingMethod.TCP -> runCatching {
-            val parsed = URL(url.trim())
-            val port = if (parsed.port > 0) parsed.port
-                else if (parsed.protocol == "https") 443 else 80
-            "${parsed.host}:$port"
-        }.getOrDefault(url.trim())
-    }
-
     /** Ringkasan satu baris untuk log/drawer. */
     fun summary(): String =
         "${mode.label} • ${method.label} • tiap ${intervalSec} dtk"

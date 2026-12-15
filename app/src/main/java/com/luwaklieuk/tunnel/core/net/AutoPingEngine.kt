@@ -90,10 +90,8 @@ object AutoPingEngine {
             return Outcome(
                 false,
                 "STUN gagal: mode $modeLabel hanya meneruskan " +
-                    "DNS (UDP port 53), UDP umum ke " +
-                    "${settings.stunHost}:${settings.stunPort} " +
-                    "tidak bisa lewat — pilih metode DNS/TCP/HTTP " +
-                    "untuk mode ini"
+                    "DNS (UDP port 53), UDP umum tidak bisa " +
+                    "lewat — pilih metode DNS/TCP/HTTP"
             )
         }
         val transactionId = ByteArray(12).also {
@@ -116,9 +114,8 @@ object AutoPingEngine {
             request, timeoutMs
         ) ?: return Outcome(
             false,
-            "STUN gagal: tidak ada balasan dari " +
-                "${settings.stunHost}:${settings.stunPort} " +
-                "dalam ${settings.timeoutSec} detik"
+            "STUN gagal: tidak ada balasan dalam " +
+                "${settings.timeoutSec} detik"
         )
         val ms = System.currentTimeMillis() - t0
         if (response.size < 20) {
@@ -145,8 +142,7 @@ object AutoPingEngine {
         val mapped = parseXorMappedAddress(response)
         return Outcome(
             true,
-            "STUN OK • ${settings.stunHost}:${settings.stunPort} • " +
-                "${ms}ms" +
+            "STUN OK • ${ms}ms" +
                 (if (mapped != null) " • alamat publik $mapped" else ""),
             ms
         )
@@ -194,8 +190,8 @@ object AutoPingEngine {
         val response = udpExchange(socksPort, server, 53, query, timeoutMs)
             ?: return Outcome(
                 false,
-                "DNS gagal: tidak ada balasan dari $server:53 " +
-                    "dalam ${settings.timeoutSec} detik"
+                "DNS gagal: tidak ada balasan dalam " +
+                    "${settings.timeoutSec} detik"
             )
         val ms = System.currentTimeMillis() - t0
         if (response.size < 12) {
@@ -209,13 +205,13 @@ object AutoPingEngine {
         return if (rcode == 0 && answers > 0) {
             Outcome(
                 true,
-                "DNS OK • $host via $server • $answers jawaban • ${ms}ms",
+                "DNS OK • $answers jawaban • ${ms}ms",
                 ms
             )
         } else {
             Outcome(
                 false,
-                "DNS gagal: rcode=$rcode jawaban=$answers via $server"
+                "DNS gagal: rcode=$rcode jawaban=$answers"
             )
         }
     }
@@ -258,7 +254,7 @@ object AutoPingEngine {
             val ms = System.currentTimeMillis() - t0
             return Outcome(
                 true,
-                "TCP OK • ${target.first}:${target.second} • ${ms}ms",
+                "TCP OK • ${ms}ms",
                 ms
             )
         }
@@ -315,15 +311,13 @@ object AutoPingEngine {
             return if (statusLine != null) {
                 Outcome(
                     true,
-                    "HTTP OK • ${settings.url.trim()} • " +
-                        "$statusLine • ${ms}ms",
+                    "HTTP OK • $statusLine • ${ms}ms",
                     ms
                 )
             } else {
                 Outcome(
                     false,
-                    "HTTP gagal: ${settings.url.trim()} " +
-                        "tidak membalas HTTP"
+                    "HTTP gagal: tidak membalas HTTP"
                 )
             }
         }
