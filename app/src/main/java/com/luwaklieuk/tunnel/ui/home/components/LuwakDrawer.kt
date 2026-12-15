@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Wifi
@@ -90,6 +92,7 @@ fun LuwakDrawerContent(
     onToggleLogOverlay: () -> Unit,
     autoPingModeLabel: String,
     onAutoPingSettingsClick: () -> Unit,
+    onSecurityClick: () -> Unit,
     onServerListClick: () -> Unit,
     onCreateNewConfigClick: () -> Unit,
     onImportClick: () -> Unit,
@@ -164,6 +167,19 @@ fun LuwakDrawerContent(
             Icons.Filled.Speed,
             "Auto Ping: $autoPingModeLabel",
             onAutoPingSettingsClick
+        )
+        // Keamanan & Koneksi 0.1.47: kill switch, sambung
+        // ulang otomatis, keep-alive, enkripsi konfig,
+        // riwayat koneksi (satu halaman).
+        DrawerRow(
+            Icons.Filled.Security,
+            "Keamanan & Koneksi",
+            onSecurityClick
+        )
+        DrawerRow(
+            Icons.Filled.History,
+            "Riwayat Koneksi",
+            onSecurityClick
         )
         DrawerRow(Icons.Filled.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(

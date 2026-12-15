@@ -14,7 +14,14 @@ import java.util.UUID
 
 /**
  * Daftar server (multi-config) — tersimpan lokal di HP,
- * SharedPreferences "luwaklieuk_server_list".
+ * SharedPreferences "luwaklieuk_server_list". Sejak
+ * 0.1.47 JSON daftar dienkripsi AES-GCM kunci Android
+ * Keystore ([ConfigCrypto]); data polos versi lama
+ * dimigrasi sekali saat init sesudah verifikasi
+ * enkripsi-dekripsi bolak-balik cocok. Bila dekripsi
+ * gagal, nilai mentah TIDAK ditimpa (dicadangkan ke key
+ * backup sebelum persist berikutnya) supaya konfig user
+ * tidak hilang diam-diam.
  *
  * - Satu key menyimpan JSONArray string berisi semua entri,
  *   satu key menyimpan id config yang aktif.
@@ -71,11 +78,24 @@ object ServerListStore {
     private const val PREFS_NAME = "luwaklieuk_server_list"
     private const val KEY_SERVERS = "servers"
     private const val KEY_ACTIVE_ID = "active_id"
+    private const val KEY_SERVERS_BACKUP = "servers_unreadable_backup"
 
     private var prefs: SharedPreferences? = null
 
     private var servers: List<StoredServer> = emptyList()
     private var activeId: String? = null
+
+    /** True bila daftar tersimpan terenkripsi (0.1.47). */
+    @Volatile
+    var storageEncrypted: Boolean = false
+        private set
+
+    /**
+     * Nilai terenkripsi yang gagal didekripsi saat init.
+     * Selama ini terisi, persist pertama mencadangkannya
+     * ke [KEY_SERVERS_BACKUP] sebelum menimpa key utama.
+     */
+    private var unreadableRaw: String? = null
 
     fun init(context: Context) {
         // Pertahanan 0.1.34: init di jalur startup tidak
@@ -84,7 +104,48 @@ object ServerListStore {
         runCatching {
             prefs = context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            servers = fromJson(prefs?.safeString(KEY_SERVERS, "") ?: "")
+            val raw = prefs?.safeString(KEY_SERVERS, "") ?: ""
+            when {
+                raw.isBlank() -> {
+                    servers = emptyList()
+                    storageEncrypted = false
+                }
+                ConfigCrypto.isEncrypted(raw) -> {
+                    val plain = ConfigCrypto.decrypt(raw)
+                    if (plain != null) {
+                        servers = fromJson(plain)
+                        storageEncrypted = true
+                    } else {
+                        // Dekripsi gagal (kunci hilang/data
+                        // rusak): daftar tampil kosong TAPI
+                        // nilai mentah dipertahankan untuk
+                        // dicadangkan, tidak ditimpa di sini.
+                        servers = emptyList()
+                        storageEncrypted = false
+                        unreadableRaw = raw
+                    }
+                }
+                else -> {
+                    // Data polos versi lama: baca dulu,
+                    // lalu migrasi ke terenkripsi hanya
+                    // bila enkripsi terbukti bisa dibaca
+                    // balik persis sama.
+                    servers = fromJson(raw)
+                    val encrypted = ConfigCrypto.encrypt(raw)
+                    if (encrypted != null &&
+                        ConfigCrypto.decrypt(encrypted) == raw
+                    ) {
+                        prefs?.edit()
+                            ?.putString(KEY_SERVERS, encrypted)
+                            ?.apply()
+                        storageEncrypted = true
+                    } else {
+                        // Keystore tidak tersedia: tetap
+                        // polos, konfig tidak hilang.
+                        storageEncrypted = false
+                    }
+                }
+            }
             activeId = prefs?.safeString(KEY_ACTIVE_ID, null)
         }.onFailure {
             servers = emptyList()
@@ -159,10 +220,33 @@ object ServerListStore {
     fun newId(): String = UUID.randomUUID().toString()
 
     private fun persist() {
-        prefs?.edit()
-            ?.putString(KEY_SERVERS, toJson(servers))
-            ?.putString(KEY_ACTIVE_ID, activeId)
-            ?.apply()
+        val plain = toJson(servers)
+        // Enkripsi bila bisa; verifikasi bolak-balik
+        // sebelum menulis supaya tidak pernah menyimpan
+        // ciphertext yang tidak terbaca. Gagal = tulis
+        // polos (konfig tidak hilang), status jujur.
+        val encrypted = ConfigCrypto.encrypt(plain)
+        val value: String
+        if (encrypted != null &&
+            ConfigCrypto.decrypt(encrypted) == plain
+        ) {
+            value = encrypted
+            storageEncrypted = true
+        } else {
+            value = plain
+            storageEncrypted = false
+        }
+        val editor = prefs?.edit() ?: return
+        // Cadangkan dulu nilai lama yang tidak terbaca
+        // sebelum key utama ditimpa (0.1.47).
+        unreadableRaw?.let { raw ->
+            editor.putString(KEY_SERVERS_BACKUP, raw)
+            unreadableRaw = null
+        }
+        editor
+            .putString(KEY_SERVERS, value)
+            .putString(KEY_ACTIVE_ID, activeId)
+            .apply()
     }
 
     fun toJson(servers: List<StoredServer>): String {

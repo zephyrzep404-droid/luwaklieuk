@@ -1,0 +1,268 @@
+package com.luwaklieuk.tunnel.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.config.ServerListStore
+import com.luwaklieuk.tunnel.core.history.ConnectionHistoryEntry
+import com.luwaklieuk.tunnel.core.history.ConnectionHistoryStore
+import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.settings.ConnectionSettings
+import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Halaman Keamanan & Koneksi (0.1.47, mock disetujui
+ * user): kill switch, sambung ulang otomatis, keep-alive,
+ * status enkripsi konfig, dan riwayat koneksi.
+ * Toggle langsung tersimpan dan dibaca service tiap
+ * kejadian — berlaku tanpa restart aplikasi.
+ */
+@Composable
+fun SecurityConnectionScreen(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var settings by remember {
+        mutableStateOf(AppSettingsStore.readConnectionSettings(context))
+    }
+    var history by remember {
+        mutableStateOf(ConnectionHistoryStore.load(context))
+    }
+
+    fun update(next: ConnectionSettings) {
+        settings = next
+        AppSettingsStore.saveConnectionSettings(context, next)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SecurityCard(title = "KEAMANAN & KONEKSI") {
+            ToggleRow(
+                label = "Kill switch",
+                detail = "Tunnel putus tak terduga: internet " +
+                    "diblokir, bukan bocor tanpa VPN, sampai " +
+                    "tersambung lagi atau kamu DISCONNECT.",
+                checked = settings.killSwitch,
+                onCheckedChange = {
+                    update(settings.copy(killSwitch = it))
+                }
+            )
+            ToggleRow(
+                label = "Sambung ulang otomatis",
+                detail = "Tunnel putus / ping gagal beruntun: " +
+                    "sambung ulang sendiri (maks 5 kali " +
+                    "berturut-turut).",
+                checked = settings.autoReconnect,
+                onCheckedChange = {
+                    update(settings.copy(autoReconnect = it))
+                }
+            )
+            ToggleRow(
+                label = "Keep-alive",
+                detail = "Ping berkala lewat tunnel selama " +
+                    "terhubung supaya koneksi tidak tidur. " +
+                    "Metode/interval diatur di Auto Ping.",
+                checked = settings.keepAlive,
+                onCheckedChange = {
+                    update(settings.copy(keepAlive = it))
+                }
+            )
+            Text(
+                if (ServerListStore.storageEncrypted) {
+                    "Konfig terenkripsi: ON — daftar server " +
+                        "tersimpan terenkripsi (kunci Android " +
+                        "Keystore), password/UUID tidak polos."
+                } else {
+                    "Konfig terenkripsi: belum aktif — " +
+                        "enkripsi Keystore tidak tersedia di " +
+                        "perangkat ini, konfig tetap tersimpan " +
+                        "lokal seperti sebelumnya."
+                },
+                color = if (ServerListStore.storageEncrypted) {
+                    LuwakTokens.Green
+                } else {
+                    LuwakTokens.Muted
+                },
+                fontSize = 13.sp
+            )
+        }
+
+        SecurityCard(title = "RIWAYAT KONEKSI") {
+            if (history.isEmpty()) {
+                Text(
+                    "Belum ada sesi terhubung tercatat. " +
+                        "Riwayat muncul sesudah CONNECT " +
+                        "berhasil lalu berakhir.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 13.sp
+                )
+            } else {
+                history.forEach { entry ->
+                    HistoryRow(entry)
+                }
+                OutlinedButton(
+                    onClick = {
+                        ConnectionHistoryStore.clear(context)
+                        history = emptyList()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Hapus Riwayat", color = LuwakTokens.Cyan)
+                }
+            }
+        }
+
+        Text(
+            "Widget: tekan lama layar utama HP > Widget > " +
+                "Luwaklieuk untuk tombol CONNECT/DISCONNECT " +
+                "cepat beserta statusnya.",
+            color = LuwakTokens.Muted,
+            fontSize = 13.sp
+        )
+    }
+}
+
+@Composable
+private fun SecurityCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(LuwakTokens.Card)
+            .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            title,
+            color = LuwakTokens.Cyan,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+        content()
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    label: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                label,
+                color = LuwakTokens.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(detail, color = LuwakTokens.Muted, fontSize = 12.sp)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = LuwakTokens.White,
+                checkedTrackColor = LuwakTokens.Cyan,
+                uncheckedThumbColor = LuwakTokens.Muted,
+                uncheckedTrackColor = LuwakTokens.InnerCard,
+                uncheckedBorderColor = LuwakTokens.CardBorder
+            )
+        )
+    }
+}
+
+@Composable
+private fun HistoryRow(entry: ConnectionHistoryEntry) {
+    val dateFormat = remember {
+        SimpleDateFormat("dd MMM HH:mm", Locale("in", "ID"))
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "${entry.configName.ifBlank { "Konfig" }} • " +
+                entry.modeLabel,
+            color = LuwakTokens.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "${dateFormat.format(Date(entry.startedAtMillis))} • " +
+                "durasi ${formatDuration(entry.durationMillis)} • " +
+                "↓${formatBytes(entry.downloadBytes)} " +
+                "↑${formatBytes(entry.uploadBytes)}",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
+        if (entry.endReason.isNotBlank()) {
+            Text(
+                entry.endReason,
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        }
+    }
+}
+
+private fun formatDuration(millis: Long): String {
+    val totalSec = millis / 1000
+    val hours = totalSec / 3600
+    val minutes = (totalSec % 3600) / 60
+    val seconds = totalSec % 60
+    return if (hours > 0) {
+        "${hours}j ${minutes}m"
+    } else if (minutes > 0) {
+        "${minutes}m ${seconds}d"
+    } else {
+        "${seconds}d"
+    }
+}
+
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1_000_000_000 ->
+        String.format(Locale.US, "%.2f GB", bytes / 1e9)
+    bytes >= 1_000_000 ->
+        String.format(Locale.US, "%.1f MB", bytes / 1e6)
+    bytes >= 1_000 ->
+        String.format(Locale.US, "%.1f KB", bytes / 1e3)
+    else -> "$bytes B"
+}

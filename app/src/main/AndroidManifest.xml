@@ -110,6 +110,23 @@
             </intent-filter>
         </service>
 
+        <!-- Widget home screen 0.1.47: status + CONNECT/
+             DISCONNECT. exported=false: broadcast sistem
+             widget + PendingIntent eksplisit dari aplikasi
+             sendiri tetap sampai, aplikasi lain tidak bisa
+             memicu toggle. -->
+        <receiver
+            android:name=".widget.LuwakWidgetProvider"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/luwak_widget_info" />
+        </receiver>
+
     </application>
 
 </manifest>

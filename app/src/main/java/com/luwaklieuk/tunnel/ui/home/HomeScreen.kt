@@ -83,6 +83,7 @@ fun HomeScreen(
     onToggleLogOverlay: () -> Unit,
     autoPingModeLabel: String,
     onAutoPingSettingsClick: () -> Unit,
+    onSecurityClick: () -> Unit,
     onImportClick: () -> Unit,
     onPasteClick: () -> Unit,
     onExportClick: () -> Unit,
@@ -127,6 +128,9 @@ fun HomeScreen(
                 autoPingModeLabel = autoPingModeLabel,
                 onAutoPingSettingsClick = {
                     drawerAction(onAutoPingSettingsClick)
+                },
+                onSecurityClick = {
+                    drawerAction(onSecurityClick)
                 },
                 onServerListClick = { drawerAction(onNavigateToConfig) },
                 onCreateNewConfigClick = { drawerAction(onCreateNewConfig) },

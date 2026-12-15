@@ -22,6 +22,20 @@ import com.luwaklieuk.tunnel.core.safeString
  * ("luwaklieuk_prefs") supaya tidak ada file prefs baru
  * yang tercerai; kuncinya sendiri-sendiri.
  */
+/**
+ * Pengaturan Keamanan & Koneksi (0.1.47, mock disetujui
+ * user): kill switch, sambung ulang otomatis, keep-alive.
+ * Default ketiganya ON sesuai mock; user bisa mematikan
+ * di drawer PENGATURAN > Keamanan & Koneksi. Service
+ * membaca ulang tiap kejadian, jadi perubahan langsung
+ * berlaku tanpa restart aplikasi.
+ */
+data class ConnectionSettings(
+    val killSwitch: Boolean = true,
+    val autoReconnect: Boolean = true,
+    val keepAlive: Boolean = true
+)
+
 object AppSettingsStore {
     const val PREFS_NAME = "luwaklieuk_prefs"
     const val KEY_CUSTOM_DNS_ENABLED = "custom_dns_enabled"
@@ -48,6 +62,11 @@ object AppSettingsStore {
         "auto_ping_retry_delay_sec"
     private const val KEY_AUTO_PING_SHOW_REPORT =
         "auto_ping_show_report_in_log"
+
+    // Kunci Keamanan & Koneksi 0.1.47.
+    private const val KEY_KILL_SWITCH = "kill_switch_enabled"
+    private const val KEY_AUTO_RECONNECT = "auto_reconnect_enabled"
+    private const val KEY_KEEP_ALIVE = "keep_alive_enabled"
 
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
@@ -169,6 +188,33 @@ object AppSettingsStore {
             .putInt(KEY_AUTO_PING_FAIL_THRESHOLD, safe.failThreshold)
             .putInt(KEY_AUTO_PING_RETRY_DELAY_SEC, safe.retryDelaySec)
             .putBoolean(KEY_AUTO_PING_SHOW_REPORT, safe.showReportInLog)
+            .apply()
+    }
+
+    /** Pengaturan Keamanan & Koneksi tersimpan (default ON). */
+    fun readConnectionSettings(context: Context): ConnectionSettings =
+        runCatching {
+            val prefs = context.getSharedPreferences(
+                PREFS_NAME, Context.MODE_PRIVATE
+            )
+            ConnectionSettings(
+                killSwitch = prefs.safeBoolean(KEY_KILL_SWITCH, true),
+                autoReconnect = prefs.safeBoolean(
+                    KEY_AUTO_RECONNECT, true
+                ),
+                keepAlive = prefs.safeBoolean(KEY_KEEP_ALIVE, true)
+            )
+        }.getOrDefault(ConnectionSettings())
+
+    fun saveConnectionSettings(
+        context: Context,
+        settings: ConnectionSettings
+    ) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_KILL_SWITCH, settings.killSwitch)
+            .putBoolean(KEY_AUTO_RECONNECT, settings.autoReconnect)
+            .putBoolean(KEY_KEEP_ALIVE, settings.keepAlive)
             .apply()
     }
 }

@@ -71,6 +71,7 @@ import com.luwaklieuk.tunnel.ui.about.LicensesScreen
 import com.luwaklieuk.tunnel.ui.feedback.FeedbackScreen
 import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
 import com.luwaklieuk.tunnel.ui.settings.AutoPingSettingsScreen
+import com.luwaklieuk.tunnel.ui.settings.SecurityConnectionScreen
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.tools.ToolsViewModel
@@ -111,7 +112,7 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
  */
 enum class Screen {
     HOME, CONFIG, CONFIG_EDITOR, TOOLS, NOTIFICATIONS,
-    LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK
+    LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK, SECURITY
 }
 
 /**
@@ -649,6 +650,9 @@ class MainActivity : ComponentActivity() {
                             onAutoPingSettingsClick = {
                                 screen = Screen.AUTO_PING_SETTINGS
                             },
+                            onSecurityClick = {
+                                screen = Screen.SECURITY
+                            },
                             onImportClick = { importLauncher.launch("*/*") },
                             onPasteClick = {
                                 pasteRequested = true
@@ -877,6 +881,20 @@ class MainActivity : ComponentActivity() {
                                 onSaved = { saved ->
                                     autoPingModeLabel = saved.mode.label
                                 },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        // Keamanan & Koneksi 0.1.47 dari drawer
+                        // PENGATURAN (kill switch, sambung ulang,
+                        // keep-alive, enkripsi, riwayat).
+                        Screen.SECURITY -> Column(
+                            modifier = modifier.fillMaxSize()
+                        ) {
+                            ScreenHeader(
+                                "Keamanan & Koneksi",
+                                onBackClick = { screen = Screen.HOME }
+                            )
+                            SecurityConnectionScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }

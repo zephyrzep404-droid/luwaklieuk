@@ -37,6 +37,9 @@ import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.settings.AutoPingMethod
 import com.luwaklieuk.tunnel.core.settings.AutoPingMode
 import com.luwaklieuk.tunnel.core.settings.AutoPingSettings
+import com.luwaklieuk.tunnel.core.history.ConnectionHistoryEntry
+import com.luwaklieuk.tunnel.core.history.ConnectionHistoryStore
+import com.luwaklieuk.tunnel.widget.LuwakWidgetProvider
 import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnHostProvider
@@ -408,6 +411,132 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     @Volatile
     private var lastStatsTotals: LongArray? = null
 
+    /**
+     * Sesi terakhir untuk kill switch / sambung ulang /
+     * riwayat (0.1.47): config + per-app + startId CONNECT
+     * manual terakhir, waktu CONNECTED sesi berjalan
+     * (0 = belum/tidak terhubung), dan TUN pemblokir kill
+     * switch. [dropToken] naik tiap stop user / CONNECT
+     * manual baru supaya loop sambung ulang sesudah putus
+     * tidak melawan user.
+     */
+    @Volatile private var sessionConfig: LuwakConfig? = null
+    @Volatile private var sessionAllowedApps: List<String> = emptyList()
+    @Volatile private var sessionStartId: Int = 0
+    @Volatile private var connectedAtMs: Long = 0L
+    @Volatile private var killSwitchFd: ParcelFileDescriptor? = null
+    private val dropToken = AtomicInteger(0)
+
+    /** Ubah status + sinkronkan widget home screen. */
+    private fun setState(state: ConnectionState) {
+        TunnelLogBus.setConnectionState(state)
+        LuwakWidgetProvider.publishState(
+            this, state,
+            sessionConfig?.mode?.label ?: currentMode.label
+        )
+    }
+
+    /** Tandai awal sesi CONNECTED (riwayat + kill switch). */
+    private fun markConnected(config: LuwakConfig) {
+        sessionConfig = config
+        if (connectedAtMs == 0L) {
+            connectedAtMs = System.currentTimeMillis()
+        }
+        closeKillSwitchFd()
+    }
+
+    /**
+     * Tutup entri riwayat sesi yang sedang berjalan.
+     * Hanya sesi yang benar-benar pernah CONNECTED yang
+     * dicatat; trafik dari total statistik terakhir.
+     */
+    private fun finalizeHistory(reason: String) {
+        val startedAt = connectedAtMs
+        val config = sessionConfig
+        connectedAtMs = 0L
+        if (startedAt == 0L || config == null) return
+        val totals = lastStatsTotals
+        ConnectionHistoryStore.add(
+            this,
+            ConnectionHistoryEntry(
+                startedAtMillis = startedAt,
+                endedAtMillis = System.currentTimeMillis(),
+                configName = config.name,
+                modeLabel = config.mode.label,
+                uploadBytes = totals?.getOrNull(0) ?: 0L,
+                downloadBytes = totals?.getOrNull(1) ?: 0L,
+                endReason = reason.take(160)
+            )
+        )
+    }
+
+    /**
+     * Kill switch (0.1.47): TUN pemblokir — semua route
+     * masuk TUN yang tidak diteruskan ke mana pun
+     * (setBlocking), aplikasi sendiri dikecualikan supaya
+     * engine tetap bisa menyambung ulang. TUN asli hasil
+     * sambung ulang menggantikan interface ini saat
+     * establish; fd lama ditutup di [markConnected].
+     */
+    private fun establishKillSwitch() {
+        if (killSwitchFd != null) return
+        try {
+            val builder = Builder()
+                .setSession("Luwaklieuk Kill Switch")
+                .addAddress("10.8.0.2", 32)
+                .addAddress("fd00::2", 128)
+                .addRoute("0.0.0.0", 0)
+                .addRoute("::", 0)
+                .addDnsServer("1.1.1.1")
+                .setMtu(1500)
+                .setBlocking(true)
+            try {
+                builder.addDisallowedApplication(packageName)
+            } catch (_: Exception) {
+            }
+            val fd = builder.establish()
+            if (fd != null) {
+                killSwitchFd = fd
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Kill switch aktif: internet diblokir " +
+                            "sampai tunnel tersambung lagi atau " +
+                            "kamu DISCONNECT",
+                        LogKind.PINK
+                    )
+                )
+                updateNotification(
+                    "Kill switch aktif — internet diblokir, " +
+                        "tunnel terputus"
+                )
+            } else {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Kill switch gagal: TUN pemblokir " +
+                            "tidak bisa dibuka (izin VPN " +
+                            "dicabut?) — internet mungkin " +
+                            "berjalan tanpa VPN",
+                        LogKind.PINK
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Kill switch gagal: ${e.message} — " +
+                        "internet mungkin berjalan tanpa VPN",
+                    LogKind.PINK
+                )
+            )
+        }
+    }
+
+    private fun closeKillSwitchFd() {
+        val fd = killSwitchFd
+        killSwitchFd = null
+        try { fd?.close() } catch (_: Exception) { }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopTunnel()
@@ -434,9 +563,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         autoPingToken.incrementAndGet()
         autoPingUserStop.set(false)
         autoPingKeepService.set(false)
+        dropToken.incrementAndGet()
         val config = intent?.let { configFromIntent(it) } ?: run {
             TunnelLogBus.emit(LogLine("Connection failed: config tidak ditemukan di Intent", LogKind.PINK))
-            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+            setState(ConnectionState.DISCONNECTED)
             stopSelf()
             return Service.START_NOT_STICKY
         }
@@ -449,7 +579,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             TunnelLogBus.emit(
                 LogLine("Connection failed: $problem", LogKind.PINK)
             )
-            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+            setState(ConnectionState.DISCONNECTED)
             stopSelf()
             return Service.START_NOT_STICKY
         }
@@ -459,7 +589,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             TunnelLogBus.setCurrentMode(config.mode)
             // Konfirmasi CONNECTING dari service (UI sudah
             // menandainya saat tombol ditekan).
-            TunnelLogBus.setConnectionState(ConnectionState.CONNECTING)
+            setState(ConnectionState.CONNECTING)
             connectGeneration.incrementAndGet()
         }
         try {
@@ -482,6 +612,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         currentGeneration = generation
         currentStartId = startId
         currentAllowedApps = allowedApps
+        sessionConfig = config
+        sessionAllowedApps = allowedApps
+        sessionStartId = startId
+        connectedAtMs = 0L
         Thread {
             try {
                 connectInBackground(generation, startId, config, allowedApps)
@@ -516,6 +650,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * sekarang adalah generasi yang lebih baru.
      */
     private fun failConnect(generation: Int, startId: Int, mode: TunnelMode, reason: String) {
+        val wasConnected = connectedAtMs != 0L
         var generationAfter = -1
         val resources = synchronized(stateLock) {
             if (!running || connectGeneration.get() != generation) {
@@ -524,7 +659,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             running = false
             generationAfter = connectGeneration.incrementAndGet()
             TunnelLogBus.emit(LogLine(reason, LogKind.PINK))
-            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTED)
+            setState(ConnectionState.DISCONNECTED)
             TunnelLogBus.setCurrentMode(null)
             val fwd = forwarder
             val fd = tunFd
@@ -532,6 +667,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             tunFd = null
             fwd to fd
         }
+        if (wasConnected) finalizeHistory(reason)
         stopStatsPolling()
         // Teardown asinkron: stop engine (OpenVPN native bisa
         // menunggu core berhenti) tidak boleh memblokir thread
@@ -553,12 +689,31 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             name = "luwak-teardown"
         }.start()
         if (autoPingKeepService.get()) {
-            // Supervisor Auto Ping Agresif masih memegang
-            // service untuk coba ulang sesudah jeda: tetap
+            // Supervisor Auto Ping Agresif / loop sambung
+            // ulang sesudah putus masih memegang service
+            // untuk coba ulang sesudah jeda: tetap
             // foreground, notifikasi jangan dihapus.
             updateNotification(
-                "Auto Ping Agresif: sambung ulang gagal, " +
-                    "menunggu jeda coba ulang..."
+                "Sambung ulang gagal, menunggu jeda " +
+                    "coba ulang..."
+            )
+            return
+        }
+        // Putus tak terduga sesudah CONNECTED (0.1.47):
+        // kill switch + sambung ulang otomatis mengambil
+        // alih service; true = service tetap foreground.
+        if (wasConnected && !autoPingUserStop.get() &&
+            handleUnexpectedDrop()
+        ) {
+            return
+        }
+        // TUN pemblokir kill switch masih naik (mis. sambung
+        // ulang Reset gagal): tetap blokir + foreground
+        // sampai user CONNECT manual / DISCONNECT.
+        if (killSwitchFd != null && !autoPingUserStop.get()) {
+            updateNotification(
+                "Kill switch aktif — internet diblokir, " +
+                    "tunnel terputus"
             )
             return
         }
@@ -567,6 +722,171 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // start command baru sudah diterima, kegagalan lama ini
         // tidak boleh membunuh service percobaan baru.
         stopSelf(startId)
+    }
+
+    /**
+     * Tunnel putus tak terduga sesudah CONNECTED (0.1.47).
+     * Kill switch ON: TUN pemblokir naik supaya internet
+     * tidak bocor. Sambung ulang otomatis ON: coba lagi
+     * maks 5 kali berjeda 5 detik (config + per-app yang
+     * sama). Return true bila service harus tetap
+     * foreground (kill switch memblokir / loop berjalan);
+     * false = perilaku lama (notifikasi dicabut, stopSelf).
+     * Stop user selalu menang lewat [dropToken] +
+     * [autoPingUserStop].
+     */
+    private fun handleUnexpectedDrop(): Boolean {
+        val settings = AppSettingsStore.readConnectionSettings(this)
+        val config = sessionConfig ?: return false
+        if (!settings.killSwitch && !settings.autoReconnect) {
+            return false
+        }
+        if (settings.killSwitch) establishKillSwitch()
+        if (!settings.autoReconnect) {
+            // Kill switch saja: blokir sampai user CONNECT
+            // manual / DISCONNECT dari aplikasi/widget.
+            return killSwitchFd != null
+        }
+        val token = dropToken.incrementAndGet()
+        val allowedApps = sessionAllowedApps
+        val startId = sessionStartId
+        Thread {
+            dropReconnectLoop(token, config, allowedApps, startId)
+        }.apply {
+            isDaemon = true
+            name = "luwak-drop-reconnect"
+        }.start()
+        return true
+    }
+
+    private fun dropReconnectLoop(
+        token: Int,
+        config: LuwakConfig,
+        allowedApps: List<String>,
+        startId: Int
+    ) {
+        val maxAttempts = 5
+        for (attempt in 1..maxAttempts) {
+            if (dropToken.get() != token ||
+                autoPingUserStop.get()
+            ) {
+                return
+            }
+            TunnelLogBus.emit(
+                LogLine(
+                    "Sambung ulang otomatis dalam 5 detik " +
+                        "(percobaan $attempt/$maxAttempts)",
+                    LogKind.PINK
+                )
+            )
+            updateNotification(
+                "Tunnel terputus — sambung ulang otomatis " +
+                    "$attempt/$maxAttempts..."
+            )
+            var sleptMs = 0L
+            while (sleptMs < 5_000L) {
+                if (dropToken.get() != token ||
+                    autoPingUserStop.get()
+                ) {
+                    return
+                }
+                try {
+                    Thread.sleep(500)
+                } catch (_: InterruptedException) {
+                    return
+                }
+                sleptMs += 500
+            }
+            val generation = synchronized(stateLock) {
+                if (running || dropToken.get() != token ||
+                    autoPingUserStop.get()
+                ) {
+                    return
+                }
+                running = true
+                currentMode = config.mode
+                TunnelLogBus.setCurrentMode(config.mode)
+                setState(ConnectionState.CONNECTING)
+                connectGeneration.incrementAndGet()
+            }
+            currentGeneration = generation
+            currentStartId = startId
+            currentAllowedApps = allowedApps
+            sessionConfig = config
+            connectedAtMs = 0L
+            // Tahan failConnect dari stopSelf selama
+            // percobaan ini (kill switch / percobaan
+            // berikutnya masih butuh service foreground).
+            autoPingKeepService.set(true)
+            try {
+                val engineStop = Thread {
+                    try {
+                        TunnelEngineManager.stop(config.mode)
+                    } catch (_: Exception) {
+                    }
+                }.apply {
+                    isDaemon = true
+                    name = "luwak-drop-pre-stop"
+                }
+                engineStop.start()
+                try {
+                    engineStop.join(5_000)
+                } catch (_: InterruptedException) {
+                }
+                if (engineStop.isAlive) {
+                    failConnect(
+                        generation, startId, config.mode,
+                        "Sambung ulang otomatis dibatalkan: " +
+                            "engine lama belum berhenti"
+                    )
+                } else if (dropToken.get() == token &&
+                    !autoPingUserStop.get()
+                ) {
+                    connectInBackground(
+                        generation, startId, config, allowedApps
+                    )
+                }
+            } catch (e: Throwable) {
+                failConnect(
+                    generation, startId, config.mode,
+                    "Connection failed: " +
+                        (e.message ?: e.javaClass.simpleName)
+                )
+            } finally {
+                autoPingKeepService.set(false)
+            }
+            if (TunnelLogBus.connectionState.value ==
+                ConnectionState.CONNECTED
+            ) {
+                return
+            }
+            if (dropToken.get() != token ||
+                autoPingUserStop.get()
+            ) {
+                return
+            }
+        }
+        TunnelLogBus.emit(
+            LogLine(
+                "Sambung ulang otomatis gagal 5 kali — " +
+                    "berhenti mencoba. Cek config/server, " +
+                    "lalu CONNECT manual.",
+                LogKind.PINK
+            )
+        )
+        if (killSwitchFd != null) {
+            // Kill switch tetap memblokir sampai user
+            // memutuskan sendiri.
+            updateNotification(
+                "Kill switch aktif — internet diblokir, " +
+                    "sambung ulang gagal"
+            )
+            setState(ConnectionState.DISCONNECTED)
+        } else {
+            cancelTunnelNotification()
+            setState(ConnectionState.DISCONNECTED)
+            stopSelf(startId)
+        }
     }
 
     /**
@@ -732,13 +1052,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 // CONNECTED setelah user membatalkan.
                 val mine = synchronized(stateLock) {
                     if (running && connectGeneration.get() == generation) {
-                        TunnelLogBus.setConnectionState(ConnectionState.CONNECTED)
+                        setState(ConnectionState.CONNECTED)
                         true
                     } else {
                         false
                     }
                 }
                 if (mine) {
+                    markConnected(config)
+                    setState(ConnectionState.CONNECTED)
                     startStatsPolling { fwd.stats() }
                     TunnelLogBus.emit(LogLine("Status: Connected • ${effectiveConfig.mode.engineName}", LogKind.CYAN))
                     updateNotification(connectedNotificationText(effectiveConfig))
@@ -787,7 +1109,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             is EngineResult.Started -> {
                 val mine = synchronized(stateLock) {
                     if (running && connectGeneration.get() == generation) {
-                        TunnelLogBus.setConnectionState(
+                        setState(
                             ConnectionState.CONNECTED
                         )
                         true
@@ -796,6 +1118,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     }
                 }
                 if (mine) {
+                    markConnected(config)
+                    setState(ConnectionState.CONNECTED)
                     val engine = TunnelEngineManager
                         .engineFor(TunnelMode.OPEN_VPN) as? OpenVpnEngine
                     startStatsPolling { engine?.stats() }
@@ -857,7 +1181,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 TunnelLogBus.connectionState.value ==
                 ConnectionState.CONNECTED
             ) {
-                TunnelLogBus.setConnectionState(
+                setState(
                     ConnectionState.CONNECTING
                 )
                 TunnelLogBus.emit(
@@ -878,7 +1202,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 TunnelLogBus.connectionState.value ==
                 ConnectionState.CONNECTING
             ) {
-                TunnelLogBus.setConnectionState(
+                setState(
                     ConnectionState.CONNECTED
                 )
                 TunnelLogBus.emit(
@@ -2434,6 +2758,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         autoPingUserStop.set(true)
         autoPingToken.incrementAndGet()
         autoPingKeepService.set(false)
+        dropToken.incrementAndGet()
+        finalizeHistory("Diputuskan user")
         var generationAfter = -1
         val snapshot = synchronized(stateLock) {
             val state = TunnelLogBus.connectionState.value
@@ -2443,14 +2769,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 state == ConnectionState.DISCONNECTING
             if (!wasActive) {
                 // Mis. stop saat supervisor Agresif jeda coba
-                // ulang (DISCONNECTED tapi service foreground
-                // ditahan): notifikasi jangan tertinggal.
+                // ulang / kill switch memblokir (DISCONNECTED
+                // tapi service foreground ditahan): lepas
+                // blokir + notifikasi jangan tertinggal.
+                closeKillSwitchFd()
                 cancelTunnelNotification()
+                setState(ConnectionState.DISCONNECTED)
                 return
             }
             running = false
             generationAfter = connectGeneration.incrementAndGet()
-            TunnelLogBus.setConnectionState(ConnectionState.DISCONNECTING)
+            setState(ConnectionState.DISCONNECTING)
             val mode = currentMode
             val fwd = forwarder
             val fd = tunFd
@@ -2481,6 +2810,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         Thread {
             try { snapshot.second?.stop() } catch (_: Exception) { }
             try { snapshot.third?.close() } catch (_: Exception) { }
+            closeKillSwitchFd()
             var engineStillStopping = false
             if (connectGeneration.get() == generationAfter) {
                 val engineStop = Thread {
@@ -2504,7 +2834,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     TunnelLogBus.connectionState.value ==
                     ConnectionState.DISCONNECTING
                 ) {
-                    TunnelLogBus.setConnectionState(
+                    setState(
                         ConnectionState.DISCONNECTED
                     )
                     TunnelLogBus.setCurrentMode(null)
@@ -2697,6 +3027,35 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             bytesPerSec * 8.0 / 1_000_000.0
         )
 
+    /**
+     * Mode Auto Ping efektif (0.1.47): toggle Keamanan &
+     * Koneksi menimpa mode Nonaktif/Keep-alive —
+     * sambung ulang otomatis ON = perilaku Agresif,
+     * keep-alive ON = minimal Keep-alive. Mode Reset/
+     * Agresif pilihan user di Auto Ping tidak diubah.
+     */
+    private fun effectiveAutoPingSettings(
+        settings: AutoPingSettings
+    ): AutoPingSettings {
+        val connection =
+            AppSettingsStore.readConnectionSettings(this)
+        val mode = when {
+            connection.autoReconnect &&
+                (settings.mode == AutoPingMode.OFF ||
+                    settings.mode == AutoPingMode.KEEP_ALIVE) ->
+                AutoPingMode.AGGRESSIVE
+            connection.keepAlive &&
+                settings.mode == AutoPingMode.OFF ->
+                AutoPingMode.KEEP_ALIVE
+            else -> settings.mode
+        }
+        return if (mode == settings.mode) {
+            settings
+        } else {
+            settings.copy(mode = mode)
+        }
+    }
+
     private fun autoPingLoop(
         token: Int,
         startGeneration: Int,
@@ -2710,7 +3069,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         var exhaustedLogged = false
         var announcedMode: AutoPingMode? = null
         while (autoPingAlive(token) && isCurrent(generation)) {
-            val settings = AppSettingsStore.readAutoPingSettings(this)
+            val settings = effectiveAutoPingSettings(
+                AppSettingsStore.readAutoPingSettings(this)
+            )
             if (settings.mode == AutoPingMode.OFF) {
                 announcedMode = null
                 failStreak = 0
@@ -2733,8 +3094,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             // tengah tidur langsung terasa.
             var sleptMs = 0L
             while (autoPingAlive(token) && isCurrent(generation)) {
-                val current = AppSettingsStore
-                    .readAutoPingSettings(this)
+                val current = effectiveAutoPingSettings(
+                    AppSettingsStore.readAutoPingSettings(this)
+                )
                 if (current.mode == AutoPingMode.OFF) break
                 if (sleptMs >= current.intervalSec * 1000L) break
                 try {
@@ -2745,7 +3107,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 sleptMs += 500
             }
             if (!autoPingAlive(token) || !isCurrent(generation)) return
-            val cycle = AppSettingsStore.readAutoPingSettings(this)
+            val cycle = effectiveAutoPingSettings(
+                AppSettingsStore.readAutoPingSettings(this)
+            )
             if (cycle.mode == AutoPingMode.OFF) continue
             val viaSocks = config.mode != TunnelMode.OPEN_VPN
             val outcome = AutoPingEngine.ping(
@@ -2894,11 +3258,20 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.PINK
                     )
                 )
-                // failConnect selama coba ulang ditahan dari
-                // stopSelf (autoPingKeepService); sekarang
-                // percobaan habis, service benar-benar berhenti.
-                cancelTunnelNotification()
-                stopSelf(startId)
+                // Percobaan habis. Kill switch masih
+                // memblokir: service tetap foreground
+                // sampai user memutuskan; tanpa kill
+                // switch service benar-benar berhenti.
+                if (killSwitchFd != null) {
+                    updateNotification(
+                        "Kill switch aktif — internet " +
+                            "diblokir, sambung ulang gagal"
+                    )
+                    setState(ConnectionState.DISCONNECTED)
+                } else {
+                    cancelTunnelNotification()
+                    stopSelf(startId)
+                }
                 return
             }
         }
@@ -2931,7 +3304,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             }
             running = false
             generationAfter = connectGeneration.incrementAndGet()
-            TunnelLogBus.setConnectionState(
+            setState(
                 ConnectionState.DISCONNECTING
             )
             val fwd = forwarder
@@ -2940,6 +3313,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             tunFd = null
             fwd to fd
         }
+        finalizeHistory("Sambung ulang otomatis (Auto Ping)")
         stopStatsPolling()
         updateNotification(
             "Auto Ping: menyambung ulang tunnel " +
@@ -2947,6 +3321,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         )
         try { snapshot.first?.stop() } catch (_: Exception) { }
         try { snapshot.second?.close() } catch (_: Exception) { }
+        // Kill switch menutup celah bocor selama sambung
+        // ulang (TUN asli menggantikannya saat establish).
+        if (AppSettingsStore.readConnectionSettings(this)
+                .killSwitch
+        ) {
+            establishKillSwitch()
+        }
         // Engine singleton per mode: connect baru tidak boleh
         // jalan selagi engine lama masih membersihkan diri.
         val engineStop = Thread {
@@ -2976,7 +3357,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             )
             synchronized(stateLock) {
                 if (connectGeneration.get() == generationAfter) {
-                    TunnelLogBus.setConnectionState(
+                    setState(
                         ConnectionState.DISCONNECTED
                     )
                     TunnelLogBus.setCurrentMode(null)
@@ -3028,7 +3409,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             running = true
             currentMode = config.mode
             TunnelLogBus.setCurrentMode(config.mode)
-            TunnelLogBus.setConnectionState(ConnectionState.CONNECTING)
+            setState(ConnectionState.CONNECTING)
             connectGeneration.incrementAndGet()
         }
         currentGeneration = generation
