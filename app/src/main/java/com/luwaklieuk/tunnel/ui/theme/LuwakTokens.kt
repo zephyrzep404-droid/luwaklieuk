@@ -10,25 +10,24 @@ import androidx.compose.ui.unit.dp
  *
  * Poles tema mengikuti mock acuan (Home + editor): latar
  * navy-hampir-hitam, kartu navy gelap, chip tidak terpilih
- * slate, aksen cyan/pink. Chip terpilih = isi cyan dengan
+ * slate, aksen merah menyala/cyan (0.1.37, mock logo emas background merah-cyan). Chip terpilih = isi cyan dengan
  * teks GELAP ([OnCyan]) supaya kontrasnya tinggi — teks
  * pink/putih di atas cyan terang tidak terbaca (temuan
- * screenshot 0.1.13). Gradien CONNECT cyan -> ungu muda ->
- * pink seperti mock, sedikit diperdalam supaya teks putih
+ * screenshot 0.1.13). Gradien CONNECT merah -> cyan seperti mock, sedikit diperdalam supaya teks putih
  * besar tetap kontras.
  */
 object LuwakTokens {
     // 0.1.30 neon diperkuat (tes user: Home terasa belum
     // berubah seperti mock): latar mendekati hitam splash,
-    // kartu sedikit tembus supaya glow nebula cyan/pink
+    // kartu sedikit tembus supaya glow nebula merah/cyan
     // terlihat menembus kartu, border lebih menyala.
     val Background = Color(0xFF03070F)
     val Card = Color(0xE60C1A2C)
     val InnerCard = Color(0xE6172A42)
     val CardBorder = Color(0xFF2E6E8E)
     val Cyan = Color(0xFF00E5FF)
-    val Pink = Color(0xFFFF2D78)
-    val PinkBorder = Color(0xFF8A2A5A)
+    val Pink = Color(0xFFFF1E2D) // merah menyala (nama lama dipertahankan)
+    val PinkBorder = Color(0xFF8A1A1A)
     val Danger = Color(0xFFFF6B6B)
     val Muted = Color(0xFF9FB4C8)
     val White = Color.White
@@ -42,58 +41,58 @@ object LuwakTokens {
 
     val LogBackground = Color(0xFF081422)
     val NebulaCyan = Color(0xFF00E5FF).copy(alpha = 0.24f)
-    val NebulaPink = Color(0xFFFF2D78).copy(alpha = 0.22f)
+    val NebulaPink = Color(0xFFFF1E2D).copy(alpha = 0.22f)
 
-    // Tint kartu SAMAR (campuran cyan/pink ke warna dasar
+    // Tint kartu SAMAR (campuran cyan/merah ke warna dasar
     // navy baru). Tetap gelap supaya teks putih/muted
     // kontras aman; hanya membedakan kartu satu sama lain
     // secara halus. Active Configuration + Log = cyan,
-    // Mode Tunneling = pink.
+    // Mode Tunneling = merah.
     val CardTintCyan = Color(0xFF0E2A3E)
-    val CardTintPink = Color(0xFF1D1F38)
+    val CardTintPink = Color(0xFF2A1218)
     val CardBorderTintCyan = Color(0xFF24506E)
-    val CardBorderTintPink = Color(0xFF39466A)
+    val CardBorderTintPink = Color(0xFF6A2A2E)
     val InnerCardTintCyan = Color(0xFF173A52)
-    val InnerCardTintPink = Color(0xFF262A4A)
+    val InnerCardTintPink = Color(0xFF3A1A20)
     val LogBackgroundTintCyan = Color(0xFF082638)
 
-    // Gradien cyan <-> pink DI DALAM kartu: tint membaur
+    // Gradien cyan <-> merah DI DALAM kartu: tint membaur
     // menyilang kartu di atas dasar navy yang sama — tetap
     // gelap supaya teks terbaca.
-    // Active Configuration + Log: cyan kiri -> pink kanan.
-    // Mode Tunneling: pink kiri -> cyan kanan (kebalikan).
+    // Active Configuration + Log: cyan kiri -> merah kanan.
+    // Mode Tunneling: merah kiri -> cyan kanan (kebalikan).
     val CardGradientCyanToPink = Brush.horizontalGradient(
-        listOf(Color(0xFF0C3049), Color(0xFF0F1D2E), Color(0xFF251C3D))
+        listOf(Color(0xFF0C3049), Color(0xFF0F1D2E), Color(0xFF3D1418))
     )
     val CardGradientPinkToCyan = Brush.horizontalGradient(
-        listOf(Color(0xFF251C3D), Color(0xFF0F1D2E), Color(0xFF0C3049))
+        listOf(Color(0xFF3D1418), Color(0xFF0F1D2E), Color(0xFF0C3049))
     )
     val InnerGradientCyanToPink = Brush.horizontalGradient(
-        listOf(Color(0xFF12344A), Color(0xFF1B2A3E), Color(0xFF2A2144))
+        listOf(Color(0xFF12344A), Color(0xFF1B2A3E), Color(0xFF44202A))
     )
     val InnerGradientPinkToCyan = Brush.horizontalGradient(
-        listOf(Color(0xFF2A2144), Color(0xFF1B2A3E), Color(0xFF12344A))
+        listOf(Color(0xFF44202A), Color(0xFF1B2A3E), Color(0xFF12344A))
     )
     val LogGradientCyanToPink = Brush.horizontalGradient(
-        listOf(Color(0xFF0A2A40), Color(0xFF081422), Color(0xFF20162E))
+        listOf(Color(0xFF0A2A40), Color(0xFF081422), Color(0xFF2E1014))
     )
 
     // Glow splash screen: radial lembut di belakang logo — cyan dari
-    // satu sisi, pink/merah dari sisi lain, logo + teks tetap jelas.
+    // satu sisi, merah dari sisi lain, logo + teks tetap jelas.
     val SplashGlowCyan = Color(0xFF00E5FF).copy(alpha = 0.30f)
-    val SplashGlowPink = Color(0xFFFF2D78).copy(alpha = 0.28f)
+    val SplashGlowPink = Color(0xFFFF1E2D).copy(alpha = 0.28f)
     val SplashRingGradient = Brush.sweepGradient(
         listOf(Cyan, Pink, Cyan)
     )
 
-    // CONNECT / Simpan: cyan -> ungu muda -> pink (mock).
+    // CONNECT / Simpan: merah -> cyan (mock 0.1.37).
     // Ujung-ujungnya sedikit lebih dalam dari Cyan/Pink
     // murni supaya teks putih tebal tetap terbaca.
     val ConnectGradient = Brush.horizontalGradient(
-        listOf(Color(0xFF00B8D9), Color(0xFF8A7CF0), Color(0xFFF43F7F))
+        listOf(Color(0xFFE8112D), Color(0xFF7A4A6A), Color(0xFF00B8D9))
     )
-    // Garis/border gradien cyan -> pink (logo, tombol Batal).
-    val AccentGradient = Brush.linearGradient(listOf(Cyan, Pink))
+    // Garis/border gradien merah -> cyan (logo, tombol Batal).
+    val AccentGradient = Brush.linearGradient(listOf(Pink, Cyan))
 
     val ScreenPadding = 16.dp
     val CardPadding = 16.dp
