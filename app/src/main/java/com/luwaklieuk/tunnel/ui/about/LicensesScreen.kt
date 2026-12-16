@@ -135,13 +135,13 @@ fun LicensesScreen(
                 tr("Lisensi & Tentang"),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = LuwakTokens.White
+                color = LuwakTokens.Gold
             )
         }
         Text(
             "Luwaklieuk Tunnel VPN v${BuildConfig.VERSION_NAME} " +
                 "(${BuildConfig.VERSION_CODE})\n2026 © aconk&bhod team",
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 14.sp,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
@@ -158,18 +158,18 @@ fun LicensesScreen(
                 ) {
                     Text(
                         entry.name,
-                        color = LuwakTokens.White,
+                        color = LuwakTokens.Gold,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         entry.license,
-                        color = LuwakTokens.Cyan,
+                        color = LuwakTokens.White,
                         fontSize = 13.sp
                     )
                     Text(
                         entry.note,
-                        color = LuwakTokens.Muted,
+                        color = LuwakTokens.White,
                         fontSize = 13.sp
                     )
                 }

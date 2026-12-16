@@ -26,6 +26,11 @@ object LuwakTokens {
     val InnerCard = Color(0xE6172A42)
     val CardBorder = Color(0xFF2E6E8E)
     val Cyan = Color(0xFF00E5FF)
+    // Emas HANYA judul (0.1.79): header halaman, section
+    // title, judul kartu/baris — di latar gelap kontrasnya
+    // 8,95–12,44:1. Isi/keterangan putih; aksen merah
+    // (Pink/Danger) + cyan untuk elemen tertentu/tombol
+    // utama. Emas TIDAK PERNAH di atas cyan (1,05:1).
     val Gold = Color(0xFFF5C542) // emas logo (0.1.52 grafik trafik)
     val Pink = Color(0xFFFF1E2D) // merah menyala (nama lama dipertahankan)
     val Danger = Color(0xFFFF6B6B)
@@ -37,8 +42,10 @@ object LuwakTokens {
     // tombol primer, pill status CONNECTED). Gelap navy,
     // kontras tinggi terhadap Cyan.
     val OnCyan = Color(0xFF04141B)
-    // Teks di atas isi pink (pill DISCONNECTED/Tercepat).
-    val OnPink = Color.White
+    // Teks di atas isi pink/merah (pill Tercepat, tombol
+    // tercepat): gelap marun, kontras 4,91:1 terhadap Pink
+    // (putih hanya 3,84:1, di bawah 4,5:1 untuk teks kecil).
+    val OnPink = Color(0xFF2B0208)
 
     val LogBackground = Color(0xFF081422)
     val NebulaCyan = Color(0xFF00E5FF).copy(alpha = 0.24f)

@@ -119,10 +119,10 @@ fun LuwakDrawerContent(
                     .border(1.dp, LuwakTokens.AccentGradient, RoundedCornerShape(LuwakTokens.ChipRadius))
             )
             Column(modifier = Modifier.padding(start = 12.dp)) {
-                Text(tr("LUWAKLIEUK"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White, maxLines = 1, softWrap = false)
+                Text(tr("LUWAKLIEUK"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold, maxLines = 1, softWrap = false)
                 Text(tr("VPN Tunneling"), fontSize = 13.sp, color = LuwakTokens.Cyan, maxLines = 1, softWrap = false)
-                Text(tr("2026 © aconk&bhod team"), fontSize = 12.sp, color = LuwakTokens.Muted)
-                Text(tr("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), fontSize = 12.sp, color = LuwakTokens.Muted)
+                Text(tr("2026 © aconk&bhod team"), fontSize = 12.sp, color = LuwakTokens.White)
+                Text(tr("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), fontSize = 12.sp, color = LuwakTokens.White)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -295,7 +295,7 @@ fun LuwakDrawerContent(
 private fun DrawerSectionTitle(title: String) {
     Text(
         title,
-        color = LuwakTokens.Pink,
+        color = LuwakTokens.Gold,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
@@ -343,7 +343,7 @@ private fun DrawerRow(
             if (subtitle != null) {
                 Text(
                     tr(subtitle),
-                    color = LuwakTokens.Muted,
+                    color = LuwakTokens.White,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -356,7 +356,7 @@ private fun DrawerRow(
                 color = if (trailing == "▶") {
                     LuwakTokens.Gold
                 } else {
-                    LuwakTokens.Muted
+                    LuwakTokens.White
                 },
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,

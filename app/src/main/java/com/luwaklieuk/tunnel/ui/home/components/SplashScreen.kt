@@ -267,7 +267,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
 
         Text(
             text = "2026 © aconk&bhod team",
-            color = LuwakTokens.Muted.copy(alpha = 0.75f),
+            color = LuwakTokens.White.copy(alpha = 0.75f),
             fontSize = 12.sp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

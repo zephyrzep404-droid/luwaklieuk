@@ -112,13 +112,13 @@ fun AppPickerScreen(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
+        Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold)
         Text(
             tr(
                 "Hanya aplikasi yang dicentang yang lewat VPN saat Per-app VPN ON. " +
                     "Kosong = semua aplikasi lewat VPN."
             ),
-            color = LuwakTokens.Muted, fontSize = 13.sp
+            color = LuwakTokens.White, fontSize = 13.sp
         )
         Row(
             modifier = Modifier
@@ -154,7 +154,7 @@ fun AppPickerScreen(
         if (perAppVpnEnabled && selected.isEmpty()) {
             Text(
                 tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN."),
-                color = LuwakTokens.Gold, fontSize = 12.sp
+                color = LuwakTokens.Danger, fontSize = 12.sp
             )
         }
         OutlinedTextField(
@@ -171,14 +171,14 @@ fun AppPickerScreen(
                 focusedBorderColor = LuwakTokens.Cyan,
                 unfocusedBorderColor = LuwakTokens.CardBorder,
                 focusedLabelColor = LuwakTokens.Cyan,
-                unfocusedLabelColor = LuwakTokens.Muted
+                unfocusedLabelColor = LuwakTokens.White
             ),
             shape = RoundedCornerShape(LuwakTokens.FieldRadius),
             modifier = Modifier.fillMaxWidth()
         )
         Text(
             "${selected.size} ${tr("aplikasi dipilih")}",
-            color = LuwakTokens.Cyan, fontSize = 13.sp
+            color = LuwakTokens.White, fontSize = 13.sp
         )
         if (loadedApps == null) {
             PickerInfoText(tr("Memuat aplikasi…"))
@@ -249,7 +249,7 @@ fun AppPickerScreen(
                             )
                             Text(
                                 app.packageName,
-                                color = LuwakTokens.Muted,
+                                color = LuwakTokens.White,
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -297,7 +297,7 @@ fun AppPickerScreen(
 private fun PickerInfoText(text: String) {
     Text(
         text,
-        color = LuwakTokens.Muted,
+        color = LuwakTokens.White,
         fontSize = 13.sp,
         modifier = Modifier
             .fillMaxWidth()

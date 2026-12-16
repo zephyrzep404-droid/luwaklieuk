@@ -130,7 +130,7 @@ fun SecurityConnectionScreen(
                 color = if (ServerListStore.storageEncrypted) {
                     LuwakTokens.Green
                 } else {
-                    LuwakTokens.Muted
+                    LuwakTokens.White
                 },
                 fontSize = 13.sp
             )
@@ -146,7 +146,7 @@ fun SecurityConnectionScreen(
                     "berganti/reinstall; sesudah reset, CONNECT " +
                     "berikutnya menyimpan fingerprint baru apa " +
                     "adanya.",
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 13.sp
             )
             if (hostKeys.isEmpty()) {
@@ -156,7 +156,7 @@ fun SecurityConnectionScreen(
                             "sesudah CONNECT SSH pertama berhasil " +
                             "melewati pemeriksaan host key."
                     ),
-                    color = LuwakTokens.Muted,
+                    color = LuwakTokens.White,
                     fontSize = 13.sp
                 )
             } else {
@@ -177,7 +177,7 @@ fun SecurityConnectionScreen(
                             "Riwayat muncul sesudah CONNECT " +
                             "berhasil lalu berakhir."
                     ),
-                    color = LuwakTokens.Muted,
+                    color = LuwakTokens.White,
                     fontSize = 13.sp
                 )
             } else {
@@ -206,7 +206,7 @@ fun SecurityConnectionScreen(
                     "Luwaklieuk untuk tombol CONNECT/DISCONNECT " +
                     "cepat beserta statusnya."
             ),
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 13.sp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -241,7 +241,7 @@ fun SecurityConnectionScreen(
                     hostKeys = SshHostKeyStore.loadAll(context)
                     pendingHostKeyReset = null
                 }) {
-                    Text("Reset", color = LuwakTokens.Pink)
+                    Text("Reset", color = LuwakTokens.Danger)
                 }
             },
             dismissButton = {
@@ -275,7 +275,7 @@ private fun HostKeyRow(
         )
         Text(
             "${entry.fingerprint} (${entry.keyType})",
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 12.sp
         )
         Text(
@@ -286,7 +286,7 @@ private fun HostKeyRow(
             } else {
                 tr("tidak tercatat")
             },
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 12.sp
         )
         OutlinedButton(
@@ -295,7 +295,7 @@ private fun HostKeyRow(
             border = BorderStroke(1.dp, LuwakTokens.Pink),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(tr("Reset Fingerprint"), color = LuwakTokens.Pink)
+            Text(tr("Reset Fingerprint"), color = LuwakTokens.Danger)
         }
     }
 }
@@ -318,7 +318,7 @@ private fun SecurityCard(
     ) {
         Text(
             tr(title),
-            color = LuwakTokens.Cyan,
+            color = LuwakTokens.Gold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
@@ -344,7 +344,7 @@ private fun ToggleRow(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
-            Text(tr(detail), color = LuwakTokens.Muted, fontSize = 12.sp)
+            Text(tr(detail), color = LuwakTokens.White, fontSize = 12.sp)
         }
         Switch(
             checked = checked,
@@ -385,13 +385,13 @@ private fun HistoryRow(entry: ConnectionHistoryEntry) {
                 "durasi ${formatDuration(entry.durationMillis)} • " +
                 "↓${formatBytes(entry.downloadBytes)} " +
                 "↑${formatBytes(entry.uploadBytes)}",
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 12.sp
         )
         if (entry.endReason.isNotBlank()) {
             Text(
                 entry.endReason,
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
         }

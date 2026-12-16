@@ -190,7 +190,7 @@ fun GuideScreen(
                 tr("Panduan Token & Proxy"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = LuwakTokens.White
+                color = LuwakTokens.Gold
             )
         }
         LazyColumn(
@@ -236,7 +236,7 @@ fun GuideScreen(
                                 tr(" • belum")
                             },
                         color = if (entry.supported) {
-                            LuwakTokens.Cyan
+                            LuwakTokens.Gold
                         } else {
                             LuwakTokens.Danger
                         },

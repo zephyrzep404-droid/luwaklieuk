@@ -48,7 +48,7 @@ fun SectionCard(
     ) {
         Text(
             text = title,
-            color = LuwakTokens.Cyan,
+            color = LuwakTokens.Gold,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

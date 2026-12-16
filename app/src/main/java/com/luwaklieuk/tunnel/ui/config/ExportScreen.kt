@@ -117,7 +117,7 @@ fun ExportScreen(
         if (config == null) {
             Text(
                 tr("Belum ada konfig aktif — impor atau buat konfig dulu."),
-                color = LuwakTokens.Muted
+                color = LuwakTokens.White
             )
             return@Column
         }
@@ -142,7 +142,7 @@ fun ExportScreen(
                     ConfigExporter.sanitizeFileName(
                         fileNameInput, config
                     ),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
         }
@@ -162,13 +162,13 @@ fun ExportScreen(
             Text(
                 "Contoh: <b><font color=\"#f472b6\">PROMO!</font></b> " +
                     "<i>Server cepat</i> — script tidak dijalankan.",
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
             if (promo.isNotBlank()) {
                 Text(
                     tr("Pratinjau:"),
-                    color = LuwakTokens.Cyan,
+                    color = LuwakTokens.Gold,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
                 )
@@ -192,7 +192,7 @@ fun ExportScreen(
                         "otomatis Asia/Jakarta (WIB); lewat waktu " +
                         "itu konfig tidak bisa connect."
                 ),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
         }
@@ -313,7 +313,7 @@ fun ExportScreen(
                     "isinya terbaca, termasuk field Private " +
                     "dan kredensial — simpan/bagikan hati-hati."
             ),
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 12.sp
         )
         OutlinedButton(

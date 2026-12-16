@@ -184,7 +184,7 @@ fun ToolsScreen(
         state.notice?.let {
             Text(
                 it,
-                color = LuwakTokens.Cyan,
+                color = LuwakTokens.White,
                 fontSize = 13.sp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -207,12 +207,12 @@ fun ToolsScreen(
                 // ON tapi kosong membingungkan: semua tetap lewat VPN.
                 Text(
                     tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN. Ketuk Pilih Aplikasi."),
-                    color = LuwakTokens.Gold, fontSize = 12.sp
+                    color = LuwakTokens.Danger, fontSize = 12.sp
                 )
             !state.perAppVpnEnabled ->
                 Text(
                     tr("Kalau OFF, daftar aplikasi di bawah diabaikan — semua aplikasi lewat VPN."),
-                    color = LuwakTokens.Muted, fontSize = 12.sp
+                    color = LuwakTokens.White, fontSize = 12.sp
                 )
             // ON + ada pilihan: tanpa teks tambahan, jumlahnya
             // sudah terbaca di tombol Pilih Aplikasi.
@@ -275,7 +275,7 @@ fun ToolsScreen(
             // JUJUR (startLocalOnlyHotspot): hanya jaringan
             // lokal, internet maupun tunnel TIDAK dibagikan.
             tr("Hotspot lokal saja: perangkat lain bisa terhubung ke SSID ini, tapi internet & tunnel TIDAK dibagikan."),
-            color = LuwakTokens.Muted, fontSize = 12.sp
+            color = LuwakTokens.White, fontSize = 12.sp
         )
         if (state.hotspotEnabled) {
             state.hotspotSsid?.let {
@@ -295,7 +295,7 @@ fun ToolsScreen(
 private fun ToolsSectionTitle(title: String) {
     Text(
         tr(title),
-        color = LuwakTokens.Pink,
+        color = LuwakTokens.Gold,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
@@ -458,13 +458,13 @@ private fun FocusedToolContent(
     ) {
         Text(
             tr(title),
-            color = LuwakTokens.Cyan,
+            color = LuwakTokens.Gold,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
             tr(description),
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 13.sp
         )
         // Kartu hasil alat ini saja.

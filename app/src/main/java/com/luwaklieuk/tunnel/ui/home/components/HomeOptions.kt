@@ -81,7 +81,7 @@ private fun TabItem(
     ) {
         Text(
             label,
-            color = if (selected) LuwakTokens.Cyan else LuwakTokens.Muted,
+            color = if (selected) LuwakTokens.Cyan else LuwakTokens.White,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,

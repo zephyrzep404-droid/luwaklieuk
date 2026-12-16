@@ -259,7 +259,7 @@ fun HomeScreen(
                                 "buat konfig mode itu di editor, atau " +
                                 "ketuk chip ${activeMode.label} untuk " +
                                 "edit/memakai konfig aktif.",
-                            color = LuwakTokens.Pink,
+                            color = LuwakTokens.Danger,
                             fontSize = 12.sp,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -367,7 +367,7 @@ private fun LogOverlayPanel(
         ) {
             Text(
                 text = tr("PANEL LOG MINI"),
-                color = LuwakTokens.Cyan,
+                color = LuwakTokens.Gold,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -375,7 +375,7 @@ private fun LogOverlayPanel(
             )
             Text(
                 text = tr("5 TERAKHIR"),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -386,7 +386,7 @@ private fun LogOverlayPanel(
         if (lastLogs.isEmpty()) {
             Text(
                 text = tr("Belum ada log"),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
         } else {

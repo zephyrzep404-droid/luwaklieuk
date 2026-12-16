@@ -1057,7 +1057,7 @@ class MainActivity : ComponentActivity() {
                                             "server. Kembali ke Home, " +
                                             "lalu pilih konfig lain " +
                                             "di Daftar Server.",
-                                        color = LuwakTokens.Pink,
+                                        color = LuwakTokens.Danger,
                                         fontSize = 14.sp
                                     )
                                     editEntry != null ->
@@ -1368,7 +1368,8 @@ private fun ScreenHeader(
             tr(title),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
-            color = LuwakTokens.White,
+            // Judul halaman emas (0.1.79).
+            color = LuwakTokens.Gold,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.padding(start = 4.dp)

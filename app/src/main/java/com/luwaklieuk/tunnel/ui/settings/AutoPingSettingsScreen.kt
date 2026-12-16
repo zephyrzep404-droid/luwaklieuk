@@ -115,7 +115,7 @@ fun AutoPingSettingsScreen(
                     "Hasilnya tampil di log Home. Perubahan " +
                     "langsung berlaku walau sedang terhubung."
             ),
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 13.sp
         )
 
@@ -172,7 +172,7 @@ fun AutoPingSettingsScreen(
                             "status dibaca. HTTPS memakai TLS " +
                             "+ verifikasi hostname beneran."
                 },
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
         }
@@ -275,7 +275,7 @@ fun AutoPingSettingsScreen(
                     "tidak jadi loop reconnect — batas tercapai " +
                     "ditulis di log dan ping lanjut sebagai " +
                     "Keep-alive sampai ada ping sukses.",
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
         }
@@ -297,7 +297,7 @@ fun AutoPingSettingsScreen(
                             "semua metode (STUN/DNS/TCP/HTTP). " +
                             "OFF = laporan disembunyikan, " +
                             "monitor tetap jalan.",
-                        color = LuwakTokens.Muted,
+                        color = LuwakTokens.White,
                         fontSize = 12.sp
                     )
                 }
@@ -388,7 +388,7 @@ fun AutoPingSettingsScreen(
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(tr("Kembalikan Bawaan"), color = LuwakTokens.Pink)
+            Text(tr("Kembalikan Bawaan"), color = LuwakTokens.Danger)
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -414,7 +414,7 @@ private fun SettingsCard(
     ) {
         Text(
             tr(title),
-            color = LuwakTokens.Pink,
+            color = LuwakTokens.Gold,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
@@ -487,7 +487,7 @@ private fun ModeRow(
             )
             Text(
                 tr(mode.description),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
         }
@@ -555,7 +555,7 @@ private fun SettingsField(
             focusedBorderColor = LuwakTokens.Cyan,
             unfocusedBorderColor = LuwakTokens.CardBorder,
             focusedLabelColor = LuwakTokens.Cyan,
-            unfocusedLabelColor = LuwakTokens.Muted
+            unfocusedLabelColor = LuwakTokens.White
         ),
         shape = RoundedCornerShape(LuwakTokens.FieldRadius),
         modifier = modifier.fillMaxWidth()

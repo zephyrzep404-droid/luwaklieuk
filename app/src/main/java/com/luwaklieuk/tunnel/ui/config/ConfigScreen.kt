@@ -157,7 +157,7 @@ fun ConfigScreen(
                                 "terbaca isinya — minta ekspor terbuka " +
                                 "JSON/URI atau isi manual."
                         ),
-                        color = LuwakTokens.Muted,
+                        color = LuwakTokens.White,
                         fontSize = 12.sp
                     )
                     OutlinedTextField(
@@ -259,9 +259,9 @@ fun ConfigScreen(
             OutlinedButton(
                 onClick = onImportClick,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                border = BorderStroke(1.dp, LuwakTokens.Cyan),
+                border = BorderStroke(1.dp, LuwakTokens.Pink),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LuwakTokens.Gold
+                    contentColor = LuwakTokens.White
                 ),
                 modifier = Modifier
                     .weight(1f)
@@ -275,7 +275,7 @@ fun ConfigScreen(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LuwakTokens.Gold
+                    contentColor = LuwakTokens.White
                 ),
                 modifier = Modifier
                     .weight(1f)
@@ -288,9 +288,9 @@ fun ConfigScreen(
         OutlinedButton(
             onClick = { setEditorTarget(EditorTarget.New) },
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            border = BorderStroke(1.dp, LuwakTokens.Cyan),
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = LuwakTokens.Gold
+                contentColor = LuwakTokens.White
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -302,7 +302,7 @@ fun ConfigScreen(
         // 0.1.46: satu baris saja (mock disetujui user).
         Text(
             tr(".lwk • JSON terbuka • link URI • .ovpn"),
-            color = LuwakTokens.Gold,
+            color = LuwakTokens.White,
             fontSize = 12.sp
         )
         // Banner hasil aksi terakhir (impor/manual/edit):
@@ -380,7 +380,7 @@ fun ConfigScreen(
         if (state.servers.isEmpty()) {
             Text(
                 tr("Belum ada konfig — impor file atau buat manual di atas."),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 13.sp
             )
         } else {
@@ -407,6 +407,10 @@ fun ConfigScreen(
                 onClick = { viewModel.autoPing() },
                 enabled = !state.autoPingRunning,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                // Kombinasi halaman Konfig: isi cyan tombol
+                // utama, border merah, garis emas sudut,
+                // judul Daftar Server emas di atas.
+                border = BorderStroke(1.dp, LuwakTokens.Pink),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = LuwakTokens.Cyan,
                     contentColor = LuwakTokens.OnCyan
@@ -420,7 +424,7 @@ fun ConfigScreen(
             }
             Text(
                 tr("Ping host (ICMP) ke tiap server — bukan kecepatan tunnel."),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
             // Tawaran memakai yang tercepat — hanya kalau tercepat
@@ -560,7 +564,7 @@ private fun ServerRow(
                             append(" · ping timeout")
                     }
                 },
-                color = if (isFastest) LuwakTokens.Pink else LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

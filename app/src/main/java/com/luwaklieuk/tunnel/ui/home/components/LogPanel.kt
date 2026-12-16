@@ -74,7 +74,7 @@ fun LogTabContent(
             if (logs.isEmpty()) {
                 Text(
                     "Belum ada log",
-                    color = LuwakTokens.Muted,
+                    color = LuwakTokens.White,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace
                 )
@@ -95,7 +95,7 @@ fun LogTabContent(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(tr("${logs.size} baris log"), color = LuwakTokens.Muted, fontSize = 11.sp)
+        Text(tr("${logs.size} baris log"), color = LuwakTokens.White, fontSize = 11.sp)
         Spacer(Modifier.height(6.dp))
         // Tiga tombol satu baris: weight membagi lebar layar
         // (Auto-scroll porsi lebih besar, labelnya terpanjang).

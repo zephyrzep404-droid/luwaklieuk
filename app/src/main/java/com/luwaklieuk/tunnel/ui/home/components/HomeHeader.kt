@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
@@ -91,14 +90,13 @@ fun HomeHeader(
                     .weight(1f)
                     .padding(start = 8.dp)
             ) {
-                // Judul gradien cyan -> pink seperti mock neon
-                // (sama dengan teks splash).
+                // Judul emas (0.1.79, aturan judul emas di
+                // semua halaman); aksen merah-cyan tetap di
+                // border logo + subjudul cyan di bawah.
                 Text(
                     "LUWAKLIEUK",
                     style = TextStyle(
-                        brush = Brush.horizontalGradient(
-                            listOf(LuwakTokens.Cyan, LuwakTokens.Pink)
-                        ),
+                        color = LuwakTokens.Gold,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.sp

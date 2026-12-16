@@ -202,7 +202,7 @@ fun FeedbackScreen(
                 tr("Kritik & Saran"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = LuwakTokens.White
+                color = LuwakTokens.Gold
             )
         }
         Column(
@@ -226,14 +226,14 @@ fun FeedbackScreen(
                             "membuka aplikasi email perangkatmu " +
                             "dengan teks yang sudah terisi."
                     ),
-                    color = LuwakTokens.Muted,
+                    color = LuwakTokens.White,
                     fontSize = 13.sp
                 )
                 Spacer(Modifier.height(16.dp))
 
                 Text(
                     tr("KATEGORI"),
-                    color = LuwakTokens.Pink,
+                    color = LuwakTokens.Gold,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -361,7 +361,7 @@ fun FeedbackScreen(
                                 "dari log. Tanpa centang ini, hanya " +
                                 "kategori, judul, dan isi di atas " +
                                 "yang masuk teks email.",
-                            color = LuwakTokens.Muted,
+                            color = LuwakTokens.White,
                             fontSize = 12.sp
                         )
                     }
@@ -476,7 +476,7 @@ private fun feedbackFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedBorderColor = LuwakTokens.CardBorder,
     errorBorderColor = LuwakTokens.Danger,
     focusedLabelColor = LuwakTokens.Cyan,
-    unfocusedLabelColor = LuwakTokens.Muted,
+    unfocusedLabelColor = LuwakTokens.White,
     focusedPlaceholderColor = LuwakTokens.Muted,
     unfocusedPlaceholderColor = LuwakTokens.Muted
 )

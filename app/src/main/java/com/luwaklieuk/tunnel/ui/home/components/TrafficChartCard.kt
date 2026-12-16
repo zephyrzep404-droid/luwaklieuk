@@ -76,7 +76,7 @@ fun TrafficChartCard(
         ) {
             Text(
                 text = tr("Trafik"),
-                color = LuwakTokens.White,
+                color = LuwakTokens.Gold,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -130,7 +130,7 @@ fun TrafficChartCard(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = tr("↓ Download (emas) · ↑ Upload (merah)"),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 10.sp,
                 maxLines = 1,
                 softWrap = false,

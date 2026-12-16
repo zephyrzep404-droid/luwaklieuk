@@ -87,7 +87,7 @@ fun LogSettingsScreen(
         ) {
             Text(
                 tr("PENGATURAN LOG"),
-                color = LuwakTokens.Cyan,
+                color = LuwakTokens.Gold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -108,7 +108,7 @@ fun LogSettingsScreen(
                                 "sesuai batas di bawah. Mati = " +
                                 "simpan maksimal 1000 baris saja."
                         ),
-                        color = LuwakTokens.Muted,
+                        color = LuwakTokens.White,
                         fontSize = 12.sp
                     )
                 }
@@ -138,7 +138,7 @@ fun LogSettingsScreen(
                     "Isi sendiri, contoh 100 / 500 / 1000. " +
                         "Rentang 10–10000 baris."
                 ),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
             LogNumberField(
@@ -155,7 +155,7 @@ fun LogSettingsScreen(
                     "Isi sendiri, contoh 24 = log kemarin " +
                         "terhapus. Rentang 1–8760 jam."
                 ),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.White,
                 fontSize = 12.sp
             )
             message?.let { text ->
@@ -250,7 +250,7 @@ private fun LogNumberField(
             focusedBorderColor = LuwakTokens.Cyan,
             unfocusedBorderColor = LuwakTokens.CardBorder,
             focusedLabelColor = LuwakTokens.Cyan,
-            unfocusedLabelColor = LuwakTokens.Muted
+            unfocusedLabelColor = LuwakTokens.White
         ),
         shape = RoundedCornerShape(LuwakTokens.FieldRadius),
         modifier = Modifier.fillMaxWidth()

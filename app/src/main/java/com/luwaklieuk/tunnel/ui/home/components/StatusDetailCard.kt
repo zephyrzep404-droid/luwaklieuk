@@ -148,7 +148,7 @@ fun StatusDetailCard(
         Spacer(Modifier.height(3.dp))
         Text(
             text = ipLine,
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 10.sp,
             maxLines = 1,
             softWrap = false,
@@ -162,7 +162,7 @@ fun StatusDetailCard(
         // masing ellipsis rapi bila tetap tidak muat.
         Text(
             text = "$pingLine · $durationLine",
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 10.sp,
             maxLines = 1,
             softWrap = false,
@@ -172,7 +172,7 @@ fun StatusDetailCard(
         )
         Text(
             text = trafficLine,
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.White,
             fontSize = 10.sp,
             maxLines = 1,
             softWrap = false,
@@ -196,7 +196,7 @@ fun StatusDetailCard(
             }
             Text(
                 text = expiryText,
-                color = LuwakTokens.Pink,
+                color = LuwakTokens.Danger,
                 fontSize = 10.sp,
                 maxLines = 1,
                 softWrap = false,

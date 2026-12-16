@@ -67,7 +67,7 @@ fun ModeChipsGrid(
     ) {
         Text(
             "MODE TUNNELING",
-            color = LuwakTokens.Cyan,
+            color = LuwakTokens.Gold,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -184,7 +184,7 @@ fun V2RayOptions(
         border = LuwakTokens.CardBorderTintPink,
         backgroundBrush = LuwakTokens.CardGradientPinkToCyan
     ) {
-        Text(tr("Protokol V2Ray:"), color = LuwakTokens.White, fontSize = 13.sp)
+        Text(tr("Protokol V2Ray:"), color = LuwakTokens.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             V2RayProtocol.entries.filter { it != V2RayProtocol.HYSTERIA2 }.forEach { p ->
@@ -210,7 +210,7 @@ fun V2RayOptions(
                 "Transport (tersimpan saja untuk " +
                     "${state.v2rayProtocol.label}):"
             },
-            color = LuwakTokens.White, fontSize = 13.sp
+            color = LuwakTokens.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -253,7 +253,7 @@ fun V2RayOptions(
                     "${state.v2rayProtocol.label} — hanya " +
                     "VMess/VLESS/Trojan yang memakainya, " +
                     "diabaikan saat connect.",
-                color = LuwakTokens.Gold, fontSize = 12.sp
+                color = LuwakTokens.Danger, fontSize = 12.sp
             )
         }
     }
