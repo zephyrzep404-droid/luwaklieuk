@@ -358,6 +358,21 @@ internal fun injectPayload(
         }
         PayloadExpander.writeParts(socket, parts, onLog)
     }
+    if (config.useEnhanced || config.payloadEnhanced) {
+        // 0.1.74: server payload+TLS sering menjawab pesan
+        // server/banner SSH langsung, bukan header HTTP
+        // 101/200. Jangan telan byte-nya sebagai header:
+        // drainSshBanner sesudah ini membuang baris pra-
+        // banner (termasuk header HTTP bila ada) dan
+        // menyajikan banner SSH utuh ke JSch.
+        onLog(
+            LogLine(
+                "Payload terkirim • menunggu banner SSH server",
+                LogKind.CYAN
+            )
+        )
+        return socket
+    }
     val header = readHttpHeaderBlock(socket.getInputStream())
     val statusLine = header.lineSequence().firstOrNull()?.trim() ?: ""
     val statusCode = Regex("""^HTTP/\S+\s+(\d{3})""")

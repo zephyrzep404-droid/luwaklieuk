@@ -193,6 +193,34 @@ class LuwakRoundTripTest {
     }
 
     @Test
+    fun detectorEksporSendiriWalauEkstensiJson() {
+        // 0.1.74: dialog simpan bisa mengubah nama jadi
+        // .lwk.json — isi .lwk sendiri tetap harus terimpor.
+        val original = LuwakConfig(
+            name = "Ekspor Sendiri",
+            mode = TunnelMode.SSH_SSL_TLS,
+            serverHost = "ssh.example.com",
+            serverPort = 443,
+            sshUsername = "userdummy",
+            sshPassword = "passdummy",
+            sni = "bug.example.com",
+            sourceFormat = ConfigFormat.LUWAK,
+            sourceFileName = "ekspor-sendiri.lwk"
+        )
+        val json = ConfigExporter.toLwkJson(original)
+        listOf("ekspor-sendiri.lwk.json", "ekspor-sendiri.json")
+            .forEach { name ->
+                val restored = success(
+                    ConfigDetector.import(
+                        name, json.encodeToByteArray()
+                    )
+                )
+                assertEquals("ssh.example.com", restored.serverHost)
+                assertEquals(TunnelMode.SSH_SSL_TLS, restored.mode)
+            }
+    }
+
+    @Test
     fun detectorJsonFlatTerbuka() {
         // Skema flat terbuka: host + sniHostname.
         val result = ConfigDetector.import(

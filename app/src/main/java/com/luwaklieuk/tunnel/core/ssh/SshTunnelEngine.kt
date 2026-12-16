@@ -57,6 +57,14 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     @Volatile
     private var socksProxy: SocksProxyServer? = null
 
+    /** DISCONNECT user menang atas retry handshake (0.1.74). */
+    @Volatile
+    private var stopRequested: Boolean = false
+
+    /** Auth percobaan terakhir sudah lolos: jangan retry. */
+    @Volatile
+    private var lastAttemptAuthOk: Boolean = false
+
     /**
      * VpnService pemilik TUN, untuk protect() socket SSH.
      * Diisi init() oleh TunnelEngineManager (Context yang
@@ -174,6 +182,122 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     protected open val logInitOnStart: Boolean = true
 
     final override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
+        stopRequested = false
+        // 0.1.74: SSH TLS/SNI dicoba otomatis berulang (maks
+        // 6x) seperti app tunneling lain yang terus handshake
+        // sampai dapat, tanpa user klik CONNECT berulang.
+        // Payload konfig (bila ada) dikirim otomatis sesudah
+        // TLS walau toggle Payload belum dinyalakan. Payload
+        // kosong: percobaan ganjil TLS langsung (perilaku lama
+        // yang terbukti), percobaan genap payload HTTP default
+        // + Enhanced (server yang menunggu payload sesudah
+        // handshake, lalu mengirim pesan/banner SSH).
+        // Auth/host-key/validasi TIDAK di-retry.
+        val maxAttempts = if (
+            config.mode == TunnelMode.SSH_SSL_TLS &&
+            slowDnsListenerPort == null
+        ) 6 else 1
+        var lastFailure: EngineResult.Failed? = null
+        for (attempt in 1..maxAttempts) {
+            if (stopRequested) {
+                val reason = "Dibatalkan user saat handshake"
+                onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+                return EngineResult.Failed(reason)
+            }
+            val attemptConfig = attemptConfig(config, attempt)
+            if (maxAttempts > 1) {
+                onLog(
+                    LogLine(
+                        "Handshake percobaan $attempt/$maxAttempts" +
+                            if (attemptConfig.usePayload) {
+                                " • payload dikirim otomatis sesudah TLS"
+                            } else {
+                                " • TLS langsung"
+                            },
+                        LogKind.CYAN
+                    )
+                )
+            }
+            lastAttemptAuthOk = false
+            when (val result = startOnce(attemptConfig, onLog)) {
+                EngineResult.Started -> return result
+                is EngineResult.Failed -> {
+                    lastFailure = result
+                    if (stopRequested) return result
+                    if (attempt >= maxAttempts ||
+                        lastAttemptAuthOk ||
+                        !isRetryableHandshakeFailure(result.reason)
+                    ) return result
+                    onLog(
+                        LogLine(
+                            "Handshake belum dapat — coba lagi " +
+                                "otomatis (${attempt + 1}/$maxAttempts), " +
+                                "DISCONNECT untuk berhenti",
+                            LogKind.PINK
+                        )
+                    )
+                    var sleptMs = 0
+                    while (sleptMs < 1_500 && !stopRequested) {
+                        Thread.sleep(100)
+                        sleptMs += 100
+                    }
+                }
+            }
+        }
+        return lastFailure ?: EngineResult.Failed(genericFailure)
+    }
+
+    private fun attemptConfig(
+        config: LuwakConfig,
+        attempt: Int
+    ): LuwakConfig {
+        if (config.mode != TunnelMode.SSH_SSL_TLS) return config
+        if (config.payload.isNotBlank()) {
+            // Konfig membawa payload: kirim otomatis sesudah
+            // TLS + Enhanced membuang pesan pra-banner server.
+            return config.copy(
+                useTls = true,
+                usePayload = true,
+                useEnhanced = true
+            )
+        }
+        if (config.usePayload) {
+            return config.copy(useTls = true, useEnhanced = true)
+        }
+        return if (attempt % 2 == 0) {
+            config.copy(
+                payload = "GET / HTTP/1.1[crlf]" +
+                    "Host: [sni][crlf]" +
+                    "Connection: keep-alive[crlf][crlf]",
+                useTls = true,
+                usePayload = true,
+                useEnhanced = true
+            )
+        } else {
+            config.copy(useTls = true, usePayload = false)
+        }
+    }
+
+    private fun isRetryableHandshakeFailure(reason: String): Boolean {
+        val lower = reason.lowercase()
+        val permanent = listOf(
+            "auth fail", "authentication failed", "permission denied",
+            "host key", "hostkey", "username/password ssh kosong",
+            "context belum tersedia", "ambigu", "tidak dikenal",
+            "dibatalkan user"
+        )
+        if (permanent.any { it in lower }) return false
+        return listOf(
+            "closed by foreign host", "connection reset",
+            "broken pipe", "eof",
+            "sebelum banner ssh",
+            "failed to connect",
+            "connection refused", "network is unreachable",
+            "session is down", "invalid server's version string"
+        ).any { it in lower }
+    }
+
+    private fun startOnce(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
             val reason = "Username/password SSH kosong — isi di Konfig atau impor ekspor terbuka/.lwk yang berisi akun"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
@@ -254,6 +378,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             hostKeyRepo.failureReason?.let { reason ->
                 throw IllegalStateException(reason)
             }
+            lastAttemptAuthOk = true
             val proxy = SocksProxyServer(
                 s, config.socksPort, onLog,
                 udpGwHost = config.effectiveUdpGwHost,
@@ -296,6 +421,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     fun socksCountersText(): String? = socksProxy?.countersText()
 
     final override fun stop() {
+        stopRequested = true
         try { socksProxy?.stop() } catch (_: Exception) { }
         socksProxy = null
         try { session?.disconnect() } catch (_: Exception) { }

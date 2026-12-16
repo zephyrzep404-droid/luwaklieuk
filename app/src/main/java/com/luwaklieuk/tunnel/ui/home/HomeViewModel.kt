@@ -17,7 +17,9 @@ import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.settings.LogSettings
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
+import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
+import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.ExportField
 import com.luwaklieuk.tunnel.core.config.LockedExport
 import com.luwaklieuk.tunnel.core.initialLogs
@@ -819,10 +821,34 @@ class HomeViewModel : ViewModel() {
      * Peringatan ditampilkan sebagai notice + baris log
      * sebelum dialog simpan dibuka.
      */
-    fun exportConfig(): Pair<String, String>? {
+    fun exportConfig(
+        promoHtml: String? = null,
+        expiresAtEpochMs: Long? = null
+    ): Pair<String, String>? {
         val config = activeConfig
         if (config == null || !config.isValid) {
             notice("Belum ada konfig aktif — impor konfig dulu sebelum ekspor")
+            return null
+        }
+        // 0.1.74: ekspor polos = jalur utama tanpa kata
+        // sandi; promo/masa berlaku dari halaman Ekspor ikut.
+        val effective = config.copy(
+            promoHtml = promoHtml ?: config.promoHtml,
+            expiresAtEpochMs = expiresAtEpochMs
+                ?: config.expiresAtEpochMs
+        )
+        val fileName = ConfigExporter.suggestedFileName(effective)
+        val json = ConfigExporter.toLwkJson(effective)
+        // Round-trip diverifikasi SEBELUM file ditulis:
+        // ekspor sendiri harus bisa diimpor balik.
+        val roundTrip = ConfigDetector.import(
+            fileName, json.encodeToByteArray()
+        )
+        if (roundTrip !is ImportResult.Success) {
+            notice(
+                "Ekspor dibatalkan: file .lwk gagal uji " +
+                    "impor-balik, tidak ada file dibuat"
+            )
             return null
         }
         appendLog(
@@ -832,7 +858,7 @@ class HomeViewModel : ViewModel() {
             )
         )
         notice("File ekspor berisi kredensial — simpan/bagikan hati-hati")
-        return ConfigExporter.suggestedFileName(config) to ConfigExporter.toLwkJson(config)
+        return fileName to json
     }
 
     /**
@@ -855,6 +881,26 @@ class HomeViewModel : ViewModel() {
             promoHtml = promoHtml,
             expiresAtEpochMs = expiresAtEpochMs
         )
+        val fileName = ConfigExporter.suggestedFileName(effective)
+        val lockedJson = LockedExport.toLockedJson(
+            effective, password.trim(), visibleFields
+        )
+        // Round-trip terkunci diverifikasi sebelum ditulis:
+        // kata sandi yang baru dimasukkan harus membuka
+        // file-nya dan hasil bukanya harus terimpor.
+        val unlocked = LockedExport.unlock(
+            lockedJson.encodeToByteArray(), password.trim()
+        )
+        val roundTrip = unlocked?.let {
+            ConfigDetector.import(fileName, it)
+        }
+        if (roundTrip !is ImportResult.Success) {
+            notice(
+                "Ekspor terkunci dibatalkan: file gagal uji " +
+                    "buka/impor-balik, tidak ada file dibuat"
+            )
+            return null
+        }
         appendLog(
             LogLine(
                 "Ekspor terkunci ${config.displayName}: field " +
@@ -862,8 +908,7 @@ class HomeViewModel : ViewModel() {
                 LogKind.NORMAL
             )
         )
-        return ConfigExporter.suggestedFileName(config) to
-            LockedExport.toLockedJson(effective, password, visibleFields)
+        return fileName to lockedJson
     }
 
     /** Hasil penulisan file ekspor dari MainActivity. */

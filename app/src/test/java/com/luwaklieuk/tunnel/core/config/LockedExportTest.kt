@@ -71,6 +71,15 @@ class LockedExportTest {
     }
 
     @Test
+    fun kataSandiSpasiUjungKeyboardTetapTerbuka() {
+        val bytes = LockedExport.toLockedJson(
+            config, "kata-sandi-dummy", setOf(ExportField.NAME)
+        ).encodeToByteArray()
+        assertNotNull(LockedExport.unlock(bytes, "kata-sandi-dummy "))
+        assertNull(LockedExport.unlock(bytes, "kata-sandi-salah "))
+    }
+
+    @Test
     fun kataSandiSalahGagal() {
         val bytes = LockedExport.toLockedJson(
             config, "kata-sandi-dummy", setOf(ExportField.NAME)

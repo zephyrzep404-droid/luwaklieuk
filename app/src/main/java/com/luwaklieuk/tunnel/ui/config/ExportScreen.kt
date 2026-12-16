@@ -33,6 +33,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
@@ -61,7 +63,7 @@ fun ExportScreen(
         expiresAtEpochMs: Long,
         visibleFields: Set<ExportField>
     ) -> Unit,
-    onExportPlain: () -> Unit,
+    onExportPlain: (promoHtml: String, expiresAtEpochMs: Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var promo by remember { mutableStateOf(config?.promoHtml ?: "") }
@@ -192,12 +194,15 @@ fun ExportScreen(
             )
         }
 
-        ExportCard("KATA SANDI KUNCI") {
+        ExportCard("KATA SANDI KUNCI (OPSIONAL)") {
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
                 label = { Text(tr("Kata sandi")) },
                 visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password
+                ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -206,6 +211,9 @@ fun ExportScreen(
                 onValueChange = { passwordConfirm = it },
                 label = { Text(tr("Ulangi kata sandi")) },
                 visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password
+                ),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -214,26 +222,20 @@ fun ExportScreen(
         if (error.isNotBlank()) {
             Text(error, color = LuwakTokens.Danger)
         }
+        // 0.1.74: ekspor file .lwk TANPA kata sandi adalah
+        // jalur utama (permintaan user); kata sandi hanya
+        // opsional untuk yang mau mengunci.
         Button(
             onClick = {
                 val expiry = parseExpiry(day, month, year, hour, minute)
-                error = when {
-                    password.length < 4 ->
-                        "Kata sandi minimal 4 karakter."
-                    password != passwordConfirm ->
-                        "Kata sandi tidak sama."
-                    expiry == null ->
-                        "Tanggal/jam masa berlaku tidak valid — " +
-                            "periksa lagi, atau kosongkan semua."
-                    else -> ""
+                error = if (expiry == null) {
+                    "Tanggal/jam masa berlaku tidak valid — " +
+                        "periksa lagi, atau kosongkan semua."
+                } else {
+                    ""
                 }
                 if (error.isBlank() && expiry != null) {
-                    onExportLocked(
-                        password,
-                        promo,
-                        expiry,
-                        visible.filterValues { it }.keys
-                    )
+                    onExportPlain(promo, expiry)
                 }
             },
             colors = ButtonDefaults.buttonColors(
@@ -242,14 +244,46 @@ fun ExportScreen(
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(tr("Ekspor Terkunci"), fontWeight = FontWeight.Bold)
+            Text(
+                tr("Ekspor File .lwk (tanpa kata sandi)"),
+                fontWeight = FontWeight.Bold
+            )
         }
+        Text(
+            tr(
+                "Hasilnya file format .lwk beneran dan bisa " +
+                    "diimpor balik. Isinya kredensial terbaca — " +
+                    "simpan/bagikan hati-hati."
+            ),
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
         OutlinedButton(
-            onClick = onExportPlain,
+            onClick = {
+                val expiry = parseExpiry(day, month, year, hour, minute)
+                error = when {
+                    password.trim().length < 4 ->
+                        "Kata sandi minimal 4 karakter."
+                    password.trim() != passwordConfirm.trim() ->
+                        "Kata sandi tidak sama."
+                    expiry == null ->
+                        "Tanggal/jam masa berlaku tidak valid — " +
+                            "periksa lagi, atau kosongkan semua."
+                    else -> ""
+                }
+                if (error.isBlank() && expiry != null) {
+                    onExportLocked(
+                        password.trim(),
+                        promo,
+                        expiry,
+                        visible.filterValues { it }.keys
+                    )
+                }
+            },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                tr("Ekspor Polos (tanpa kunci, kredensial terbaca)"),
+                tr("Ekspor Terkunci Kata Sandi (opsional)"),
                 color = LuwakTokens.Cyan
             )
         }

@@ -92,7 +92,24 @@ object LockedExport {
      * Buka file terkunci -> JSON .lwk utuh (bytes), atau null
      * bila kata sandi salah / file rusak.
      */
-    fun unlock(bytes: ByteArray, password: String): ByteArray? =
+    fun unlock(bytes: ByteArray, password: String): ByteArray? {
+        // Keyboard HP kadang menambah spasi tak terlihat di
+        // ujung kata sandi ekspor/impor (0.1.74): coba persis
+        // dulu, lalu versi trim — bukan jalan pintas, kata
+        // sandi intinya tetap harus benar.
+        unlockExact(bytes, password)?.let { return it }
+        val trimmed = password.trim()
+        return if (trimmed != password) {
+            unlockExact(bytes, trimmed)
+        } else {
+            null
+        }
+    }
+
+    private fun unlockExact(
+        bytes: ByteArray,
+        password: String
+    ): ByteArray? =
         runCatching {
             val root = JSONObject(bytes.decodeToString())
             require(root.optInt(MARKER, 0) == 1)

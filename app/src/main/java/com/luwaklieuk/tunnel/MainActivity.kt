@@ -416,7 +416,7 @@ class MainActivity : ComponentActivity() {
                     pendingLogExport = null
                     if (uri != null && text != null) {
                         val written = runCatching {
-                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                            context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                                 out.write(text.toByteArray(Charsets.UTF_8))
                             } ?: error("output stream kosong")
                         }.isSuccess
@@ -501,13 +501,18 @@ class MainActivity : ComponentActivity() {
                 // bytes ke URI pilihan user dan melaporkan hasil.
                 var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
                 val exportLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.CreateDocument("application/json")
+                    // application/octet-stream supaya dialog
+                    // simpan tidak menambah .json di belakang
+                    // nama .lwk (0.1.74).
+                    contract = ActivityResultContracts.CreateDocument(
+                        "application/octet-stream"
+                    )
                 ) { uri ->
                     val pending = pendingExport
                     pendingExport = null
                     if (uri != null && pending != null) {
                         val written = runCatching {
-                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                            context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
                                 out.write(pending.second.toByteArray(Charsets.UTF_8))
                             } ?: error("output stream kosong")
                         }.isSuccess
@@ -519,6 +524,12 @@ class MainActivity : ComponentActivity() {
                 // berupa dialog yang tidak bisa terlewat, bukan
                 // snackbar yang tertutup dialog simpan sistem.
                 var showExportConfirm by remember { mutableStateOf(false) }
+                var pendingPlainPromo by remember {
+                    mutableStateOf<String?>(null)
+                }
+                var pendingPlainExpiry by remember {
+                    mutableStateOf<Long?>(null)
+                }
                 fun exportConfig() { screen = Screen.EXPORT }
                 if (showExportConfirm) {
                     AlertDialog(
@@ -537,7 +548,10 @@ class MainActivity : ComponentActivity() {
                         confirmButton = {
                             TextButton(onClick = {
                                 showExportConfirm = false
-                                val pending = homeViewModel.exportConfig()
+                                val pending = homeViewModel.exportConfig(
+                                    pendingPlainPromo,
+                                    pendingPlainExpiry
+                                )
                                 if (pending != null) {
                                     pendingExport = pending
                                     exportLauncher.launch(pending.first)
@@ -578,6 +592,14 @@ class MainActivity : ComponentActivity() {
                                     visualTransformation =
                                         androidx.compose.ui.text.input
                                             .PasswordVisualTransformation(),
+                                    keyboardOptions =
+                                        androidx.compose.foundation.text
+                                            .KeyboardOptions(
+                                                keyboardType =
+                                                    androidx.compose.ui.text
+                                                        .input.KeyboardType
+                                                        .Password
+                                            ),
                                     singleLine = true
                                 )
                             }
@@ -1051,7 +1073,9 @@ class MainActivity : ComponentActivity() {
                                         exportLauncher.launch(pending.first)
                                     }
                                 },
-                                onExportPlain = {
+                                onExportPlain = { promo, expiry ->
+                                    pendingPlainPromo = promo
+                                    pendingPlainExpiry = expiry
                                     showExportConfirm = true
                                 },
                                 modifier = Modifier.weight(1f)

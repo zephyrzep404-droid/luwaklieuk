@@ -27,6 +27,8 @@ object ConfigExporter {
     fun suggestedFileName(config: LuwakConfig): String {
         val base = config.name
             .trim()
+            .removeSuffix(".lwk")
+            .removeSuffix(".LWK")
             .replace(Regex("[^A-Za-z0-9._-]+"), "_")
             .trim('_', '.')
             .ifBlank { "luwaklieuk-config" }

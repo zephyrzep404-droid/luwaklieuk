@@ -120,6 +120,26 @@ object ConfigDetector {
                 ?.takeIf { it.startsWith("{") }
         }
         if (jsonText != null && isJsonObject(jsonText)) {
+            // 0.1.74: file ekspor .lwk sendiri dikenali dari
+            // ISI walau dialog simpan sistem mengubah nama
+            // jadi .lwk.json/.json/.txt — impor ekspor sendiri
+            // tidak boleh ditolak gara-gara ekstensi.
+            val ownJson = try {
+                JSONObject(jsonText)
+            } catch (e: Exception) {
+                null
+            }
+            if (ownJson != null &&
+                ownJson.has("mode") &&
+                ownJson.has("server_host") &&
+                (ownJson.has("ssh_username") ||
+                    ownJson.has("v2ray_uuid") ||
+                    ownJson.has("raw_ovpn_config") ||
+                    ownJson.has("dnstt_server_name"))
+            ) {
+                return importerFor(ConfigFormat.LUWAK)
+                    .import(fileName, jsonBytesForOwn(jsonText))
+            }
             // Export JSON terbuka (app lain/Injector/
             // Encrypted*) dikenali dari isi, apa pun
             // ekstensinya (.json/.txt/tanpa ekstensi).
@@ -189,6 +209,9 @@ object ConfigDetector {
                 "atau isi manual di Konfig."
         )
     }
+
+    private fun jsonBytesForOwn(jsonText: String): ByteArray =
+        jsonText.encodeToByteArray()
 
     private fun hasDarkMarker(json: JSONObject): Boolean {
         if (json.has("encryptedLockedConfig") ||
