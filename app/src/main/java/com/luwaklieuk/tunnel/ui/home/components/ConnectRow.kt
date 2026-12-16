@@ -7,15 +7,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -33,9 +41,14 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *
  * 0.1.68 (mock user): pill status dan tombol CONNECT
  * SERASI — keduanya latar gradien merah-cyan yang sama,
- * garis emas PENUH melingkari, dan teks keduanya emas.
- * Status tetap terbaca dari kata statusnya sendiri
- * (DISCONNECTED/CONNECTED/...), bukan dari beda warna.
+ * garis emas PENUH melingkari.
+ *
+ * 0.1.76 (A2 + audit kontras): titik kecil di pill
+ * BERWARNA mengikuti status (hijau connected, emas/kuning
+ * connecting/disconnecting, merah disconnected) dan teks
+ * putih tebal ber-shadow di gradien yang digelapkan
+ * (emas di ujung cyan hanya 1,46:1). Status tetap
+ * terbaca dari kata statusnya, bukan warna saja.
  */
 @Composable
 fun StatusConnectRow(
@@ -49,7 +62,8 @@ fun StatusConnectRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Pill status: latar gradien merah-cyan + garis emas
-        // penuh + teks emas, persis tombol CONNECT di kanan.
+        // penuh + titik status berwarna + teks putih,
+        // persis tombol CONNECT di kanan.
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -63,16 +77,43 @@ fun StatusConnectRow(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = state.statusText,
-                color = LuwakTokens.Gold,
-                fontWeight = FontWeight.Bold,
-                // "● DISCONNECTED" (14 karakter) harus utuh
-                // muat separuh lebar layar 360dp.
-                fontSize = 13.sp,
-                maxLines = 1,
-                softWrap = false
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when (state.connectionState) {
+                                ConnectionState.CONNECTED ->
+                                    LuwakTokens.Green
+                                ConnectionState.CONNECTING,
+                                ConnectionState.DISCONNECTING ->
+                                    LuwakTokens.Gold
+                                ConnectionState.DISCONNECTED ->
+                                    LuwakTokens.Danger
+                            }
+                        )
+                        .border(1.dp, Color.White, CircleShape)
+                )
+                Text(
+                    text = state.statusText,
+                    color = LuwakTokens.White,
+                    fontWeight = FontWeight.Bold,
+                    style = TextStyle(
+                        shadow = Shadow(
+                            color = Color.Black.copy(alpha = 0.55f),
+                            offset = Offset(0f, 1f),
+                            blurRadius = 3f
+                        )
+                    ),
+                    // "DISCONNECTED" harus utuh muat separuh
+                    // lebar layar 360dp bersama titiknya.
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(start = 7.dp)
+                )
+            }
         }
         ConnectButton(
             buttonText = state.connectButtonText,

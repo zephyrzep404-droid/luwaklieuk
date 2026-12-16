@@ -257,7 +257,6 @@ fun HomeScreen(
             // IP + provider otomatis.
             TrafficChartCard(
                 state = state,
-                onRefreshIp = onRefreshIp,
                 expanded = trafficExpanded,
                 onToggleExpanded = {
                     trafficExpanded = !trafficExpanded

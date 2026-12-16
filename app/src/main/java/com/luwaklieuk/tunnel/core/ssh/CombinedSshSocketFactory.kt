@@ -367,7 +367,7 @@ internal fun injectPayload(
         // menyajikan banner SSH utuh ke JSch.
         onLog(
             LogLine(
-                "Payload terkirim • menunggu banner SSH server",
+                "Sending payload • terkirim, menunggu banner SSH server",
                 LogKind.CYAN
             )
         )
@@ -379,7 +379,7 @@ internal fun injectPayload(
         .find(statusLine)?.groupValues?.get(1)?.toIntOrNull()
     onLog(
         LogLine(
-            "Payload terkirim • respons server: " +
+            "Sending payload • terkirim, respons server: " +
                 statusLine.ifBlank { "(kosong)" },
             if (statusCode == 101 || statusCode == 200) {
                 LogKind.CYAN

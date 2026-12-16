@@ -172,7 +172,7 @@ fun LuwakDrawerContent(
         // Pengaturan Log 0.1.50: hapus log otomatis menurut
         // batas baris + umur jam yang diisi sendiri.
         DrawerRow(
-            LuwakIcons.Delete,
+            LuwakIcons.Tune,
             "Pengaturan Log",
             onLogSettingsClick
         )
@@ -200,7 +200,7 @@ fun LuwakDrawerContent(
         )
         DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(
-            icon = LuwakIcons.Language,
+            icon = LuwakIcons.Dns,
             label = "DNS Cloudflare 1.1.1.1",
             checked = customDnsEnabled,
             onToggle = onToggleCustomDns
@@ -232,7 +232,7 @@ fun LuwakDrawerContent(
         // sendiri dengan hasil sendiri — subtitle drawer
         // menyebut hasil yang akan tampil, bukan generik.
         DrawerRow(
-            LuwakIcons.Speed, "Ping Host", onPingClick,
+            LuwakIcons.Pulse, "Ping Host", onPingClick,
             subtitle = "Ping 1 host • hasil ms", trailing = "›"
         )
         DrawerRow(

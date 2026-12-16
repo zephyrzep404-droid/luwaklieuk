@@ -368,7 +368,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         }
         onLog(
             LogLine(
-                "SlowDNS siap • SSH auth OK lewat DNSTT • " +
+                "Auth OK • SlowDNS siap, SSH masuk lewat DNSTT • " +
                     "SOCKS5 127.0.0.1:${config.socksPort} • " +
                     "kecepatan tunnel DNS memang lambat",
                 LogKind.CYAN
@@ -671,7 +671,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         ) {
             onLog(
                 LogLine(
-                    "SSH auth OK lewat DNSTT • SOCKS5 127.0.0.1:${config.socksPort}",
+                    "Auth OK • SSH masuk lewat DNSTT, SOCKS5 127.0.0.1:${config.socksPort}",
                     LogKind.CYAN
                 )
             )

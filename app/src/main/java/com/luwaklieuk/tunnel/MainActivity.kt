@@ -544,6 +544,9 @@ class MainActivity : ComponentActivity() {
                 var pendingPlainExpiry by remember {
                     mutableStateOf<Long?>(null)
                 }
+                var pendingPlainFileName by remember {
+                    mutableStateOf<String?>(null)
+                }
                 fun exportConfig() { screen = Screen.EXPORT }
                 if (showExportConfirm) {
                     AlertDialog(
@@ -564,7 +567,8 @@ class MainActivity : ComponentActivity() {
                                 showExportConfirm = false
                                 val pending = homeViewModel.exportConfig(
                                     pendingPlainPromo,
-                                    pendingPlainExpiry
+                                    pendingPlainExpiry,
+                                    pendingPlainFileName
                                 )
                                 if (pending != null) {
                                     pendingExport = pending
@@ -1077,19 +1081,21 @@ class MainActivity : ComponentActivity() {
                             )
                             ExportScreen(
                                 config = configState.activeConfig,
-                                onExportLocked = { pw, promo, expiry, visible ->
+                                onExportLocked = { pw, promo, expiry, visible, fileName ->
                                     val pending = homeViewModel
                                         .exportLockedConfig(
-                                            pw, promo, expiry, visible
+                                            pw, promo, expiry, visible,
+                                            fileName
                                         )
                                     if (pending != null) {
                                         pendingExport = pending
                                         exportLauncher.launch(pending.first)
                                     }
                                 },
-                                onExportPlain = { promo, expiry ->
+                                onExportPlain = { promo, expiry, fileName ->
                                     pendingPlainPromo = promo
                                     pendingPlainExpiry = expiry
+                                    pendingPlainFileName = fileName
                                     showExportConfirm = true
                                 },
                                 modifier = Modifier.weight(1f)

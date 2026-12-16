@@ -78,10 +78,13 @@ object LuwakTokens {
     val SplashGlowCyan = Color(0xFF00E5FF).copy(alpha = 0.30f)
 
     // CONNECT / Simpan: merah -> cyan (mock 0.1.37).
-    // Ujung-ujungnya sedikit lebih dalam dari Cyan/Pink
-    // murni supaya teks putih tebal tetap terbaca.
+    // 0.1.76 (audit kontras): gradien DIGELAPKAN dan teks
+    // di atasnya putih tebal — emas di ujung cyan lama
+    // hanya 1,46:1. Putih vs ujung merah 6,11:1, tengah
+    // 9,49:1, ujung cyan gelap 4,95:1 (semua >= 4,5:1);
+    // emas tetap sebagai garis penuh melingkari tombol.
     val ConnectGradient = Brush.horizontalGradient(
-        listOf(Color(0xFFE8112D), Color(0xFF7A4A6A), Color(0xFF00B8D9))
+        listOf(Color(0xFFC40E26), Color(0xFF5E3A55), Color(0xFF007A99))
     )
     // Garis/border gradien merah -> cyan (logo, tombol Batal).
     val AccentGradient = Brush.linearGradient(listOf(Pink, Cyan))

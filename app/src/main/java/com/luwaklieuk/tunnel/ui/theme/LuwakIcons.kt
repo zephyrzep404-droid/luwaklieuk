@@ -43,6 +43,15 @@ object LuwakIcons {
     val Email: ImageVector by lazy { icon("Email", "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm320-280L160-640v400h640v-400L480-440Zm0-80 320-200H160l320 200ZM160-640v-80 480-400Z") }
     val ArrowBack: ImageVector by lazy { icon("ArrowBack", "m313-440 224 224-57 56-320-320 320-320 57 56-224 224h487v80H313Z") }
 
+    // 0.1.76: dua ikon sederhana supaya arti drawer tidak
+    // tertukar — Tune (slider pengaturan) untuk Pengaturan
+    // Log (bukan Delete seperti Bersihkan Cache), Pulse
+    // (denyut) untuk Ping Host (bukan Speed seperti Auto
+    // Ping). DNS memakai Dns yang sudah ada, Bahasa tetap
+    // Language.
+    val Tune: ImageVector by lazy { icon("Tune", "M140-240h680v-80H140v80Zm0-240h680v-80H140v80Zm0-240h680v-80H140v80ZM260-200h120v-160H260v160Zm300-240h120v-160H560v160ZM340-680h120v-160H340v160Z") }
+    val Pulse: ImageVector by lazy { icon("Pulse", "M60-480h220l70-140 110 280 70-140h370v80H580l-50 100-110-280-50 100H60v-80Z") }
+
     private fun icon(name: String, pathData: String): ImageVector =
         ImageVector.Builder(
             name = name,

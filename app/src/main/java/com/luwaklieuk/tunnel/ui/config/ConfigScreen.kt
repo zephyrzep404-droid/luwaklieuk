@@ -243,6 +243,7 @@ fun ConfigScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
+                .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
                 tr("Tempel Link / Akun / JSON"),
@@ -260,11 +261,12 @@ fun ConfigScreen(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LuwakTokens.Cyan
+                    contentColor = LuwakTokens.Gold
                 ),
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
+                    .goldCornerLines(LuwakTokens.ButtonRadius)
             ) {
                 Text(tr("Impor Konfig"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
@@ -273,11 +275,12 @@ fun ConfigScreen(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LuwakTokens.Cyan
+                    contentColor = LuwakTokens.Gold
                 ),
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
+                    .goldCornerLines(LuwakTokens.ButtonRadius)
             ) {
                 Text(tr("Ekspor Konfig"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
@@ -287,18 +290,19 @@ fun ConfigScreen(
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
             border = BorderStroke(1.dp, LuwakTokens.Cyan),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = LuwakTokens.Cyan
+                contentColor = LuwakTokens.Gold
             ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
+                .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(tr("Buat Manual"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
         // 0.1.46: satu baris saja (mock disetujui user).
         Text(
             tr(".lwk • JSON terbuka • link URI • .ovpn"),
-            color = LuwakTokens.Muted,
+            color = LuwakTokens.Gold,
             fontSize = 12.sp
         )
         // Banner hasil aksi terakhir (impor/manual/edit):
@@ -362,6 +366,7 @@ fun ConfigScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
+                            .goldCornerLines(LuwakTokens.ButtonRadius)
                     ) {
                         Text(tr("Ke Home — CONNECT"), fontWeight = FontWeight.Bold)
                     }
@@ -381,7 +386,7 @@ fun ConfigScreen(
         } else {
             Text(
                 "${tr("Daftar Server")} (${state.servers.size})",
-                color = LuwakTokens.Cyan,
+                color = LuwakTokens.Gold,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -409,6 +414,7 @@ fun ConfigScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(40.dp)
+                    .goldCornerLines(LuwakTokens.ButtonRadius)
             ) {
                 Text(if (state.autoPingRunning) tr("Ping semua server berjalan...") else tr("Ping Semua Server"))
             }
@@ -431,6 +437,7 @@ fun ConfigScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
+                        .goldCornerLines(LuwakTokens.ButtonRadius)
                 ) {
                     Text("${tr("Pakai yang tercepat")}: ${fastest.config.name} (${fastest.lastPingMs}ms)")
                 }
@@ -501,7 +508,9 @@ private fun ServerRow(
             ) {
                 Text(
                     config.name,
-                    color = LuwakTokens.White,
+                    // 0.1.76 A1: nama konfig emas di latar
+                    // kartu gelap (kontras ~8,95:1).
+                    color = LuwakTokens.Gold,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

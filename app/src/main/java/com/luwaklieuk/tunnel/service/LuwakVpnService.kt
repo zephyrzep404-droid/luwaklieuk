@@ -922,6 +922,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         fromAutoPingRestart: Boolean = false
     ) {
         if (!isCurrent(generation)) return
+        // 0.1.76 (audit 5): urutan log connect dibuat jelas
+        // dan satu penanda berhasil — Connecting ->
+        // Handshaking -> Sending payload (bila ada) -> Auth
+        // -> TERHUBUNG (sesudah tes koneksi internal lolos).
+        TunnelLogBus.emit(
+            LogLine(
+                "Connecting • ${config.mode.label}",
+                LogKind.CYAN
+            )
+        )
         // OpenVPN native: TIDAK lewat establishTun + hev.
         // Core OpenVPN3 memegang TUN sendiri lewat callback
         // tun_builder_* ke host Builder service ini, socket
@@ -1080,7 +1090,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     markConnected(config)
                     setState(ConnectionState.CONNECTED)
                     startStatsPolling { fwd.stats() }
-                    TunnelLogBus.emit(LogLine("Status: Connected • ${effectiveConfig.mode.engineName}", LogKind.CYAN))
+                    TunnelLogBus.emit(LogLine("Tunnel naik • ${effectiveConfig.mode.engineName} — tes koneksi internal berjalan", LogKind.CYAN))
                     updateNotification(connectedNotificationText(effectiveConfig))
                     runConnectivityTestAsync(generation, effectiveConfig, fwd)
                     // Supervisor Auto Ping yang menyambung ulang
@@ -1143,7 +1153,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     startStatsPolling { engine?.stats() }
                     TunnelLogBus.emit(
                         LogLine(
-                            "Status: Connected • OpenVPN",
+                            "Tunnel naik • OpenVPN — tes " +
+                                "koneksi internal berjalan",
                             LogKind.CYAN
                         )
                     )
@@ -1224,7 +1235,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     ConnectionState.CONNECTED
                 )
                 TunnelLogBus.emit(
-                    LogLine("Status: Connected • OpenVPN", LogKind.CYAN)
+                    LogLine("TERHUBUNG • OpenVPN tersambung ulang", LogKind.CYAN)
                 )
                 updateNotification("Terhubung • OpenVPN")
             }
@@ -2745,7 +2756,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 connectivitySettledAtMs = terhubungAtMs
                 TunnelLogBus.emit(
                     LogLine(
-                        "TERHUBUNG",
+                        "TERHUBUNG • Connected — internet OK " +
+                            "(tes DNS + HTTP lolos)",
                         LogKind.CYAN
                     )
                 )
@@ -3009,6 +3021,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // saat gagal (6/15/30 dtk) dihapus — gagal tampil
         // jujur di kartu sampai refresh manual.
         var ipChecked = false
+        // 0.1.76 (audit 5): IP tunnel ditulis ke log
+        // sesudah connect; nilai sama tidak diulang.
+        var lastLoggedTunnelIp: String? = null
         var lastNetworkKey: String? = null
         // Permintaan refresh manual terakhir yang sudah
         // dilayani loop ini (0.1.68); nilai awal = nilai
@@ -3048,6 +3063,26 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     when (val result =
                         fetchTunnelIpInfo(config)) {
                         is PublicIpInfo.Result.Ok -> {
+                            if (result.info.ip.isNotBlank() &&
+                                result.info.ip !=
+                                lastLoggedTunnelIp
+                            ) {
+                                lastLoggedTunnelIp =
+                                    result.info.ip
+                                TunnelLogBus.emit(
+                                    LogLine(
+                                        "IP tunnel: " +
+                                            result.info.ip +
+                                            (result.info.provider
+                                                .takeIf {
+                                                    it.isNotBlank()
+                                                }
+                                                ?.let { " · $it" }
+                                                ?: ""),
+                                        LogKind.CYAN
+                                    )
+                                )
+                            }
                             TunnelLogBus.setTunnelIp(
                                 result.info.ip
                             )

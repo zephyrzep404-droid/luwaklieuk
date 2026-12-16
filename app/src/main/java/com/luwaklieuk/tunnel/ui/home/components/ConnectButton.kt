@@ -21,7 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,8 +45,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * SENGAJA selalu enabled).
  *
  * 0.1.68: serasi dengan pill status di kirinya — latar
- * gradien merah-cyan, garis emas PENUH melingkari, teks
- * (dan ikon/spinner) emas.
+ * gradien merah-cyan, garis emas PENUH melingkari.
+ * 0.1.76 (audit kontras): teks/ikon/spinner PUTIH tebal
+ * ber-shadow di gradien yang digelapkan (emas di ujung
+ * cyan hanya 1,46:1); emas tetap garis melingkarinya.
  *
  * Teks panjang status proses ("MENGHUBUNGKAN...") memakai
  * font lebih kecil supaya utuh muat di separuh lebar layar
@@ -94,7 +99,7 @@ fun ConnectButton(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (busy) {
                     CircularProgressIndicator(
-                        color = LuwakTokens.Gold,
+                        color = LuwakTokens.White,
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(18.dp)
                     )
@@ -102,7 +107,7 @@ fun ConnectButton(
                     Icon(
                         LuwakIcons.PowerSettingsNew,
                         contentDescription = null,
-                        tint = LuwakTokens.Gold,
+                        tint = LuwakTokens.White,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -115,7 +120,14 @@ fun ConnectButton(
                     fontSize = if (buttonText.length > 10) 11.sp else 15.sp,
                     maxLines = 1,
                     softWrap = false,
-                    color = LuwakTokens.Gold,
+                    color = LuwakTokens.White,
+                    style = TextStyle(
+                        shadow = Shadow(
+                            color = Color.Black.copy(alpha = 0.55f),
+                            offset = Offset(0f, 1f),
+                            blurRadius = 3f
+                        )
+                    ),
                     modifier = Modifier.padding(start = 6.dp)
                 )
             }

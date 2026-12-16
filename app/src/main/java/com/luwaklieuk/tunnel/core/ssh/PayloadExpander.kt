@@ -216,7 +216,7 @@ object PayloadExpander {
         if (expanded.parts.size > 1) {
             onLog(
                 LogLine(
-                    "Payload terkirim dalam " +
+                    "Sending payload • terkirim dalam " +
                         "${expanded.parts.size} potongan",
                     LogKind.NORMAL
                 )

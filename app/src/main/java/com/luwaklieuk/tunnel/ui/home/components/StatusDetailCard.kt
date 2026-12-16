@@ -67,8 +67,10 @@ fun StatusDetailCard(
     }
     // IP + provider (0.1.72 provider tampil lagi, revisi
     // C1): sebelum connect jaringan asli, sesudah connect
-    // tunnel — sama dengan kartu Trafik, gagal tampil
-    // jujur + alasannya.
+    // tunnel, gagal tampil jujur + alasannya. 0.1.76
+    // (audit 1): HANYA di kartu ini (dihapus dari kartu
+    // Trafik) dan selalu tampil walau kartu dilipat,
+    // supaya tombol Refresh IP tidak yatim tanpa IP-nya.
     fun providerSuffix(provider: String?): String =
         provider?.takeIf { it.isNotBlank() }
             ?.let { " · $it" } ?: ""
@@ -131,7 +133,10 @@ fun StatusDetailCard(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style
+                    .TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             Text(
                 text = if (expanded) "⌃" else "⌄",
@@ -140,7 +145,6 @@ fun StatusDetailCard(
                 fontWeight = FontWeight.Bold
             )
         }
-        if (expanded) {
         Spacer(Modifier.height(3.dp))
         Text(
             text = ipLine,
@@ -152,12 +156,29 @@ fun StatusDetailCard(
                 .TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
+        if (expanded) {
+        // 0.1.76 (audit 2): dulu satu baris panjang
+        // kepotong tepi kanan; sekarang dua baris, masing-
+        // masing ellipsis rapi bila tetap tidak muat.
         Text(
-            text = "$pingLine · $durationLine · $trafficLine",
+            text = "$pingLine · $durationLine",
             color = LuwakTokens.Muted,
             fontSize = 10.sp,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style
+                .TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = trafficLine,
+            color = LuwakTokens.Muted,
+            fontSize = 10.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style
+                .TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
         )
         if (expiresAt > 0L) {
             val remainingMs = expiresAt - nowMs
@@ -178,7 +199,10 @@ fun StatusDetailCard(
                 color = LuwakTokens.Pink,
                 fontSize = 10.sp,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style
+                    .TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         }

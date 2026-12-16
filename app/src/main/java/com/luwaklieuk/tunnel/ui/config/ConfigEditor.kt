@@ -1835,11 +1835,12 @@ fun ConfigEditorForm(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Pink),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LuwakTokens.Pink
+                    contentColor = LuwakTokens.Gold
                 ),
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
+                    .goldCornerLines(LuwakTokens.ButtonRadius)
             ) {
                 Text(tr("Batal"), fontWeight = FontWeight.Bold)
             }
@@ -1864,6 +1865,7 @@ fun ConfigEditorForm(
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
+                    .goldCornerLines(LuwakTokens.ButtonRadius)
             ) {
                 Box(
                     modifier = Modifier
@@ -2717,7 +2719,7 @@ private fun AdvancedToggleRow(open: Boolean, onToggle: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 tr("Lanjutan"),
-                color = LuwakTokens.Cyan,
+                color = LuwakTokens.Gold,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -2742,7 +2744,7 @@ private fun AdvancedToggleRow(open: Boolean, onToggle: () -> Unit) {
 private fun SectionLabel(text: String) {
     Text(
         tr(text),
-        color = LuwakTokens.Cyan,
+        color = LuwakTokens.Gold,
         fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 4.dp)
@@ -2994,7 +2996,11 @@ private fun EditorField(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         colors = editorFieldColors(),
         shape = RoundedCornerShape(LuwakTokens.FieldRadius),
-        modifier = modifier.fillMaxWidth()
+        // 0.1.76 A1: garis emas ujung memudar di semua
+        // kolom editor (field terpusat ini + PasswordField).
+        modifier = modifier
+            .fillMaxWidth()
+            .goldCornerLines(LuwakTokens.FieldRadius)
     )
 }
 
@@ -3036,7 +3042,9 @@ private fun PasswordField(
         },
         colors = editorFieldColors(),
         shape = RoundedCornerShape(LuwakTokens.FieldRadius),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .goldCornerLines(LuwakTokens.FieldRadius)
     )
 }
 
@@ -3050,8 +3058,8 @@ private fun editorFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = LuwakTokens.Cyan,
     unfocusedBorderColor = LuwakTokens.CardBorder,
     errorBorderColor = LuwakTokens.Danger,
-    focusedLabelColor = LuwakTokens.Cyan,
-    unfocusedLabelColor = LuwakTokens.Muted,
+    focusedLabelColor = LuwakTokens.Gold,
+    unfocusedLabelColor = LuwakTokens.Gold,
     focusedPlaceholderColor = LuwakTokens.Muted,
     unfocusedPlaceholderColor = LuwakTokens.Muted,
     focusedTrailingIconColor = LuwakTokens.Muted,

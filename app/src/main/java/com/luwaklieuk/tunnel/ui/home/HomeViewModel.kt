@@ -823,7 +823,9 @@ class HomeViewModel : ViewModel() {
      */
     fun exportConfig(
         promoHtml: String? = null,
-        expiresAtEpochMs: Long? = null
+        expiresAtEpochMs: Long? = null,
+        // 0.1.76 A3: nama file manual dari halaman Ekspor.
+        fileName: String? = null
     ): Pair<String, String>? {
         val config = activeConfig
         if (config == null || !config.isValid) {
@@ -837,12 +839,14 @@ class HomeViewModel : ViewModel() {
             expiresAtEpochMs = expiresAtEpochMs
                 ?: config.expiresAtEpochMs
         )
-        val fileName = ConfigExporter.suggestedFileName(effective)
+        val exportFileName = ConfigExporter.sanitizeFileName(
+            fileName, effective
+        )
         val json = ConfigExporter.toLwkJson(effective)
         // Round-trip diverifikasi SEBELUM file ditulis:
         // ekspor sendiri harus bisa diimpor balik.
         val roundTrip = ConfigDetector.import(
-            fileName, json.encodeToByteArray()
+            exportFileName, json.encodeToByteArray()
         )
         if (roundTrip !is ImportResult.Success) {
             notice(
@@ -858,7 +862,7 @@ class HomeViewModel : ViewModel() {
             )
         )
         notice("File ekspor berisi kredensial — simpan/bagikan hati-hati")
-        return fileName to json
+        return exportFileName to json
     }
 
     /**
@@ -870,7 +874,9 @@ class HomeViewModel : ViewModel() {
         password: String,
         promoHtml: String,
         expiresAtEpochMs: Long,
-        visibleFields: Set<ExportField>
+        visibleFields: Set<ExportField>,
+        // 0.1.76 A3: nama file manual dari halaman Ekspor.
+        fileName: String? = null
     ): Pair<String, String>? {
         val config = activeConfig
         if (config == null || !config.isValid) {
@@ -881,7 +887,9 @@ class HomeViewModel : ViewModel() {
             promoHtml = promoHtml,
             expiresAtEpochMs = expiresAtEpochMs
         )
-        val fileName = ConfigExporter.suggestedFileName(effective)
+        val exportFileName = ConfigExporter.sanitizeFileName(
+            fileName, effective
+        )
         val lockedJson = LockedExport.toLockedJson(
             effective, password.trim(), visibleFields
         )
@@ -892,7 +900,7 @@ class HomeViewModel : ViewModel() {
             lockedJson.encodeToByteArray(), password.trim()
         )
         val roundTrip = unlocked?.let {
-            ConfigDetector.import(fileName, it)
+            ConfigDetector.import(exportFileName, it)
         }
         if (roundTrip !is ImportResult.Success) {
             notice(
@@ -908,7 +916,7 @@ class HomeViewModel : ViewModel() {
                 LogKind.NORMAL
             )
         )
-        return fileName to lockedJson
+        return exportFileName to lockedJson
     }
 
     /** Hasil penulisan file ekspor dari MainActivity. */

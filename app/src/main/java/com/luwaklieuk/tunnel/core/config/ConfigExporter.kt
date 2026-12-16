@@ -35,6 +35,32 @@ object ConfigExporter {
         return "$base.lwk"
     }
 
+    /**
+     * Sanitasi nama file .lwk isian manual user (0.1.76
+     * A3): buang bagian path ("/" dan "\\"), karakter
+     * ilegal nama file dan karakter kontrol, ekstensi
+     * .lwk berulang dilipat jadi satu, titik/spasi di
+     * ujung dibuang. Kosong sesudah sanitasi = nama
+     * usulan dari konfig. Hasil SELALU berakhiran tepat
+     * satu ".lwk".
+     */
+    fun sanitizeFileName(
+        input: String?,
+        config: LuwakConfig
+    ): String {
+        var base = (input ?: "")
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .filter { it.code >= 32 && it !in "\\/:*?\"<>|" }
+            .trim()
+        while (base.endsWith(".lwk", ignoreCase = true)) {
+            base = base.dropLast(4).trim()
+        }
+        base = base.trim('.', ' ').take(80).trim('.', ' ')
+        if (base.isBlank()) return suggestedFileName(config)
+        return "$base.lwk"
+    }
+
     /** Isi file .lwk (JSON terindentasi) untuk [config]. */
     fun toLwkJson(config: LuwakConfig): String =
         toJsonObject(config).toString(2)

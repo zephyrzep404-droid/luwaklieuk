@@ -29,16 +29,17 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Grafik trafik garis gelombang (0.1.52, minimalis
  * 0.1.54 mock disetujui): download EMAS wajib, upload
  * merah. Kolom bisa buka-tutup panah ⌄/⌃ (persisten di
- * HomeScreen). Isi hanya keterangan warna + IP: sebelum
- * connect IP provider sendiri, sesudah connect IP hasil
- * config/tunnel. Data statistik TUN nyata, bukan karangan.
+ * HomeScreen). Isi hanya grafik + keterangan warna.
+ * 0.1.76 (audit 1): IP + provider + Refresh IP DIHAPUS
+ * dari kartu ini — dulu dobel dengan kartu status;
+ * sekarang hanya di kartu status (StatusDetailCard).
+ * Data statistik TUN nyata, bukan karangan.
  */
 @Composable
 fun TrafficChartCard(
     state: HomeUiState,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
-    onRefreshIp: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Riwayat di holder proses (0.1.58): grafik tidak
@@ -55,29 +56,6 @@ fun TrafficChartCard(
             upHistory.add(stats.uploadBytesPerSec)
             while (downHistory.size > 60) downHistory.removeAt(0)
             while (upHistory.size > 60) upHistory.removeAt(0)
-        }
-    }
-    // IP + provider (0.1.72 provider tampil lagi, revisi
-    // C1): sebelum connect jaringan asli, sesudah connect
-    // tunnel. Provider kosong = tidak ditampilkan.
-    fun providerSuffix(provider: String?): String =
-        provider?.takeIf { it.isNotBlank() }
-            ?.let { " · $it" } ?: ""
-    val ipLine = if (state.isConnected) {
-        when {
-            state.tunnelIp == null -> "📍 IP: mengecek…"
-            state.tunnelIp.isEmpty() -> "📍 IP: gagal dicek" +
-                (state.tunnelIpError?.let { " ($it)" } ?: "")
-            else -> "📍 IP: ${state.tunnelIp}" +
-                providerSuffix(state.tunnelProvider)
-        }
-    } else {
-        when {
-            state.localIp == null -> "📍 IP: mengecek…"
-            state.localIp.isEmpty() -> "📍 IP: gagal dicek" +
-                (state.localIpError?.let { " ($it)" } ?: "")
-            else -> "📍 IP: ${state.localIp}" +
-                providerSuffix(state.localProvider)
         }
     }
     Column(
@@ -155,41 +133,11 @@ fun TrafficChartCard(
                 color = LuwakTokens.Muted,
                 fontSize = 10.sp,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style
+                    .TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = ipLine,
-                    color = LuwakTokens.Muted,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = androidx.compose.ui.text.style
-                        .TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                // Refresh IP manual (0.1.68): sebelum
-                // connect cek IP provider, sesudah connect
-                // minta service cek ulang IP config.
-                Text(
-                    text = if (state.ipRefreshing) {
-                        tr("↻ Mengecek…")
-                    } else {
-                        tr("↻ Refresh IP")
-                    },
-                    color = LuwakTokens.Cyan,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.clickable {
-                        if (!state.ipRefreshing) onRefreshIp()
-                    }
-                )
-            }
         }
     }
 }

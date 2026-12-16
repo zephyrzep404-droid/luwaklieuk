@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.config.ConfigExporter
 import com.luwaklieuk.tunnel.core.config.ExportField
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
@@ -52,7 +53,10 @@ import java.util.TimeZone
  * teks promo HTML kosong diisi pembuat + pratinjau
  * tersanitasi, masa berlaku diisi sendiri (WIB), tiap
  * field toggle Tampil/Private, ekspor terkunci kata sandi
- * atau polos.
+ * atau polos. 0.1.76: nama file .lwk bisa diedit manual
+ * (A3, disanitasi ConfigExporter.sanitizeFileName) dan
+ * teks Private jujur — Private hanya terkunci bila
+ * ekspor memakai kata sandi (audit 4).
  */
 @Composable
 fun ExportScreen(
@@ -61,12 +65,26 @@ fun ExportScreen(
         password: String,
         promoHtml: String,
         expiresAtEpochMs: Long,
-        visibleFields: Set<ExportField>
+        visibleFields: Set<ExportField>,
+        fileName: String
     ) -> Unit,
-    onExportPlain: (promoHtml: String, expiresAtEpochMs: Long) -> Unit,
+    onExportPlain: (
+        promoHtml: String,
+        expiresAtEpochMs: Long,
+        fileName: String
+    ) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var promo by remember { mutableStateOf(config?.promoHtml ?: "") }
+    // 0.1.76 A3: nama file manual, default dari nama
+    // konfig; hasil sanitasi ditampilkan apa adanya dan
+    // dipakai ekspor polos maupun terkunci.
+    var fileNameInput by remember(config?.name) {
+        mutableStateOf(
+            config?.let { ConfigExporter.suggestedFileName(it) }
+                ?: ""
+        )
+    }
     var day by remember { mutableStateOf("") }
     var month by remember { mutableStateOf("") }
     var year by remember { mutableStateOf("") }
@@ -105,9 +123,29 @@ fun ExportScreen(
         }
         Text(
             "Konfig: ${config.name} • ${config.mode.label}",
-            color = LuwakTokens.White,
+            color = LuwakTokens.Gold,
             fontWeight = FontWeight.Bold
         )
+
+        ExportCard("NAMA FILE") {
+            OutlinedTextField(
+                value = fileNameInput,
+                onValueChange = { fileNameInput = it },
+                label = { Text(tr("Nama file .lwk")) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .goldCornerLines(LuwakTokens.FieldRadius)
+            )
+            Text(
+                tr("File yang dibuat: ") +
+                    ConfigExporter.sanitizeFileName(
+                        fileNameInput, config
+                    ),
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        }
 
         ExportCard("TEKS PROMO (HTML)") {
             OutlinedTextField(
@@ -116,7 +154,9 @@ fun ExportScreen(
                 placeholder = {
                     Text(tr("Kosong — isi & edit sendiri…"))
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .goldCornerLines(LuwakTokens.FieldRadius),
                 minLines = 3
             )
             Text(
@@ -185,11 +225,17 @@ fun ExportScreen(
             }
             Text(
                 tr(
-                    "Private terkunci kata sandi di file; Tampil " +
-                        "bisa dibaca pembeli. Field teknis lain " +
-                        "selalu Private."
+                    "⚠ Private HANYA terkunci bila ekspor " +
+                        "memakai kata sandi (tombol Ekspor " +
+                        "Terkunci di bawah). Ekspor TANPA kata " +
+                        "sandi: SEMUA isi file terbaca, " +
+                        "termasuk field Private (host, " +
+                        "username, password) — siapa pun yang " +
+                        "memegang file bisa membacanya. Tampil " +
+                        "selalu bisa dibaca pembeli."
                 ),
-                color = LuwakTokens.Muted,
+                color = LuwakTokens.Danger,
+                fontWeight = FontWeight.Bold,
                 fontSize = 12.sp
             )
         }
@@ -204,7 +250,9 @@ fun ExportScreen(
                     keyboardType = KeyboardType.Password
                 ),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .goldCornerLines(LuwakTokens.FieldRadius)
             )
             OutlinedTextField(
                 value = passwordConfirm,
@@ -215,7 +263,9 @@ fun ExportScreen(
                     keyboardType = KeyboardType.Password
                 ),
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .goldCornerLines(LuwakTokens.FieldRadius)
             )
         }
 
@@ -235,14 +285,21 @@ fun ExportScreen(
                     ""
                 }
                 if (error.isBlank() && expiry != null) {
-                    onExportPlain(promo, expiry)
+                    onExportPlain(
+                        promo, expiry,
+                        ConfigExporter.sanitizeFileName(
+                            fileNameInput, config
+                        )
+                    )
                 }
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = LuwakTokens.Cyan,
                 contentColor = LuwakTokens.OnCyan
             ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
                 tr("Ekspor File .lwk (tanpa kata sandi)"),
@@ -252,8 +309,9 @@ fun ExportScreen(
         Text(
             tr(
                 "Hasilnya file format .lwk beneran dan bisa " +
-                    "diimpor balik. Isinya kredensial terbaca — " +
-                    "simpan/bagikan hati-hati."
+                    "diimpor balik. Tanpa kata sandi SEMUA " +
+                    "isinya terbaca, termasuk field Private " +
+                    "dan kredensial — simpan/bagikan hati-hati."
             ),
             color = LuwakTokens.Muted,
             fontSize = 12.sp
@@ -276,15 +334,20 @@ fun ExportScreen(
                         password.trim(),
                         promo,
                         expiry,
-                        visible.filterValues { it }.keys
+                        visible.filterValues { it }.keys,
+                        ConfigExporter.sanitizeFileName(
+                            fileNameInput, config
+                        )
                     )
                 }
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
                 tr("Ekspor Terkunci Kata Sandi (opsional)"),
-                color = LuwakTokens.Cyan
+                color = LuwakTokens.Gold
             )
         }
     }
@@ -306,7 +369,7 @@ private fun ExportCard(
     ) {
         Text(
             tr(title),
-            color = LuwakTokens.Cyan,
+            color = LuwakTokens.Gold,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp
         )
@@ -326,7 +389,9 @@ private fun DateField(
         onValueChange = { onChange(it.filter { c -> c.isDigit() }.take(4)) },
         label = { Text(tr(label), fontSize = 12.sp) },
         singleLine = true,
-        modifier = modifier
+        modifier = modifier.goldCornerLines(
+            LuwakTokens.FieldRadius
+        )
     )
 }
 

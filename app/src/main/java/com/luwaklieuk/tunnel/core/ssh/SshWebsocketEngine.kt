@@ -35,7 +35,7 @@ class SshWebsocketEngine : SshTunnelEngine() {
     ): SocketFactory = WebSocketSocketFactory(config, onLog, openSocket)
 
     override fun beforeConnect(config: LuwakConfig, onLog: (LogLine) -> Unit) {
-        onLog(LogLine("Handshake initialized... waiting for server response", LogKind.CYAN))
+        onLog(LogLine("Mode WebSocket • payload upgrade HTTP disiapkan", LogKind.CYAN))
     }
 
     override fun afterConnect(
@@ -43,7 +43,7 @@ class SshWebsocketEngine : SshTunnelEngine() {
         onLog: (LogLine) -> Unit,
         latencyMs: Long
     ) {
-        onLog(LogLine("SSH session established via WebSocket", LogKind.CYAN))
+        onLog(LogLine("Auth OK • SSH masuk via WebSocket", LogKind.CYAN))
         onLog(LogLine("Route established • latency: ${latencyMs}ms", LogKind.CYAN))
     }
 }

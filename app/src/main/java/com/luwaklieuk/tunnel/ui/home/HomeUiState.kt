@@ -73,10 +73,13 @@ data class HomeUiState(
 
     val statusText: String
         get() = when (connectionState) {
-            ConnectionState.CONNECTED -> "● CONNECTED"
-            ConnectionState.CONNECTING -> "● CONNECTING"
-            ConnectionState.DISCONNECTING -> "● DISCONNECTING"
-            ConnectionState.DISCONNECTED -> "● DISCONNECTED"
+            // 0.1.76: titik status digambar sebagai lingkaran
+            // berwarna di pill (ConnectRow), bukan karakter
+            // ● sewarna teks — kata status tetap penanda utama.
+            ConnectionState.CONNECTED -> "CONNECTED"
+            ConnectionState.CONNECTING -> "CONNECTING"
+            ConnectionState.DISCONNECTING -> "DISCONNECTING"
+            ConnectionState.DISCONNECTED -> "DISCONNECTED"
         }
     val connectButtonText: String
         get() = when (connectionState) {

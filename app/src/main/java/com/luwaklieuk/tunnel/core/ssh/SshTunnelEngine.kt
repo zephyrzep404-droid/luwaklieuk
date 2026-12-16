@@ -154,7 +154,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     ) {
         onLog(
             LogLine(
-                "SSH auth OK • SOCKS5 127.0.0.1:${config.socksPort}",
+                "Auth OK • SSH masuk, SOCKS5 127.0.0.1:${config.socksPort}",
                 LogKind.CYAN
             )
         )
@@ -205,21 +205,10 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                 return EngineResult.Failed(reason)
             }
             val attemptConfig = attemptConfig(config, attempt)
-            if (maxAttempts > 1) {
-                onLog(
-                    LogLine(
-                        "Handshake percobaan $attempt/$maxAttempts" +
-                            if (attemptConfig.usePayload) {
-                                " • payload dikirim otomatis sesudah TLS"
-                            } else {
-                                " • TLS langsung"
-                            },
-                        LogKind.CYAN
-                    )
-                )
-            }
             lastAttemptAuthOk = false
-            when (val result = startOnce(attemptConfig, onLog)) {
+            when (val result = startOnce(
+                attemptConfig, onLog, attempt, maxAttempts
+            )) {
                 EngineResult.Started -> return result
                 is EngineResult.Failed -> {
                     lastFailure = result
@@ -297,7 +286,12 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         ).any { it in lower }
     }
 
-    private fun startOnce(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
+    private fun startOnce(
+        config: LuwakConfig,
+        onLog: (LogLine) -> Unit,
+        attempt: Int = 1,
+        maxAttempts: Int = 1
+    ): EngineResult {
         if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
             val reason = "Username/password SSH kosong — isi di Konfig atau impor ekspor terbuka/.lwk yang berisi akun"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
@@ -309,6 +303,25 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             return EngineResult.Failed(reason)
         }
         beforeConnect(config, onLog)
+        // 0.1.76 (audit 5): tahap Handshaking eksplisit di
+        // urutan log, sesudah init/metode dan sebelum
+        // payload/auth di dalam s.connect().
+        onLog(
+            LogLine(
+                "Handshaking • $modeName" +
+                    if (maxAttempts > 1) {
+                        " percobaan $attempt/$maxAttempts" +
+                            if (config.usePayload) {
+                                " • payload dikirim otomatis sesudah TLS"
+                            } else {
+                                " • TLS langsung"
+                            }
+                    } else {
+                        ""
+                    },
+                LogKind.CYAN
+            )
+        )
         val context = appContext ?: run {
             val reason = "Context belum tersedia untuk verifikasi " +
                 "host key SSH — connect dibatalkan (tidak mau " +
