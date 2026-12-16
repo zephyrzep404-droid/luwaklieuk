@@ -79,7 +79,9 @@ class SocksProxyServer(
     private val port: Int,
     private val onLog: (LogLine) -> Unit,
     private val udpGwHost: String = "127.0.0.1",
-    private val udpGwPort: Int = 7300
+    private val udpGwPort: Int = 7300,
+    private val authUser: String = "",
+    private val authPass: String = ""
 ) {
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
@@ -200,8 +202,33 @@ class SocksProxyServer(
                 return
             }
             val methods = ByteArray(nMethods)
-            input.readFully(methods) // metode auth diabaikan: no-auth
-            output.write(byteArrayOf(0x05, 0x00))
+            input.readFully(methods)
+            // Auth per sesi (0.1.83): bila user/pass sesi
+            // diisi, hanya metode username/password (0x02)
+            // diterima — aplikasi lain di HP yang sama tidak
+            // bisa ikut memakai tunnel lewat port lokal.
+            if (authUser.isNotEmpty()) {
+                if (methods.none { it == 0x02.toByte() }) {
+                    output.write(byteArrayOf(0x05, 0xFF.toByte()))
+                    output.flush()
+                    return
+                }
+                output.write(byteArrayOf(0x05, 0x02))
+                output.flush()
+                val authVer = input.readUnsignedByte()
+                val ulen = input.readUnsignedByte()
+                val ubytes = ByteArray(ulen); input.readFully(ubytes)
+                val plen = input.readUnsignedByte()
+                val pbytes = ByteArray(plen); input.readFully(pbytes)
+                val ok = authVer == 0x01 &&
+                    String(ubytes, Charsets.UTF_8) == authUser &&
+                    String(pbytes, Charsets.UTF_8) == authPass
+                output.write(byteArrayOf(0x01, if (ok) 0x00 else 0x01))
+                output.flush()
+                if (!ok) return
+            } else {
+                output.write(byteArrayOf(0x05, 0x00))
+            }
             output.flush()
 
             // --- SOCKS5 request: VER, CMD, RSV, ATYP, ADDR, PORT ---

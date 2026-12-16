@@ -207,7 +207,28 @@ object V2RayConfigBuilder {
         socksInbound.put("protocol", "socks")
         socksInbound.put(
             "settings",
-            JSONObject().put("auth", "noauth").put("udp", true)
+            JSONObject()
+                .put(
+                    "auth",
+                    if (config.localSocksUser.isNotEmpty()) {
+                        "password"
+                    } else {
+                        "noauth"
+                    }
+                )
+                .put("udp", true)
+                .apply {
+                    if (config.localSocksUser.isNotEmpty()) {
+                        put(
+                            "accounts",
+                            JSONArray().put(
+                                JSONObject()
+                                    .put("user", config.localSocksUser)
+                                    .put("pass", config.localSocksPass)
+                            )
+                        )
+                    }
+                }
         )
         root.put("inbounds", JSONArray().put(socksInbound))
 

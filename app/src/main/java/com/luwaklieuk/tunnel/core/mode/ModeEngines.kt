@@ -75,7 +75,9 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
                 prepared.rawV2rayJson,
                 prepared.socksPort,
                 prepared.dnsServer,
-                prepared.dnsServer2
+                prepared.dnsServer2,
+                prepared.localSocksUser,
+                prepared.localSocksPass
             )) {
                 is RawV2rayJson.Result.Invalid -> {
                     onLog(

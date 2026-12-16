@@ -32,6 +32,12 @@ data class LuwakConfig(
     val dnsServer: String = "1.1.1.1",
     val wsUseFraming: Boolean = true,
     val socksPort: Int = 1080,
+    // Kredensial SOCKS lokal per sesi (0.1.83): diisi
+    // LuwakVpnService saat CONNECT (port acak + user/pass
+    // acak), TIDAK disimpan/diekspor — ServerListStore dan
+    // ConfigExporter menulis field eksplisit tanpa ini.
+    val localSocksUser: String = "",
+    val localSocksPass: String = "",
     val expiredInDays: Int? = null,
     // --- V2Ray (dipakai V2RayEngine; default kosong/aman supaya
     // config SSH lama tetap valid dan tetap bisa diimpor) ---

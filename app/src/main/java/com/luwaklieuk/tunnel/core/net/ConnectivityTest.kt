@@ -46,10 +46,15 @@ object ConnectivityTest {
      * Jalankan kedua tes. [socksPort] null = jalur langsung
      * (OpenVPN). [dnsServer] = IP literal server DNS config.
      */
-    fun run(socksPort: Int?, dnsServer: String): Result {
+    fun run(
+        socksPort: Int?,
+        dnsServer: String,
+        socksUser: String = "",
+        socksPass: String = ""
+    ): Result {
         val dns = try {
             if (socksPort != null) {
-                dnsViaSocksUdp(socksPort, dnsServer)
+                dnsViaSocksUdp(socksPort, dnsServer, socksUser, socksPass)
             } else {
                 dnsDirect(dnsServer)
             }
@@ -58,7 +63,7 @@ object ConnectivityTest {
         }
         val http = try {
             if (socksPort != null) {
-                httpViaSocks(socksPort)
+                httpViaSocks(socksPort, socksUser, socksPass)
             } else {
                 httpDirect()
             }
@@ -71,19 +76,19 @@ object ConnectivityTest {
     // ------------------------------------------------------------ DNS ---
 
     /** Query DNS A lewat SOCKS5 UDP ASSOCIATE ke [dnsServer]:53. */
-    fun dnsViaSocksUdp(socksPort: Int, dnsServer: String): Pair<Boolean, String> {
+    fun dnsViaSocksUdp(
+        socksPort: Int,
+        dnsServer: String,
+        socksUser: String = "",
+        socksPass: String = ""
+    ): Pair<Boolean, String> {
         val t0 = System.currentTimeMillis()
         Socket().use { control ->
             control.connect(InetSocketAddress("127.0.0.1", socksPort), TIMEOUT_MS)
             control.soTimeout = TIMEOUT_MS
             val out = control.getOutputStream()
             val input = DataInputStream(control.getInputStream())
-            // Greeting no-auth.
-            out.write(byteArrayOf(0x05, 0x01, 0x00))
-            out.flush()
-            val greeting = ByteArray(2)
-            input.readFully(greeting)
-            if (greeting[0] != 0x05.toByte() || greeting[1] != 0x00.toByte()) {
+            if (!SocksHandshake.greet(out, input, socksUser, socksPass)) {
                 return false to "DNS gagal: SOCKS menolak greeting UDP"
             }
             // UDP ASSOCIATE, alamat klien 0.0.0.0:0.
@@ -204,7 +209,11 @@ object ConnectivityTest {
     // ----------------------------------------------------------- HTTP ---
 
     /** HTTP GET lewat SOCKS5 CONNECT (domain, diresolusi server). */
-    fun httpViaSocks(socksPort: Int): Pair<Boolean, String> {
+    fun httpViaSocks(
+        socksPort: Int,
+        socksUser: String = "",
+        socksPass: String = ""
+    ): Pair<Boolean, String> {
         val hosts = listOf("connectivitycheck.gstatic.com", "example.com")
         var lastError = ""
         for (host in hosts) {
@@ -215,11 +224,10 @@ object ConnectivityTest {
                     socket.soTimeout = TIMEOUT_MS
                     val out = socket.getOutputStream()
                     val input = DataInputStream(socket.getInputStream())
-                    out.write(byteArrayOf(0x05, 0x01, 0x00))
-                    out.flush()
-                    val greeting = ByteArray(2)
-                    input.readFully(greeting)
-                    if (greeting[1] != 0x00.toByte()) {
+                    if (!SocksHandshake.greet(
+                            out, input, socksUser, socksPass
+                        )
+                    ) {
                         lastError = "SOCKS menolak greeting"
                         return@use
                     }

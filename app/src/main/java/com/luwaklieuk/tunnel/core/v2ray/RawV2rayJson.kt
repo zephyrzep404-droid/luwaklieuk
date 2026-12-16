@@ -122,7 +122,9 @@ object RawV2rayJson {
         raw: String,
         socksPort: Int,
         dnsServer: String,
-        dnsServer2: String = ""
+        dnsServer2: String = "",
+        socksUser: String = "",
+        socksPass: String = ""
     ): Result {
         val root = try {
             JSONObject(raw.trim())
@@ -210,7 +212,24 @@ object RawV2rayJson {
         socksInbound.put("protocol", "socks")
         socksInbound.put(
             "settings",
-            JSONObject().put("auth", "noauth").put("udp", true)
+            JSONObject()
+                .put(
+                    "auth",
+                    if (socksUser.isNotEmpty()) "password" else "noauth"
+                )
+                .put("udp", true)
+                .apply {
+                    if (socksUser.isNotEmpty()) {
+                        put(
+                            "accounts",
+                            JSONArray().put(
+                                JSONObject()
+                                    .put("user", socksUser)
+                                    .put("pass", socksPass)
+                            )
+                        )
+                    }
+                }
         )
         root.put("inbounds", JSONArray().put(socksInbound))
 

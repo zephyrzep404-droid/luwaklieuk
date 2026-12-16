@@ -55,7 +55,9 @@ data class HomeUiState(
     /** Cek IP (provider/tunnel) sedang berjalan — tombol
      * refresh menampilkan "mengecek…" dan tidak dobel. */
     val ipRefreshing: Boolean = false,
-    val notice: String? = null
+    val notice: String? = null,
+    /** Dialog peringatan allowInsecure (0.1.83). */
+    val insecureConfirmPending: Boolean = false
 ) {
     /** Turunan: true hanya saat engine benar-benar terhubung. */
     val isConnected: Boolean

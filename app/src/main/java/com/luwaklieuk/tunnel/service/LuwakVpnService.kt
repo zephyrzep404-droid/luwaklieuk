@@ -367,6 +367,14 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     @Volatile private var currentAllowedApps: List<String> = emptyList()
     private var forwarder: TunForwarder? = null
     @Volatile private var running = false
+    // Sesi SOCKS lokal (0.1.83): port acak + kredensial
+    // acak per CONNECT, supaya aplikasi lain di HP yang
+    // sama tidak bisa ikut memakai tunnel. Diisi di
+    // connect() sebelum engine start; Auto Ping/tes/IP
+    // membaca field ini (config asli supervisor basi).
+    @Volatile private var sessionSocksPort: Int = 1080
+    @Volatile private var sessionSocksUser: String = ""
+    @Volatile private var sessionSocksPass: String = ""
 
     /**
      * Kunci transisi status (0.1.12). Thread connect berjalan
@@ -990,6 +998,42 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             excludedServerIps = resolved.second
         }
         if (!isCurrent(generation)) return
+        // Sesi SOCKS acak (0.1.83): port bebas dipilih OS
+        // lalu ditutup (celah balapan kecil, engine gagal
+        // jujur bila port keburu diambil), user/pass acak
+        // 16 hex. Config efektif saja yang membawa ini;
+        // config tersimpan user tidak diubah.
+        val socksSessionPort = try {
+            java.net.ServerSocket(0).use { it.localPort }
+        } catch (_: Exception) {
+            effectiveConfig.socksPort
+        }
+        val socksRandom = java.security.SecureRandom()
+        fun randomHex(): String {
+            val bytes = ByteArray(8)
+            socksRandom.nextBytes(bytes)
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+        sessionSocksPort = socksSessionPort
+        sessionSocksUser = "lw" + randomHex()
+        sessionSocksPass = randomHex() + randomHex()
+        effectiveConfig = effectiveConfig.copy(
+            socksPort = sessionSocksPort,
+            localSocksUser = sessionSocksUser,
+            localSocksPass = sessionSocksPass
+        )
+        // PublicIpInfo lewat java.net.Proxy SOCKS: auth-nya
+        // lewat Authenticator default proses ini.
+        java.net.Authenticator.setDefault(
+            object : java.net.Authenticator() {
+                override fun getPasswordAuthentication():
+                    java.net.PasswordAuthentication =
+                    java.net.PasswordAuthentication(
+                        sessionSocksUser,
+                        sessionSocksPass.toCharArray()
+                    )
+            }
+        )
         // V2Ray: inisialisasi core (idempotent — sudah dipanggil
         // MainActivity juga; ini pengaman kalau service di-restart
         // sistem tanpa MainActivity). Kalau .so tidak termuat /
@@ -1072,7 +1116,14 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     try { fd.close() } catch (_: Exception) { }
                     return
                 }
-                fwd.start(fd, effectiveConfig.socksPort, tunSupportsIpv6(effectiveConfig.mode)) { line -> TunnelLogBus.emit(line) }
+                fwd.start(
+                    fd,
+                    effectiveConfig.socksPort,
+                    tunSupportsIpv6(effectiveConfig.mode),
+                    { line -> TunnelLogBus.emit(line) },
+                    effectiveConfig.localSocksUser,
+                    effectiveConfig.localSocksPass
+                )
                 // Transisi CONNECTED atomik terhadap stopTunnel:
                 // yang mengambil kunci duluan yang menang. Kalau
                 // batal menang, engine yang baru jalan ini
@@ -2702,7 +2753,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 LogLine(
                     if (viaSocks) {
                         "Tes koneksi internal: DNS + HTTP lewat SOCKS " +
-                            "127.0.0.1:${config.socksPort} ..."
+                            "127.0.0.1:$sessionSocksPort ..."
                     } else {
                         "Tes koneksi internal: DNS + HTTP lewat TUN OpenVPN ..."
                     },
@@ -2711,8 +2762,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             )
             val dnsServer = config.dnsServer.ifBlank { "1.1.1.1" }
             val result = ConnectivityTest.run(
-                socksPort = if (viaSocks) config.socksPort else null,
-                dnsServer = dnsServer
+                socksPort = if (viaSocks) sessionSocksPort else null,
+                dnsServer = dnsServer,
+                socksUser = sessionSocksUser,
+                socksPass = sessionSocksPass
             )
             if (!isCurrent(generation)) return@Thread
             TunnelLogBus.emit(
@@ -3110,10 +3163,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 val outcome = AutoPingEngine.ping(
                     settings = settings,
                     socksPort = if (config.mode != TunnelMode.OPEN_VPN) {
-                        config.socksPort
+                        sessionSocksPort
                     } else {
                         null
                     },
+                    socksUser = sessionSocksUser,
+                    socksPass = sessionSocksPass,
                     dnsServer = config.dnsServer,
                     udpSupported = config.mode in setOf(
                         TunnelMode.V2RAY,
@@ -3258,7 +3313,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         val proxy = if (config.mode != TunnelMode.OPEN_VPN) {
             Proxy(
                 Proxy.Type.SOCKS,
-                InetSocketAddress("127.0.0.1", config.socksPort)
+                InetSocketAddress("127.0.0.1", sessionSocksPort)
             )
         } else {
             null
@@ -3359,7 +3414,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             val viaSocks = config.mode != TunnelMode.OPEN_VPN
             val outcome = AutoPingEngine.ping(
                 settings = cycle,
-                socksPort = if (viaSocks) config.socksPort else null,
+                socksPort = if (viaSocks) sessionSocksPort else null,
+                socksUser = sessionSocksUser,
+                socksPass = sessionSocksPass,
                 dnsServer = config.dnsServer,
                 udpSupported = config.mode in setOf(
                     TunnelMode.V2RAY,

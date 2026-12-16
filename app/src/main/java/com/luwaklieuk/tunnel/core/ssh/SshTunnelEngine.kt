@@ -395,7 +395,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             val proxy = SocksProxyServer(
                 s, config.socksPort, onLog,
                 udpGwHost = config.effectiveUdpGwHost,
-                udpGwPort = config.effectiveUdpGwPort
+                udpGwPort = config.effectiveUdpGwPort,
+                authUser = config.localSocksUser,
+                authPass = config.localSocksPass
             )
             proxy.start()
             socksProxy = proxy

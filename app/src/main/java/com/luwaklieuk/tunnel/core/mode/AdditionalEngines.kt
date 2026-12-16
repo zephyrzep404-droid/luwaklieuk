@@ -438,6 +438,12 @@ class Hysteria2Engine : BaseTunnelEngine() {
         sb.append("socks5:\n")
         sb.append("  listen: ").append(yamlQuote("127.0.0.1:${config.socksPort}")).append('\n')
         sb.append("  disableUDP: false\n")
+        if (config.localSocksUser.isNotEmpty()) {
+            sb.append("  username: ")
+                .append(yamlQuote(config.localSocksUser)).append('\n')
+            sb.append("  password: ")
+                .append(yamlQuote(config.localSocksPass)).append('\n')
+        }
         // lazy: false = handshake + auth terjadi saat start,
         // kegagalan (server mati, auth salah, UDP diblokir)
         // terlihat sekarang, bukan saat trafik pertama.

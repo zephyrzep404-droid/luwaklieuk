@@ -54,19 +54,21 @@ object AutoPingEngine {
         socksPort: Int?,
         dnsServer: String,
         udpSupported: Boolean,
-        modeLabel: String
+        modeLabel: String,
+        socksUser: String = "",
+        socksPass: String = ""
     ): Outcome {
         val timeoutMs = settings.timeoutSec * 1000
         return try {
             when (settings.method) {
                 AutoPingMethod.STUN -> stun(
-                    settings, socksPort, udpSupported, modeLabel, timeoutMs
+                    settings, socksPort, udpSupported, modeLabel, timeoutMs, socksUser, socksPass
                 )
                 AutoPingMethod.DNS -> dns(
-                    settings, socksPort, dnsServer, timeoutMs
+                    settings, socksPort, dnsServer, timeoutMs, socksUser, socksPass
                 )
-                AutoPingMethod.TCP -> tcp(settings, socksPort, timeoutMs)
-                AutoPingMethod.HTTP -> http(settings, socksPort, timeoutMs)
+                AutoPingMethod.TCP -> tcp(settings, socksPort, timeoutMs, socksUser, socksPass)
+                AutoPingMethod.HTTP -> http(settings, socksPort, timeoutMs, socksUser, socksPass)
             }
         } catch (e: Exception) {
             Outcome(
@@ -84,7 +86,9 @@ object AutoPingEngine {
         socksPort: Int?,
         udpSupported: Boolean,
         modeLabel: String,
-        timeoutMs: Int
+        timeoutMs: Int,
+        socksUser: String = "",
+        socksPass: String = ""
     ): Outcome {
         if (!udpSupported) {
             return Outcome(
@@ -111,7 +115,7 @@ object AutoPingEngine {
         val t0 = System.currentTimeMillis()
         val response = udpExchange(
             socksPort, settings.stunHost, settings.stunPort,
-            request, timeoutMs
+            request, timeoutMs, socksUser, socksPass
         ) ?: return Outcome(
             false,
             "STUN gagal: tidak ada balasan dalam " +
@@ -180,14 +184,16 @@ object AutoPingEngine {
         settings: AutoPingSettings,
         socksPort: Int?,
         dnsServer: String,
-        timeoutMs: Int
+        timeoutMs: Int,
+        socksUser: String = "",
+        socksPass: String = ""
     ): Outcome {
         val host = urlHost(settings.url)
             ?: return Outcome(false, "DNS gagal: URL tidak valid")
         val server = dnsServer.ifBlank { "1.1.1.1" }
         val query = buildDnsQuery(host)
         val t0 = System.currentTimeMillis()
-        val response = udpExchange(socksPort, server, 53, query, timeoutMs)
+        val response = udpExchange(socksPort, server, 53, query, timeoutMs, socksUser, socksPass)
             ?: return Outcome(
                 false,
                 "DNS gagal: tidak ada balasan dalam " +
@@ -243,14 +249,14 @@ object AutoPingEngine {
     private fun tcp(
         settings: AutoPingSettings,
         socksPort: Int?,
-        timeoutMs: Int
+        timeoutMs: Int,
+        socksUser: String = "",
+        socksPass: String = ""
     ): Outcome {
         val target = urlTarget(settings.url)
             ?: return Outcome(false, "TCP gagal: URL tidak valid")
         val t0 = System.currentTimeMillis()
-        connectThroughTunnel(
-            socksPort, target.first, target.second, timeoutMs
-        ).use {
+        connectThroughTunnel(socksPort, target.first, target.second, timeoutMs, socksUser, socksPass).use {
             val ms = System.currentTimeMillis() - t0
             return Outcome(
                 true,
@@ -265,7 +271,9 @@ object AutoPingEngine {
     private fun http(
         settings: AutoPingSettings,
         socksPort: Int?,
-        timeoutMs: Int
+        timeoutMs: Int,
+        socksUser: String = "",
+        socksPass: String = ""
     ): Outcome {
         val url = try {
             URL(settings.url.trim())
@@ -283,7 +291,7 @@ object AutoPingEngine {
             if (!url.query.isNullOrBlank()) append("?").append(url.query)
         }
         val t0 = System.currentTimeMillis()
-        val plain = connectThroughTunnel(socksPort, host, port, timeoutMs)
+        val plain = connectThroughTunnel(socksPort, host, port, timeoutMs, socksUser, socksPass)
         val socket: Socket = if (https) {
             val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
             val ssl = factory.createSocket(plain, host, port, true)
@@ -345,7 +353,9 @@ object AutoPingEngine {
         socksPort: Int?,
         host: String,
         port: Int,
-        timeoutMs: Int
+        timeoutMs: Int,
+        socksUser: String = "",
+        socksPass: String = ""
     ): Socket {
         val socket = Socket()
         try {
@@ -358,13 +368,9 @@ object AutoPingEngine {
             socket.soTimeout = timeoutMs
             val out = socket.getOutputStream()
             val input = DataInputStream(socket.getInputStream())
-            out.write(byteArrayOf(0x05, 0x01, 0x00))
-            out.flush()
-            val greeting = ByteArray(2)
-            input.readFully(greeting)
-            check(greeting[1] == 0x00.toByte()) {
-                "SOCKS menolak greeting"
-            }
+            check(
+                SocksHandshake.greet(out, input, socksUser, socksPass)
+            ) { "SOCKS menolak greeting" }
             out.write(socksAddressRequest(0x01, host, port))
             out.flush()
             check(readSocksReply(input) != null) {
@@ -387,7 +393,9 @@ object AutoPingEngine {
         host: String,
         port: Int,
         payload: ByteArray,
-        timeoutMs: Int
+        timeoutMs: Int,
+        socksUser: String = "",
+        socksPass: String = ""
     ): ByteArray? {
         if (socksPort == null) {
             DatagramSocket().use { udp ->
@@ -415,13 +423,8 @@ object AutoPingEngine {
             control.soTimeout = timeoutMs
             val out = control.getOutputStream()
             val input = DataInputStream(control.getInputStream())
-            out.write(byteArrayOf(0x05, 0x01, 0x00))
-            out.flush()
-            val greeting = ByteArray(2)
-            input.readFully(greeting)
             check(
-                greeting[0] == 0x05.toByte() &&
-                    greeting[1] == 0x00.toByte()
+                SocksHandshake.greet(out, input, socksUser, socksPass)
             ) { "SOCKS menolak greeting UDP" }
             // UDP ASSOCIATE, alamat klien 0.0.0.0:0.
             out.write(byteArrayOf(0x05, 0x03, 0x00, 0x01, 0, 0, 0, 0, 0, 0))

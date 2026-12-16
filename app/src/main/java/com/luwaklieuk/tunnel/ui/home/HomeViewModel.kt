@@ -462,7 +462,23 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    fun toggleConnection() {
+    fun confirmInsecureConnect() {
+        _uiState.update { it.copy(insecureConfirmPending = false) }
+        toggleConnection(insecureConfirmed = true)
+    }
+
+    fun dismissInsecureConfirm() {
+        _uiState.update { it.copy(insecureConfirmPending = false) }
+        appendLog(
+            LogLine(
+                "CONNECT dibatalkan: peringatan allowInsecure " +
+                    "tidak disetujui",
+                LogKind.PINK
+            )
+        )
+    }
+
+    fun toggleConnection(insecureConfirmed: Boolean = false) {
         val current = _uiState.value
         when (current.connectionState) {
             ConnectionState.CONNECTED -> {
@@ -525,6 +541,23 @@ class HomeViewModel : ViewModel() {
                 "${config.mode.label} untuk memakai konfig ini."
             appendLog(LogLine("CONNECT dibatalkan: $warning", LogKind.PINK))
             notice(warning)
+            return
+        }
+        // Peringatan allowInsecure (0.1.83): konfig impor
+        // bisa mematikan verifikasi sertifikat TLS diam-diam;
+        // CONNECT pertama tiap ketukan minta persetujuan
+        // eksplisit lewat dialog, bukan cuma baris log.
+        if (config.allowInsecure && !insecureConfirmed) {
+            _uiState.update {
+                it.copy(insecureConfirmPending = true)
+            }
+            appendLog(
+                LogLine(
+                    "PERINGATAN: konfig ini allowInsecure ON — " +
+                        "sertifikat TLS server tidak diverifikasi",
+                    LogKind.PINK
+                )
+            )
             return
         }
         if (!config.mode.engineReady) {

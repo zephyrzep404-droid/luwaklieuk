@@ -32,8 +32,8 @@ android {
         // 0.1.46 diet aman: teks aplikasi Indonesia hardcoded;
         // resource library cukup en+in, locale lain dibuang.
         resConfigs("en", "in")
-        versionCode = 83
-        versionName = "0.1.82"
+        versionCode = 84
+        versionName = "0.1.83"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -65,7 +65,32 @@ android {
         debugKeystoreFile.writeBytes(Base64.getDecoder().decode(b64))
     }
 
+    // Signing rilis rahasia (0.1.83): keystore TIDAK pernah
+    // di-commit. CI membaca secret LUWAK_KEYSTORE_B64
+    // (file .jks dalam Base64) + LUWAK_KEYSTORE_PASSWORD +
+    // LUWAK_KEY_ALIAS + LUWAK_KEY_PASSWORD. Tanpa secret,
+    // build release tidak ditandatangani kunci rilis
+    // (jangan distribusikan). Panduan: docs/SIGNING_RILIS.md.
+    val releaseKeystoreB64 = System.getenv("LUWAK_KEYSTORE_B64")
+    val releaseKeystoreFile =
+        project.layout.buildDirectory.file("release.keystore").get().asFile
+    if (!releaseKeystoreB64.isNullOrBlank()) {
+        releaseKeystoreFile.parentFile.mkdirs()
+        releaseKeystoreFile.writeBytes(
+            Base64.getDecoder().decode(releaseKeystoreB64.trim())
+        )
+    }
+
     signingConfigs {
+        create("release") {
+            if (!releaseKeystoreB64.isNullOrBlank()) {
+                storeFile = releaseKeystoreFile
+                storePassword =
+                    System.getenv("LUWAK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("LUWAK_KEY_ALIAS")
+                keyPassword = System.getenv("LUWAK_KEY_PASSWORD")
+            }
+        }
         getByName("debug") {
             storeFile = debugKeystoreFile
             storePassword = "android"
@@ -94,6 +119,7 @@ android {
             )
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

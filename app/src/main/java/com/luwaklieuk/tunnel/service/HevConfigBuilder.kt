@@ -20,7 +20,9 @@ object HevConfigBuilder {
         mtu: Int,
         socksPort: Int,
         dnsServer: String,
-        ipv6: Boolean = true
+        ipv6: Boolean = true,
+        socksUser: String = "",
+        socksPass: String = ""
     ): String {
         return buildString {
             appendLine("tunnel:")
@@ -37,6 +39,10 @@ object HevConfigBuilder {
             appendLine("  address: 127.0.0.1")
             appendLine("  port: $socksPort")
             appendLine("  udp: 'udp'")
+            if (socksUser.isNotEmpty()) {
+                appendLine("  username: '$socksUser'")
+                appendLine("  password: '$socksPass'")
+            }
             appendLine("  tcp-fastopen: false")
             appendLine()
             appendLine("misc:")

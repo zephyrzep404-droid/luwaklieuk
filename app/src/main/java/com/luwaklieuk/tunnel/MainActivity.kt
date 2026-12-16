@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.core.CrashLog
+import com.luwaklieuk.tunnel.core.LogSanitizer
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.service.LuwakTileService
 import com.luwaklieuk.tunnel.ui.config.ConfigEditorForm
@@ -420,7 +421,11 @@ class MainActivity : ComponentActivity() {
                 // baris lewat HomeViewModel.
                 fun copyLogsToClipboard() {
                     val logs = homeState.logs
-                    val text = logs.joinToString("\n") { it.displayText }
+                    // Sanitasi (0.1.83): host/SNI/IP/username
+                    // disamarkan sebelum masuk clipboard.
+                    val text = LogSanitizer.sanitize(
+                        logs.joinToString("\n") { it.displayText }
+                    )
                     val clipboard =
                         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(
@@ -466,8 +471,9 @@ class MainActivity : ComponentActivity() {
                 fun exportLogs() {
                     val logs = homeState.logs
                     if (logs.isEmpty()) return
-                    pendingLogExport =
+                    pendingLogExport = LogSanitizer.sanitize(
                         logs.joinToString("\n") { it.displayText }
+                    )
                     val stamp = SimpleDateFormat(
                         "yyyyMMdd-HHmmss", Locale.US
                     ).format(Date())
@@ -497,9 +503,31 @@ class MainActivity : ComponentActivity() {
                     }.getOrNull()?.takeIf { it.isNotBlank() }
                         ?: uri.lastPathSegment?.substringAfterLast('/')
                         ?: "konfig-impor"
+                    // Batas ukuran impor (0.1.83): file konfig
+                    // sah jauh di bawah 2 MB; lebih besar =
+                    // ditolak jujur, tidak dibaca habis ke RAM.
                     val bytes = runCatching {
-                        context.contentResolver.openInputStream(uri)?.readBytes()
-                    }.getOrNull() ?: ByteArray(0)
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val limit = 2 * 1024 * 1024
+                            val buffer = ByteArray(limit + 1)
+                            var total = 0
+                            while (total <= limit) {
+                                val read = input.read(
+                                    buffer, total, buffer.size - total
+                                )
+                                if (read < 0) break
+                                total += read
+                            }
+                            if (total > limit) null
+                            else buffer.copyOf(total)
+                        }
+                    }.getOrNull()
+                    if (bytes == null) {
+                        configViewModel.importFile(name, ByteArray(0))
+                        configTitle = "Konfig"
+                        screen = Screen.CONFIG
+                        return
+                    }
                     configViewModel.importFile(name, bytes)
                     configTitle = "Konfig"
                     screen = Screen.CONFIG
@@ -516,10 +544,42 @@ class MainActivity : ComponentActivity() {
                 // sekali lewat jalur yang sama, lalu kosongkan
                 // supaya rotasi/rekomposisi tidak mengimpor ulang.
                 val pendingUri by pendingImportUri
+                var confirmImportUri by remember {
+                    mutableStateOf<Uri?>(null)
+                }
                 LaunchedEffect(pendingUri) {
                     val uri = pendingUri ?: return@LaunchedEffect
                     pendingImportUri.value = null
-                    importFromUri(uri)
+                    // Konfirmasi impor tap-file (0.1.83): file
+                    // dari aplikasi lain tidak langsung jadi
+                    // konfig aktif tanpa persetujuan user.
+                    confirmImportUri = uri
+                }
+                confirmImportUri?.let { uriToImport ->
+                    AlertDialog(
+                        onDismissRequest = { confirmImportUri = null },
+                        title = { Text(tr("Impor konfig ini?")) },
+                        text = {
+                            Text(
+                                tr(
+                                    "File yang kamu ketuk akan diimpor " +
+                                        "dan dijadikan konfig aktif. " +
+                                        "Pastikan sumbernya kamu percaya."
+                                )
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmImportUri = null
+                                importFromUri(uriToImport)
+                            }) { Text(tr("Impor")) }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = { confirmImportUri = null }
+                            ) { Text(tr("Batal")) }
+                        }
+                    )
                 }
 
                 // Ekspor Konfig: config aktif -> file .lwk lewat
@@ -577,6 +637,37 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf<String?>(null)
                 }
                 fun exportConfig() { screen = Screen.EXPORT }
+                if (homeState.insecureConfirmPending) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            homeViewModel.dismissInsecureConfirm()
+                        },
+                        title = {
+                            Text(tr("Sertifikat tidak diverifikasi"))
+                        },
+                        text = {
+                            Text(
+                                tr(
+                                    "Konfig ini allowInsecure ON: " +
+                                        "sertifikat TLS server tidak " +
+                                        "diverifikasi, koneksi bisa " +
+                                        "disadap di tengah jalan. " +
+                                        "Tetap CONNECT?"
+                                )
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                homeViewModel.confirmInsecureConnect()
+                            }) { Text(tr("Tetap CONNECT")) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                homeViewModel.dismissInsecureConfirm()
+                            }) { Text(tr("Batal")) }
+                        }
+                    )
+                }
                 if (showExportConfirm) {
                     AlertDialog(
                         onDismissRequest = { showExportConfirm = false },

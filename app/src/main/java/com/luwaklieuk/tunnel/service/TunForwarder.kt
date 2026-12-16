@@ -11,7 +11,14 @@ import com.luwaklieuk.tunnel.core.LogLine
  * meneruskannya ke SOCKS 127.0.0.1:{socksPort}.
  */
 interface TunForwarder {
-    fun start(tunFd: ParcelFileDescriptor, socksPort: Int, ipv6Tun: Boolean, onLog: (LogLine) -> Unit)
+    fun start(
+        tunFd: ParcelFileDescriptor,
+        socksPort: Int,
+        ipv6Tun: Boolean,
+        onLog: (LogLine) -> Unit,
+        socksUser: String = "",
+        socksPass: String = ""
+    )
     fun stop()
 
     /**
@@ -32,7 +39,14 @@ interface TunForwarder {
  * status CONNECTED.
  */
 class NoOpTunForwarder : TunForwarder {
-    override fun start(tunFd: ParcelFileDescriptor, socksPort: Int, ipv6Tun: Boolean, onLog: (LogLine) -> Unit) {
+    override fun start(
+        tunFd: ParcelFileDescriptor,
+        socksPort: Int,
+        ipv6Tun: Boolean,
+        onLog: (LogLine) -> Unit,
+        socksUser: String,
+        socksPass: String
+    ) {
         onLog(LogLine("TUN opened, SOCKS 127.0.0.1:$socksPort ready", LogKind.CYAN))
         onLog(LogLine("Packet routing needs tun2socks native (not installed yet)", LogKind.PINK))
     }
