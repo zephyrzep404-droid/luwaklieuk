@@ -41,7 +41,10 @@ data class TunnelConfig(
     val sshModeText: String = "",
     // Masa berlaku absolut konfig aktif (0.1.49 kartu status
     // Home); 0 = tanpa masa berlaku.
-    val expiresAtEpochMs: Long = 0L
+    val expiresAtEpochMs: Long = 0L,
+    // Teks promo HTML konfig aktif (0.1.84 kolom PESAN
+    // KONFIG Home; disalin setActiveConfig dari LuwakConfig).
+    val promoHtml: String = ""
 ) {
     val currentTunnelModeText: String
         get() = "Current Tunnel Mode: ${mode.engineName} • Port: $serverPort"

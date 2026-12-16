@@ -239,7 +239,8 @@ class HomeViewModel : ViewModel() {
                 },
                 methodText = config.methodText,
                 sshModeText = config.sshMode.label,
-                expiresAtEpochMs = config.expiresAtEpochMs
+                expiresAtEpochMs = config.expiresAtEpochMs,
+                promoHtml = config.promoHtml
             )
             _uiState.update { state ->
                 state.copy(

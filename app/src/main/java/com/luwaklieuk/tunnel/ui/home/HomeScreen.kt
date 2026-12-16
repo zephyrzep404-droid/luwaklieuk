@@ -49,7 +49,7 @@ import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeTab
 import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
-import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import com.luwaklieuk.tunnel.ui.home.components.SshLogTabs
 import com.luwaklieuk.tunnel.ui.home.components.StatsCard
@@ -427,7 +427,7 @@ private fun LogOverlayPanel(
  */
 @Composable
 private fun PromoMessageCard(
-    config: LuwakConfig?,
+    config: TunnelConfig?,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -455,7 +455,7 @@ private fun PromoMessageCard(
             )
             if (config != null) {
                 Text(
-                    config.name,
+                    config.fileName,
                     color = LuwakTokens.White,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -492,7 +492,9 @@ private fun PromoMessageCard(
                     .verticalScroll(rememberScrollState())
             )
         }
-        if (config?.isExpired == true) {
+        if (config != null && config.expiresAtEpochMs > 0L &&
+            config.expiresAtEpochMs < System.currentTimeMillis()
+        ) {
             Spacer(Modifier.height(6.dp))
             Text(
                 tr(
