@@ -336,11 +336,12 @@ class MainActivity : ComponentActivity() {
                 // sekali saat layar Tools dibuka, lalu dibersihkan.
                 var toolsAction by remember { mutableStateOf<ToolsAction?>(null) }
 
-                // Drawer "Tempel Link/Akun" (0.1.17): buka
-                // halaman Config + minta dialog tempelnya
-                // tampil; ConfigScreen mengonsumsi bendera ini.
-                var pasteRequested by remember { mutableStateOf(false) }
-                var configTitle by remember { mutableStateOf("Daftar Server") }
+                // 0.1.72: satu halaman Konfig gabungan.
+                // Judulnya "Konfig"; khusus dari utilitas
+                // Ping Semua Server judulnya tetap itu
+                // supaya hasil ping jelas beda dari sekadar
+                // membuka daftar.
+                var configTitle by remember { mutableStateOf("Konfig") }
                 var toolsTitle by remember { mutableStateOf("Utilitas") }
 
                 // Target editor manual (0.1.29): "new" = drawer
@@ -471,6 +472,7 @@ class MainActivity : ComponentActivity() {
                         context.contentResolver.openInputStream(uri)?.readBytes()
                     }.getOrNull() ?: ByteArray(0)
                     configViewModel.importFile(name, bytes)
+                    configTitle = "Konfig"
                     screen = Screen.CONFIG
                 }
 
@@ -790,13 +792,6 @@ class MainActivity : ComponentActivity() {
                             onLogSettingsClick = {
                                 screen = Screen.LOG_SETTINGS
                             },
-                            onImportClick = { importLauncher.launch("*/*") },
-                            onPasteClick = {
-                                pasteRequested = true
-                                configTitle = "Tempel Link / Akun / JSON"
-                                screen = Screen.CONFIG
-                            },
-                            onExportClick = ::exportConfig,
                             onShareClick = ::shareConfig,
                             onCopySummaryClick = ::copySummaryToClipboard,
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
@@ -807,11 +802,7 @@ class MainActivity : ComponentActivity() {
                             onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
                             onToggleTls = homeViewModel::toggleTls,
                             onToggleReality = homeViewModel::toggleReality,
-                            onNavigateToConfig = { configTitle = "Daftar Server"; screen = Screen.CONFIG },
-                            onCreateNewConfig = {
-                                editorKey = "new"
-                                screen = Screen.CONFIG_EDITOR
-                            },
+                            onNavigateToConfig = { configTitle = "Konfig"; screen = Screen.CONFIG },
                             onNavigateToTools = { action ->
                                 toolsAction = action
                                 toolsTitle = when (action) {
@@ -846,11 +837,10 @@ class MainActivity : ComponentActivity() {
                             ScreenHeader(configTitle, onBackClick = { screen = Screen.HOME })
                             ConfigScreen(
                                 onImportClick = { importLauncher.launch("*/*") },
+                                onExportClick = ::exportConfig,
                                 onBackToHome = { screen = Screen.HOME },
                                 modifier = Modifier.weight(1f),
-                                viewModel = configViewModel,
-                                pasteRequested = pasteRequested,
-                                onPasteConsumed = { pasteRequested = false }
+                                viewModel = configViewModel
                             )
                         }
                         // Editor manual langsung (0.1.12 drawer
@@ -940,6 +930,7 @@ class MainActivity : ComponentActivity() {
                                                         makeActive
                                                     )
                                                 if (saved) {
+                                                    configTitle = "Konfig"
                                                     screen = Screen.CONFIG
                                                 }
                                                 saved
@@ -996,6 +987,7 @@ class MainActivity : ComponentActivity() {
                                                     homeViewModel
                                                         .syncSelectedModeToActive()
                                                 }
+                                                configTitle = "Konfig"
                                                 screen = Screen.CONFIG
                                             }
                                             saved
@@ -1039,7 +1031,13 @@ class MainActivity : ComponentActivity() {
                         ) {
                             ScreenHeader(
                                 "Ekspor Konfig",
-                                onBackClick = { screen = Screen.HOME }
+                                // 0.1.72: Ekspor dibuka dari
+                                // halaman Konfig, kembali ke
+                                // sana (bukan Home).
+                                onBackClick = {
+                                    configTitle = "Konfig"
+                                    screen = Screen.CONFIG
+                                }
                             )
                             ExportScreen(
                                 config = configState.activeConfig,

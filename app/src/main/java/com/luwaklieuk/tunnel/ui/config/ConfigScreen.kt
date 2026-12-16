@@ -28,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +47,10 @@ import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Halaman Config — gaya Luwaklieuk, cara kerja khas Luwaklieuk.
+ * Halaman Konfig gabungan 0.1.72 (mock disetujui conk):
+ * satu halaman dari satu menu drawer "Konfig" — tombol
+ * Tempel Link/Akun, Impor, Ekspor, Buat Manual di atas,
+ * Daftar Server + Ping Semua Server di bawahnya.
  *
  * Isinya:
  * - Format resmi: .lwk (format Luwaklieuk), file teks
@@ -58,10 +60,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * - Tombol Import BEKERJA: file picker di MainActivity
  *   (ActivityResultContracts.GetContent), bytes-nya diteruskan
  *   ke ConfigViewModel.importFile.
- * - Tombol Tempel Teks (0.1.17): dialog tempel link/akun/
- *   JSON (satu atau banyak baris campur) -> routing importer
- *   yang sama lewat ConfigViewModel.importPastedText. Juga
- *   bisa dibuka dari drawer Home (pasteRequested).
+ * - Tombol Tempel Link/Akun (0.1.17): dialog tempel
+ *   link/akun/JSON (satu atau banyak baris campur) ->
+ *   routing importer yang sama lewat
+ *   ConfigViewModel.importPastedText.
  * - DAFTAR SERVER (multi-config): tiap baris menampilkan
  *   nama, mode, server:port, dan sumber. Ketuk baris = jadikan
  *   aktif; pensil = edit; bintang = favorit; tempat sampah =
@@ -77,13 +79,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 @Composable
 fun ConfigScreen(
     onImportClick: () -> Unit,
+    onExportClick: () -> Unit = {},
     onBackToHome: () -> Unit = {},
     modifier: Modifier = Modifier,
-    viewModel: ConfigViewModel = viewModel(),
-    // Drawer Home "Tempel Link/Akun": MainActivity meminta
-    // dialog tempel dibuka begitu layar Config tampil.
-    pasteRequested: Boolean = false,
-    onPasteConsumed: () -> Unit = {}
+    viewModel: ConfigViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
     // Editor manual = state internal halaman ini, bukan route
@@ -136,12 +135,6 @@ fun ConfigScreen(
     // begitu impor/batal.
     var showPasteDialog by remember { mutableStateOf(false) }
     var pasteText by remember { mutableStateOf("") }
-    LaunchedEffect(pasteRequested) {
-        if (pasteRequested) {
-            showPasteDialog = true
-            onPasteConsumed()
-        }
-    }
     if (showPasteDialog) {
         AlertDialog(
             onDismissRequest = {
@@ -236,46 +229,16 @@ fun ConfigScreen(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Dua aksi utama berdampingan; judul halaman ada di
-        // header MainActivity (panah kembali + "Config"),
-        // tidak diulang di sini.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Button(
-                onClick = onImportClick,
-                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = LuwakTokens.Cyan,
-                    contentColor = LuwakTokens.OnCyan
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-            ) {
-                Text(tr("Impor Konfig"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-            }
-            OutlinedButton(
-                onClick = { setEditorTarget(EditorTarget.New) },
-                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                border = BorderStroke(1.dp, LuwakTokens.Cyan),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LuwakTokens.Cyan
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-            ) {
-                Text(tr("Buat Manual"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-            }
-        }
-        OutlinedButton(
+        // 0.1.72 halaman Konfig gabungan (mock disetujui
+        // conk): tombol Tempel Link/Akun, Impor, Ekspor
+        // di ATAS, daftar server + Ping Semua di bawah.
+        // Judul "Konfig" ada di header MainActivity.
+        Button(
             onClick = { showPasteDialog = true },
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            border = BorderStroke(1.dp, LuwakTokens.Cyan),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = LuwakTokens.Cyan
+            colors = ButtonDefaults.buttonColors(
+                containerColor = LuwakTokens.Cyan,
+                contentColor = LuwakTokens.OnCyan
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -287,6 +250,50 @@ fun ConfigScreen(
                 maxLines = 1,
                 softWrap = false
             )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = onImportClick,
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Cyan),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = LuwakTokens.Cyan
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+            ) {
+                Text(tr("Impor Konfig"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+            OutlinedButton(
+                onClick = onExportClick,
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Cyan),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = LuwakTokens.Cyan
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+            ) {
+                Text(tr("Ekspor Konfig"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+        }
+        OutlinedButton(
+            onClick = { setEditorTarget(EditorTarget.New) },
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            border = BorderStroke(1.dp, LuwakTokens.Cyan),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = LuwakTokens.Cyan
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text(tr("Buat Manual"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
         // 0.1.46: satu baris saja (mock disetujui user).
         Text(

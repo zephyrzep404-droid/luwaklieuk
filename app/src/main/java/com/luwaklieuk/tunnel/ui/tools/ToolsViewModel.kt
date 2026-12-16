@@ -35,6 +35,17 @@ data class ToolsUiState(
     val lastIp: String = "—",
     val lastDns: String = "—",
     val notice: String? = null,
+    // 0.1.72: hasil SENDIRI tiap utilitas (halaman fokus
+    // per alat) — hasil Ping tidak menimpa hasil Cek IP
+    // dst, dan tiap alat punya indikator jalan sendiri.
+    val pingResult: String? = null,
+    val pingRunning: Boolean = false,
+    val ipResult: String? = null,
+    val ipRunning: Boolean = false,
+    val dnsResult: String? = null,
+    val dnsRunning: Boolean = false,
+    val cacheResult: String? = null,
+    val cacheRunning: Boolean = false,
     /** SSID + password asli hotspot lokal (null kalau hotspot mati). */
     val hotspotSsid: String? = null,
     val hotspotPassword: String? = null,
@@ -135,12 +146,27 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     /** Ping BENARAN: jalankan binary `ping -c 3` dan parse rata-rata rtt. */
     fun runPing() {
         val host = serverHost ?: "1.1.1.1"
+        _uiState.update {
+            it.copy(pingRunning = true, pingResult = "Mengeping $host…")
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val (avgMs, error) = Ping.pingHost(host)
             if (avgMs != null) {
-                _uiState.update { it.copy(lastPingMs = avgMs, notice = "Ping $host: ${avgMs}ms") }
+                _uiState.update {
+                    it.copy(
+                        lastPingMs = avgMs, pingRunning = false,
+                        pingResult = "Ping $host: ${avgMs}ms",
+                        notice = "Ping $host: ${avgMs}ms"
+                    )
+                }
             } else {
-                _uiState.update { it.copy(lastPingMs = null, notice = "Ping gagal: $error") }
+                _uiState.update {
+                    it.copy(
+                        lastPingMs = null, pingRunning = false,
+                        pingResult = "Ping $host gagal: $error",
+                        notice = "Ping gagal: $error"
+                    )
+                }
             }
         }
     }
@@ -174,6 +200,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
      * PublicIpInfo): HTTPS ipwho/ipinfo/ipapi/ipify,
      * IPv4+IPv6, lewat SOCKS tunnel bila terhubung. */
     fun checkIp() {
+        _uiState.update {
+            it.copy(ipRunning = true, ipResult = "Mengecek IP publik…")
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val socksPort = tunnelSocksPort()
             val proxy = socksPort?.let {
@@ -201,6 +230,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update {
                         it.copy(
                             lastIp = result.info.ip,
+                            ipRunning = false,
+                            ipResult = "IP publik: " +
+                                "${result.info.ip}$provider$via",
                             notice = "IP publik saat ini: " +
                                 "${result.info.ip}$provider$via"
                         )
@@ -209,6 +241,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                 is PublicIpInfo.Result.Failed -> {
                     _uiState.update {
                         it.copy(
+                            ipRunning = false,
+                            ipResult = "Gagal cek IP: " +
+                                result.reason,
                             notice = "Gagal cek IP: " +
                                 result.reason
                         )
@@ -225,6 +260,12 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
      * langsung via DnsClient bila tidak. */
     fun testDns() {
         val server = dnsServer ?: "1.1.1.1"
+        _uiState.update {
+            it.copy(
+                dnsRunning = true,
+                dnsResult = "Mengirim query DNS ke $server…"
+            )
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val socksPort = tunnelSocksPort()
             if (socksPort != null) {
@@ -236,7 +277,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                 val text = "$detail (via tunnel)"
                 _uiState.update {
                     it.copy(
-                        lastDns = text,
+                        lastDns = text, dnsRunning = false,
+                        dnsResult = if (ok) text
+                        else "Tes DNS gagal: $detail (via tunnel)",
                         notice = if (ok) text else "Test DNS gagal: $detail"
                     )
                 }
@@ -245,11 +288,21 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             when (val result = DnsClient.queryDns(server)) {
                 is DnsResult.Ok -> {
                     val text = "DNS $server OK • ${result.ms}ms"
-                    _uiState.update { it.copy(lastDns = text, notice = text) }
+                    _uiState.update {
+                        it.copy(
+                            lastDns = text, dnsRunning = false,
+                            dnsResult = text, notice = text
+                        )
+                    }
                 }
                 is DnsResult.Failed -> {
                     _uiState.update {
-                        it.copy(lastDns = "DNS $server — Gagal: ${result.reason}", notice = "Test DNS gagal: ${result.reason}")
+                        it.copy(
+                            lastDns = "DNS $server — Gagal: ${result.reason}",
+                            dnsRunning = false,
+                            dnsResult = "Tes DNS gagal: DNS $server — ${result.reason}",
+                            notice = "Test DNS gagal: ${result.reason}"
+                        )
                     }
                 }
             }
@@ -260,6 +313,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Hapus isi cacheDir aplikasi secara rekursif, laporkan byte yang dibebaskan. */
     fun clearCache() {
+        _uiState.update {
+            it.copy(cacheRunning = true, cacheResult = "Membersihkan cache…")
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val cacheDir = getApplication<Application>().cacheDir
             var freedBytes = 0L
@@ -269,7 +325,13 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 "Cache dibersihkan • ${freedBytes / 1024} KB dibebaskan"
             }
-            _uiState.update { it.copy(notice = notice) }
+            _uiState.update {
+                it.copy(
+                    cacheRunning = false,
+                    cacheResult = notice,
+                    notice = notice
+                )
+            }
         }
     }
 

@@ -65,18 +65,24 @@ fun StatusDetailCard(
         ConnectionState.DISCONNECTING -> "🟡 DISCONNECTING · $modeLabel"
         ConnectionState.DISCONNECTED -> "🔴 DISCONNECTED · $modeLabel"
     }
-    // Sebelum connect IP provider sendiri, sesudah
-    // connect IP config/tunnel (0.1.68) — sama dengan
-    // kartu Trafik, gagal tampil jujur + alasannya.
+    // IP + provider (0.1.72 provider tampil lagi, revisi
+    // C1): sebelum connect jaringan asli, sesudah connect
+    // tunnel — sama dengan kartu Trafik, gagal tampil
+    // jujur + alasannya.
+    fun providerSuffix(provider: String?): String =
+        provider?.takeIf { it.isNotBlank() }
+            ?.let { " · $it" } ?: ""
     val ipLine = when {
         state.isConnected && state.tunnelIp == null -> "IP: mengecek…"
         state.isConnected && state.tunnelIp?.isEmpty() == true ->
             "IP: gagal dicek" + (state.tunnelIpError?.let { " ($it)" } ?: "")
-        state.isConnected -> "IP: ${state.tunnelIp}"
+        state.isConnected -> "IP: ${state.tunnelIp}" +
+            providerSuffix(state.tunnelProvider)
         state.localIp == null -> "IP: mengecek…"
         state.localIp.isEmpty() ->
             "IP: gagal dicek" + (state.localIpError?.let { " ($it)" } ?: "")
-        else -> "IP: ${state.localIp}"
+        else -> "IP: ${state.localIp}" +
+            providerSuffix(state.localProvider)
     }
     val pingLine = when {
         !state.isConnected -> "Ping: —"
@@ -137,14 +143,17 @@ fun StatusDetailCard(
         if (expanded) {
         Spacer(Modifier.height(3.dp))
         Text(
-            text = "$ipLine · $pingLine",
+            text = ipLine,
             color = LuwakTokens.Muted,
             fontSize = 10.sp,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style
+                .TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
         )
         Text(
-            text = "$durationLine · $trafficLine",
+            text = "$pingLine · $durationLine · $trafficLine",
             color = LuwakTokens.Muted,
             fontSize = 10.sp,
             maxLines = 1,

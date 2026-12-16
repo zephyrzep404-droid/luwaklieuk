@@ -49,11 +49,10 @@ import com.luwaklieuk.tunnel.ui.i18n.tr
  * Isi drawer:
  * - Header: logo + LUWAKLIEUK + VPN Tunneling +
  *   "2026 © aconk&bhod team" + versi BuildConfig.
- * - MENU (urutan 0.1.40, koreksi user): Daftar Server,
- *   Buat Konfig Baru (langsung editor kosong), Tempel
- *   Link/Akun (ikon clipboard, dialog tempel di halaman
- *   Config), Impor Konfig (panah turun), Ekspor Konfig
- *   (panah naik) — Impor/Ekspor berdekatan.
+ * - MENU (0.1.72, mock disetujui conk): satu menu
+ *   Konfig saja — Tempel Link/Akun, Impor, Ekspor,
+ *   Buat Manual dan Daftar Server + Ping Semua semua
+ *   di halaman Konfig yang sama.
  * - PENGATURAN: Auto Ping (ping berkala/keep-alive),
  *   Per-app VPN, DNS Cloudflare 1.1.1.1 (toggle), Panel
  *   Log Mini (toggle).
@@ -84,11 +83,7 @@ fun LuwakDrawerContent(
     onAutoPingSettingsClick: () -> Unit,
     onSecurityClick: () -> Unit,
     onLogSettingsClick: () -> Unit,
-    onServerListClick: () -> Unit,
-    onCreateNewConfigClick: () -> Unit,
-    onImportClick: () -> Unit,
-    onPasteClick: () -> Unit,
-    onExportClick: () -> Unit,
+    onConfigClick: () -> Unit,
     onPerAppVpnClick: () -> Unit,
     onHotspotClick: () -> Unit,
     onCheckIpClick: () -> Unit,
@@ -133,29 +128,21 @@ fun LuwakDrawerContent(
         Spacer(Modifier.height(12.dp))
 
         DrawerSectionTitle("MENU")
-        // 0.1.68: Daftar Server vs Ping Semua Server
-        // dibedakan jelas supaya tidak terasa kembar —
-        // yang ini MEMBUKA daftar (ikon list cyan +
-        // penanda ›), yang di UTILITAS langsung MENJALANKAN
-        // ping (ikon grafik emas + penanda ▶). Fungsi
-        // keduanya tidak berubah.
+        // 0.1.72 (mock disetujui conk): SATU menu Konfig.
+        // Menu kembar Daftar Server / Tempel / Impor /
+        // Ekspor / Buat Baru dihapus dari drawer — semua
+        // aksi itu ada di atas halaman Konfig yang sama,
+        // daftar server di bawahnya. Ping Semua di
+        // UTILITAS tetap beda: langsung MENJALANKAN ping
+        // (ikon grafik emas + penanda ▶) dan hasilnya
+        // tampil di daftar halaman Konfig.
         DrawerRow(
             LuwakIcons.List,
-            "Daftar Server",
-            onServerListClick,
-            subtitle = "Buka daftar • pilih konfig aktif",
+            "Konfig",
+            onConfigClick,
+            subtitle = "Tempel • Impor • Ekspor • Daftar Server",
             trailing = "›"
         )
-        // 0.1.12: beda nyata dari Daftar Server di atas —
-        // langsung membuka editor kosong (MainActivity
-        // Screen.CONFIG_EDITOR), bukan halaman daftar.
-        // Edit konfig yang sudah ada tetap lewat pensil di
-        // baris Daftar Server, jadi labelnya tidak lagi
-        // menjanjikan "Edit" dari sini.
-        DrawerRow(LuwakIcons.Edit, "Buat Konfig Baru", onCreateNewConfigClick)
-        DrawerRow(LuwakIcons.ContentPaste, "Tempel Link/Akun", onPasteClick)
-        DrawerRow(LuwakIcons.Download, "Impor Konfig", onImportClick)
-        DrawerRow(LuwakIcons.Upload, "Ekspor Konfig", onExportClick)
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
@@ -241,10 +228,28 @@ fun LuwakDrawerContent(
             trailing = "▶",
             iconTint = LuwakTokens.Gold
         )
-        DrawerRow(LuwakIcons.Speed, "Ping Host", onPingClick)
-        DrawerRow(LuwakIcons.Public, "Cek IP Publik", onCheckIpClick)
-        DrawerRow(LuwakIcons.Dns, "Tes DNS", onTestDnsClick)
-        DrawerRow(LuwakIcons.Wifi, "Hotspot Lokal", onHotspotClick)
+        // 0.1.72: tiap utilitas membuka halaman fokusnya
+        // sendiri dengan hasil sendiri — subtitle drawer
+        // menyebut hasil yang akan tampil, bukan generik.
+        DrawerRow(
+            LuwakIcons.Speed, "Ping Host", onPingClick,
+            subtitle = "Ping 1 host • hasil ms", trailing = "›"
+        )
+        DrawerRow(
+            LuwakIcons.Public, "Cek IP Publik", onCheckIpClick,
+            subtitle = "IP publik + provider saat ini",
+            trailing = "›"
+        )
+        DrawerRow(
+            LuwakIcons.Dns, "Tes DNS", onTestDnsClick,
+            subtitle = "Query DNS nyata • OK/gagal + ms",
+            trailing = "›"
+        )
+        DrawerRow(
+            LuwakIcons.Wifi, "Hotspot Lokal", onHotspotClick,
+            subtitle = "SSID + password jaringan lokal",
+            trailing = "›"
+        )
         DrawerRow(LuwakIcons.Delete, "Bersihkan Cache Aplikasi", onClearCacheClick)
 
         Spacer(Modifier.height(12.dp))

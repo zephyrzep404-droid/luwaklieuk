@@ -64,6 +64,14 @@ fun ToolsScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     var showAppPicker by remember { mutableStateOf(false) }
+    // 0.1.72: alat yang dipilih dari drawer membuka
+    // halaman FOKUS alat itu saja (judul, penjelasan,
+    // hasil sendiri, tombol jalankan lagi) — bukan
+    // halaman utilitas generik yang sama untuk semua.
+    // null = daftar semua utilitas.
+    var focusedAction by remember {
+        mutableStateOf<ToolsAction?>(null)
+    }
 
     // Izin runtime hotspot — wajib untuk startLocalOnlyHotspot
     // (SSID/password info sensitif). Android 13+ (API 33):
@@ -104,6 +112,7 @@ fun ToolsScreen(
 
     LaunchedEffect(initialAction) {
         if (initialAction != null) {
+            focusedAction = initialAction
             when (initialAction) {
                 ToolsAction.HOTSPOT -> requestHotspot()
                 // Per-app VPN drawer 0.1.66: langsung buka
@@ -125,6 +134,35 @@ fun ToolsScreen(
                 viewModel.refreshSelectedAppCount()
                 showAppPicker = false
             }
+        )
+        return
+    }
+
+    val focused = focusedAction
+    if (focused != null &&
+        focused != ToolsAction.PER_APP_VPN
+    ) {
+        FocusedToolContent(
+            action = focused,
+            state = state,
+            onRunAgain = {
+                when (focused) {
+                    ToolsAction.PING -> viewModel.runPing()
+                    ToolsAction.CHECK_IP -> viewModel.checkIp()
+                    ToolsAction.TEST_DNS -> viewModel.testDns()
+                    ToolsAction.CLEAR_CACHE ->
+                        viewModel.clearCache()
+                    ToolsAction.HOTSPOT ->
+                        if (state.hotspotEnabled) {
+                            viewModel.stopHotspot()
+                        } else {
+                            requestHotspot()
+                        }
+                    ToolsAction.PER_APP_VPN -> Unit
+                }
+            },
+            onShowAll = { focusedAction = null },
+            modifier = modifier
         )
         return
     }
@@ -345,5 +383,167 @@ private fun ToolButton(label: String, onClick: () -> Unit) {
             softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/**
+ * Halaman fokus satu utilitas (0.1.72): tiap alat tampil
+ * dengan judul, penjelasan apa yang diukur, kartu hasil
+ * SENDIRI, dan tombol jalankan lagi — Ping Host, Cek IP
+ * Publik, Tes DNS, Hotspot Lokal, Bersihkan Cache tidak
+ * lagi terasa halaman yang sama. Hasil dibaca dari field
+ * per-alat di ToolsUiState, bukan notice bersama.
+ */
+@Composable
+private fun FocusedToolContent(
+    action: ToolsAction,
+    state: ToolsUiState,
+    onRunAgain: () -> Unit,
+    onShowAll: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val title = when (action) {
+        ToolsAction.PING -> "Ping Host"
+        ToolsAction.CHECK_IP -> "Cek IP Publik"
+        ToolsAction.TEST_DNS -> "Tes DNS"
+        ToolsAction.HOTSPOT -> "Hotspot Lokal"
+        ToolsAction.CLEAR_CACHE -> "Bersihkan Cache Aplikasi"
+        ToolsAction.PER_APP_VPN -> "Per-app VPN"
+    }
+    val description = when (action) {
+        ToolsAction.PING ->
+            "Mengukur ping ICMP ke host server konfig aktif " +
+                "(atau 1.1.1.1 bila belum ada konfig). " +
+                "Hasilnya waktu tempuh dalam ms."
+        ToolsAction.CHECK_IP ->
+            "Menampilkan IP publik + provider yang terlihat " +
+                "internet saat ini — lewat tunnel bila " +
+                "terhubung, jaringan asli bila tidak."
+        ToolsAction.TEST_DNS ->
+            "Mengirim query DNS nyata ke server DNS. " +
+                "Hasilnya OK/gagal + waktu jawab dalam ms."
+        ToolsAction.HOTSPOT ->
+            "Hotspot lokal saja: perangkat lain bisa " +
+                "terhubung ke SSID ini, tapi internet & " +
+                "tunnel TIDAK dibagikan."
+        ToolsAction.CLEAR_CACHE ->
+            "Menghapus cache aplikasi Luwaklieuk ini saja. " +
+                "Hasilnya berapa KB yang dibebaskan."
+        ToolsAction.PER_APP_VPN -> ""
+    }
+    val running = when (action) {
+        ToolsAction.PING -> state.pingRunning
+        ToolsAction.CHECK_IP -> state.ipRunning
+        ToolsAction.TEST_DNS -> state.dnsRunning
+        ToolsAction.CLEAR_CACHE -> state.cacheRunning
+        else -> false
+    }
+    val result = when (action) {
+        ToolsAction.PING -> state.pingResult
+        ToolsAction.CHECK_IP -> state.ipResult
+        ToolsAction.TEST_DNS -> state.dnsResult
+        ToolsAction.CLEAR_CACHE -> state.cacheResult
+        ToolsAction.HOTSPOT -> state.notice
+        ToolsAction.PER_APP_VPN -> null
+    }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = 16.dp, end = 16.dp,
+                top = 16.dp, bottom = 24.dp
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            tr(title),
+            color = LuwakTokens.Cyan,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            tr(description),
+            color = LuwakTokens.Muted,
+            fontSize = 13.sp
+        )
+        // Kartu hasil alat ini saja.
+        Text(
+            result ?: tr("Belum dijalankan — ketuk tombol di bawah."),
+            color = LuwakTokens.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                .background(LuwakTokens.InnerCardTintCyan)
+                .goldCornerLines(LuwakTokens.ChipRadius)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+        )
+        if (action == ToolsAction.HOTSPOT &&
+            state.hotspotEnabled
+        ) {
+            state.hotspotSsid?.let {
+                Text(
+                    tr("SSID: $it"),
+                    color = LuwakTokens.White,
+                    fontSize = 14.sp
+                )
+            }
+            state.hotspotPassword?.let {
+                Text(
+                    tr("Password: $it"),
+                    color = LuwakTokens.White,
+                    fontSize = 14.sp
+                )
+            }
+        }
+        Button(
+            onClick = onRunAgain,
+            enabled = !running,
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = LuwakTokens.Cyan,
+                contentColor = LuwakTokens.OnCyan
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text(
+                tr(
+                    when {
+                        running -> "Berjalan…"
+                        action == ToolsAction.HOTSPOT &&
+                            state.hotspotEnabled ->
+                            "Matikan Hotspot Lokal"
+                        action == ToolsAction.HOTSPOT ->
+                            "Nyalakan Hotspot Lokal"
+                        result == null -> "Jalankan"
+                        else -> "Jalankan Lagi"
+                    }
+                ),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        OutlinedButton(
+            onClick = onShowAll,
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            border = BorderStroke(1.dp, LuwakTokens.Cyan),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = LuwakTokens.Cyan
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Text(
+                tr("Lihat Semua Utilitas"),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }

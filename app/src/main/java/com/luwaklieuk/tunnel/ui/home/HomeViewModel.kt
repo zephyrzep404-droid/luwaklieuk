@@ -98,7 +98,6 @@ class HomeViewModel : ViewModel() {
      * sesudah disconnect berikutnya. */
     private var localIpJob: Job? = null
     private var localIpGeneration = 0L
-    private var localIpFailures = 0
     private var lastLocalIpCheckAtMs = 0L
 
     fun setActiveConfig(config: LuwakConfig?) {
@@ -316,10 +315,15 @@ class HomeViewModel : ViewModel() {
                     userRequestedStop = false
                     // Sesudah disconnect/gagal: IP provider
                     // dicek ulang sekarang juga (0.1.68),
-                    // bukan menunggu jadwal berkala — IP
+                    // sekali saja (0.1.72) — IP
                     // lama dari sebelum connect bisa basi.
                     _uiState.update { it.copy(connectionState = state) }
-                    refreshLocalIp(manual = false)
+                    // Sekali cek sesudah disconnect (0.1.72),
+                    // tanpa jadwal berkala/retry sesudahnya.
+                    refreshLocalIp(
+                        manual = false, notify = false,
+                        force = true
+                    )
                 }
                 if (state == ConnectionState.CONNECTING &&
                     previous != ConnectionState.CONNECTING
@@ -380,13 +384,12 @@ class HomeViewModel : ViewModel() {
                 _uiState.update { it.copy(tunnelIpError = value) }
             }
         }
-        // IP provider sendiri sebelum connect (0.1.54,
-        // diperbaiki 0.1.68): cek langsung saat ViewModel
-        // lahir, lalu refreshLocalIp menjadwalkan ulang
-        // dirinya (berhasil 60 dtk, gagal backoff
-        // 5/15/30 dtk). Trigger lain: Home tampil
-        // (onHomeVisible), disconnect, ganti jaringan
-        // (onNetworkChanged), tombol refresh manual.
+        // IP + provider jaringan sendiri sebelum connect:
+        // cek SEKALI saat aplikasi dibuka (0.1.72 — jadwal
+        // berkala 60 dtk + retry backoff 5/15/30 dtk
+        // DIHAPUS, terasa spam). Cek ulang hanya saat
+        // connect/disconnect, jaringan berganti, atau
+        // tombol refresh manual ditekan user.
         refreshLocalIp(manual = false)
     }
 
@@ -885,10 +888,10 @@ class HomeViewModel : ViewModel() {
     }
 
     /**
-     * Home tampil (0.1.68): cek IP sekarang juga — sebelum
-     * connect IP provider, sesudah connect IP config lewat
-     * service. Dipanggil HomeScreen tiap komposisi Home
-     * masuk layar (termasuk balik dari halaman lain).
+     * Home tampil: cek IP hanya bila BELUM ada hasil
+     * (0.1.72). Balik dari halaman lain tidak menembak
+     * cek baru — hasil terakhir tetap tampil sampai
+     * connect/disconnect/ganti jaringan/refresh manual.
      */
     fun onHomeVisible() {
         refreshIp(manual = false)
@@ -903,10 +906,9 @@ class HomeViewModel : ViewModel() {
     private var lastNetworkChangedAtMs = 0L
 
     fun onNetworkChanged() {
-        // Callback jaringan bisa beruntun (capabilities
-        // berubah berkali-kali saat Wi-Fi/data pindah):
-        // satu cek per 3 detik cukup, sisanya jadwal
-        // backoff/berkala yang menindaklanjuti.
+        // Callback jaringan bisa beruntun saat Wi-Fi/data
+        // pindah: satu cek per 3 detik cukup (0.1.72,
+        // tanpa jadwal berkala yang menindaklanjuti).
         val now = System.currentTimeMillis()
         if (now - lastNetworkChangedAtMs < 3_000L) return
         lastNetworkChangedAtMs = now
@@ -926,8 +928,11 @@ class HomeViewModel : ViewModel() {
             ConnectionState.CONNECTED -> {
                 // IP config dicek service lewat tunnel;
                 // UI hanya meminta + menampilkan mengecek.
+                // 0.1.72: hasil apa pun (berhasil/gagal)
+                // yang sudah ada tidak dicek ulang oleh
+                // trigger biasa — hanya manual/force.
                 if (!manual && !force &&
-                    _uiState.value.tunnelIp?.isNotEmpty() == true
+                    _uiState.value.tunnelIp != null
                 ) {
                     return
                 }
@@ -951,7 +956,10 @@ class HomeViewModel : ViewModel() {
                 watchTunnelIpRefresh()
             }
             ConnectionState.DISCONNECTED ->
-                refreshLocalIp(manual || force, notify = manual)
+                refreshLocalIp(
+                    manual = manual, notify = manual,
+                    force = force
+                )
             ConnectionState.CONNECTING,
             ConnectionState.DISCONNECTING -> {
                 if (manual) {
@@ -968,8 +976,7 @@ class HomeViewModel : ViewModel() {
 
     /** Matikan indikator refresh tunnel saat hasil tiba;
      * batas 30 dtk supaya tidak menggantung selamanya
-     * bila service tidak menjawab (hasil gagal berkala
-     * service tetap akan mengisi kartu). */
+     * bila service tidak menjawab. */
     private fun watchTunnelIpRefresh() {
         tunnelIpWatchJob?.cancel()
         tunnelIpWatchJob = viewModelScope.launch {
@@ -987,16 +994,18 @@ class HomeViewModel : ViewModel() {
     }
 
     /**
-     * Cek IP + provider jaringan sendiri (tanpa tunnel).
-     * [manual] melewati debounce; trigger otomatis
-     * (Home tampil/jaringan) tidak menembak beruntun.
-     * Berhasil: jadwal ulang 60 dtk. Gagal: tampil jujur
-     * "gagal dicek" + alasan, coba lagi backoff
-     * 5 -> 15 -> 30 dtk selama masih DISCONNECTED.
+     * Cek IP + provider jaringan sendiri (tanpa tunnel),
+     * SEKALI per pemicu (0.1.72): buka aplikasi,
+     * disconnect, jaringan berganti ([force]), atau
+     * tombol refresh manual ([manual]). Tidak ada jadwal
+     * berkala dan tidak ada retry otomatis — gagal tampil
+     * jujur "gagal dicek" + alasan sampai user menekan
+     * refresh atau pemicu berikutnya.
      */
     private fun refreshLocalIp(
         manual: Boolean,
-        notify: Boolean = manual
+        notify: Boolean = manual,
+        force: Boolean = false
     ) {
         if (_uiState.value.connectionState !=
             ConnectionState.DISCONNECTED
@@ -1005,8 +1014,16 @@ class HomeViewModel : ViewModel() {
         }
         val now = System.currentTimeMillis()
         if (!manual && localIpJob?.isActive == true) return
-        if (!manual && now - lastLocalIpCheckAtMs < 3_000L &&
-            _uiState.value.localIp?.isNotEmpty() == true
+        // Hasil sudah ada (berhasil/gagal) + bukan pemicu
+        // paksa/manual: jangan cek lagi (mis. Home tampil
+        // ulang sesudah balik dari halaman lain).
+        if (!manual && !force &&
+            _uiState.value.localIp != null
+        ) {
+            return
+        }
+        if (!manual && !force &&
+            now - lastLocalIpCheckAtMs < 3_000L
         ) {
             return
         }
@@ -1015,24 +1032,11 @@ class HomeViewModel : ViewModel() {
         localIpJob?.cancel()
         _uiState.update {
             it.copy(
-                // Manual/jaringan berubah: nilai lama
-                // dibuang (mengecek…). Cek berkala biasa:
-                // nilai terakhir tetap tampil selama cek
-                // ulang berjalan, diganti hasil terbaru.
-                localIp = if (manual ||
-                    it.localIp.isNullOrEmpty()
-                ) {
-                    null
-                } else {
-                    it.localIp
-                },
-                localProvider = if (manual ||
-                    it.localIp.isNullOrEmpty()
-                ) {
-                    null
-                } else {
-                    it.localProvider
-                },
+                // Nilai lama dibuang selama cek berjalan
+                // (mengecek…) supaya IP basi tidak tampil
+                // seolah masih berlaku.
+                localIp = null,
+                localProvider = null,
                 localIpError = null,
                 ipRefreshing = true,
                 notice = if (notify) {
@@ -1054,7 +1058,6 @@ class HomeViewModel : ViewModel() {
             }
             when (result) {
                 is PublicIpInfo.Result.Ok -> {
-                    localIpFailures = 0
                     _uiState.update {
                         it.copy(
                             localIp = result.info.ip,
@@ -1068,10 +1071,8 @@ class HomeViewModel : ViewModel() {
                             }
                         )
                     }
-                    scheduleLocalIpRecheck(60_000L, generation)
                 }
                 is PublicIpInfo.Result.Failed -> {
-                    localIpFailures++
                     _uiState.update {
                         it.copy(
                             localIp = "",
@@ -1081,36 +1082,14 @@ class HomeViewModel : ViewModel() {
                             notice = if (notify) {
                                 "Cek IP provider gagal: " +
                                     result.reason +
-                                    " — dicoba lagi otomatis"
+                                    " — ketuk Refresh IP " +
+                                    "untuk coba lagi"
                             } else {
                                 it.notice
                             }
                         )
                     }
-                    val backoff = when (localIpFailures) {
-                        1 -> 5_000L
-                        2 -> 15_000L
-                        else -> 30_000L
-                    }
-                    scheduleLocalIpRecheck(backoff, generation)
                 }
-            }
-        }
-    }
-
-    /** Jadwal cek ulang IP provider; batal sendiri bila
-     * sudah connect / ada refresh yang lebih baru. */
-    private fun scheduleLocalIpRecheck(
-        delayMs: Long,
-        generation: Long
-    ) {
-        viewModelScope.launch {
-            delay(delayMs)
-            if (generation == localIpGeneration &&
-                _uiState.value.connectionState ==
-                ConnectionState.DISCONNECTED
-            ) {
-                refreshLocalIp(manual = false)
             }
         }
     }

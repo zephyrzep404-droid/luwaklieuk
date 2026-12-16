@@ -3003,8 +3003,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     ) {
         if (!autoPingSleep(token, 1)) return
         val loopStartedAtMs = System.currentTimeMillis()
-        var ipCheckCountdown = 0
-        var ipCheckFailures = 0
+        // 0.1.72: IP+provider tunnel dicek SEKALI sesudah
+        // connect; cek ulang hanya bila jaringan berganti
+        // atau user menekan refresh manual. Retry berkala
+        // saat gagal (6/15/30 dtk) dihapus — gagal tampil
+        // jujur di kartu sampai refresh manual.
+        var ipChecked = false
         var lastNetworkKey: String? = null
         // Permintaan refresh manual terakhir yang sudah
         // dilayani loop ini (0.1.68); nilai awal = nilai
@@ -3016,14 +3020,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             if (TunnelLogBus.connectionState.value ==
                 ConnectionState.CONNECTED
             ) {
-                // Kartu status Home 0.1.49: IP publik lewat
-                // tunnel dicek sekali, gagal dicoba lagi tiap
-                // ~30 detik. "" = gagal (UI jujur), bukan IP
-                // karangan. Jalur sama seperti Tools Cek IP:
-                // SOCKS lokal, OpenVPN langsung lewat TUN.
-                // 0.1.52: jaringan berubah (mis. mode
-                // pesawat mati) -> IP/provider dicek ulang
-                // apa adanya, tidak menampilkan data lama.
+                // Kartu Home: IP + provider lewat tunnel
+                // dicek sekali per pemicu (connect / ganti
+                // jaringan / refresh manual, 0.1.72).
+                // "" = gagal (UI jujur), bukan IP karangan.
+                // Jalur sama seperti Tools Cek IP: SOCKS
+                // lokal, OpenVPN langsung lewat TUN.
                 val networkKey = activeNetworkKey()
                 val refreshRequest =
                     TunnelLogBus.tunnelIpRefreshRequest.value
@@ -3037,14 +3039,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     TunnelLogBus.setTunnelIp(null)
                     TunnelLogBus.setTunnelProvider(null)
                     TunnelLogBus.setTunnelIpError(null)
-                    ipCheckCountdown = 0
-                    ipCheckFailures = 0
+                    ipChecked = false
                 }
                 lastNetworkKey = networkKey
                 lastIpRefreshRequest = refreshRequest
-                if (TunnelLogBus.tunnelIp.value.isNullOrEmpty() &&
-                    ipCheckCountdown <= 0
-                ) {
+                if (!ipChecked) {
+                    ipChecked = true
                     when (val result =
                         fetchTunnelIpInfo(config)) {
                         is PublicIpInfo.Result.Ok -> {
@@ -3055,36 +3055,18 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                                 result.info.provider
                             )
                             TunnelLogBus.setTunnelIpError(null)
-                            ipCheckFailures = 0
-                            // Berhasil: tidak dicek ulang
-                            // berkala (IP config tetap),
-                            // kecuali jaringan berubah /
-                            // refresh manual di atas.
-                            ipCheckCountdown = Int.MAX_VALUE / 2
                         }
                         is PublicIpInfo.Result.Failed -> {
+                            // Gagal: tampil jujur, TIDAK
+                            // di-retry berkala (0.1.72).
+                            // User bisa ketuk Refresh IP.
                             TunnelLogBus.setTunnelIp("")
                             TunnelLogBus.setTunnelProvider("")
                             TunnelLogBus.setTunnelIpError(
                                 result.reason
                             )
-                            ipCheckFailures++
-                            // Gagal: coba lagi ~6 dtk, lalu
-                            // ~15 dtk, lalu ~30 dtk (loop
-                            // 3 dtk) — bukan langsung
-                            // menunggu 30 dtk seperti dulu.
-                            ipCheckCountdown = when {
-                                ipCheckFailures <= 1 -> 2
-                                ipCheckFailures == 2 -> 5
-                                else -> 10
-                            }
                         }
                     }
-                }
-                if (ipCheckCountdown > 0 &&
-                    ipCheckCountdown < Int.MAX_VALUE / 4
-                ) {
-                    ipCheckCountdown--
                 }
                 val settings =
                     AppSettingsStore.readAutoPingSettings(this)

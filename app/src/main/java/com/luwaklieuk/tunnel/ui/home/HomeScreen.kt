@@ -24,7 +24,6 @@ import androidx.compose.material3.rememberDrawerState
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -85,8 +84,8 @@ import kotlinx.coroutines.launch
  * (ada di drawer garis tiga + halaman Config). Panel log
  * mini opt-in (toggle drawer) di paling bawah tab SSH.
  *
- * Drawer garis tiga: KONFIG (Daftar Server, Buat Konfig
- * Baru, Tempel Link/Akun, Impor/Ekspor Konfig),
+ * Drawer garis tiga: MENU satu menu Konfig saja
+ * (0.1.72; Tempel/Impor/Ekspor/Daftar di halamannya),
  * PENGATURAN (Auto Ping, Per-app VPN, DNS Cloudflare +
  * Panel Log Mini toggle), UTILITAS (Ping Semua Server,
  * Ping Host, Cek IP Publik, Tes DNS, Hotspot Lokal,
@@ -104,9 +103,6 @@ fun HomeScreen(
     onAutoPingSettingsClick: () -> Unit,
     onSecurityClick: () -> Unit,
     onLogSettingsClick: () -> Unit,
-    onImportClick: () -> Unit,
-    onPasteClick: () -> Unit,
-    onExportClick: () -> Unit,
     onShareClick: () -> Unit,
     onCopySummaryClick: () -> Unit,
     onToggleAutoScroll: () -> Unit,
@@ -118,7 +114,6 @@ fun HomeScreen(
     onToggleTls: () -> Unit,
     onToggleReality: () -> Unit,
     onNavigateToConfig: () -> Unit,
-    onCreateNewConfig: () -> Unit,
     onNavigateToTools: (ToolsAction) -> Unit,
     onPingAllServersClick: () -> Unit,
     onLicensesClick: () -> Unit,
@@ -162,13 +157,12 @@ fun HomeScreen(
             override fun onLost(network: Network) {
                 onNetworkChanged()
             }
-
-            override fun onCapabilitiesChanged(
-                network: Network,
-                capabilities: NetworkCapabilities
-            ) {
-                onNetworkChanged()
-            }
+            // 0.1.72: onCapabilitiesChanged SENGAJA tidak
+            // dipakai — callback itu beruntun berkali-kali
+            // dan membuat cek IP terasa spam/berkala. Cek
+            // IP hanya sekali saat jaringan default benar-
+            // benar berganti (onAvailable/onLost), saat
+            // buka/connect/disconnect, atau refresh manual.
         }
         try {
             connectivity?.registerDefaultNetworkCallback(callback)
@@ -208,11 +202,7 @@ fun HomeScreen(
                 onLogSettingsClick = {
                     drawerAction(onLogSettingsClick)
                 },
-                onServerListClick = { drawerAction(onNavigateToConfig) },
-                onCreateNewConfigClick = { drawerAction(onCreateNewConfig) },
-                onImportClick = { drawerAction(onImportClick) },
-                onPasteClick = { drawerAction(onPasteClick) },
-                onExportClick = { drawerAction(onExportClick) },
+                onConfigClick = { drawerAction(onNavigateToConfig) },
                 onPerAppVpnClick = { drawerAction { onNavigateToTools(ToolsAction.PER_APP_VPN) } },
                 onHotspotClick = { drawerAction { onNavigateToTools(ToolsAction.HOTSPOT) } },
                 onCheckIpClick = { drawerAction { onNavigateToTools(ToolsAction.CHECK_IP) } },

@@ -57,19 +57,27 @@ fun TrafficChartCard(
             while (upHistory.size > 60) upHistory.removeAt(0)
         }
     }
+    // IP + provider (0.1.72 provider tampil lagi, revisi
+    // C1): sebelum connect jaringan asli, sesudah connect
+    // tunnel. Provider kosong = tidak ditampilkan.
+    fun providerSuffix(provider: String?): String =
+        provider?.takeIf { it.isNotBlank() }
+            ?.let { " · $it" } ?: ""
     val ipLine = if (state.isConnected) {
         when {
             state.tunnelIp == null -> "📍 IP: mengecek…"
             state.tunnelIp.isEmpty() -> "📍 IP: gagal dicek" +
                 (state.tunnelIpError?.let { " ($it)" } ?: "")
-            else -> "📍 IP: ${state.tunnelIp}"
+            else -> "📍 IP: ${state.tunnelIp}" +
+                providerSuffix(state.tunnelProvider)
         }
     } else {
         when {
             state.localIp == null -> "📍 IP: mengecek…"
             state.localIp.isEmpty() -> "📍 IP: gagal dicek" +
                 (state.localIpError?.let { " ($it)" } ?: "")
-            else -> "📍 IP: ${state.localIp}"
+            else -> "📍 IP: ${state.localIp}" +
+                providerSuffix(state.localProvider)
         }
     }
     Column(
@@ -159,6 +167,8 @@ fun TrafficChartCard(
                     fontSize = 10.sp,
                     maxLines = 1,
                     softWrap = false,
+                    overflow = androidx.compose.ui.text.style
+                        .TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 // Refresh IP manual (0.1.68): sebelum
