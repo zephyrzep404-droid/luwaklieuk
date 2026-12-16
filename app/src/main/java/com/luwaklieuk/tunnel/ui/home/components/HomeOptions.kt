@@ -27,9 +27,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 enum class HomeTab { SSH, LOG }
 
 /**
- * Baris tab MODE | LOG di bawah header (0.1.76: label
- * "SSH" diganti "MODE" — isinya semua 12 mode, bukan SSH
- * saja). Tab aktif: teks cyan
+ * Baris tab PROMO | LOG di bawah header (0.1.84: chip
+ * mode pindah ke drawer, tab ini isinya kolom pesan promo
+ * konfig aktif — label "MODE" diganti "PROMO" supaya
+ * jujur). Tab aktif: teks cyan
  * tebal + garis bawah cyan; tidak aktif: teks muted.
  * Dibuat manual (bukan TabRow Material3) supaya persis
  * mockup dan tanpa API tambahan.
@@ -51,7 +52,7 @@ fun SshLogTabs(
             .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
         TabItem(
-            label = "MODE",
+            label = "PROMO",
             selected = selected == HomeTab.SSH,
             onClick = { onSelect(HomeTab.SSH) },
             modifier = Modifier.weight(1f)

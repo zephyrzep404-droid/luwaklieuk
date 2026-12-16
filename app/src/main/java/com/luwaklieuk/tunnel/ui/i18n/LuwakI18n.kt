@@ -217,6 +217,10 @@ object LuwakI18n {
         "Ceritakan kritik/saranmu, atau untuk bug: langkahnya, yang terjadi, dan yang diharapkan." to "Describe your feedback, or for a bug: the steps, what happened, and what you expected.",
         // --- Ekspor ---
         "TEKS PROMO (HTML)" to "PROMO TEXT (HTML)",
+        "PESAN KONFIG" to "CONFIG MESSAGE",
+        "Belum ada konfig aktif — impor atau buat konfig dulu, pesan promonya tampil di sini." to "No active config yet — import or create one first, its promo message shows here.",
+        "Konfig aktif tidak punya teks promo. Pembuat konfig bisa mengisinya di Ekspor Konfig." to "The active config has no promo text. The config maker can fill it in Export Config.",
+        "Konfig kedaluwarsa — CONNECT ditolak, hubungi pembuat konfig." to "Config expired — CONNECT is rejected, contact the config maker.",
         "MASA BERLAKU (WIB)" to "EXPIRY (WIB)",
         "TAMPIL / PRIVATE" to "VISIBLE / PRIVATE",
         "KATA SANDI KUNCI" to "LOCK PASSWORD",

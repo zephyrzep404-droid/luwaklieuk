@@ -24,6 +24,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.R
+import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import androidx.compose.ui.platform.LocalContext
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
@@ -44,8 +49,13 @@ import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
 /**
- * Navigation drawer Luwaklieuk redesign 0.1.4 (mockup user):
- * mode TIDAK lagi di drawer (semua 12 mode chip di Home).
+ * Navigation drawer Luwaklieuk redesign 0.1.4 (mockup user).
+ * 0.1.84 (permintaan conk, mock disetujui): 12 chip mode
+ * pindah dari depan Home ke section MODE di drawer ini —
+ * baris "Mode Tunneling" diketuk membuka chip yang PERSIS
+ * sama (ModeChipsGrid), ketuk chip membuka editor mode itu
+ * sama seperti dulu di Home. Ruang Home yang kosong jadi
+ * kolom teks promo konfig aktif.
  * Isi drawer:
  * - Header: logo + LUWAKLIEUK + VPN Tunneling +
  *   "2026 © aconk&bhod team" + versi BuildConfig.
@@ -86,6 +96,9 @@ fun LuwakDrawerContent(
     onConfigClick: () -> Unit,
     onImportClick: () -> Unit,
     onExportClick: () -> Unit,
+    // 0.1.84: chip 12 mode di drawer (pindahan Home).
+    selectedMode: TunnelMode,
+    onModeSelected: (TunnelMode) -> Unit,
     onPerAppVpnClick: () -> Unit,
     onHotspotClick: () -> Unit,
     onCheckIpClick: () -> Unit,
@@ -163,6 +176,37 @@ fun LuwakDrawerContent(
             subtitle = "Simpan konfig aktif jadi file .lwk",
             trailing = "›"
         )
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = LuwakTokens.CardBorder)
+        Spacer(Modifier.height(12.dp))
+
+        // 0.1.84: MODE expandable — baris diketuk, 12 chip
+        // mode yang persis sama seperti dulu di Home keluar
+        // di bawahnya (mock disetujui conk). rememberSaveable
+        // supaya keadaan buka/tutup tidak reset tiap drawer
+        // ditutup-dibuka. Ketuk chip = jalur yang sama
+        // persis dengan chip Home lama (editor mode itu,
+        // terkunci saat terhubung).
+        DrawerSectionTitle("MODE")
+        var modeExpanded by rememberSaveable {
+            mutableStateOf(false)
+        }
+        DrawerRow(
+            LuwakIcons.Apps,
+            "Mode Tunneling",
+            { modeExpanded = !modeExpanded },
+            subtitle = "Terpilih: ${selectedMode.label}",
+            trailing = if (modeExpanded) "▴" else "▾"
+        )
+        if (modeExpanded) {
+            Spacer(Modifier.height(6.dp))
+            ModeChipsGrid(
+                selectedMode = selectedMode,
+                onModeSelected = onModeSelected,
+                showTitle = false
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)

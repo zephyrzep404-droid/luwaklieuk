@@ -376,6 +376,30 @@ class MainActivity : ComponentActivity() {
                     action()
                 }
 
+                // Chip mode -> editor mode itu (0.1.29; chip
+                // pindah ke drawer 0.1.84, pensil Home tetap
+                // jalur ini). selectMode false = terkunci
+                // koneksi, editor tidak dibuka. Mode sama
+                // dengan config aktif = edit config aktif;
+                // beda atau belum ada config = editor config
+                // BARU mode chip (simpan = entri baru, aktif
+                // hanya sesuai toggle editor).
+                fun openModeEditor(mode: TunnelMode) {
+                    if (homeViewModel.selectMode(mode)) {
+                        val activeId =
+                            configState.activeConfigId
+                        editorKey = if (
+                            configState.activeConfig?.mode ==
+                                mode && activeId != null
+                        ) {
+                            "edit:$activeId"
+                        } else {
+                            "new:${mode.name}"
+                        }
+                        screen = Screen.CONFIG_EDITOR
+                    }
+                }
+
                 // Back Android: drawer terbuka = tutup drawer
                 // dulu; layar selain Home kembali ke Home
                 // (bukan keluar aplikasi). Di Home sendiri
@@ -952,6 +976,16 @@ class MainActivity : ComponentActivity() {
                             onExportClick = {
                                 drawerAction { exportConfig() }
                             },
+                            // 0.1.84: chip 12 mode di drawer,
+                            // jalur editor yang sama persis
+                            // dengan chip Home lama.
+                            selectedMode =
+                                homeState.selectedMode,
+                            onModeSelected = { mode ->
+                                drawerAction {
+                                    openModeEditor(mode)
+                                }
+                            },
                             onPerAppVpnClick = {
                                 drawerAction {
                                     toolsAction =
@@ -1038,30 +1072,11 @@ class MainActivity : ComponentActivity() {
                             onRefreshIp = homeViewModel::refreshIpManually,
                             onHomeVisible = homeViewModel::onHomeVisible,
                             onNetworkChanged = homeViewModel::onNetworkChanged,
-                            // Chip mode -> editor mode itu
-                            // (0.1.29). selectMode false =
-                            // terkunci koneksi, editor tidak
-                            // dibuka. Mode sama dengan config
-                            // aktif = edit config aktif; beda
-                            // atau belum ada config = editor
-                            // config BARU mode chip (simpan =
-                            // entri baru, aktif hanya sesuai
-                            // toggle editor).
-                            onModeSelected = { mode ->
-                                if (homeViewModel.selectMode(mode)) {
-                                    val activeId =
-                                        configState.activeConfigId
-                                    editorKey = if (
-                                        configState.activeConfig?.mode ==
-                                            mode && activeId != null
-                                    ) {
-                                        "edit:$activeId"
-                                    } else {
-                                        "new:${mode.name}"
-                                    }
-                                    screen = Screen.CONFIG_EDITOR
-                                }
-                            },
+                            // Pensil kartu status -> editor
+                            // mode konfig aktif (jalur chip
+                            // mode yang sama; chip-nya sendiri
+                            // pindah ke drawer 0.1.84).
+                            onModeSelected = ::openModeEditor,
                             onShareClick = ::shareConfig,
                             onCopySummaryClick = ::copySummaryToClipboard,
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,

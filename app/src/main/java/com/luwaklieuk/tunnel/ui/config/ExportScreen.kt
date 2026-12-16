@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,16 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
@@ -57,7 +55,11 @@ import java.util.TimeZone
  * atau polos. 0.1.76: nama file .lwk bisa diedit manual
  * (A3, disanitasi ConfigExporter.sanitizeFileName) dan
  * teks Private jujur — Private hanya terkunci bila
- * ekspor memakai kata sandi (audit 4).
+ * ekspor memakai kata sandi (audit 4). 0.1.84: halaman
+ * dirampingkan (padding/jarak lebih rapat, baris
+ * Tampil/Private lebih pendek), kolom promo fleksibel
+ * memanjang lalu gulir di dalam kolomnya sendiri, kolom
+ * masa berlaku dirampingkan (label tidak lagi patah).
  */
 @Composable
 fun ExportScreen(
@@ -112,8 +114,8 @@ fun ExportScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (config == null) {
             Text(
@@ -155,10 +157,15 @@ fun ExportScreen(
                 placeholder = {
                     Text(tr("Kosong — isi & edit sendiri…"))
                 },
+                // 0.1.84: kolom promo fleksibel — memanjang
+                // mengikuti isi sampai 10 baris, sesudah itu
+                // gulir di dalam kolom ini saja (halaman
+                // tidak ikut memanjang tanpa batas).
                 modifier = Modifier
                     .fillMaxWidth()
                     .goldCornerLines(LuwakTokens.FieldRadius),
-                minLines = 3
+                minLines = 3,
+                maxLines = 10
             )
             Text(
                 "Contoh: <b><font color=\"#f472b6\">PROMO!</font></b> " +
@@ -173,19 +180,26 @@ fun ExportScreen(
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
                 )
-                Text(renderPromoHtml(promo), color = LuwakTokens.White)
+                Text(
+                    renderPromoHtml(promo),
+                    color = LuwakTokens.White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 120.dp)
+                        .verticalScroll(rememberScrollState())
+                )
             }
         }
 
         ExportCard("MASA BERLAKU (WIB)") {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 DateField(day, { day = it }, "Tgl", Modifier.weight(1f))
                 DateField(month, { month = it }, "Bln", Modifier.weight(1f))
-                DateField(year, { year = it }, "Tahun", Modifier.weight(1.4f))
-                DateField(hour, { hour = it }, "Jam", Modifier.weight(1f))
-                DateField(minute, { minute = it }, "Mnt", Modifier.weight(1f))
+                DateField(year, { year = it }, "Tahun", Modifier.weight(1.5f))
+                DateField(hour, { hour = it }, "Jam", Modifier.weight(0.95f))
+                DateField(minute, { minute = it }, "Mnt", Modifier.weight(0.95f))
             }
             Text(
                 tr(
@@ -201,12 +215,15 @@ fun ExportScreen(
         ExportCard("TAMPIL / PRIVATE") {
             ExportField.entries.forEach { field ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         tr(field.label),
                         color = LuwakTokens.White,
+                        fontSize = 14.sp,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
@@ -373,8 +390,8 @@ private fun ExportCard(
             .clip(RoundedCornerShape(14.dp))
             .background(LuwakTokens.Card)
             .goldCornerLines(14.dp)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             tr(title),
@@ -396,7 +413,21 @@ private fun DateField(
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(it.filter { c -> c.isDigit() }.take(4)) },
-        label = { Text(tr(label), fontSize = 12.sp) },
+        // 0.1.84: label satu baris kecil — "Jam"/"Mnt"
+        // tidak lagi patah dua baris di kolom sempit.
+        label = {
+            Text(
+                tr(label),
+                fontSize = 11.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        textStyle = TextStyle(fontSize = 14.sp),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number
+        ),
         singleLine = true,
         modifier = modifier.goldCornerLines(
             LuwakTokens.FieldRadius
@@ -426,68 +457,5 @@ private fun parseExpiry(
         )
         calendar.set(Calendar.MILLISECOND, 0)
         calendar.timeInMillis
-    }.getOrNull()
-}
-
-/**
- * Render promo HTML tersanitasi: hanya b/strong, i/em, u,
- * br, font color, span style color. Tag lain dibuang,
- * script tidak pernah dijalankan.
- */
-fun renderPromoHtml(html: String): AnnotatedString {
-    val clean = html
-        .replace(Regex("(?is)<script.*?</script>"), "")
-        .replace(Regex("(?is)<style.*?</style>"), "")
-    return buildAnnotatedString {
-        var bold = 0
-        var italic = 0
-        var underline = 0
-        val colors = mutableListOf<Color?>()
-        val tokenRegex = Regex("<[^>]+>|[^<]+")
-        for (match in tokenRegex.findAll(clean)) {
-            val token = match.value
-            if (!token.startsWith("<")) {
-                val style = SpanStyle(
-                    fontWeight = if (bold > 0) FontWeight.Bold else null,
-                    fontStyle = if (italic > 0) FontStyle.Italic else null,
-                    textDecoration = if (underline > 0) {
-                        TextDecoration.Underline
-                    } else {
-                        null
-                    },
-                    color = colors.lastOrNull { it != null }
-                        ?: Color.Unspecified
-                )
-                withStyle(style) { append(token) }
-                continue
-            }
-            val tag = token.lowercase()
-            when {
-                tag.startsWith("<br") -> append("\n")
-                tag == "<b>" || tag == "<strong>" -> bold++
-                tag == "</b>" || tag == "</strong>" ->
-                    bold = (bold - 1).coerceAtLeast(0)
-                tag == "<i>" || tag == "<em>" -> italic++
-                tag == "</i>" || tag == "</em>" ->
-                    italic = (italic - 1).coerceAtLeast(0)
-                tag == "<u>" -> underline++
-                tag == "</u>" ->
-                    underline = (underline - 1).coerceAtLeast(0)
-                tag.startsWith("<font") || tag.startsWith("<span") ->
-                    colors.add(parseHtmlColor(tag))
-                tag == "</font>" || tag == "</span>" ->
-                    if (colors.isNotEmpty()) {
-                        colors.removeAt(colors.lastIndex)
-                    }
-            }
-        }
-    }
-}
-
-private fun parseHtmlColor(tag: String): Color? {
-    val hex = Regex("#([0-9a-fA-F]{6})").find(tag)?.groupValues?.get(1)
-        ?: return null
-    return runCatching {
-        Color(0xFF000000 or hex.toLong(16))
     }.getOrNull()
 }

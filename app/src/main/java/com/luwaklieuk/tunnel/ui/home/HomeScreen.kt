@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -48,7 +49,8 @@ import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeTab
 import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
-import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
+import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import com.luwaklieuk.tunnel.ui.home.components.SshLogTabs
 import com.luwaklieuk.tunnel.ui.home.components.StatsCard
 import com.luwaklieuk.tunnel.ui.home.components.StatusConnectRow
@@ -70,12 +72,15 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * user): di bawah header baris pill status (kiri) + tombol
  * CONNECT (kanan) sejajar sama besar, statistik
  * Download/Upload kecil ramping di bawahnya, lalu tab
- * SSH|LOG. Tab SSH: label MODE TUNNELING + SEMUA 12 mode
- * chip 4 sebaris x 3 baris (hanya nama, tanpa keterangan),
- * kartu ringkasan config aktif ramping, sub-pilihan V2Ray
- * (kalau mode V2Ray). Impor/Ekspor Konfig TIDAK di Home
- * (ada di drawer garis tiga + halaman Config). Panel log
- * mini opt-in (toggle drawer) di paling bawah tab SSH.
+ * PROMO|LOG. 0.1.84 (permintaan conk, mock disetujui):
+ * 12 chip mode pindah ke menu Mode drawer garis tiga;
+ * ruang Home yang kosong jadi kolom PESAN KONFIG — teks
+ * promo HTML berwarna dari konfig aktif (render tersanitasi
+ * yang sama dengan pratinjau Ekspor, script tidak jalan),
+ * sub-pilihan V2Ray tetap tampil kalau mode V2Ray. Impor/
+ * Ekspor Konfig TIDAK di Home (ada di drawer + halaman
+ * Config). Panel log mini opt-in (toggle drawer) di
+ * paling bawah tab PROMO.
  *
  * Drawer garis tiga: MENU satu menu Konfig saja
  * (0.1.72; Tempel/Impor/Ekspor/Daftar di halamannya),
@@ -235,29 +240,30 @@ fun HomeScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
                 ) {
-                    ModeChipsGrid(
-                        selectedMode = state.selectedMode,
-                        onModeSelected = onModeSelected
-                    )
-                    // Chip beda dari config aktif (0.1.28,
-                    // teks 0.1.29): peringatan menetap di Home,
+                    // 0.1.84: kolom promo konfig aktif di
+                    // ruang bekas chip mode (chip pindah ke
+                    // drawer Mode, persis sama).
+                    PromoMessageCard(config = state.config)
+                    // Mode terpilih beda dari config aktif
+                    // (0.1.28): peringatan menetap di Home,
                     // bukan cuma notice sesaat. CONNECT memakai
-                    // mode config aktif dan ditolak selama chip
-                    // beda — ketuk chip lagi membuka editor mode
-                    // chip (config baru), ketuk chip config aktif
-                    // membuka editor config aktif.
+                    // mode config aktif dan ditolak selama mode
+                    // terpilih beda — chip mode sekarang di
+                    // drawer Mode (0.1.84).
                     val activeMode = state.config?.mode
                     if (activeMode != null &&
                         state.selectedMode != activeMode
                     ) {
                         Text(
-                            "Chip ${state.selectedMode.label} beda dari " +
-                                "konfig aktif (${activeMode.label}). " +
-                                "CONNECT tidak jalan dengan mode chip " +
-                                "di atas konfig lain — ketuk chip " +
-                                "${state.selectedMode.label} lagi untuk " +
-                                "buat konfig mode itu di editor, atau " +
-                                "ketuk chip ${activeMode.label} untuk " +
+                            "Mode terpilih ${state.selectedMode.label} " +
+                                "beda dari konfig aktif " +
+                                "(${activeMode.label}). CONNECT tidak " +
+                                "jalan dengan mode lain di atas konfig " +
+                                "ini — buka menu Mode di drawer garis " +
+                                "tiga, ketuk chip " +
+                                "${state.selectedMode.label} untuk buat " +
+                                "konfig mode itu di editor, atau ketuk " +
+                                "chip ${activeMode.label} untuk " +
                                 "edit/memakai konfig aktif.",
                             color = LuwakTokens.Danger,
                             fontSize = 12.sp,
@@ -404,6 +410,99 @@ private fun LogOverlayPanel(
                     fontFamily = FontFamily.Monospace
                 )
             }
+        }
+    }
+}
+
+/**
+ * Kolom PESAN KONFIG Home 0.1.84 (permintaan conk, mock
+ * disetujui): ruang bekas 12 chip mode (pindah ke drawer
+ * Mode) diisi teks promo HTML berwarna dari konfig aktif,
+ * render tersanitasi yang sama persis dengan pratinjau
+ * Ekspor (renderPromoHtml — script tidak pernah jalan).
+ * Jujur saat kosong: belum ada konfig / konfig tanpa promo
+ * disebut apa adanya, tidak dikarang. Promo panjang gulir
+ * di dalam kolom ini saja. Konfig kedaluwarsa ditandai
+ * merah (CONNECT memang ditolak jujur).
+ */
+@Composable
+private fun PromoMessageCard(
+    config: LuwakConfig?,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                LuwakTokens.CardGradientPinkToCyan,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
+            .goldCornerLines()
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                tr("PESAN KONFIG"),
+                color = LuwakTokens.Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+            if (config != null) {
+                Text(
+                    config.name,
+                    color = LuwakTokens.White,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        when {
+            config == null -> Text(
+                tr(
+                    "Belum ada konfig aktif — impor atau buat " +
+                        "konfig dulu, pesan promonya tampil di sini."
+                ),
+                color = LuwakTokens.White,
+                fontSize = 13.sp
+            )
+            config.promoHtml.isBlank() -> Text(
+                tr(
+                    "Konfig aktif tidak punya teks promo. " +
+                        "Pembuat konfig bisa mengisinya di " +
+                        "Ekspor Konfig."
+                ),
+                color = LuwakTokens.White,
+                fontSize = 13.sp
+            )
+            else -> Text(
+                renderPromoHtml(config.promoHtml),
+                color = LuwakTokens.White,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 180.dp)
+                    .verticalScroll(rememberScrollState())
+            )
+        }
+        if (config?.isExpired == true) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr(
+                    "Konfig kedaluwarsa — CONNECT ditolak, " +
+                        "hubungi pembuat konfig."
+                ),
+                color = LuwakTokens.Danger,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

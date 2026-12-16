@@ -37,23 +37,30 @@ import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * SEMUA 12 mode tunneling tampil di depan Home sebagai chip
- * 4 sebaris x 3 baris (0.1.40, mock home-mode4) — HANYA
- * nama mode, tanpa keterangan di kartu (keterangan tiap
- * mode ada di editor, di bawah chip mode terpilih). Chip
- * terpilih menyala gradien merah->cyan. Ketuk chip (0.1.29)
- * langsung membuka editor manual mode itu (MainActivity):
- * mode sama dengan config aktif = edit config aktif; beda =
- * editor config BARU mode chip, config aktif tidak diubah
- * diam-diam. Mode kerangka (tanda •) tetap bisa dipilih
- * tapi CONNECT gagal jujur sampai engine-nya dibuat —
- * keterangan jujurnya di editor mode itu.
+ * SEMUA 12 mode tunneling sebagai chip 4 sebaris x 3 baris
+ * — HANYA nama mode, tanpa keterangan di kartu (keterangan
+ * tiap mode ada di editor, di bawah chip mode terpilih).
+ * Chip terpilih menyala gradien merah->cyan. Ketuk chip
+ * (0.1.29) langsung membuka editor manual mode itu
+ * (MainActivity): mode sama dengan config aktif = edit
+ * config aktif; beda = editor config BARU mode chip, config
+ * aktif tidak diubah diam-diam. Mode kerangka (tanda •)
+ * tetap bisa dipilih tapi CONNECT gagal jujur sampai
+ * engine-nya dibuat — keterangan jujurnya di editor mode
+ * itu.
+ *
+ * 0.1.84 (permintaan conk, mock disetujui): grid ini pindah
+ * dari depan Home ke menu Mode di drawer garis tiga, chip
+ * PERSIS sama; ruang Home yang kosong jadi kolom teks promo
+ * konfig aktif. showTitle=false di drawer karena judul
+ * section MODE sudah ada di atasnya.
  */
 @Composable
 fun ModeChipsGrid(
     selectedMode: TunnelMode,
     onModeSelected: (TunnelMode) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showTitle: Boolean = true
 ) {
     Column(
         modifier = modifier
@@ -65,15 +72,17 @@ fun ModeChipsGrid(
             .goldCornerLines()
             .padding(12.dp)
     ) {
-        Text(
-            "MODE TUNNELING",
-            color = LuwakTokens.Gold,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false
-        )
-        Spacer(Modifier.height(6.dp))
+        if (showTitle) {
+            Text(
+                "MODE TUNNELING",
+                color = LuwakTokens.Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(Modifier.height(6.dp))
+        }
         val modeRows = TunnelMode.entries.chunked(4)
         modeRows.forEachIndexed { rowIndex, rowModes ->
             Row(
