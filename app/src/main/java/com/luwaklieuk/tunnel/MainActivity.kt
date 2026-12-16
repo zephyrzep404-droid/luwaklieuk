@@ -516,7 +516,21 @@ class MainActivity : ComponentActivity() {
                                 out.write(pending.second.toByteArray(Charsets.UTF_8))
                             } ?: error("output stream kosong")
                         }.isSuccess
-                        homeViewModel.onExportResult(written, pending.first)
+                        val actualName = runCatching {
+                            context.contentResolver.query(
+                                uri,
+                                arrayOf(OpenableColumns.DISPLAY_NAME),
+                                null, null, null
+                            )?.use { cursor ->
+                                if (cursor.moveToFirst()) {
+                                    cursor.getString(0)
+                                } else {
+                                    null
+                                }
+                            }
+                        }.getOrNull()?.takeIf { it.isNotBlank() }
+                            ?: pending.first
+                        homeViewModel.onExportResult(written, actualName)
                     }
                 }
                 // Konfirmasi ekspor (audit 0.1.10): file .lwk

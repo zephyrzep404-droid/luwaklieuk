@@ -4,6 +4,7 @@ import android.util.Base64
 import org.json.JSONObject
 import java.security.SecureRandom
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -118,17 +119,26 @@ object LockedExport {
             val cipherText = Base64.decode(
                 root.getString("private"), Base64.NO_WRAP
             )
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                deriveKey(
-                    password, salt,
-                    root.optInt("iterations", ITERATIONS)
-                ),
-                GCMParameterSpec(128, iv)
-            )
+            // Kunci manual UTF-8 dulu (jalan API 24+);
+            // file lama non-ASCII dari PBKDF2 sistem
+            // (API 26+) dicoba sebagai fallback.
+            val iterations = root.optInt("iterations", ITERATIONS)
+            var plainText: String? = null
+            for (key in deriveKeys(password, salt, iterations)) {
+                plainText = runCatching {
+                    val cipher = Cipher.getInstance(
+                        "AES/GCM/NoPadding"
+                    )
+                    cipher.init(
+                        Cipher.DECRYPT_MODE, key,
+                        GCMParameterSpec(128, iv)
+                    )
+                    cipher.doFinal(cipherText).decodeToString()
+                }.getOrNull()
+                if (plainText != null) break
+            }
             val privateJson = JSONObject(
-                cipher.doFinal(cipherText).decodeToString()
+                plainText ?: error("kata sandi salah")
             )
             val merged = JSONObject()
             val visible = root.optJSONObject("visible") ?: JSONObject()
@@ -148,11 +158,76 @@ object LockedExport {
         password: String,
         salt: ByteArray,
         iterations: Int = ITERATIONS
-    ): SecretKeySpec {
-        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, 256)
-        val keyBytes = SecretKeyFactory
-            .getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(spec).encoded
-        return SecretKeySpec(keyBytes, "AES")
+    ): SecretKeySpec = SecretKeySpec(
+        pbkdf2HmacSha256(
+            password.toByteArray(Charsets.UTF_8),
+            salt, iterations, 32
+        ),
+        "AES"
+    )
+
+    private fun deriveKeys(
+        password: String,
+        salt: ByteArray,
+        iterations: Int
+    ): List<SecretKeySpec> {
+        val keys = mutableListOf(deriveKey(password, salt, iterations))
+        // Fallback file lama: PBKDF2WithHmacSHA256 sistem
+        // hanya ada API 26+; di API 24/25 runCatching gagal
+        // dan kunci manual di atas yang dipakai.
+        runCatching {
+            val spec = PBEKeySpec(
+                password.toCharArray(), salt, iterations, 256
+            )
+            val legacy = SecretKeyFactory
+                .getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec).encoded
+            val legacyKey = SecretKeySpec(legacy, "AES")
+            if (!legacy.contentEquals(keys[0].encoded)) {
+                keys.add(legacyKey)
+            }
+        }
+        return keys
+    }
+
+    /**
+     * PBKDF2-HMAC-SHA256 manual (0.1.75): deterministik
+     * UTF-8 dan jalan di Android 7 (API 24), tidak
+     * bergantung PBKDF2WithHmacSHA256 yang baru ada API 26.
+     */
+    private fun pbkdf2HmacSha256(
+        password: ByteArray,
+        salt: ByteArray,
+        iterations: Int,
+        keyLength: Int
+    ): ByteArray {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(password, "HmacSHA256"))
+        val hashLength = mac.macLength
+        val blocks = (keyLength + hashLength - 1) / hashLength
+        val derived = ByteArray(blocks * hashLength)
+        for (block in 1..blocks) {
+            mac.update(salt)
+            mac.update(
+                byteArrayOf(
+                    (block ushr 24).toByte(),
+                    (block ushr 16).toByte(),
+                    (block ushr 8).toByte(),
+                    block.toByte()
+                )
+            )
+            var u = mac.doFinal()
+            val t = u.copyOf()
+            repeat(iterations - 1) {
+                u = mac.doFinal(u)
+                for (i in t.indices) {
+                    t[i] = (t[i].toInt() xor u[i].toInt()).toByte()
+                }
+            }
+            System.arraycopy(
+                t, 0, derived, (block - 1) * hashLength, hashLength
+            )
+        }
+        return derived.copyOf(keyLength)
     }
 }
