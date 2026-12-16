@@ -2,12 +2,14 @@ package com.luwaklieuk.tunnel
 
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
+import android.Manifest
 import android.app.Activity
 import android.content.ClipData
 import android.content.ComponentName
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.core.CrashLog
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
@@ -584,8 +587,21 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                // CONNECT -> minta izin VpnService.prepare, lalu jalankan LuwakVpnService.
+                // CONNECT -> (Android 13+) minta izin notifikasi
+                // runtime dulu, lalu izin VpnService.prepare, lalu
+                // jalankan LuwakVpnService. Urutannya disengaja
+                // satu-satu: dua dialog sistem bersamaan saling
+                // menimpa. POST_NOTIFICATIONS sudah dideklarasikan
+                // di manifest sejak lama tapi tidak pernah diminta,
+                // jadi di Android 13+ notifikasi status FGS tidak
+                // tampil di laci notifikasi. Ditolak pun CONNECT
+                // TETAP jalan (tunnel tidak boleh bergantung pada
+                // izin notifikasi) — hanya notifikasinya yang
+                // tidak tampil, dan itu dicatat jujur di LOG.
+                // Android <= 12 tidak punya izin ini: langsung
+                // lanjut tanpa dialog apa pun.
                 var pendingConfig by remember { mutableStateOf<LuwakConfig?>(null) }
+                var pendingNotifConfig by remember { mutableStateOf<LuwakConfig?>(null) }
                 val prepareLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.StartActivityForResult()
                 ) { result ->
@@ -603,20 +619,66 @@ class MainActivity : ComponentActivity() {
                         TunnelLogBus.setConnected(false)
                     }
                 }
+                // Lanjut ke izin VPN / start service. Dipakai jalur
+                // langsung (izin notifikasi sudah ada / Android
+                // lama) dan callback izin notifikasi (diberi
+                // maupun ditolak).
+                fun proceedConnect(config: LuwakConfig) {
+                    val prepareIntent = VpnService.prepare(context)
+                    if (prepareIntent == null) {
+                        startVpnService(config)
+                    } else {
+                        pendingConfig = config
+                        prepareLauncher.launch(prepareIntent)
+                    }
+                }
+                val notificationPermissionLauncher =
+                    rememberLauncherForActivityResult(
+                        contract = ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        val config = pendingNotifConfig
+                        pendingNotifConfig = null
+                        if (config == null) {
+                            // Dibatalkan disconnect saat dialog
+                            // tampil: jangan start apa pun.
+                            TunnelLogBus.setConnected(false)
+                        } else {
+                            if (!granted) {
+                                TunnelLogBus.emit(
+                                    LogLine(
+                                        "Izin notifikasi ditolak: tunnel tetap jalan, " +
+                                            "notifikasi status tidak tampil",
+                                        LogKind.NORMAL
+                                    )
+                                )
+                            }
+                            proceedConnect(config)
+                        }
+                    }
                 LaunchedEffect(Unit) {
                     homeViewModel.connectRequest.collect { config ->
-                        val prepareIntent = VpnService.prepare(context)
-                        if (prepareIntent == null) {
-                            startVpnService(config)
+                        // Konstanta POST_NOTIFICATIONS hanya string
+                        // inline; cabang API 33+ yang menjaganya
+                        // tidak diminta di Android lama.
+                        val needsNotificationPermission =
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context, Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                        if (needsNotificationPermission) {
+                            pendingNotifConfig = config
+                            notificationPermissionLauncher.launch(
+                                Manifest.permission.POST_NOTIFICATIONS
+                            )
                         } else {
-                            pendingConfig = config
-                            prepareLauncher.launch(prepareIntent)
+                            proceedConnect(config)
                         }
                     }
                 }
                 LaunchedEffect(Unit) {
                     homeViewModel.disconnectRequest.collect {
                         pendingConfig = null
+                        pendingNotifConfig = null
                         // ACTION_STOP dikirim sebagai intent, BUKAN
                         // stopService (0.1.28): bila service sudah
                         // berhenti sendiri (gagal/putus dari luar)

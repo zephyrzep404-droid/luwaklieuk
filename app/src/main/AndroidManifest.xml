@@ -7,9 +7,22 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Hotspot lokal (WifiManager.startLocalOnlyHotspot): butuh izin lokasi
-         runtime untuk SSID/password + CHANGE_WIFI_STATE. -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Hotspot lokal (WifiManager.startLocalOnlyHotspot) +
+         CHANGE_WIFI_STATE. Aplikasi target API 33+: izin runtime-nya
+         NEARBY_WIFI_DEVICES (Android 13+), BUKAN lokasi lagi;
+         neverForLocation jujur karena hotspot lokal tidak pernah
+         dipakai menurunkan lokasi perangkat. ACCESS_FINE_LOCATION
+         hanya untuk Android <= 12 (maxSdkVersion 32) supaya
+         perangkat Android 13+ tidak dimintai izin lokasi sama
+         sekali. Tidak ada fitur lain yang memakai lokasi/Wi-Fi
+         scan, jadi pembatasan ini tidak memutus apa pun. -->
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="33" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
 
     <!-- Supaya PackageManager menampilkan semua aplikasi yang bisa diluncurkan
@@ -99,7 +112,14 @@
             </intent-filter>
         </service>
 
-        <!-- Service VPN beneran: TUN + engine mode terpilih + tun2socks. -->
+        <!-- Service VPN beneran: TUN + engine mode terpilih + tun2socks.
+             Tipe FGS specialUse (Android 14+): tidak ada tipe FGS
+             standar untuk tunnel VPN, jadi subtype di bawah wajib
+             menjelaskan use case-nya (dibaca reviewer Play Console
+             saat deklarasi FGS). Izin pasangannya
+             FOREGROUND_SERVICE_SPECIAL_USE sudah dideklarasikan di
+             atas; startForeground memakai konstanta
+             FOREGROUND_SERVICE_TYPE_SPECIAL_USE di LuwakVpnService. -->
         <service
             android:name=".service.LuwakVpnService"
             android:exported="false"
@@ -108,6 +128,9 @@
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated VPN tunnel: keeps the VpnService tunnel the user explicitly turned on running, and shows its ongoing connection-status notification, until the user disconnects. No standard foreground service type covers a VPN tunnel." />
         </service>
 
         <!-- Widget home screen 0.1.47: status + CONNECT/

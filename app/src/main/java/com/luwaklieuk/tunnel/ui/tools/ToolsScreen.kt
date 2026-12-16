@@ -49,7 +49,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * initialAction: kalau halaman dibuka dari drawer Home dengan
  * satu alat dipilih (Pencari IP / Auto Ping / Share Net), alat
  * itu langsung dijalankan sekali saat halaman muncul. Untuk
- * Hotspot, izin lokasi runtime diminta dulu sebelum menyalakan.
+ * Hotspot, izin runtime diminta dulu sebelum menyalakan:
+ * NEARBY_WIFI_DEVICES di Android 13+ (target API 33+ memang
+ * mewajibkan itu untuk startLocalOnlyHotspot), ACCESS_FINE_LOCATION
+ * hanya di Android 12 ke bawah.
  */
 @Composable
 fun ToolsScreen(
@@ -62,8 +65,15 @@ fun ToolsScreen(
     val state by viewModel.uiState.collectAsState()
     var showAppPicker by remember { mutableStateOf(false) }
 
-    // Izin lokasi runtime — wajib untuk startLocalOnlyHotspot (SSID/password
-    // adalah info sensitif lokasi). Kalau ditolak, ViewModel memberi pesan jelas.
+    // Izin runtime hotspot — wajib untuk startLocalOnlyHotspot
+    // (SSID/password info sensitif). Android 13+ (API 33):
+    // NEARBY_WIFI_DEVICES, karena aplikasi target API 33+ tidak
+    // lagi boleh memakai izin lokasi untuk hotspot lokal.
+    // Android 8-12: ACCESS_FINE_LOCATION (di manifest dibatasi
+    // maxSdkVersion 32). Konstanta NEARBY_WIFI_DEVICES hanya
+    // berupa string yang di-inline compiler, aman dirujuk di
+    // perangkat lama selama cabang API-nya tidak dijalankan.
+    // Kalau ditolak, ViewModel memberi pesan jelas.
     val hotspotPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -76,13 +86,19 @@ fun ToolsScreen(
             viewModel.startHotspot()
             return
         }
+        val permission =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Manifest.permission.NEARBY_WIFI_DEVICES
+            } else {
+                Manifest.permission.ACCESS_FINE_LOCATION
+            }
         if (ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_FINE_LOCATION
+                context, permission
             ) == PackageManager.PERMISSION_GRANTED
         ) {
             viewModel.startHotspot()
         } else {
-            hotspotPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            hotspotPermissionLauncher.launch(permission)
         }
     }
 

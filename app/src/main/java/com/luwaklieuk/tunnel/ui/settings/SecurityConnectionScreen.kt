@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,7 @@ import com.luwaklieuk.tunnel.core.history.ConnectionHistoryEntry
 import com.luwaklieuk.tunnel.core.history.ConnectionHistoryStore
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.settings.ConnectionSettings
+import com.luwaklieuk.tunnel.core.ssh.SshHostKeyStore
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import java.text.SimpleDateFormat
@@ -57,6 +60,12 @@ fun SecurityConnectionScreen(
     }
     var history by remember {
         mutableStateOf(ConnectionHistoryStore.load(context))
+    }
+    var hostKeys by remember {
+        mutableStateOf(SshHostKeyStore.loadAll(context))
+    }
+    var pendingHostKeyReset by remember {
+        mutableStateOf<SshHostKeyStore.Entry?>(null)
     }
 
     fun update(next: ConnectionSettings) {
@@ -125,6 +134,37 @@ fun SecurityConnectionScreen(
             )
         }
 
+        SecurityCard(title = "HOST KEY SSH") {
+            Text(
+                "Fingerprint host key server SSH disimpan saat " +
+                    "CONNECT pertama (TOFU) dan wajib sama pada " +
+                    "CONNECT berikutnya — beda = koneksi " +
+                    "dibatalkan sebelum password dikirim " +
+                    "(anti-MITM). Reset hanya kalau server sah " +
+                    "berganti/reinstall; sesudah reset, CONNECT " +
+                    "berikutnya menyimpan fingerprint baru apa " +
+                    "adanya.",
+                color = LuwakTokens.Muted,
+                fontSize = 13.sp
+            )
+            if (hostKeys.isEmpty()) {
+                Text(
+                    "Belum ada fingerprint tersimpan. Muncul " +
+                        "sesudah CONNECT SSH pertama berhasil " +
+                        "melewati pemeriksaan host key.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 13.sp
+                )
+            } else {
+                hostKeys.forEach { entry ->
+                    HostKeyRow(
+                        entry = entry,
+                        onReset = { pendingHostKeyReset = entry }
+                    )
+                }
+            }
+        }
+
         SecurityCard(title = "RIWAYAT KONEKSI") {
             if (history.isEmpty()) {
                 Text(
@@ -167,6 +207,88 @@ fun SecurityConnectionScreen(
                 .goldCornerLines(LuwakTokens.ChipRadius)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         )
+    }
+
+    pendingHostKeyReset?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { pendingHostKeyReset = null },
+            title = { Text("Reset fingerprint host key?") },
+            text = {
+                Text(
+                    "Fingerprint tersimpan untuk " +
+                        "${entry.displayTarget} " +
+                        "(${entry.fingerprint}) akan dihapus. " +
+                        "CONNECT berikutnya menerima host key " +
+                        "apa pun yang disajikan server/jaringan " +
+                        "dan menyimpannya sebagai yang baru. " +
+                        "Lakukan hanya kalau server memang sah " +
+                        "berganti/reinstall — kalau host key " +
+                        "berubah tanpa kamu ketahui sebabnya, " +
+                        "bisa jadi penyadapan (MITM)."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    SshHostKeyStore.reset(context, entry.identity)
+                    hostKeys = SshHostKeyStore.loadAll(context)
+                    pendingHostKeyReset = null
+                }) {
+                    Text("Reset", color = LuwakTokens.Pink)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingHostKeyReset = null }
+                ) { Text(tr("Batal")) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun HostKeyRow(
+    entry: SshHostKeyStore.Entry,
+    onReset: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .background(LuwakTokens.InnerCard)
+            .goldCornerLines(LuwakTokens.ChipRadius)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            entry.displayTarget,
+            color = LuwakTokens.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "${entry.fingerprint} (${entry.keyType})",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
+        Text(
+            "Pertama tersimpan: " + if (entry.firstSeenMillis > 0L) {
+                SimpleDateFormat(
+                    "dd MMM yyyy HH:mm", Locale("in", "ID")
+                ).format(Date(entry.firstSeenMillis))
+            } else {
+                "tidak tercatat"
+            },
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
+        OutlinedButton(
+            onClick = onReset,
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            border = BorderStroke(1.dp, LuwakTokens.Pink),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Reset Fingerprint", color = LuwakTokens.Pink)
+        }
     }
 }
 

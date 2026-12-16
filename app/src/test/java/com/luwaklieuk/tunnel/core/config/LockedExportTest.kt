@@ -1,0 +1,173 @@
+package com.luwaklieuk.tunnel.core.config
+
+import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.config.importers.LuwakImporter
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Unit test kripto ekspor .lwk terkunci kata sandi
+ * (LockedExport: PBKDF2-HMAC-SHA256 + AES-256-GCM) dan
+ * penanda ConfigCrypto. Semua nilai DUMMY.
+ *
+ * Catatan jujur: enkripsi daftar server tersimpan
+ * (ConfigCrypto) memakai Android Keystore, yang tidak ada
+ * di JVM — yang dites di sini hanya format/penandanya,
+ * bukan round-trip Keystore (itu butuh perangkat).
+ */
+class LockedExportTest {
+
+    private val config = LuwakConfig(
+        name = "Server Dummy",
+        mode = TunnelMode.SSH_SSL_TLS,
+        serverHost = "ssh.example.com",
+        serverPort = 443,
+        sshUsername = "userdummy",
+        sshPassword = "passdummy-rahasia",
+        sni = "bug.example.com",
+        sourceFormat = ConfigFormat.LUWAK,
+        sourceFileName = "server-dummy.lwk"
+    )
+
+    @Test
+    fun roundTripKataSandiBenar() {
+        val locked = LockedExport.toLockedJson(
+            config,
+            password = "kata-sandi-dummy",
+            visibleFields = setOf(
+                ExportField.NAME, ExportField.MODE, ExportField.HOST
+            )
+        )
+        val bytes = locked.encodeToByteArray()
+        assertTrue(LockedExport.isLocked(bytes))
+
+        // Field Private tidak terbaca di file.
+        assertFalse(locked.contains("passdummy-rahasia"))
+        assertFalse(locked.contains("userdummy"))
+        // Field Tampil memang terbaca.
+        val visible = LockedExport.visibleInfo(bytes)
+        assertNotNull(visible)
+        assertEquals("Server Dummy", visible!!.optString("name"))
+        assertEquals("ssh.example.com", visible.optString("server_host"))
+        assertFalse(visible.has("ssh_password"))
+
+        val unlocked = LockedExport.unlock(bytes, "kata-sandi-dummy")
+        assertNotNull(unlocked)
+        val result = LuwakImporter().import("server-dummy.lwk", unlocked!!)
+        assertTrue(result is ImportResult.Success)
+        val restored = (result as ImportResult.Success).config
+        assertEquals(TunnelMode.SSH_SSL_TLS, restored.mode)
+        assertEquals("ssh.example.com", restored.serverHost)
+        assertEquals(443, restored.serverPort)
+        assertEquals("userdummy", restored.sshUsername)
+        assertEquals("passdummy-rahasia", restored.sshPassword)
+        assertEquals("bug.example.com", restored.sni)
+    }
+
+    @Test
+    fun kataSandiSalahGagal() {
+        val bytes = LockedExport.toLockedJson(
+            config, "kata-sandi-dummy", setOf(ExportField.NAME)
+        ).encodeToByteArray()
+        assertNull(LockedExport.unlock(bytes, "kata-sandi-salah"))
+        assertNull(LockedExport.unlock(bytes, ""))
+    }
+
+    @Test
+    fun ciphertextDiutakAtikGagal() {
+        val locked = LockedExport.toLockedJson(
+            config, "kata-sandi-dummy", setOf(ExportField.NAME)
+        )
+        val root = JSONObject(locked)
+        val cipherText = root.getString("private")
+        // Balik satu karakter Base64 di tengah ciphertext:
+        // tag GCM harus menolaknya.
+        val mid = cipherText.length / 2
+        val flipped = if (cipherText[mid] == 'A') 'B' else 'A'
+        root.put(
+            "private",
+            cipherText.substring(0, mid) + flipped +
+                cipherText.substring(mid + 1)
+        )
+        assertNull(
+            LockedExport.unlock(
+                root.toString().encodeToByteArray(), "kata-sandi-dummy"
+            )
+        )
+    }
+
+    @Test
+    fun saltDiutakAtikGagal() {
+        val root = JSONObject(
+            LockedExport.toLockedJson(
+                config, "kata-sandi-dummy", setOf(ExportField.NAME)
+            )
+        )
+        root.put("salt", "AAAAAAAAAAAAAAAAAAAAAA==")
+        assertNull(
+            LockedExport.unlock(
+                root.toString().encodeToByteArray(), "kata-sandi-dummy"
+            )
+        )
+    }
+
+    @Test
+    fun tanpaFieldTampilSemuaPrivate() {
+        val locked = LockedExport.toLockedJson(
+            config, "kata-sandi-dummy", emptySet()
+        )
+        assertFalse(locked.contains("Server Dummy"))
+        assertFalse(locked.contains("ssh.example.com"))
+        val unlocked = LockedExport.unlock(
+            locked.encodeToByteArray(), "kata-sandi-dummy"
+        )
+        assertNotNull(unlocked)
+        assertTrue(
+            JSONObject(unlocked!!.decodeToString())
+                .optString("ssh_password") == "passdummy-rahasia"
+        )
+    }
+
+    @Test
+    fun duaEksporBerbedaKarenaSaltIvAcak() {
+        val first = LockedExport.toLockedJson(
+            config, "kata-sandi-dummy", setOf(ExportField.NAME)
+        )
+        val second = LockedExport.toLockedJson(
+            config, "kata-sandi-dummy", setOf(ExportField.NAME)
+        )
+        assertNotEquals(first, second)
+        assertNotNull(
+            LockedExport.unlock(first.encodeToByteArray(), "kata-sandi-dummy")
+        )
+        assertNotNull(
+            LockedExport.unlock(second.encodeToByteArray(), "kata-sandi-dummy")
+        )
+    }
+
+    @Test
+    fun lwkPolosBukanTerkunci() {
+        val plain = ConfigExporter.toLwkJson(config).encodeToByteArray()
+        assertFalse(LockedExport.isLocked(plain))
+        assertNull(LockedExport.visibleInfo(plain))
+        assertNull(LockedExport.unlock(plain, "kata-sandi-dummy"))
+        assertFalse(LockedExport.isLocked("bukan json".encodeToByteArray()))
+        assertNull(LockedExport.unlock(ByteArray(0), "x"))
+    }
+
+    @Test
+    fun configCryptoHanyaPenandaFormatDiJvm() {
+        assertTrue(ConfigCrypto.isEncrypted("enc1:ivdummy:cipherdummy"))
+        assertFalse(ConfigCrypto.isEncrypted("{\"plain\":true}"))
+        // Format rusak / bukan terenkripsi -> null, bukan crash.
+        assertNull(ConfigCrypto.decrypt("bukan-terenkripsi"))
+        assertNull(ConfigCrypto.decrypt("enc1:@@@:@@@"))
+        assertNull(ConfigCrypto.decrypt("enc1:hanya-satu-bagian"))
+    }
+}

@@ -32,8 +32,8 @@ android {
         // 0.1.46 diet aman: teks aplikasi Indonesia hardcoded;
         // resource library cukup en+in, locale lain dibuang.
         resConfigs("en", "in")
-        versionCode = 69
-        versionName = "0.1.68"
+        versionCode = 70
+        versionName = "0.1.69"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -965,6 +965,18 @@ dependencies {
     // belum ada saat konfigurasi, dan preBuild memastikan file itu
     // sudah terunduh sebelum kompilasi.
     implementation(files("build/libs/libv2ray.aar"))
+
+    // Unit test JVM (app/src/test): parser impor + kripto
+    // .lwk. JUnit 4.13.2 + org.json asli dari Maven Central
+    // (settings.gradle.kts sudah mavenCentral()) — org.json
+    // bawaan android.jar unit test hanya stub yang melempar,
+    // jadi implementasi aslinya ditarik khusus test.
+    // testImplementation TIDAK masuk APK. android.util.Base64
+    // diganti shadow test di src/test/java/android/util/.
+    // Jalankan: gradle testDebugUnitTest (workflow CI saat
+    // ini hanya assembleDebug — test belum jalan di CI).
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     // 0.1.46 diet aman: ui-tooling/ui-test-manifest dihapus —
     // hanya untuk preview IDE, tidak ada @Preview di aplikasi,
     // tapi ikut masuk APK debug yang dites user.

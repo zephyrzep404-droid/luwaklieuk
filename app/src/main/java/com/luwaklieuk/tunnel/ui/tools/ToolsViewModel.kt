@@ -292,8 +292,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
      * Hotspot LOKAL via WifiManager.startLocalOnlyHotspot (butuh Android 8+).
      * JUJUR: ini hotspot lokal-only — perangkat lain bisa terhubung ke
      * SSID ini, tapi TIDAK membagikan koneksi internet / VPN.
-     * Izin lokasi runtime (ACCESS_FINE_LOCATION) diminta dari ToolsScreen
-     * sebelum memanggil ini; kalau belum diberi, startLocalOnlyHotspot
+     * Izin runtime diminta dari ToolsScreen sebelum memanggil ini
+     * (NEARBY_WIFI_DEVICES di Android 13+, ACCESS_FINE_LOCATION di
+     * Android 12 ke bawah); kalau belum diberi, startLocalOnlyHotspot
      * melempar SecurityException dan kami laporkan dengan jelas.
      */
     fun startHotspot() {
@@ -368,7 +369,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             wifiManager.startLocalOnlyHotspot(callback, Handler(Looper.getMainLooper()))
         } catch (e: SecurityException) {
             _uiState.update {
-                it.copy(notice = "Izin lokasi dibutuhkan untuk hotspot lokal")
+                it.copy(notice = "Izin dibutuhkan untuk hotspot lokal — izinkan lalu coba lagi")
             }
         } catch (e: Exception) {
             _uiState.update {
@@ -405,9 +406,9 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Dipanggil layar saat pengguna menolak izin lokasi runtime. */
+    /** Dipanggil layar saat pengguna menolak izin runtime hotspot. */
     fun onHotspotPermissionDenied() {
-        _uiState.update { it.copy(notice = "Izin lokasi dibutuhkan untuk hotspot lokal") }
+        _uiState.update { it.copy(notice = "Izin dibutuhkan untuk hotspot lokal — izinkan lalu coba lagi") }
     }
 
     override fun onCleared() {

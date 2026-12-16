@@ -22,91 +22,52 @@ dokumentasi. Mulai dari [CONTRIBUTING.md](CONTRIBUTING.md), buka Issue
 memakai template, atau langsung fork dan kirim PR satu fokus. Kritik dan
 saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
 
-> **Status: v0.1.29 (30), debug.** UX chip-ke-editor: ketuk chip mode di Home langsung membuka editor manual mode itu (mode sama dengan config aktif = edit config aktif; beda = editor config baru mode chip, config aktif tidak diubah diam-diam, simpan = entri baru dan jadi aktif hanya sesuai toggle editor; terkunci saat connecting/connected). SNI tampil jelas: chip SSH TLS/SNI, mode SSH + SSL/TLS (SNI), metode TLS/SNI, field SNI di bagian inti editor bila mode/metode TLS aktif (tidak terkubur di Lanjutan), panduan singkat di Home/editor/Panduan. Anti fake-connect dipertahankan: CONNECT selalu mode config aktif, chip beda ditolak. Di atasnya v0.1.28 (29): Perbaikan tes perangkat: socket SSH di-bind sebelum protect() (akar protect gagal + TLS reset) dan protect gagal menggagalkan CONNECT jujur; CONNECT selalu mode config aktif (chip beda ditolak + diarahkan buat/pilih config mode itu) + validasi kredensial per mode sebelum engine; disconnect dikonfirmasi cepat (TUN ditutup dulu, engine stop dibatasi); editor manual bertahap (inti dulu, Metode/Proxy/DNS di Lanjutan yang dilipat); splash neon menyambung dari splash sistem hitam+logo dan Home sesuai mock. Di atasnya v0.1.27 (28): Diet ukuran: R8 minify+shrinkResources debug/release (keep-rules JNI/libv2ray/JSch), dependensi tak terpakai dibuang; baseline terukur APK arm64 0.1.23 = 53.886.408 B (dex 16,5 MB, geo 8,7 MB, core native 27 MB terkompresi), hasil diet diukur dari artifact CI. Di atasnya v0.1.26: sapu teks netral lanjutan. Di atasnya v0.1.25: Teks penjelasan di
-> app + repo netral: format resmi yang disebut hanya
-> Luwaklieuk (.lwk, ekspor terbuka JSON, link URI,
-> tempel teks/akun, profil .ovpn); label sumber netral
-> (Ekspor terbuka / Semi-terbaca / Tempel teks), file
-> native tersegel tidak terbaca isinya — minta ekspor
-> terbuka JSON/URI atau isi manual. Kemampuan membaca
-> bentuk terbuka/semi-terbaca dari contoh nyata tetap
-> jalan diam-diam (parser v0.1.24: profil unlocked,
-> 4 mode inject + Encrypted* polos, config[] lama +
-> app_version outbounds/selectedMethods, xray+slowdns,
-> teks bebas multi-URI + vmess slowdns/onering/alpn).
-> Di atasnya v0.1.23:
-> metode gabungan
-> Payload/Enhanced/TLS/SlowDNS + SSH Standard/HCR +
-> SlowDNS UDP/DoH/DoT + token payload/proxy skema +
-> halaman Panduan (detail di akhir file). Di atasnya
-> v0.1.22: Engine OpenVPN native
-> (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, dibangun dari
-> source terpin saat build; jalur TUN/protect/DNS push/
-> statistik tersambung penuh di kode, native ter-compile
-> kedua ABI lokal, BELUM terverifikasi connect server asli
-> di HP — detail `docs/OPENVPN_CORE.md`). Di atasnya
-> v0.1.19 parser JSON diperluas:
-> JSON flat generik lintas app (alias toleran huruf besar/
-> underscore, routing V2Ray/SS/WireGuard/Hysteria2 flat
-> tidak jatuh ke SSH, tebakan sinyal kuat dicatat),
-> customDns2 + auth remote proxy benar-benar tersimpan dan
-> dipakai, field semi-terbaca yang tak dipakai dicatat
-> jujur. File native tersegel tetap tidak terbaca.
+> **Status: v0.1.68 (versionCode 69), debug-signed, belum
+> rilis.** 10 dari 12 mode punya engine nyata (SSH Direct/
+> Websocket/SSL-TLS/Payload, V2Ray, SlowDNS, OpenVPN,
+> Shadowsocks, WireGuard, Hysteria2); **UDP Custom dan
+> Psiphon masih skeleton** — config-nya bisa diimpor/
+> diedit/tersimpan, tapi CONNECT gagal dengan pesan jelas,
+> tidak pura-pura terhubung (alasan di bagian mode di
+> bawah). Yang dibagikan adalah APK **debug** yang
+> ditandatangani keystore debug tetap supaya bisa menimpa
+> versi debug sebelumnya — **belum ada build release
+> bertanda tangan rilis dan belum rilis Play Store**
+> (targetSdk masih 34; syarat Play Store saat ini lebih
+> tinggi, jadi itu pekerjaan tersendiri). Android 7
+> (API 24) sampai terbaru; APK hanya ARM (armeabi-v7a +
+> arm64-v8a — Helio P dan Snapdragon tercakup, emulator
+> x86 tidak). Bahasa UI utama Indonesia; pilihan English
+> ada tapi **parsial** (sebagian teks masih Indonesia,
+> dilabeli apa adanya di app).
+>
+> Sejak status lama di file ini (v0.1.29) yang sudah
+> mendarat antara lain: Payload Enhanced nyata + UDP
+> non-DNS lewat BadVPN UDPGW di server SSH (0.1.32, bukan
+> protokol UDP Custom), Auto Ping bermetode STUN/DNS/TCP/
+> HTTP lewat tunnel (0.1.31), Kritik & Saran via email
+> (0.1.33), logo emblem luwak emas berteks LUWAKLIEUK
+> melengkung di semua tempat (0.1.35-0.1.38), perbaikan
+> browsing lewat tunnel untuk tujuan IPv6 (0.1.42), LOG
+> berisi status + penjelasan sebab gagal lalu ping ms +
+> Mbps berkala (0.1.43-0.1.45), kill switch + sambung
+> ulang otomatis + konfig tersimpan terenkripsi Android
+> Keystore + riwayat koneksi + widget (0.1.47), ekspor
+> .lwk terkunci kata sandi dengan field Tampil/Private,
+> teks promo, dan masa berlaku (0.1.48), Pengaturan Log
+> (0.1.50), bahasa English parsial (0.1.51, dilabeli
+> parsial di 0.1.67), grafik trafik + IP/provider
+> otomatis (0.1.52-0.1.68), diet ukuran R8 shrink tanpa
+> rename (0.1.57; APK arm64 terukur sekitar 40,7 MB pada
+> 0.1.57-0.1.64 dan 40.189.124 B pada 0.1.67), dan batch
+> kejujuran label/log (0.1.66-0.1.68: kualifikasi TLS/
+> REALITY per sub-protokol V2Ray, proxy lokal berlabel
+> tersimpan-saja, cek IP tunnel via HTTPS). CONNECT +
+> browsing nyata lewat tunnel sudah terbukti di HP
+> pengembang untuk SSH TLS/SNI; mode lain belum semuanya
+> terverifikasi ke server asli di perangkat — batas
+> jujurnya per mode ada di bawah dan di `BUILD_STATUS.md`.
 > APK debug dibangun GitHub Actions.
-> v0.1.4 sudah dites di HP user (redesign Home jalan; chip SSH
-> Websocket + teks CONNECT sempat terpotong — diperbaiki di
-> 0.1.5; tes CONNECT SSH+SSL/TLS belum dilaporkan).
-> v0.1.5 = Home tanpa kartu KONFIG AKTIF, tanpa navigasi bawah,
-> impor semi-terbaca 8 tipe + ekspor terbuka (terkunci
-> tetap jujur tidak terbaca)/URI vmess-vless-trojan-ss-ssh,
-> ketuk file config dari file manager, editor manual
-> config adaptif per mode.
-> v0.1.6 = importer ekspor terbuka JSON 3 skema asli:
-> array config multi-entri, flat, skema Encrypted*
-> bernilai polos — terdeteksi dari isi file.
-> Config tersegel terenkripsi tetap tidak terbaca.
-> v0.1.7 = engine Shadowsocks + WireGuard standalone via
-> outbound Xray. v0.1.8 = rapih halaman Config (banner hasil
-> impor + Ke Home—CONNECT). v0.1.9 = CONNECT naik tepat di
-> bawah tab SSH|LOG, Impor/Ekspor hilang dari Home (tetap di
-> drawer + Config), kartu ringkasan config aktif rapi.
-> v0.1.10 = audit menu/mode (drawer dedup, chip kerangka
-> bertanda, ringkasan adaptif). v0.1.11 = engine Hysteria2.
-> v0.1.12 = status CONNECTING anti dobel-ketuk + batal,
-> toggle drawer tersimpan, drawer Buat Konfig Baru langsung
-> editor, back/draft editor anti-rotasi, ekspor log .txt,
-> Quick Settings Tile (ketuk membuka app, bukan toggle
-> pura-pura), proxy HTTP CONNECT + Custom IP mode SSH,
-> mux Xray VMess/VLESS tanpa flow, protect() socket SSH.
-> Payload Enhanced tetap berlabel belum dipakai (semantik
-> belum terverifikasi). v0.1.13 = engine SlowDNS nyata
-> (SSH over DNSTT, UDP saja; belum dites ke server DNSTT
-> asli). v0.1.14 = persiapan jujur UDP Custom (model/
-> editor/importer/ringkasan/log akun + range port; engine
-> BELUM ada — client resmi tertutup, lihat di bawah).
-> v0.1.15 = fondasi config OpenVPN batch 1 (field
-> rawOvpnConfig, importer .ovpn, editor paste/edit,
-> ringkasan Server/Proto, log skeleton presisi; engine
-> native OpenVPN3 MPL-2.0 menyusul, lihat di bawah).
-> v0.1.16 = splash baru emblem luwak neon cyan-pink +
-> cincin, LUWAKLIEUK gradien di bawah logo (bukan
-> melingkar), poles tema konsisten mock (palet/radius/
-> kontras chip/editor) tanpa ubah susunan menu/logika.
-> v0.1.17 = celah impor sah: multi-URI satu teks/file
-> (semua link vmess/vless/trojan/ss/ssh/hysteria2
-> + akun UDP polos campur, subscription
-> Base64; semua masuk Daftar Server, pertama aktif,
-> dedup, banner menyebut jumlah berhasil/gagal), tempel
-> teks/akun langsung di app (tombol di Config + drawer),
-> dan engine V2Ray membaca JSON Xray mentah (config
-> V2Ray semi-terbaca + skema C V2RayConfig + paste/file JSON
-> Xray) — diumpan utuh ke core dengan inbound SOCKS
-> lokal kita mengganti inbound asli. File native
-> tersegel tetap tidak dibobol.
-> Belum rilis Play Store.
-> Android 7 (API 24) sampai terbaru; APK hanya ARM
-> (armeabi-v7a + arm64-v8a — Helio P dan Snapdragon tercakup,
-> emulator x86 tidak).
 
 ## Mode tunneling (12)
 
@@ -192,10 +153,12 @@ pura-pura terhubung.
 **Psiphon (fondasi 0.1.21–0.1.22, engine belum jalan):** editor
 region egress + server entry kustom (.dat/JSON) + metode
 Payload/TLS/SlowDNS, impor JSON flat, ringkasan Home.
-Engine belum dirilis karena psiphon-tunnel-core GPL-3.0
-dan PropagationChannelId/SponsorId wajib dari Psiphon
-Network (channel/Forge) — detail + keputusan yang
-dibutuhkan: `docs/PSIPHON.md`.
+Engine belum jalan: psiphon-tunnel-core berlisensi
+GPL-3.0 dan jaringan Psiphon resmi butuh channel/sponsor
+resmi. Keputusan pengembang: nanti memakai server
+Psiphon sendiri (entry kustom dari VPS sendiri, core GPL
+sebagai proses terpisah) begitu VPS siap — tidak memakai
+channel/entry pihak lain. Detail: `docs/PSIPHON.md`.
 
 **UDP Custom (persiapan jujur 0.1.14, engine belum ada):**
 riset menemukan UDP Custom adalah fork
@@ -299,31 +262,39 @@ Detail mode + impor: `docs/MODES_AND_IMPORT.md`.
 
 ## Fitur lain yang sudah jalan
 
-- Splash screen; Home: header LUWAKLIEUK + VPN Tunneling,
-  tab SSH|LOG, CONNECT besar tepat di bawah tab, semua 12
-  mode sebagai chip kecil 3x4, kartu ringkasan config aktif
-  (Server/SNI/Payload/Custom IP; kosong = teks jelas),
-  statistik kecil ("—" kalau belum terhubung, tanpa angka
-  contoh), log layar penuh di tab LOG dengan timestamp.
-  Impor/Ekspor Konfig di drawer garis tiga + halaman Config,
-  bukan di Home.
-- Drawer garis tiga: MENU (Luwak Cloud, Daftar Server,
-  Impor/Ekspor Konfig), PENGATURAN (Custom DNS + Log Panel
-  Overlay toggle, Per-app VPN, Hotspot), UTILITAS (Pencari
-  IP, Auto Ping, Share Net, Ping, Check IP, Test DNS,
-  Clear Cache).
-- Ekspor config aktif jadi file .lwk (JSON, bisa diimpor
-  balik) lewat dialog simpan sistem — file BERISI
-  kredensial, UI memberi peringatan sebelum ekspor.
-- Share config (tanpa kredensial), daftar notifikasi in-app,
-  Custom DNS (Cloudflare 1.1.1.1 / DNS config), Log Panel
-  Overlay, log auto-scroll beneran + Copy/Clear.
-- Tools beneran: Per-app VPN, Hotspot Lokal (tidak membagikan
-  internet), Ping, Check IP, Test DNS, Clear Cache.
-- Tanpa navigasi bawah: Config/Tools lewat drawer, log lewat tab LOG.
-
-Editor manual config lengkap ada (termasuk kredensial), Quick Tile/widget,
-auto-reconnect, riwayat koneksi.
+- Home: logo emblem luwak emas (watermark samar di latar),
+  chip 12 mode, ketuk chip langsung membuka editor manual
+  mode itu, tab SSH|LOG, CONNECT besar, kartu status +
+  trafik yang bisa dibuka-tutup (grafik download/upload,
+  IP + provider otomatis sebelum connect dan IP config
+  sesudah connect), garis emas tipis memudar di kartu dan
+  baris drawer. Impor/Ekspor hanya di drawer garis tiga.
+  LOG menampilkan status + penjelasan singkat (termasuk
+  sebab gagal), lalu ping ms + download/upload Mbps
+  berkala sesuai metode Auto Ping pilihan user.
+- Drawer: Daftar Server (favorit, Auto Ping semua server),
+  Impor/Ekspor/Tempel, editor manual per mode, Tools
+  (Per-app VPN, Hotspot Lokal — tidak membagikan internet,
+  Ping, Check IP, Test DNS, Clear Cache), Auto Ping
+  (Nonaktif/Keep-alive/Reset/Agresif; metode STUN/DNS/
+  TCP/HTTP lewat tunnel), Keamanan & Sambungan (kill
+  switch, sambung ulang otomatis), Pengaturan Log
+  (prune otomatis batas baris/umur), bahasa Sistem/
+  Indonesia/English (parsial), Panduan, Lisensi &
+  Tentang, Kritik & Saran (email).
+- Ekspor config aktif jadi file .lwk (JSON terbuka, bisa
+  diimpor balik) atau .lwk terkunci kata sandi
+  (PBKDF2-HMAC-SHA256 + AES-256-GCM; field dipilih
+  Tampil/Private, teks promo HTML opsional, masa berlaku
+  — config kedaluwarsa ditolak saat CONNECT). File polos
+  BERISI kredensial, UI memberi peringatan sebelum ekspor.
+- Konfig tersimpan terenkripsi AES-256-GCM dengan kunci
+  Android Keystore; riwayat koneksi; widget + Quick
+  Settings Tile (membuka app + status nyata, bukan toggle
+  pura-pura); share config tanpa kredensial.
+- Tanpa navigasi bawah: Config/Tools lewat drawer, log
+  lewat tab LOG. Tanpa ringkasan konfig aktif di Home
+  (dihapus 0.1.60 — duplikat dan mengekspos server/SNI).
 
 ## Struktur project
 
@@ -338,6 +309,9 @@ LuwaklieukTunnelVPN/
     ├── build.gradle.kts   # minSdk 24, targetSdk 34, ARM-only,
     │                      # libv2ray AAR + biner Hysteria diunduh saat build,
     │                      # dnstt + OpenVPN3 dibangun dari source terpin
+    ├── src/test/          # unit test JVM: parser impor +
+    │                      # kripto .lwk (JUnit + org.json,
+    │                      # test-only, tidak masuk APK)
     └── src/main/
         ├── AndroidManifest.xml
         ├── java/com/luwaklieuk/tunnel/
@@ -369,7 +343,16 @@ atau Android Studio (Sync + Run). Status build terakhir:
 APK debug ditandatangani keystore debug tetap
 (`app/debug.keystore.b64`, kredensial debug standar
 android/android) supaya APK baru bisa menimpa yang lama.
-Hanya untuk debug — bukan untuk rilis.
+Hanya untuk debug — **belum ada signing rilis**; build
+type release belum dikonfigurasi tanda tangannya dan
+belum pernah dibagikan sebagai rilis.
+
+Unit test JVM ada di `app/src/test` (parser impor URI/
+JSON/.lwk + kripto ekspor terkunci): jalankan
+`gradle testDebugUnitTest`. Workflow CI saat ini hanya
+menjalankan `assembleDebug`, jadi test **belum otomatis
+jalan di CI** — menjalankannya masih manual/lokal sampai
+workflow diubah lewat web UI GitHub.
 
 ## Keamanan
 
@@ -400,7 +383,7 @@ Go-nya berlisensi permisif), Xray-core/libv2ray
 (MPL-2.0), JSch (mwiede fork), AndroidX/Compose
 (Apache-2.0).
 
-## Metode gabungan 0.1.23 — nyata vs tersimpan
+## Metode gabungan (0.1.23+) — nyata vs tersimpan
 
 - **SSH (4 mode + SlowDNS) nyata**: metode Payload/Enhanced/
   TLS/SlowDNS bisa digabung per config; SSH Mode Standard/
@@ -411,8 +394,11 @@ Go-nya berlisensi permisif), Xray-core/libv2ray
   -> SSH. Proxy http/https/socks4/socks4a/socks5 nyata.
   Kombinasi mustahil (HCR+proxy, SlowDNS+proxy, Websocket
   tanpa Payload) gagal presisi.
-- **Enhanced tersimpan saja** (semantik belum terverifikasi),
-  dilabeli di editor/log, tidak fake.
+- **Enhanced nyata sejak 0.1.32**: sesudah payload, banner
+  SSH server dibaca & dilepas sebelum handshake JSch
+  (untuk server yang macet di banner SSH). UDP non-DNS
+  lewat SSH memakai klien BadVPN UDPGW (butuh
+  badvpn-udpgw di server; ini bukan protokol UDP Custom).
 - **SlowDNS resolver Otomatis/UDP/DoH/DoT nyata**:
   dnstt-client terpin mendukung -udp/-dot/-doh.
 - **Token payload**: server/per-protokol/proxy/SNI/request

@@ -1,110 +1,83 @@
-# Status build APK (diperbarui 2026-12-14)
+# Status build APK (diperbarui untuk v0.1.68, 2026-12-16)
 
-**APK debug ADA dan sudah dites di HP user.** Jalur build yang
-terbukti adalah **GitHub Actions** (`.github/workflows/build-apk.yml`):
-push ke `main` memicu run "Build APK (debug)" (JDK 17 Temurin,
-SDK 34, NDK 27.2.12479018, Gradle 8.7) dan mengunggah artifact
+**APK debug ADA dan sudah dites di HP pengembang.**
+Versi di kode: **0.1.68 (versionCode 69)**, HEAD
+`b37419c`. Jalur build yang terbukti adalah **GitHub
+Actions** (`.github/workflows/build-apk.yml`): push ke
+`main` memicu run "Build APK (debug)" (JDK 17 Temurin,
+SDK 34, NDK 27.2.12479018, Gradle 8.7, hanya
+`assembleDebug`) dan mengunggah artifact
 `luwaklieuk-debug-apk` (retensi 14 hari).
 
-- Run #3 (2026-12-12): build hijau pertama, APK v0.1.0-skeleton
-  dites user.
-- Run #18 (2026-12-12): v0.1.1 gabungan (Daftar Server + V2Ray +
-  Statistik + Auto Ping) hijau, dites user di perangkat.
-- Run #19 (2026-12-12): perbaikan splash/import semi-terbaca/UI hijau.
-- Run #20 (2026-12-13): v0.1.2 (tidy + impor semi-terbaca asli)
-  hijau, dites user — impor config semi-terbaca jalan.
-- Run #22 (2026-12-13): v0.1.3 (engine SSH Direct/SSL/TLS/
-  Payload + layout CONNECT) hijau; APK terkirim, tes
-  CONNECT di perangkat belum dilaporkan user.
-- Run #23 (2026-12-13): v0.1.4 redesign Home hijau; dites
-  user di perangkat (jalan; chip/CONNECT terpotong).
-- Run #24 (2026-12-14): v0.1.5 gagal compile (komentar
-  bersarang); diperbaiki dan di-push ulang.
-- Run #26 (2026-12-14): v0.1.6 hijau, APK terkirim ke user.
-- Run #28 (2026-12-14): v0.1.8 hijau, APK terkirim ke user.
-- Run #29 (2026-12-14): v0.1.9 hijau. Run #30: v0.1.10
-  hijau, APK terverifikasi (upload link gagal server).
-  v0.1.11 (Hysteria2) ter-push 26a8cb37, hasil run dicek
-  terpisah.
-- Versi sekarang di kode: **0.1.28 (versionCode 29)** — perbaikan tes perangkat 0.1.23: bind socket sebelum protect() + protect gagal = CONNECT gagal jujur; anti fake-connect (mode config aktif saja, chip beda ditolak, validasi per mode, JSON mentah V2Ray ikut Intent service); disconnect konfirmasi cepat (ACTION_STOP intent, TUN ditutup dulu, batas tunggu engine 2,5 dtk, session SSH dicatat sebelum connect); editor inti+Lanjutan dilipat; splash sistem hitam+logo menyambung splash neon 1,4 dtk + banner chip beda di Home. Build CI + tes perangkat BELUM terverifikasi. Di atas 0.1.27 diet ukuran dan 0.1.26 sapu teks netral; catatan lama di bawah menyebut 0.1.25 —
-  teks penjelasan app+repo netral (format resmi yang
-  disebut hanya Luwaklieuk: .lwk, ekspor terbuka JSON,
-  link URI, tempel teks/akun, profil .ovpn; label sumber
-  Ekspor terbuka/Semi-terbaca/Tempel teks; file native
-  tersegel tidak terbaca isinya — minta ekspor terbuka
-  JSON/URI atau isi manual), kemampuan membaca bentuk
-  terbuka/semi-terbaca tetap jalan diam-diam. Di atas
-  0.1.24 — parser contoh nyata (profil unlocked,
-  semi-terbaca inject DNSTT/PROXY/PROXY_SNI/DIRECT_SNI +
-  Encrypted* polos, config[] lama connectionMode/
-  sshField, app_version outbounds/selectedMethods/
-  slowDns*, xray+slowdns, teks bebas multi-URI + vmess
-  slowdns/onering/allowInsecure/alpn, dedup halus);
-  build CI + tes perangkat BELUM terverifikasi sampai
-  run hijau.
-  Di atas 0.1.23 (versionCode 24) — metode gabungan +
-  token/proxy/panduan (detail akhir file). Di atas 0.1.22 (versionCode 23) —
-  Psiphon intent service/summary/logInit entry-only
-  dilengkapi. Di atas 0.1.21 (versionCode 22) —
-  fondasi Psiphon (region/entry kustom .dat+JSON/metode
-  Payload-TLS-SlowDNS end-to-end, engine tetap skeleton
-  presisi: tunnel-core GPL-3.0 + channel/sponsor resmi
-  wajib, docs/PSIPHON.md). Di atas 0.1.20 (versionCode 21) —
-  engine OpenVPN native (OpenVPN3 release/3.11.8 MPL-2.0
-  + Asio 1.32.0 + mbedTLS 3.6.8 + LZ4 1.11.1, 4 tarball
-  terpin URL+ukuran+SHA256 dibangun task Gradle
-  buildOpenVpn3, glue JNI sendiri cpp-openvpn +
-  core/openvpn, cabang service non-hev: host Builder
-  tun_builder lengkap, protect(), DNS push vs toggle
-  Cloudflare, statistik native, Started hanya event
-  CONNECTED, teardown asinkron; halaman Lisensi & Tentang
-  di drawer; detail docs/OPENVPN_CORE.md). Native
-  ter-compile lokal kedua ABI (0 warning, strip
-  2,28/1,43 MB); compile Kotlin + build CI + connect
-  server asli di HP BELUM terverifikasi. Di atas 0.1.19
-  perluasan parser JSON (FlatJsonMapper generik lintas
-  app, routing flat V2Ray/SS/WG/Hysteria2, customDns2 +
-  auth remote proxy end-to-end, catatan field semi-terbaca tak
-  terpakai/HWID/expiry, slowDnsSettings object dikenal),
-  di atas 0.1.18 label format impor jujur dan
-  0.1.17 celah impor sah (multi-URI satu teks/file + subscription
-  Base64, tempel teks/akun di app, engine membaca JSON
-  Xray mentah semi-terbaca/skema C dengan inbound
-  SOCKS lokal kita; config tersegel tetap tidak dibobol)
-  di atas basis 0.1.16 splash emblem neon + poles tema
-  mock dan 0.1.15 fondasi config OpenVPN
-  batch 1 (engine OpenVPN BELUM ada, OpenVPN3 MPL-2.0
-  menyusul) dan 0.1.14 persiapan jujur UDP Custom dan 0.1.13
-  engine SlowDNS nyata (SSH over DNSTT) dan 0.1.12: status CONNECTING/
-  DISCONNECTING anti dobel-ketuk + batal nyata,
-  persistensi toggle drawer, Buat Konfig Baru langsung
-  editor, BackHandler editor/AppPicker, draft editor
-  rememberSaveable, ekspor log .txt, Quick Settings Tile
-  (membuka app + status nyata, bukan toggle), proxy HTTP
-  CONNECT + Custom IP untuk mode SSH, mux Xray VMess/VLESS
-  tanpa flow, protect() socket SSH. Engine nyata 10
-  (SSH x4, V2Ray, Shadowsocks, WireGuard, Hysteria2,
-  SlowDNS, OpenVPN native); kerangka 2: UDP Custom,
-  Psiphon.
-  Belum terverifikasi build/perangkat/server asli sampai
-  run CI hijau dan user mengetes — termasuk CONNECT engine
-  nyata ke server asli yang sampai sekarang belum pernah
-  terkonfirmasi di HP user.
-  Basis sebelumnya 0.1.6:
-  Home tanpa kartu KONFIG AKTIF + tanpa navigasi bawah,
-  impor semi-terbaca 8 tipe + ekspor terbuka jujur/URI,
-  ketuk file config, editor manual config, plus importer
-  ekspor terbuka JSON 3 skema asli (array config multi-
-  entri, flat, skema Encrypted* bernilai polos)
-  terdeteksi dari isi file. File native tersegel tetap
-  tidak terbaca isinya (bukti
-  dari file asli user). Belum terverifikasi build/
-  perangkat sampai run CI hijau dan user mengetes.
+Status jujur 0.1.68:
 
-APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24 (Android 7),
-targetSdk 34. Ukuran universal membesar sejak Hysteria2 (biner ~23-24 MB/ABI sebelum kompresi, legacy packaging); varian arm64 0.1.10 terukur 61,5 MB. Diet ukuran antrean setelah tes perangkat. Debug
-ditandatangani keystore tetap (`app/debug.keystore.b64`) supaya
-bisa menimpa versi debug sebelumnya.
+- **10 mode engine nyata**: SSH Direct, SSH Websocket,
+  SSH SSL/TLS, SSH Payload, V2Ray, SlowDNS, OpenVPN,
+  Shadowsocks, WireGuard, Hysteria2. **2 skeleton**:
+  UDP Custom (client resmi tertutup — fork Hysteria v1
+  ber-obfs/sertifikat hard-coded; butuh source/izin
+  resmi atau akun/server uji) dan Psiphon (fondasi
+  config saja; rencana server sendiri di VPS pengembang
+  dengan core GPL proses terpisah, menunggu VPS siap).
+  CONNECT kedua mode itu gagal presisi, tidak fake.
+- **Debug-signed, belum release**: APK ditandatangani
+  keystore debug tetap (`app/debug.keystore.b64`,
+  kredensial debug standar) supaya bisa menimpa versi
+  debug sebelumnya. Build type release belum punya
+  signing rilis dan belum dibagikan; belum rilis Play
+  Store (targetSdk 34 — syarat Play saat ini lebih
+  tinggi, plus kewajiban lain: akun Organization +
+  D-U-N-S untuk VpnService, privacy policy/Data Safety,
+  AAB rilis bertanda tangan, verifikasi host key SSH,
+  corresponding source OpenVPN3 MPL-2.0 lengkap).
+- **Bahasa English parsial**: pilihan Sistem/Indonesia/
+  English ada, UI utama diterjemahkan, sebagian teks
+  masih Indonesia dan dilabeli "English (parsial)".
+- APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24
+  (Android 7), targetSdk 34. Ukuran arm64 terukur:
+  0.1.23 = 53.886.408 B; sesudah diet R8 shrink tanpa
+  rename (0.1.57) sekitar 40,7 MB (0.1.57-0.1.64);
+  0.1.67 = 40.189.124 B. Geo files sengaja dipertahankan
+  untuk rule geoip/geosite JSON mentah — diet lanjutan
+  (pisah geo, trim native) antre satu batch sekali jalan.
+- Terbukti di perangkat pengembang: CONNECT + browsing
+  nyata lewat tunnel SSH TLS/SNI (termasuk perbaikan
+  tujuan IPv6 macet, 0.1.42). Belum semuanya terverifikasi
+  ke server asli di perangkat: antara lain OpenVPN,
+  SlowDNS, Hysteria2, dan sub-protokol V2Ray tertentu —
+  "engine nyata" berarti jalur kode tersambung penuh dan
+  gagal jujur, bukan semua sudah dites server asli.
+- Unit test JVM baru di `app/src/test` (parser impor +
+  kripto .lwk terkunci; JUnit 4.13.2 + org.json
+  test-only). **Belum jalan di CI** karena workflow
+  hanya `assembleDebug`; jalankan manual
+  `gradle testDebugUnitTest`.
+
+Ringkas perjalanan sesudah catatan lama di bawah
+(0.1.28): 0.1.29 chip-ke-editor + SNI jelas; 0.1.30-0.1.31
+perbaikan tes perangkat + Auto Ping bermetode; 0.1.32
+Payload Enhanced nyata + UDPGW; 0.1.33 Kritik & Saran;
+0.1.34-0.1.39 pertahanan/isolasi crash startup;
+0.1.35-0.1.38 logo emblem emas berteks melengkung;
+0.1.40-0.1.45 Home/drawer sesuai mock + LOG ping/Mbps;
+0.1.46-0.1.53 diet aman, kill switch + sambung ulang,
+konfig terenkripsi Keystore, riwayat + widget, ekspor
+.lwk terkunci kata sandi, Pengaturan Log, English,
+grafik trafik + IP/provider; 0.1.54-0.1.65 Home
+minimalis, watermark logo, diet R8 shrink, garis emas
+memudar; 0.1.66-0.1.68 batch audit/kejujuran (pin SHA256
+libv2ray, kualifikasi TLS/REALITY, English dilabeli
+parsial, IP tunnel HTTPS, garis emas sisa + tombol emas
+serasi). Detail per batch lama tetap di bawah sebagai
+riwayat — angka/status di sana adalah status saat itu,
+bukan status sekarang.
+
+Catatan riwayat build awal (tetap berlaku sebagai
+riwayat): run #3 (2026-12-12) build hijau pertama;
+run #18-#30 menaikkan 0.1.1-0.1.10 dan dites bertahap di
+perangkat pengembang; sesudah itu tiap versi di-push,
+dibangun CI, dan APK arm64 dikirim untuk dites sebelum
+batch berikutnya (step-by-step).
 
 ## Build lokal di environment ini: masih terblokir
 
@@ -352,7 +325,7 @@ strip arm64 2.276.000 B / armv7 1.430.716 B, gzip
 connect server OpenVPN asli di HP user. Kerangka tersisa
 2 mode: UDP Custom, Psiphon (10 engine nyata).
 
-## Metode gabungan 0.1.23 — nyata vs tersimpan
+## Metode gabungan (0.1.23+) — nyata vs tersimpan
 
 - **SSH (4 mode + SlowDNS) nyata**: metode Payload/Enhanced/
   TLS/SlowDNS bisa digabung per config; SSH Mode Standard/
@@ -363,8 +336,9 @@ connect server OpenVPN asli di HP user. Kerangka tersisa
   -> SSH. Proxy http/https/socks4/socks4a/socks5 nyata.
   Kombinasi mustahil (HCR+proxy, SlowDNS+proxy, Websocket
   tanpa Payload) gagal presisi.
-- **Enhanced tersimpan saja** (semantik belum terverifikasi),
-  dilabeli di editor/log, tidak fake.
+- **Enhanced nyata sejak 0.1.32** (banner SSH dilepas
+  sebelum handshake JSch); UDP non-DNS via BadVPN UDPGW
+  di server SSH (bukan protokol UDP Custom).
 - **SlowDNS resolver Otomatis/UDP/DoH/DoT nyata**:
   dnstt-client terpin mendukung -udp/-dot/-doh.
 - **Token payload**: server/per-protokol/proxy/SNI/request

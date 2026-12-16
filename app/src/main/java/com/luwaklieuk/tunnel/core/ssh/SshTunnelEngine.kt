@@ -24,9 +24,11 @@ import java.net.Socket
  *  1. Username/password kosong -> Failed jujur, tidak connect.
  *  2. logInit (alur log khas Luwaklieuk).
  *  3. JSch session + password auth di atas socket dari factory.
- *     StrictHostKeyChecking=no (umum di app tunneling, karena
- *     config impor tidak membawa host key — risiko MITM dicatat
- *     di docs/SSH_WEBSOCKET_CORE.md, TODO verifikasi host key).
+ *     Host key diverifikasi TOFU (SshHostKeyStore): fingerprint
+ *     connect pertama disimpan + di-log, connect berikutnya
+ *     beda = gagal sebelum password dikirim (anti-MITM).
+ *     StrictHostKeyChecking=yes dengan repository TOFU itu;
+ *     reset pin sah di Keamanan & Koneksi > Host Key SSH.
  *  4. SOCKS5 lokal 127.0.0.1:{socksPort} via SocksProxyServer:
  *     JSch tidak punya setPortForwardingD (dicek via javap),
  *     jadi tiap koneksi SOCKS dibuka sebagai channel
@@ -74,6 +76,17 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     private var protectExpected: Boolean = false
 
     /**
+     * applicationContext untuk pin host key TOFU
+     * (SshHostKeyStore). Diisi init(), tidak dibersihkan
+     * stop(): applicationContext hidup selama proses dan
+     * tidak menahan service/activity. Null = init belum
+     * pernah dipanggil; start() menggagalkan connect jujur
+     * daripada diam-diam tanpa verifikasi host key.
+     */
+    @Volatile
+    private var appContext: Context? = null
+
+    /**
      * protect() satu pintu untuk semua factory SSH. False =
      * socket tidak terlindungi dari TUN; pemanggil
      * (SshSocketConnector) menggagalkan CONNECT jujur.
@@ -98,6 +111,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     }
 
     override fun init(context: Context) {
+        appContext = context.applicationContext
         val service = context as? VpnService
         protectExpected = service != null
         vpnServiceRef = service?.let { WeakReference(it) }
@@ -171,12 +185,41 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             return EngineResult.Failed(reason)
         }
         beforeConnect(config, onLog)
+        val context = appContext ?: run {
+            val reason = "Context belum tersedia untuk verifikasi " +
+                "host key SSH — connect dibatalkan (tidak mau " +
+                "connect tanpa verifikasi). Coba CONNECT lagi; " +
+                "kalau berulang, restart aplikasi."
+            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+            return EngineResult.Failed(reason)
+        }
+        // Identitas pin host key: host:port config; jalur
+        // SlowDNS ditambah nameserver karena sshd upstream
+        // ditentukan server DNSTT (host config hanya info
+        // akun) — lihat SshHostKeyStore.
+        val hostKeyRepo = TofuHostKeyRepository(
+            context = context,
+            identity = SshHostKeyStore.identityFor(
+                host = config.serverHost,
+                port = config.serverPort,
+                slowDnsNameserver = if (slowDnsListenerPort != null) {
+                    config.dnsttServerName
+                } else {
+                    null
+                }
+            ),
+            onLog = onLog
+        )
         val t0 = System.currentTimeMillis()
         return try {
             val jsch = JSch()
+            jsch.setHostKeyRepository(hostKeyRepo)
             val s = jsch.getSession(config.sshUsername, config.serverHost, config.serverPort)
             s.setPassword(config.sshPassword)
-            s.setConfig("StrictHostKeyChecking", "no")
+            // "yes" + repository TOFU: kontak pertama disimpan
+            // repository (check -> OK), key berubah -> CHANGED
+            // -> JSch melempar sebelum auth/password terkirim.
+            s.setConfig("StrictHostKeyChecking", "yes")
             s.setConfig("PreferredAuthentications", "password")
             // Keep-alive SSH (0.1.30): server/NAT yang memutus
             // sesi idle diam-diam membuat tunnel terlihat
@@ -202,6 +245,15 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             // jadi batal di tengah tidak menyentuh apa pun.
             session = s
             s.connect(connectTimeoutMs)
+            // Sabuk pengaman: dengan StrictHostKeyChecking=yes
+            // JSch melempar sendiri saat host key berubah,
+            // sebelum auth. Kalau perilaku itu berubah di
+            // versi JSch mendatang dan connect lolos padahal
+            // repository menolak, batalkan di sini juga —
+            // SOCKS/TUN tidak pernah naik untuk key yang beda.
+            hostKeyRepo.failureReason?.let { reason ->
+                throw IllegalStateException(reason)
+            }
             val proxy = SocksProxyServer(
                 s, config.socksPort, onLog,
                 udpGwHost = config.effectiveUdpGwHost,
@@ -222,7 +274,11 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                 try { current.disconnect() } catch (_: Exception) { }
                 if (session === current) session = null
             }
-            val reason = e.message ?: genericFailure
+            // Penolakan host key (berubah/gagal simpan pin)
+            // membawa pesan jelas sendiri; pesan generik JSch
+            // ("HostKey has been changed: ...") tidak dipakai.
+            val reason = hostKeyRepo.failureReason
+                ?: e.message ?: genericFailure
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             EngineResult.Failed(reason)
         }
