@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.luwaklieuk.tunnel.ui.config
 
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
