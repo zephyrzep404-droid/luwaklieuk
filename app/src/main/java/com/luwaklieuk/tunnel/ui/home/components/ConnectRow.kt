@@ -13,11 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -32,6 +30,12 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  *
  * File ini dulu berisi ImportExportRow (dihapus 0.1.9) lalu
  * kosong; sekarang dipakai lagi untuk baris ini.
+ *
+ * 0.1.68 (mock user): pill status dan tombol CONNECT
+ * SERASI — keduanya latar gradien merah-cyan yang sama,
+ * garis emas PENUH melingkari, dan teks keduanya emas.
+ * Status tetap terbaca dari kata statusnya sendiri
+ * (DISCONNECTED/CONNECTED/...), bukan dari beda warna.
  */
 @Composable
 fun StatusConnectRow(
@@ -44,34 +48,24 @@ fun StatusConnectRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Pill status terisi seperti mock: CONNECTED cyan +
-        // teks gelap, status lain merah + teks putih.
-        val pillBackground: Color = when (state.connectionState) {
-            ConnectionState.CONNECTED -> LuwakTokens.Cyan
-            ConnectionState.CONNECTING,
-            ConnectionState.DISCONNECTING,
-            ConnectionState.DISCONNECTED -> LuwakTokens.Pink
-        }
+        // Pill status: latar gradien merah-cyan + garis emas
+        // penuh + teks emas, persis tombol CONNECT di kanan.
         Box(
             modifier = Modifier
                 .weight(1f)
                 .height(LuwakTokens.ConnectHeight)
                 .clip(RoundedCornerShape(LuwakTokens.ConnectRadius))
-                .background(pillBackground)
+                .background(LuwakTokens.ConnectGradient)
                 .border(
-                    1.dp,
-                    LuwakTokens.AccentGradient,
+                    2.dp,
+                    LuwakTokens.Gold,
                     RoundedCornerShape(LuwakTokens.ConnectRadius)
                 ),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = state.statusText,
-                color = if (state.connectionState == ConnectionState.CONNECTED) {
-                    LuwakTokens.OnCyan
-                } else {
-                    LuwakTokens.OnPink
-                },
+                color = LuwakTokens.Gold,
                 fontWeight = FontWeight.Bold,
                 // "● DISCONNECTED" (14 karakter) harus utuh
                 // muat separuh lebar layar 360dp.

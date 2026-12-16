@@ -117,10 +117,16 @@ fun ToolsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(
+                start = 16.dp, end = 16.dp,
+                top = 16.dp, bottom = 24.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Judul "Tools" ada di header MainActivity, tidak diulang.
+        // Hasil rinci tiap alat tampil sekali di kartu notice
+        // ini; tombolnya cukup label + hasil ringkas (0.1.68:
+        // "ketuk untuk cek" yang berulang dihapus).
         state.notice?.let {
             Text(
                 it,
@@ -142,17 +148,21 @@ fun ToolsScreen(
             offLabel = "Per-app VPN: OFF — ketuk untuk ON",
             onClick = viewModel::togglePerAppVpn
         )
-        if (state.perAppVpnEnabled && state.selectedAppCount == 0) {
-            // ON tapi kosong membingungkan: semua aplikasi tetap lewat VPN.
-            Text(
-                tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN. Ketuk Pilih Aplikasi."),
-                color = LuwakTokens.Gold, fontSize = 12.sp
-            )
-        } else {
-            Text(
-                tr("Kalau OFF, daftar aplikasi di bawah diabaikan — semua aplikasi lewat VPN."),
-                color = LuwakTokens.Muted, fontSize = 12.sp
-            )
+        when {
+            state.perAppVpnEnabled && state.selectedAppCount == 0 ->
+                // ON tapi kosong membingungkan: semua tetap lewat VPN.
+                Text(
+                    tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN. Ketuk Pilih Aplikasi."),
+                    color = LuwakTokens.Gold, fontSize = 12.sp
+                )
+            !state.perAppVpnEnabled ->
+                Text(
+                    tr("Kalau OFF, daftar aplikasi di bawah diabaikan — semua aplikasi lewat VPN."),
+                    color = LuwakTokens.Muted, fontSize = 12.sp
+                )
+            // ON + ada pilihan: tanpa teks tambahan, jumlahnya
+            // sudah terbaca di tombol Pilih Aplikasi.
+            else -> Unit
         }
         OutlinedButton(
             onClick = { showAppPicker = true },
@@ -171,6 +181,33 @@ fun ToolsScreen(
             )
         }
 
+        // ------------------------------------------------- Tes jaringan ---
+        // Urutan sama dengan UTILITAS di drawer. Hasil ringkas
+        // di tombol, rincian (via tunnel / sebab gagal) di
+        // kartu notice di atas.
+        ToolsSectionTitle("TES JARINGAN")
+        ToolButton(
+            "Ping Host" + (state.lastPingMs?.let { " — ${it}ms" } ?: ""),
+            viewModel::runPing
+        )
+        ToolButton(
+            if (state.lastIp == "—") tr("Cek IP Publik")
+            else "${tr("Cek IP Publik")} — ${state.lastIp}",
+            viewModel::checkIp
+        )
+        ToolButton(
+            // lastDns rinci ("DNS 1.1.1.1 OK • 12ms") tampil di
+            // notice; tombol cukup OK/Gagal supaya tidak dobel
+            // "Tes DNS — DNS ...".
+            when {
+                state.lastDns == "—" -> tr("Tes DNS")
+                state.lastDns.contains("gagal", ignoreCase = true) ->
+                    "${tr("Tes DNS")} — Gagal"
+                else -> "${tr("Tes DNS")} — OK"
+            },
+            viewModel::testDns
+        )
+
         // -------------------------------------------------- Hotspot lokal ---
         ToggleToolButton(
             enabled = state.hotspotEnabled,
@@ -181,7 +218,9 @@ fun ToolsScreen(
             }
         )
         Text(
-            tr("Perangkat lain bisa terhubung ke SSID ini — internet TIDAK dibagikan."),
+            // JUJUR (startLocalOnlyHotspot): hanya jaringan
+            // lokal, internet maupun tunnel TIDAK dibagikan.
+            tr("Hotspot lokal saja: perangkat lain bisa terhubung ke SSID ini, tapi internet & tunnel TIDAK dibagikan."),
             color = LuwakTokens.Muted, fontSize = 12.sp
         )
         if (state.hotspotEnabled) {
@@ -193,25 +232,21 @@ fun ToolsScreen(
             }
         }
 
-        // ------------------------------------------------- Pengukuran nyata ---
-        // Belum dicek: label ajakan ketuk; sesudah dicek: hasil nyata tampil.
-        ToolButton(
-            "Ping Host" + (state.lastPingMs?.let { " — ${it}ms" }
-                ?: " · ${tr("ketuk untuk cek")}"),
-            viewModel::runPing
-        )
-        ToolButton(
-            if (state.lastIp == "—") "${tr("Cek IP Publik")} · ${tr("ketuk untuk cek")}"
-            else "${tr("Cek IP Publik")} — ${state.lastIp}",
-            viewModel::checkIp
-        )
-        ToolButton(
-            if (state.lastDns == "—") "${tr("Tes DNS")} · ${tr("ketuk untuk cek")}"
-            else "${tr("Tes DNS")} — ${state.lastDns}",
-            viewModel::testDns
-        )
         ToolButton("Bersihkan Cache Aplikasi Ini", viewModel::clearCache)
     }
+}
+
+/** Judul kelompok kecil di halaman Utilitas. */
+@Composable
+private fun ToolsSectionTitle(title: String) {
+    Text(
+        tr(title),
+        color = LuwakTokens.Pink,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false
+    )
 }
 
 /** Tombol toggle Tools: ON = isi cyan + teks gelap

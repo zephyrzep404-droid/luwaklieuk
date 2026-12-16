@@ -37,6 +37,7 @@ fun TrafficChartCard(
     state: HomeUiState,
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
+    onRefreshIp: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Riwayat di holder proses (0.1.58): grafik tidak
@@ -60,7 +61,9 @@ fun TrafficChartCard(
             state.tunnelIp == null ->
                 "📍 IP config: mengecek… · Provider: mengecek…"
             state.tunnelIp.isEmpty() ->
-                "📍 IP config: gagal dicek · Provider: gagal dicek"
+                "📍 IP config: gagal dicek" +
+                    (state.tunnelIpError?.let { " ($it)" } ?: "") +
+                    " · Provider: gagal dicek"
             else -> "📍 IP config: ${state.tunnelIp} · Provider: " +
                 (state.tunnelProvider?.takeIf { it.isNotEmpty() }
                     ?: "tidak diketahui")
@@ -70,7 +73,9 @@ fun TrafficChartCard(
             state.localIp == null ->
                 "📍 IP provider: mengecek… · Provider: mengecek…"
             state.localIp.isEmpty() ->
-                "📍 IP provider: gagal dicek · Provider: gagal dicek"
+                "📍 IP provider: gagal dicek" +
+                    (state.localIpError?.let { " ($it)" } ?: "") +
+                    " · Provider: gagal dicek"
             else -> "📍 IP provider: ${state.localIp} · Provider: " +
                 (state.localProvider?.takeIf { it.isNotEmpty() }
                     ?: "tidak diketahui")
@@ -153,13 +158,37 @@ fun TrafficChartCard(
                 maxLines = 1,
                 softWrap = false
             )
-            Text(
-                text = ipLine,
-                color = LuwakTokens.Muted,
-                fontSize = 10.sp,
-                maxLines = 1,
-                softWrap = false
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = ipLine,
+                    color = LuwakTokens.Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f)
+                )
+                // Refresh IP manual (0.1.68): sebelum
+                // connect cek IP provider, sesudah connect
+                // minta service cek ulang IP config.
+                Text(
+                    text = if (state.ipRefreshing) {
+                        "↻ Mengecek…"
+                    } else {
+                        "↻ Refresh IP"
+                    },
+                    color = LuwakTokens.Cyan,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.clickable {
+                        if (!state.ipRefreshing) onRefreshIp()
+                    }
+                )
+            }
         }
     }
 }

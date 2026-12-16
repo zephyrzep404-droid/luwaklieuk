@@ -33,6 +33,7 @@ import com.luwaklieuk.tunnel.MainActivity
 import com.luwaklieuk.tunnel.core.mode.TunnelStats
 import com.luwaklieuk.tunnel.core.net.AutoPingEngine
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
+import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.settings.AUTO_PING_MAX_RECONNECT_ATTEMPTS
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.settings.AutoPingMethod
@@ -51,7 +52,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URL
-import javax.net.ssl.HttpsURLConnection
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
@@ -3004,7 +3004,14 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         if (!autoPingSleep(token, 1)) return
         val loopStartedAtMs = System.currentTimeMillis()
         var ipCheckCountdown = 0
+        var ipCheckFailures = 0
         var lastNetworkKey: String? = null
+        // Permintaan refresh manual terakhir yang sudah
+        // dilayani loop ini (0.1.68); nilai awal = nilai
+        // saat loop mulai supaya permintaan sesi lama
+        // tidak terpicu ulang.
+        var lastIpRefreshRequest =
+            TunnelLogBus.tunnelIpRefreshRequest.value
         while (autoPingAlive(token) && isCurrent(generation)) {
             if (TunnelLogBus.connectionState.value ==
                 ConnectionState.CONNECTED
@@ -3018,23 +3025,67 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 // pesawat mati) -> IP/provider dicek ulang
                 // apa adanya, tidak menampilkan data lama.
                 val networkKey = activeNetworkKey()
-                if (lastNetworkKey != null &&
-                    networkKey != lastNetworkKey
+                val refreshRequest =
+                    TunnelLogBus.tunnelIpRefreshRequest.value
+                if ((lastNetworkKey != null &&
+                        networkKey != lastNetworkKey) ||
+                    refreshRequest != lastIpRefreshRequest
                 ) {
+                    // Jaringan berubah / tombol refresh
+                    // manual: data lama dibuang, cek ulang
+                    // sekarang juga (0.1.68).
                     TunnelLogBus.setTunnelIp(null)
                     TunnelLogBus.setTunnelProvider(null)
+                    TunnelLogBus.setTunnelIpError(null)
                     ipCheckCountdown = 0
+                    ipCheckFailures = 0
                 }
                 lastNetworkKey = networkKey
+                lastIpRefreshRequest = refreshRequest
                 if (TunnelLogBus.tunnelIp.value.isNullOrEmpty() &&
                     ipCheckCountdown <= 0
                 ) {
-                    val info = fetchTunnelIpInfo(config)
-                    TunnelLogBus.setTunnelIp(info.first)
-                    TunnelLogBus.setTunnelProvider(info.second)
-                    ipCheckCountdown = 10
+                    when (val result =
+                        fetchTunnelIpInfo(config)) {
+                        is PublicIpInfo.Result.Ok -> {
+                            TunnelLogBus.setTunnelIp(
+                                result.info.ip
+                            )
+                            TunnelLogBus.setTunnelProvider(
+                                result.info.provider
+                            )
+                            TunnelLogBus.setTunnelIpError(null)
+                            ipCheckFailures = 0
+                            // Berhasil: tidak dicek ulang
+                            // berkala (IP config tetap),
+                            // kecuali jaringan berubah /
+                            // refresh manual di atas.
+                            ipCheckCountdown = Int.MAX_VALUE / 2
+                        }
+                        is PublicIpInfo.Result.Failed -> {
+                            TunnelLogBus.setTunnelIp("")
+                            TunnelLogBus.setTunnelProvider("")
+                            TunnelLogBus.setTunnelIpError(
+                                result.reason
+                            )
+                            ipCheckFailures++
+                            // Gagal: coba lagi ~6 dtk, lalu
+                            // ~15 dtk, lalu ~30 dtk (loop
+                            // 3 dtk) — bukan langsung
+                            // menunggu 30 dtk seperti dulu.
+                            ipCheckCountdown = when {
+                                ipCheckFailures <= 1 -> 2
+                                ipCheckFailures == 2 -> 5
+                                else -> 10
+                            }
+                        }
+                    }
                 }
-                if (ipCheckCountdown > 0) ipCheckCountdown--
+                if (ipCheckCountdown > 0 &&
+                    ipCheckCountdown < Int.MAX_VALUE / 4
+                ) {
+                    ipCheckCountdown--
+                }
                 val settings =
                     AppSettingsStore.readAutoPingSettings(this)
                 val outcome = AutoPingEngine.ping(
@@ -3123,7 +3174,27 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 }
             }
-            if (!autoPingSleep(token, 3)) return
+            // Tidur 3 dtk per 500ms; permintaan refresh
+            // IP manual membangunkan loop lebih awal.
+            var sleptMs = 0L
+            while (sleptMs < 3_000L) {
+                if (!autoPingAlive(token) ||
+                    !isCurrent(generation)
+                ) {
+                    return
+                }
+                if (TunnelLogBus.tunnelIpRefreshRequest.value !=
+                    lastIpRefreshRequest
+                ) {
+                    break
+                }
+                try {
+                    Thread.sleep(500)
+                } catch (_: InterruptedException) {
+                    return
+                }
+                sleptMs += 500L
+            }
         }
     }
 
@@ -3141,120 +3212,25 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     /**
-     * IP + provider lewat tunnel (0.1.52, HTTPS 0.1.67):
-     * ipwho.is lalu ipapi.co — layanan HTTPS yang sama
-     * dengan cek sebelum connect. Dulu ip-api.com HTTP
-     * polos: cleartext diblokir targetSdk 34 sehingga
-     * provider tidak pernah tampil dan selalu jatuh ke
-     * cadangan ipify (IP saja). Cleartext TIDAK diaktifkan.
-     * Gagal semua = cadangan ipify (IP saja, provider ""
-     * jujur); gagal juga = ("","").
+     * IP + provider lewat tunnel (0.1.52, HTTPS 0.1.67,
+     * jalur bersama 0.1.68): PublicIpInfo lewat SOCKS
+     * lokal (OpenVPN: langsung, TUN-nya yang membawa).
+     * IPv4+IPv6 diterima, beberapa layanan HTTPS dicoba
+     * berurutan + dua putaran; gagal = alasan apa adanya
+     * untuk UI, bukan IP karangan.
      */
     private fun fetchTunnelIpInfo(
         config: LuwakConfig
-    ): Pair<String, String> {
-        val viaIpwho = fetchHttpsIpInfoViaTunnel(
-            config, "https://ipwho.is/"
-        ) { json ->
-            if (json.optBoolean("success", true)) {
-                val conn = json.optJSONObject("connection")
-                json.optString("ip").trim() to
-                    (conn?.optString("isp")?.ifBlank {
-                        conn.optString("org")
-                    } ?: "").trim()
-            } else {
-                "" to ""
-            }
+    ): PublicIpInfo.Result {
+        val proxy = if (config.mode != TunnelMode.OPEN_VPN) {
+            Proxy(
+                Proxy.Type.SOCKS,
+                InetSocketAddress("127.0.0.1", config.socksPort)
+            )
+        } else {
+            null
         }
-        if (viaIpwho.first.isNotEmpty()) return viaIpwho
-        val viaIpapi = fetchHttpsIpInfoViaTunnel(
-            config, "https://ipapi.co/json/"
-        ) { json ->
-            json.optString("ip").trim() to
-                json.optString("org").trim()
-        }
-        if (viaIpapi.first.isNotEmpty()) return viaIpapi
-        return fetchTunnelIpOnly(config) to ""
-    }
-
-    /** GET HTTPS JSON lewat SOCKS lokal (OpenVPN: langsung
-     * lewat TUN), parse IP+provider; gagal = ("",""). */
-    private fun fetchHttpsIpInfoViaTunnel(
-        config: LuwakConfig,
-        urlText: String,
-        parse: (org.json.JSONObject) -> Pair<String, String>
-    ): Pair<String, String> {
-        var connection: HttpsURLConnection? = null
-        return try {
-            val url = URL(urlText)
-            connection = (if (config.mode != TunnelMode.OPEN_VPN) {
-                val proxy = Proxy(
-                    Proxy.Type.SOCKS,
-                    InetSocketAddress("127.0.0.1", config.socksPort)
-                )
-                url.openConnection(proxy)
-            } else {
-                url.openConnection()
-            }) as HttpsURLConnection
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            connection.requestMethod = "GET"
-            connection.setRequestProperty("User-Agent", "Luwaklieuk")
-            if (connection.responseCode !=
-                HttpsURLConnection.HTTP_OK
-            ) {
-                return "" to ""
-            }
-            val body = connection.inputStream.bufferedReader()
-                .use { it.readText() }
-            val (ip, provider) = parse(org.json.JSONObject(body))
-            if (ip.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) {
-                ip to provider
-            } else {
-                "" to ""
-            }
-        } catch (e: Exception) {
-            "" to ""
-        } finally {
-            connection?.disconnect()
-        }
-    }
-
-    private fun fetchTunnelIpOnly(config: LuwakConfig): String {
-        var connection: HttpsURLConnection? = null
-        return try {
-            connection = if (config.mode != TunnelMode.OPEN_VPN) {
-                val proxy = Proxy(
-                    Proxy.Type.SOCKS,
-                    InetSocketAddress("127.0.0.1", config.socksPort)
-                )
-                URL("https://api.ipify.org").openConnection(proxy)
-                    as HttpsURLConnection
-            } else {
-                URL("https://api.ipify.org").openConnection()
-                    as HttpsURLConnection
-            }
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            connection.requestMethod = "GET"
-            if (connection.responseCode !=
-                HttpsURLConnection.HTTP_OK
-            ) {
-                ""
-            } else {
-                val ip = connection.inputStream.bufferedReader()
-                    .use { it.readText() }.trim()
-                if (ip.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) {
-                    ip
-                } else {
-                    ""
-                }
-            }
-        } catch (e: Exception) {
-            ""
-        } finally {
-            connection?.disconnect()
-        }
+        return PublicIpInfo.fetch(proxy)
     }
 
     private fun mbps(bytesPerSec: Long): String =

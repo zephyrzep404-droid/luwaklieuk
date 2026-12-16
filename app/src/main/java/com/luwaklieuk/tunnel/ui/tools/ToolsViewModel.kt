@@ -14,6 +14,7 @@ import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.net.Ping
+import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.tools.DnsClient
 import com.luwaklieuk.tunnel.core.tools.DnsResult
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
@@ -24,11 +25,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.IOException
-import javax.net.ssl.HttpsURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
-import java.net.URL
 
 data class ToolsUiState(
     val perAppVpnEnabled: Boolean = false,
@@ -172,62 +170,51 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             ?.config?.socksPort
     }
 
-    /** IP publik BENARAN: GET https://api.ipify.org (lewat
-     * SOCKS tunnel bila terhubung), baca body sebagai teks IP. */
+    /** IP publik BENARAN (0.1.68 jalur bersama
+     * PublicIpInfo): HTTPS ipwho/ipinfo/ipapi/ipify,
+     * IPv4+IPv6, lewat SOCKS tunnel bila terhubung. */
     fun checkIp() {
         viewModelScope.launch(Dispatchers.IO) {
             val socksPort = tunnelSocksPort()
-            val (ip, error) = fetchPublicIp(socksPort)
-            if (ip != null) {
-                val via = if (socksPort != null) {
-                    " (via tunnel)"
-                } else if (
-                    TunnelLogBus.connectionState.value ==
-                    ConnectionState.CONNECTED
-                ) {
-                    " (via tunnel OpenVPN)"
-                } else {
-                    " (langsung, VPN tidak terhubung)"
-                }
-                _uiState.update {
-                    it.copy(lastIp = ip, notice = "IP publik saat ini: $ip$via")
-                }
-            } else {
-                _uiState.update { it.copy(notice = "Gagal cek IP: $error") }
-            }
-        }
-    }
-
-    private fun fetchPublicIp(socksPort: Int?): Pair<String?, String?> {
-        var connection: HttpsURLConnection? = null
-        return try {
-            connection = if (socksPort != null) {
-                val proxy = Proxy(
+            val proxy = socksPort?.let {
+                Proxy(
                     Proxy.Type.SOCKS,
-                    InetSocketAddress("127.0.0.1", socksPort)
+                    InetSocketAddress("127.0.0.1", it)
                 )
-                URL("https://api.ipify.org").openConnection(proxy)
-                    as HttpsURLConnection
-            } else {
-                URL("https://api.ipify.org").openConnection()
-                    as HttpsURLConnection
             }
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            connection.requestMethod = "GET"
-            if (connection.responseCode != HttpsURLConnection.HTTP_OK) {
-                return null to "server menjawab HTTP ${connection.responseCode}"
+            when (val result = PublicIpInfo.fetch(proxy)) {
+                is PublicIpInfo.Result.Ok -> {
+                    val via = if (socksPort != null) {
+                        " (via tunnel)"
+                    } else if (
+                        TunnelLogBus.connectionState.value ==
+                        ConnectionState.CONNECTED
+                    ) {
+                        " (via tunnel OpenVPN)"
+                    } else {
+                        " (langsung, VPN tidak terhubung)"
+                    }
+                    val provider =
+                        result.info.provider.takeIf {
+                            it.isNotEmpty()
+                        }?.let { " · $it" } ?: ""
+                    _uiState.update {
+                        it.copy(
+                            lastIp = result.info.ip,
+                            notice = "IP publik saat ini: " +
+                                "${result.info.ip}$provider$via"
+                        )
+                    }
+                }
+                is PublicIpInfo.Result.Failed -> {
+                    _uiState.update {
+                        it.copy(
+                            notice = "Gagal cek IP: " +
+                                result.reason
+                        )
+                    }
+                }
             }
-            val ip = connection.inputStream.bufferedReader().use { it.readText() }.trim()
-            if (ip.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) {
-                ip to null
-            } else {
-                null to "respons server tidak valid"
-            }
-        } catch (e: IOException) {
-            null to (e.message ?: "tidak ada koneksi internet")
-        } finally {
-            connection?.disconnect()
         }
     }
 

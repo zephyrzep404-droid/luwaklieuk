@@ -3,7 +3,6 @@ package com.luwaklieuk.tunnel.ui.settings
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.settings.LogSettings
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -68,19 +68,21 @@ fun LogSettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                start = 16.dp, end = 16.dp,
+                top = 8.dp, bottom = 16.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                 .background(LuwakTokens.Card)
-                .border(
-                    1.dp, LuwakTokens.CardBorder,
-                    RoundedCornerShape(16.dp)
-                )
-                .padding(14.dp),
+                // 0.1.68: radius disamakan kartu lain,
+                // border netral lama diganti garis emas.
+                .goldCornerLines()
+                .padding(LuwakTokens.CardPadding),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(

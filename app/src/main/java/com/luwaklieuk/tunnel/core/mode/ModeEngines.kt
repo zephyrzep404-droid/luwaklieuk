@@ -184,11 +184,67 @@ class V2RayEngine : XrayCoreEngine() {
 
     override fun modeLog(config: LuwakConfig): String =
         "V2Ray: ${config.v2rayProtocol.label} • " +
-            "${config.v2rayTransport.label} • " +
+            transportLog(config) + " • " +
             tlsLog(config) +
             allowInsecureLog(config) +
             realityLog(config) +
+            alpnLog(config) +
+            fingerprintLog(config) +
             muxLog(config)
+
+    /** Transport hanya dibangun untuk VMess/VLESS/Trojan
+     * (streamSettings builder); SS/WG/SOCKS5/HTTP tidak
+     * memakainya — log tidak boleh mengklaim transport
+     * itu aktif untuk mereka (0.1.68). Path/host/service
+     * name ikut tersimpan saja di protokol itu. */
+    private fun transportLog(config: LuwakConfig): String =
+        if (streamProtocol(config)) {
+            config.v2rayTransport.label
+        } else {
+            "${config.v2rayTransport.label} tersimpan saja — " +
+                "protokol ${config.v2rayProtocol.label} " +
+                "tidak memakai transport, diabaikan"
+        }
+
+    /** ALPN hanya masuk tlsSettings: protokol stream +
+     * TLS nyala + bukan REALITY (builder). Di luar itu
+     * tersimpan saja dan log mengatakannya. */
+    private fun alpnLog(config: LuwakConfig): String = when {
+        config.v2rayAlpn.isBlank() -> ""
+        streamProtocol(config) && !config.v2rayReality &&
+            (config.v2rayTls || config.useTls) ->
+            " • ALPN ${config.v2rayAlpn}"
+        else -> " • ALPN ${config.v2rayAlpn} tersimpan " +
+            "saja — tidak dipakai untuk " +
+            config.v2rayProtocol.label +
+            (if (config.v2rayReality) "/REALITY" else "") +
+            ", diabaikan"
+    }
+
+    /** Fingerprint dipakai tlsSettings DAN
+     * realitySettings protokol stream; di luar itu
+     * (non-stream / TLS+REALITY mati) tersimpan saja.
+     * Nilai default "chrome" tidak di-log supaya log
+     * tidak bising untuk config biasa. */
+    private fun fingerprintLog(config: LuwakConfig): String {
+        val fingerprint =
+            config.v2rayRealityFingerprint.trim()
+        if (fingerprint.isBlank() ||
+            fingerprint.equals("chrome", ignoreCase = true)
+        ) {
+            return ""
+        }
+        val applied = streamProtocol(config) &&
+            (config.v2rayReality || config.v2rayTls ||
+                config.useTls)
+        return if (applied) {
+            " • fingerprint $fingerprint"
+        } else {
+            " • fingerprint $fingerprint tersimpan saja " +
+                "— tidak dipakai untuk " +
+                "${config.v2rayProtocol.label}, diabaikan"
+        }
+    }
 
     /** Protokol yang streamSettings-nya benar-benar dibangun
      * builder (VMess/VLESS/Trojan). SS/WG/SOCKS5/HTTP tidak
@@ -366,12 +422,13 @@ class UdpCustomEngine : BaseTunnelEngine() {
 
 /**
  * Psiphon — SKELETON PRESISI 0.1.21, bukan engine palsu.
- * psiphon-tunnel-core berlisensi GPL-3.0-or-later dan
- * PropagationChannelId/SponsorId wajib, dipasok Psiphon
- * Network. Menanam core/entry/channel pihak lain ke app
- * tertutup rencana Play Store tidak sah; jalur sah =
- * channel resmi sendiri + keputusan GPL (open-source)
- * atau server Psiphon sendiri. Detail docs/PSIPHON.md.
+ * Keputusan user (2026-12-14): server Psiphon SENDIRI
+ * dengan server entry kustom (butuh VPS berbayar yang
+ * dirawat user; region = lokasi VPS saja), core GPL
+ * sebagai proses terpisah supaya app tidak harus GPL
+ * seluruhnya. Dikerjakan setelah VPS siap; tidak pernah
+ * memakai channel/entry aplikasi lain. Detail
+ * docs/PSIPHON.md.
  * Region/entry/metode tersimpan dan di-log keberadaannya
  * (isi entry TIDAK pernah di-log).
  */
@@ -401,11 +458,11 @@ class PsiphonEngine : BaseTunnelEngine() {
                 LogKind.CYAN
             )
         )
-        val reason = "Engine Psiphon belum bisa dirilis: " +
-            "psiphon-tunnel-core GPL-3.0 dan butuh propagation " +
-            "channel/sponsor resmi dari Psiphon Network. " +
-            "Config tersimpan; keputusan channel sendiri vs " +
-            "open-source GPL dibutuhkan (docs/PSIPHON.md)."
+        val reason = "Engine Psiphon belum aktif: jalur " +
+            "yang dipilih adalah server Psiphon sendiri " +
+            "(VPS + server entry kustom, core GPL proses " +
+            "terpisah) dan VPS-nya belum siap. Config " +
+            "tersimpan apa adanya (docs/PSIPHON.md)."
         onLog(LogLine(reason, LogKind.PINK))
         return EngineResult.Failed(reason)
     }

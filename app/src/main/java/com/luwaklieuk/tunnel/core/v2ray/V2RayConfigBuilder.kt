@@ -33,8 +33,12 @@ import org.json.JSONObject
  *
  * Yang TIDAK didukung core Xray (jadi Failed yang jelas):
  *  - Hysteria2: Xray-core tidak punya outbound hysteria2.
- *  - REALITY tanpa public key.
- *  - Flow (mis. xtls-rprx-vision) tanpa TLS.
+ *  - REALITY tanpa public key — HANYA protokol stream
+ *    (VMess/VLESS/Trojan); SS/WG/SOCKS5/HTTP tidak
+ *    membangun streamSettings, flag REALITY/flow mereka
+ *    tersimpan saja dan TIDAK memblokir connect (0.1.68).
+ *  - Flow (mis. xtls-rprx-vision) tanpa TLS/REALITY —
+ *    hanya VLESS yang memakai flow.
  *
  * Mux (config.v2rayMux): hanya VMess/VLESS tanpa flow — lihat
  * muxApplies(). Protokol lain/flow mengabaikannya dan engine
@@ -127,17 +131,34 @@ object V2RayConfigBuilder {
             }
             V2RayProtocol.HYSTERIA2 -> {
                 return "Hysteria2 tidak didukung core Xray — pilih protokol lain " +
-                    "(VMess/VLESS/Trojan/Shadowsocks), atau pakai mode Hysteria2 " +
-                    "nanti setelah engine-nya ada"
+                    "(VMess/VLESS/Trojan/Shadowsocks), atau pakai mode " +
+                    "Hysteria2 standalone"
             }
         }
-        if (config.v2rayReality && config.v2rayRealityPublicKey.isBlank()) {
+        // REALITY hanya dibangun untuk protokol stream;
+        // untuk SS/WG/SOCKS5/HTTP flag-nya tersimpan saja
+        // (log engine mengatakannya) dan tidak boleh
+        // memblokir connect hanya karena public key kosong.
+        val streamProtocol = config.v2rayProtocol in setOf(
+            V2RayProtocol.VMESS,
+            V2RayProtocol.VLESS,
+            V2RayProtocol.TROJAN
+        )
+        if (streamProtocol && config.v2rayReality &&
+            config.v2rayRealityPublicKey.isBlank()
+        ) {
             return "REALITY butuh public key — impor config yang berisi " +
                 "reality_public_key (pbk) + short_id"
         }
-        if (config.v2rayFlow.isNotBlank() &&
-            !config.v2rayTls && !config.useTls) {
-            return "Flow ${config.v2rayFlow} butuh TLS — nyalakan TLS di Home"
+        // Flow hanya dipakai outbound VLESS; flow tersimpan
+        // di protokol lain diabaikan, bukan pemblokir.
+        if (config.v2rayProtocol == V2RayProtocol.VLESS &&
+            config.v2rayFlow.isNotBlank() &&
+            !config.v2rayTls && !config.useTls &&
+            !config.v2rayReality
+        ) {
+            return "Flow ${config.v2rayFlow} butuh TLS/REALITY — " +
+                "nyalakan TLS atau REALITY di Home"
         }
         return null
     }

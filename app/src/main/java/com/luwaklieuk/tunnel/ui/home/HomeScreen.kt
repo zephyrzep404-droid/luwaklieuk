@@ -21,7 +21,13 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,7 +89,7 @@ import kotlinx.coroutines.launch
  * PENGATURAN (Auto Ping, Per-app VPN, DNS Cloudflare +
  * Panel Log Mini toggle), UTILITAS (Ping Semua Server,
  * Ping Host, Cek IP Publik, Tes DNS, Hotspot Lokal,
- * Bersihkan Cache), TENTANG (Panduan, Kritik & Saran,
+ * Bersihkan Cache), TENTANG (Panduan Token & Proxy, Kritik & Saran,
  * Lisensi & Tentang).
  */
 @Composable
@@ -117,6 +123,9 @@ fun HomeScreen(
     onLicensesClick: () -> Unit,
     onGuideClick: () -> Unit,
     onFeedbackClick: () -> Unit,
+    onRefreshIp: () -> Unit = {},
+    onHomeVisible: () -> Unit = {},
+    onNetworkChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -133,6 +142,45 @@ fun HomeScreen(
         mutableStateOf(
             AppSettingsStore.readHomeStatusExpanded(homeContext)
         )
+    }
+    // IP otomatis (0.1.68): Home tampil = cek IP sekarang
+    // (provider sebelum connect, config sesudah connect);
+    // jaringan berubah (Wi-Fi/data/mode pesawat) = cek
+    // ulang, IP lama tidak ditampilkan seolah berlaku.
+    LaunchedEffect(Unit) { onHomeVisible() }
+    DisposableEffect(homeContext) {
+        val connectivity = homeContext.getSystemService(
+            Context.CONNECTIVITY_SERVICE
+        ) as? ConnectivityManager
+        val callback = object :
+            ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                onNetworkChanged()
+            }
+
+            override fun onLost(network: Network) {
+                onNetworkChanged()
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                capabilities: NetworkCapabilities
+            ) {
+                onNetworkChanged()
+            }
+        }
+        try {
+            connectivity?.registerDefaultNetworkCallback(callback)
+        } catch (_: Exception) {
+            // Tanpa callback, cek berkala + refresh manual
+            // tetap jalan — bukan alasan Home gagal tampil.
+        }
+        onDispose {
+            try {
+                connectivity?.unregisterNetworkCallback(callback)
+            } catch (_: Exception) {
+            }
+        }
     }
     fun closeDrawer() { scope.launch { drawerState.close() } }
     fun drawerAction(action: () -> Unit) {
@@ -218,6 +266,7 @@ fun HomeScreen(
             // IP + provider otomatis.
             TrafficChartCard(
                 state = state,
+                onRefreshIp = onRefreshIp,
                 expanded = trafficExpanded,
                 onToggleExpanded = {
                     trafficExpanded = !trafficExpanded
@@ -242,7 +291,8 @@ fun HomeScreen(
                     onModeSelected(
                         state.config?.mode ?: state.selectedMode
                     )
-                }
+                },
+                onRefreshIp = onRefreshIp
             )
             Spacer(Modifier.height(8.dp))
             SshLogTabs(selected = homeTab, onSelect = { homeTab = it })

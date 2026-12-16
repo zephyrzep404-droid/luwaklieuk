@@ -196,7 +196,22 @@ fun V2RayOptions(
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(tr("Transport:"), color = LuwakTokens.White, fontSize = 13.sp)
+        // Transport hanya dibangun VMess/VLESS/Trojan
+        // (0.1.68); sub-protokol lain tersimpan saja.
+        val streamProtocol = state.v2rayProtocol in setOf(
+            V2RayProtocol.VMESS,
+            V2RayProtocol.VLESS,
+            V2RayProtocol.TROJAN
+        )
+        Text(
+            if (streamProtocol) {
+                tr("Transport:")
+            } else {
+                "Transport (tersimpan saja untuk " +
+                    "${state.v2rayProtocol.label}):"
+            },
+            color = LuwakTokens.White, fontSize = 13.sp
+        )
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             V2RayTransport.entries.forEach { t ->
@@ -223,16 +238,18 @@ fun V2RayOptions(
         // Kualifikasi 0.1.67: TLS/REALITY hanya dibangun
         // untuk VMess/VLESS/Trojan. Untuk SS/WG/SOCKS5/HTTP
         // chip ini tersimpan saja — jangan klaim aktif.
-        if ((state.tlsEnabled || state.realityEnabled) &&
-            state.v2rayProtocol !in setOf(
-                V2RayProtocol.VMESS,
-                V2RayProtocol.VLESS,
-                V2RayProtocol.TROJAN
-            )
-        ) {
+        if (!streamProtocol) {
             Spacer(Modifier.height(6.dp))
             Text(
-                "TLS/REALITY tersimpan saja untuk " +
+                "Transport" +
+                    if (state.tlsEnabled ||
+                        state.realityEnabled
+                    ) {
+                        "/TLS/REALITY"
+                    } else {
+                        ""
+                    } +
+                    " tersimpan saja untuk " +
                     "${state.v2rayProtocol.label} — hanya " +
                     "VMess/VLESS/Trojan yang memakainya, " +
                     "diabaikan saat connect.",

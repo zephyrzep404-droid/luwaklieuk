@@ -27,9 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
@@ -131,7 +133,19 @@ fun LuwakDrawerContent(
         Spacer(Modifier.height(12.dp))
 
         DrawerSectionTitle("MENU")
-        DrawerRow(LuwakIcons.List, "Daftar Server", onServerListClick)
+        // 0.1.68: Daftar Server vs Ping Semua Server
+        // dibedakan jelas supaya tidak terasa kembar —
+        // yang ini MEMBUKA daftar (ikon list cyan +
+        // penanda ›), yang di UTILITAS langsung MENJALANKAN
+        // ping (ikon grafik emas + penanda ▶). Fungsi
+        // keduanya tidak berubah.
+        DrawerRow(
+            LuwakIcons.List,
+            "Daftar Server",
+            onServerListClick,
+            subtitle = "Buka daftar • pilih konfig aktif",
+            trailing = "›"
+        )
         // 0.1.12: beda nyata dari Daftar Server di atas —
         // langsung membuka editor kosong (MainActivity
         // Screen.CONFIG_EDITOR), bukan halaman daftar.
@@ -219,7 +233,14 @@ fun LuwakDrawerContent(
         // Ping Semua Server (0.1.40): aksi sekali jalan di
         // Daftar Server, BUKAN Auto Ping berkala di
         // PENGATURAN — namanya dibedakan supaya tidak dobel.
-        DrawerRow(LuwakIcons.ShowChart, "Ping Semua Server", onAutoPingClick)
+        DrawerRow(
+            LuwakIcons.ShowChart,
+            "Ping Semua Server",
+            onAutoPingClick,
+            subtitle = "Jalankan ping host • tandai tercepat",
+            trailing = "▶",
+            iconTint = LuwakTokens.Gold
+        )
         DrawerRow(LuwakIcons.Speed, "Ping Host", onPingClick)
         DrawerRow(LuwakIcons.Public, "Cek IP Publik", onCheckIpClick)
         DrawerRow(LuwakIcons.Dns, "Tes DNS", onTestDnsClick)
@@ -264,7 +285,13 @@ private fun DrawerRow(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Subtitle + penanda ujung opsional (0.1.68) untuk
+    // membedakan baris yang mirip: › = membuka halaman,
+    // ▶ = langsung menjalankan aksi.
+    subtitle: String? = null,
+    trailing: String? = null,
+    iconTint: Color = LuwakTokens.Cyan
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -275,8 +302,44 @@ private fun DrawerRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(24.dp))
-        Text(tr(label), color = LuwakTokens.White, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp))
+        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(24.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 16.dp)
+        ) {
+            Text(
+                tr(label),
+                color = LuwakTokens.White,
+                fontSize = 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    tr(subtitle),
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (trailing != null) {
+            Text(
+                trailing,
+                color = if (trailing == "▶") {
+                    LuwakTokens.Gold
+                } else {
+                    LuwakTokens.Muted
+                },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(start = 8.dp, end = 4.dp)
+            )
+        }
     }
 }
 

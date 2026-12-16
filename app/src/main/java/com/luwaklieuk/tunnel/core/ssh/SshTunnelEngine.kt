@@ -255,7 +255,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             "SSH + Websocket butuh metode Payload (handshake " +
                 "WebSocket adalah payload-nya) — nyalakan Payload " +
                 "atau ganti mode."
-        config.sniVersion.isNotBlank() &&
+        // Versi SNI hanya memblokir bila TLS benar-benar
+        // dipakai; TLS mati = tersimpan saja (0.1.68).
+        config.useTls && config.sniVersion.isNotBlank() &&
             config.sniVersion !in setOf("TLSv1.2", "TLSv1.3") ->
             "Versi SNI/TLS '${config.sniVersion}' tidak dikenal — " +
                 "kosongkan (otomatis), TLSv1.2, atau TLSv1.3."

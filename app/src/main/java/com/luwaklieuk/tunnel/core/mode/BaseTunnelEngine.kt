@@ -4,6 +4,7 @@ import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
@@ -32,7 +33,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
             (isSsh && config.useSlowDns)
         onLog(
             LogLine(
-                "Metode: ${config.methodText}" +
+                "Metode: ${qualifiedMethodText(config, isSsh)}" +
                     if (isSsh || config.mode == TunnelMode.SLOW_DNS) {
                         " • SSH ${config.sshMode.label}"
                     } else {
@@ -151,7 +152,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 LogLine(
                     "Psiphon region " +
                         config.psiphonRegion.ifBlank { "otomatis" } +
-                        " — engine belum aktif (GPL+channel)",
+                        " — engine belum aktif (server sendiri/VPS belum siap)",
                     LogKind.CYAN
                 )
             )
@@ -197,7 +198,11 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 )
             )
         }
-        if (!isSsh && config.customIp.isNotBlank()) {
+        // SlowDNS mengumumkan Custom IP-nya sendiri di
+        // SlowDnsEngine; mode lain non-SSH di sini.
+        if (!isSsh && config.mode != TunnelMode.SLOW_DNS &&
+            config.customIp.isNotBlank()
+        ) {
             onLog(
                 LogLine(
                     "Custom IP ${config.customIp} tersimpan di config tapi " +
@@ -206,6 +211,85 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 )
             )
         }
+        // Versi TLS/SNI (0.1.68): hanya lapisan TLS SSH
+        // (termasuk SSH di atas SlowDNS) yang memaksanya.
+        // V2Ray TLS/REALITY tidak meneruskannya ke Xray,
+        // mode lain tidak membangun TLS dari config —
+        // tersimpan saja, dikatakan apa adanya.
+        if (config.sniVersion.isNotBlank() &&
+            !((isSsh || slowDnsPath) && config.useTls)
+        ) {
+            onLog(
+                LogLine(
+                    "Versi SNI/TLS ${config.sniVersion} " +
+                        "tersimpan saja — tidak dipakai mode " +
+                        "$modeName" +
+                        if (config.mode == TunnelMode.V2RAY) {
+                            " (TLS Xray negosiasi sendiri)"
+                        } else {
+                            ""
+                        } + ", diabaikan",
+                    LogKind.PINK
+                )
+            )
+        }
+    }
+
+    /**
+     * Label metode yang jujur per mode (0.1.68): methodText
+     * mentah mengklaim "TLS/SNI" juga untuk V2Ray
+     * SS/WG/SOCKS5/HTTP dan mode non-SSH yang metodenya
+     * hanya tersimpan. Di sini bagian yang tidak dibangun
+     * engine mode ini ditandai "(tersimpan saja)"; detail
+     * per field tetap di log sesudahnya.
+     */
+    private fun qualifiedMethodText(
+        config: LuwakConfig,
+        isSsh: Boolean
+    ): String {
+        if (isSsh || config.mode == TunnelMode.SLOW_DNS) {
+            return config.methodText
+        }
+        if (config.mode == TunnelMode.V2RAY &&
+            config.rawV2rayJson.isNotBlank()
+        ) {
+            return "dari JSON mentah (field metode diabaikan)"
+        }
+        val streamV2Ray = config.mode == TunnelMode.V2RAY &&
+            config.v2rayProtocol in setOf(
+                V2RayProtocol.VMESS,
+                V2RayProtocol.VLESS,
+                V2RayProtocol.TROJAN
+            )
+        val parts = listOfNotNull(
+            if (config.usePayload) {
+                "Payload (tersimpan saja)"
+            } else {
+                null
+            },
+            if (config.useEnhanced) {
+                "Enhanced (tersimpan saja)"
+            } else {
+                null
+            },
+            if (config.useTls) {
+                if (streamV2Ray && !config.v2rayReality) {
+                    "TLS/SNI"
+                } else if (streamV2Ray) {
+                    "TLS/SNI (REALITY yang dipakai)"
+                } else {
+                    "TLS/SNI (tersimpan saja)"
+                }
+            } else {
+                null
+            },
+            if (config.useSlowDns) {
+                "SlowDNS (tersimpan saja)"
+            } else {
+                null
+            }
+        )
+        return parts.joinToString("+").ifBlank { "Standar" }
     }
 
     private companion object {

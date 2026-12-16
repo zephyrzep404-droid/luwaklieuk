@@ -47,6 +47,7 @@ fun StatusDetailCard(
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
     onEditClick: () -> Unit,
+    onRefreshIp: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -63,12 +64,25 @@ fun StatusDetailCard(
         ConnectionState.DISCONNECTING -> "🟡 DISCONNECTING · $modeLabel"
         ConnectionState.DISCONNECTED -> "🔴 DISCONNECTED · $modeLabel"
     }
+    // Sebelum connect IP provider sendiri, sesudah
+    // connect IP config/tunnel (0.1.68) — sama dengan
+    // kartu Trafik, gagal tampil jujur + alasannya.
     val ipLine = when {
-        !state.isConnected -> "IP tunnel: —"
-        state.tunnelIp == null -> "IP tunnel: mengecek…"
-        state.tunnelIp.isEmpty() -> "IP tunnel: gagal dicek"
-        else -> "IP tunnel: ${state.tunnelIp}" +
-            (state.tunnelProvider?.takeIf { it.isNotEmpty() }
+        state.isConnected && state.tunnelIp == null ->
+            "IP config: mengecek…"
+        state.isConnected && state.tunnelIp.isEmpty() ->
+            "IP config: gagal dicek" +
+                (state.tunnelIpError?.let { " ($it)" } ?: "")
+        state.isConnected ->
+            "IP config: ${state.tunnelIp}" +
+                (state.tunnelProvider?.takeIf { it.isNotEmpty() }
+                    ?.let { " · $it" } ?: "")
+        state.localIp == null -> "IP provider: mengecek…"
+        state.localIp.isEmpty() ->
+            "IP provider: gagal dicek" +
+                (state.localIpError?.let { " ($it)" } ?: "")
+        else -> "IP provider: ${state.localIp}" +
+            (state.localProvider?.takeIf { it.isNotEmpty() }
                 ?.let { " · $it" } ?: "")
     }
     val pingLine = when {
@@ -166,17 +180,40 @@ fun StatusDetailCard(
             )
         }
         }
-        // Ikon pensil 0.1.61 (permintaan user): edit konfig
-        // aktif, membuka editor manual sesuai mode konfig
-        // yang dipakai (jalur chip mode yang sama).
+        // Ikon pensil 0.1.61 (permintaan user): membuka
+        // editor manual jalur chip mode yang sama. Label
+        // jujur (0.1.68): ada konfig aktif = edit konfig
+        // aktif; belum ada = buat konfig baru mode
+        // terpilih, bukan "edit" sesuatu yang belum ada.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(
+                text = if (state.ipRefreshing) {
+                    "↻ Mengecek…"
+                } else {
+                    "↻ Refresh IP"
+                },
+                color = LuwakTokens.Cyan,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .clickable {
+                        if (!state.ipRefreshing) onRefreshIp()
+                    }
+                    .padding(end = 8.dp)
+            )
             Icon(
                 imageVector = LuwakIcons.Edit,
-                contentDescription = "Edit konfig aktif",
+                contentDescription = if (state.config != null) {
+                    "Edit konfig aktif"
+                } else {
+                    "Buat konfig baru ${state.selectedMode.label}"
+                },
                 tint = LuwakTokens.Cyan,
                 modifier = Modifier
                     .size(20.dp)

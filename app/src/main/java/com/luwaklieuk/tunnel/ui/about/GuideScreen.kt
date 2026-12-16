@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -186,6 +188,8 @@ fun GuideScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
+            // Ujung bawah kolom tidak mepet tepi layar.
+            contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(GUIDE_ENTRIES) { entry ->
@@ -194,11 +198,25 @@ fun GuideScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                         .background(LuwakTokens.Card)
-                        .border(
-                            1.dp,
-                            LuwakTokens.CardBorder,
-                            RoundedCornerShape(LuwakTokens.CardRadius)
+                        // 0.1.68: border netral lama diganti
+                        // garis emas sudut memudar; border
+                        // merah penuh hanya penanda semantik
+                        // "belum didukung" (judulnya juga
+                        // merah), yang didukung cukup emas.
+                        .then(
+                            if (entry.supported) {
+                                Modifier
+                            } else {
+                                Modifier.border(
+                                    1.dp,
+                                    LuwakTokens.Danger,
+                                    RoundedCornerShape(
+                                        LuwakTokens.CardRadius
+                                    )
+                                )
+                            }
                         )
+                        .goldCornerLines()
                         .padding(LuwakTokens.CardPadding)
                 ) {
                     Text(

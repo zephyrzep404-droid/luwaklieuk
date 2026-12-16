@@ -44,10 +44,17 @@ data class HomeUiState(
     val lastPingMs: Long? = null,
     val tunnelIp: String? = null,
     val tunnelProvider: String? = null,
+    /** Alasan cek IP tunnel terakhir gagal (0.1.68). */
+    val tunnelIpError: String? = null,
     /** IP + provider jaringan sendiri sebelum connect
      * (0.1.54, cek nyata tanpa tunnel; "" = gagal). */
     val localIp: String? = null,
     val localProvider: String? = null,
+    /** Alasan cek IP provider terakhir gagal (0.1.68). */
+    val localIpError: String? = null,
+    /** Cek IP (provider/tunnel) sedang berjalan — tombol
+     * refresh menampilkan "mengecek…" dan tidak dobel. */
+    val ipRefreshing: Boolean = false,
     val notice: String? = null
 ) {
     /** Turunan: true hanya saat engine benar-benar terhubung. */

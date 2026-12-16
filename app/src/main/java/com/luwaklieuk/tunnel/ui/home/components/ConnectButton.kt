@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.ui.home.components
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * kiri; ketukan saat CONNECTING tetap membatalkan (arti
  * ketukan diputuskan HomeViewModel per status, tombol
  * SENGAJA selalu enabled).
+ *
+ * 0.1.68: serasi dengan pill status di kirinya — latar
+ * gradien merah-cyan, garis emas PENUH melingkari, teks
+ * (dan ikon/spinner) emas.
  *
  * Teks panjang status proses ("MENGHUBUNGKAN...") memakai
  * font lebih kecil supaya utuh muat di separuh lebar layar
@@ -77,13 +82,18 @@ fun ConnectButton(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(LuwakTokens.ConnectGradient, RoundedCornerShape(LuwakTokens.ConnectRadius)),
+                .background(LuwakTokens.ConnectGradient, RoundedCornerShape(LuwakTokens.ConnectRadius))
+                .border(
+                    2.dp,
+                    LuwakTokens.Gold,
+                    RoundedCornerShape(LuwakTokens.ConnectRadius)
+                ),
             contentAlignment = Alignment.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (busy) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = LuwakTokens.Gold,
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(18.dp)
                     )
@@ -91,7 +101,7 @@ fun ConnectButton(
                     Icon(
                         LuwakIcons.PowerSettingsNew,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = LuwakTokens.Gold,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -104,7 +114,7 @@ fun ConnectButton(
                     fontSize = if (buttonText.length > 10) 11.sp else 15.sp,
                     maxLines = 1,
                     softWrap = false,
-                    color = Color.White,
+                    color = LuwakTokens.Gold,
                     modifier = Modifier.padding(start = 6.dp)
                 )
             }

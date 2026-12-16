@@ -682,6 +682,9 @@ class MainActivity : ComponentActivity() {
                         Screen.HOME -> HomeScreen(
                             state = homeState,
                             onToggleConnection = homeViewModel::toggleConnection,
+                            onRefreshIp = homeViewModel::refreshIpManually,
+                            onHomeVisible = homeViewModel::onHomeVisible,
+                            onNetworkChanged = homeViewModel::onNetworkChanged,
                             // Chip mode -> editor mode itu
                             // (0.1.29). selectMode false =
                             // terkunci koneksi, editor tidak

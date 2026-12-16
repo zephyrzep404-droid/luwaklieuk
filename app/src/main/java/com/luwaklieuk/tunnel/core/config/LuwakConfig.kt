@@ -169,20 +169,21 @@ data class LuwakConfig(
     val customDnsEnabled: Boolean = false,
     // --- Psiphon fondasi 0.1.21 (ekor) ---
     // Region egress pilihan user (kode ISO alpha-2, kosong =
-    // otomatis/terbaik). Ketersediaan region nyata tergantung
-    // server entry + channel Psiphon — lihat docs/PSIPHON.md;
-    // field ini TIDAK menjamin region tersedia.
+    // otomatis). Region nyata nanti = lokasi VPS server
+    // Psiphon sendiri — lihat docs/PSIPHON.md; field ini
+    // TIDAK menjamin region tersedia.
     val psiphonRegion: String = "",
     // Server entry kustom milik user: isi server-entry.dat
-    // (hex) dan/atau JSON Server Entry, pola Luwaklieuk.
-    // Tidak ada entry/channel pihak lain ditanam di app.
+    // (hex) dan/atau JSON Server Entry dari server Psiphon
+    // sendiri. Tidak ada entry/channel pihak lain di app.
     val psiphonServerEntry: String = "",
     val psiphonServerEntryJson: String = "",
     // Metode gabungan khas Luwaklieuk (Payload/TLS/SlowDNS).
     // Payload/SNI/proxy memakai field payload/sni/proxyHost;
     // SlowDNS memakai field dnstt*. Engine Psiphon BELUM
-    // jalan (lisensi GPL + channel, docs/PSIPHON.md) —
-    // field tersimpan apa adanya, CONNECT gagal presisi.
+    // jalan (menunggu server sendiri/VPS siap, core GPL
+    // proses terpisah, docs/PSIPHON.md) — field tersimpan
+    // apa adanya, CONNECT gagal presisi.
     val psiphonUsePayload: Boolean = false,
     val psiphonUseTls: Boolean = false,
     val psiphonUseSlowDns: Boolean = false,

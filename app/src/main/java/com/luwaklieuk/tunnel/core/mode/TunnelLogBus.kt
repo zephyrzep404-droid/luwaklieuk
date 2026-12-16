@@ -118,6 +118,35 @@ object TunnelLogBus {
         _tunnelProvider.value = value
     }
 
+    /** Alasan cek IP tunnel terakhir gagal (0.1.68), null =
+     * belum gagal/berhasil. UI menampilkannya apa adanya
+     * di samping "gagal dicek", bukan menebak penyebab. */
+    private val _tunnelIpError = MutableStateFlow<String?>(null)
+    val tunnelIpError: StateFlow<String?> =
+        _tunnelIpError.asStateFlow()
+
+    fun setTunnelIpError(value: String?) {
+        _tunnelIpError.value = value
+    }
+
+    /**
+     * Permintaan cek ulang IP tunnel manual (tombol refresh
+     * Home, 0.1.68): penghitung naik tiap permintaan;
+     * LuwakVpnService.speedLogLoop membandingkannya dan
+     * langsung mengecek ulang, tidak menunggu jadwal
+     * berkala. Tidak dibersihkan saat DISCONNECTED supaya
+     * permintaan lama tidak terpicu ulang di sesi berikut
+     * (service mencatat nilai terakhir saat loop mulai).
+     */
+    private val _tunnelIpRefreshRequest =
+        MutableStateFlow(0L)
+    val tunnelIpRefreshRequest: StateFlow<Long> =
+        _tunnelIpRefreshRequest.asStateFlow()
+
+    fun requestTunnelIpRefresh() {
+        _tunnelIpRefreshRequest.value += 1L
+    }
+
     /** Satu-satunya jalan mengubah status; [connected] ikut. */
     fun setConnectionState(state: ConnectionState) {
         _connectionState.value = state
@@ -134,6 +163,7 @@ object TunnelLogBus {
                 _lastPingMs.value = null
                 _tunnelIp.value = null
                 _tunnelProvider.value = null
+                _tunnelIpError.value = null
             }
             else -> Unit
         }

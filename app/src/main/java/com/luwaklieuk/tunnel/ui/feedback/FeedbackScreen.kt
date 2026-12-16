@@ -123,7 +123,7 @@ fun FeedbackScreen(
     fun validatedBody(): String? {
         if (title.isBlank() || message.isBlank()) {
             statusText =
-                "Judul dan isi wajib diisi dulu sebelum dikirim."
+                "Judul dan isi perlu diisi dulu."
             statusIsError = true
             return null
         }
@@ -348,7 +348,7 @@ fun FeedbackScreen(
                                 "host akun config disembunyikan " +
                                 "dari log. Tanpa centang ini, hanya " +
                                 "kategori, judul, dan isi di atas " +
-                                "yang dikirim.",
+                                "yang masuk teks email.",
                             color = LuwakTokens.Muted,
                             fontSize = 12.sp
                         )
@@ -421,7 +421,7 @@ fun FeedbackScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        "Kirim via Email",
+                        "Buka Aplikasi Email",
                         color = LuwakTokens.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,

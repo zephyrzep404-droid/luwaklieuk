@@ -44,6 +44,7 @@ import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.settings.AutoPingMethod
 import com.luwaklieuk.tunnel.core.settings.AutoPingMode
 import com.luwaklieuk.tunnel.core.settings.AutoPingSettings
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -102,7 +103,10 @@ fun AutoPingSettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                start = 16.dp, end = 16.dp,
+                top = 8.dp, bottom = 16.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
     ) {
         Text(
@@ -318,7 +322,24 @@ fun AutoPingSettingsScreen(
                     LuwakTokens.Cyan
                 },
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .background(LuwakTokens.InnerCard)
+                    // Border semantik sukses/gagal tetap,
+                    // ditambah garis emas sudut.
+                    .border(
+                        1.dp,
+                        if (noticeIsError) {
+                            LuwakTokens.Pink
+                        } else {
+                            LuwakTokens.Cyan
+                        },
+                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                    )
+                    .goldCornerLines(LuwakTokens.ChipRadius)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             )
         }
 
@@ -377,15 +398,14 @@ private fun SettingsCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .background(
                 LuwakTokens.CardGradientCyanToPink,
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
-            .border(
-                1.dp,
-                LuwakTokens.CardBorder,
-                RoundedCornerShape(LuwakTokens.CardRadius)
-            )
+            // 0.1.68: border netral lama diganti garis
+            // emas sudut memudar seperti kartu Home/Konfig.
+            .goldCornerLines()
             .padding(LuwakTokens.CardPadding)
     ) {
         Text(
@@ -423,15 +443,20 @@ private fun ModeRow(
                     )
                 }
             )
-            .border(
-                1.dp,
+            // Border cyan penuh hanya penanda TERPILIH;
+            // yang tidak terpilih cukup garis emas sudut.
+            .then(
                 if (selected) {
-                    LuwakTokens.Cyan
+                    Modifier.border(
+                        1.dp,
+                        LuwakTokens.Cyan,
+                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                    )
                 } else {
-                    LuwakTokens.CardBorder
-                },
-                RoundedCornerShape(LuwakTokens.ChipRadius)
+                    Modifier
+                }
             )
+            .goldCornerLines(LuwakTokens.ChipRadius)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -485,15 +510,18 @@ private fun MethodChip(
             .background(
                 if (selected) LuwakTokens.Cyan else LuwakTokens.InnerCard
             )
-            .border(
-                1.dp,
+            .then(
                 if (selected) {
-                    LuwakTokens.Cyan
+                    Modifier.border(
+                        1.dp,
+                        LuwakTokens.Cyan,
+                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                    )
                 } else {
-                    LuwakTokens.CardBorder
-                },
-                RoundedCornerShape(LuwakTokens.ChipRadius)
+                    Modifier
+                }
             )
+            .goldCornerLines(LuwakTokens.ChipRadius)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         textAlign = TextAlign.Center

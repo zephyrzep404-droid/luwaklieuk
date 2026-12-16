@@ -2,8 +2,8 @@ package com.luwaklieuk.tunnel.ui.settings
 
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +34,7 @@ import com.luwaklieuk.tunnel.core.history.ConnectionHistoryEntry
 import com.luwaklieuk.tunnel.core.history.ConnectionHistoryStore
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.settings.ConnectionSettings
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,7 +68,10 @@ fun SecurityConnectionScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(
+                start = 16.dp, end = 16.dp,
+                top = 8.dp, bottom = 16.dp
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SecurityCard(title = "KEAMANAN & KONEKSI") {
@@ -139,6 +143,10 @@ fun SecurityConnectionScreen(
                         ConnectionHistoryStore.clear(context)
                         history = emptyList()
                     },
+                    shape = RoundedCornerShape(
+                        LuwakTokens.ButtonRadius
+                    ),
+                    border = BorderStroke(1.dp, LuwakTokens.Cyan),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(tr("Hapus Riwayat"), color = LuwakTokens.Cyan)
@@ -151,7 +159,13 @@ fun SecurityConnectionScreen(
                 "Luwaklieuk untuk tombol CONNECT/DISCONNECT " +
                 "cepat beserta statusnya.",
             color = LuwakTokens.Muted,
-            fontSize = 13.sp
+            fontSize = 13.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                .background(LuwakTokens.InnerCard)
+                .goldCornerLines(LuwakTokens.ChipRadius)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         )
     }
 }
@@ -164,10 +178,12 @@ private fun SecurityCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .background(LuwakTokens.Card)
-            .border(1.dp, LuwakTokens.CardBorder, RoundedCornerShape(16.dp))
-            .padding(14.dp),
+            // 0.1.68: radius disamakan kartu lain (20dp),
+            // border netral lama diganti garis emas sudut.
+            .goldCornerLines()
+            .padding(LuwakTokens.CardPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
@@ -219,7 +235,14 @@ private fun HistoryRow(entry: ConnectionHistoryEntry) {
     val dateFormat = remember {
         SimpleDateFormat("dd MMM HH:mm", Locale("in", "ID"))
     }
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .background(LuwakTokens.InnerCard)
+            .goldCornerLines(LuwakTokens.ChipRadius)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
         Text(
             "${entry.configName.ifBlank { "Konfig" }} • " +
                 entry.modeLabel,

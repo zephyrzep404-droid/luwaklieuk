@@ -591,13 +591,28 @@ fun validateDraft(draft: ConfigDraft): String? {
                 V2RayProtocol.HYSTERIA2, V2RayProtocol.SOCKS5,
                 V2RayProtocol.HTTP -> Unit
             }
-            if (draft.v2rayReality && draft.v2rayRealityPublicKey.isBlank()) {
+            // REALITY hanya dibangun VMess/VLESS/Trojan;
+            // SS/WG/SOCKS5/HTTP tersimpan saja dan tidak
+            // memblokir simpan/connect (0.1.68, sama persis
+            // V2RayConfigBuilder.validate).
+            val streamDraft = draft.v2rayProtocol in setOf(
+                V2RayProtocol.VMESS,
+                V2RayProtocol.VLESS,
+                V2RayProtocol.TROJAN
+            )
+            if (streamDraft && draft.v2rayReality &&
+                draft.v2rayRealityPublicKey.isBlank()
+            ) {
                 return "REALITY butuh public key — isi public key atau matikan REALITY."
             }
-            // Sama persis dengan V2RayConfigBuilder.validate:
-            // flow menuntut flag TLS menyala (walau REALITY on).
-            if (draft.v2rayFlow.isNotBlank() && !draft.v2rayTls) {
-                return "Flow ${draft.v2rayFlow.trim()} butuh TLS — nyalakan toggle TLS."
+            // Flow hanya dipakai VLESS dan menuntut
+            // TLS/REALITY menyala; flow tersimpan di
+            // protokol lain diabaikan, bukan pemblokir.
+            if (draft.v2rayProtocol == V2RayProtocol.VLESS &&
+                draft.v2rayFlow.isNotBlank() &&
+                !draft.v2rayTls && !draft.v2rayReality
+            ) {
+                return "Flow ${draft.v2rayFlow.trim()} butuh TLS/REALITY — nyalakan toggle TLS atau REALITY."
             }
         }
         TunnelMode.SHADOWSOCKS -> {
@@ -1256,6 +1271,23 @@ fun ConfigEditorForm(
                     modifier = Modifier.weight(1f)
                 )
             }
+            if (draft.mode !in setOf(
+                    TunnelMode.SSH_DIRECT,
+                    TunnelMode.SSH_WEBSOCKET,
+                    TunnelMode.SSH_SSL_TLS,
+                    TunnelMode.SSH_PAYLOAD
+                )
+            ) {
+                Text(
+                    "Custom IP di atas hanya dipakai mode " +
+                        "SSH; untuk mode " +
+                        "${draft.mode.label} nilainya " +
+                        "tersimpan saja dan diabaikan " +
+                        "saat connect.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp
+                )
+            }
             EditorField(
                 label = "DNS Server 2 (opsional, IP)",
                 value = draft.dnsServer2,
@@ -1686,8 +1718,9 @@ fun ConfigEditorForm(
                 SectionLabel("Psiphon — Region & Server Entry")
                 Text(
                     "Pilih region egress (kosong = otomatis). " +
-                        "Ketersediaan region nyata tergantung " +
-                        "server entry/channel — tidak dijamin app.",
+                        "Region nyata nanti = lokasi VPS server " +
+                        "Psiphon sendiri; app tidak menjamin " +
+                        "region lain tersedia.",
                     color = LuwakTokens.Muted,
                     fontSize = 12.sp
                 )
@@ -1726,7 +1759,8 @@ fun ConfigEditorForm(
                         draft = draft,
                         onDraftChange = { draft = it },
                         note = "Metode tersimpan apa adanya; engine " +
-                            "Psiphon belum aktif (GPL+channel)."
+                            "Psiphon belum aktif (server " +
+                            "sendiri/VPS belum siap)."
                     )
                 }
                 if (draft.usePayload) {
@@ -1752,12 +1786,14 @@ fun ConfigEditorForm(
                 }
                 ModeNote(
                     "Psiphon",
-                    "Engine Psiphon belum aktif: tunnel-core " +
-                        "GPL-3.0 dan butuh propagation channel/" +
-                        "sponsor resmi Psiphon Network. Region, " +
-                        "entry, dan metode tersimpan apa adanya; " +
-                        "CONNECT gagal dengan pesan presisi " +
-                        "sampai keputusan channel/GPL diambil."
+                    "Engine Psiphon belum aktif: jalur yang " +
+                        "dipilih adalah server Psiphon sendiri " +
+                        "(VPS + server entry kustom milikmu, " +
+                        "core GPL proses terpisah) dan VPS-nya " +
+                        "belum siap. Region, entry, dan metode " +
+                        "tersimpan apa adanya; CONNECT gagal " +
+                        "dengan pesan presisi sampai itu siap. " +
+                        "Jangan tempel entry/channel aplikasi lain."
                 )
             }
         }
@@ -2055,6 +2091,27 @@ private fun MethodSection(
                 onDraftChange(draft.copy(sniVersion = versions[it]))
             }
         )
+        // Versi TLS hanya dipaksa lapisan TLS SSH
+        // (termasuk SSH di atas SlowDNS). V2Ray TLS/REALITY
+        // negosiasi sendiri di Xray; mode lain tidak
+        // membangun TLS dari config (0.1.68).
+        if (draft.mode !in setOf(
+                TunnelMode.SSH_DIRECT,
+                TunnelMode.SSH_WEBSOCKET,
+                TunnelMode.SSH_SSL_TLS,
+                TunnelMode.SSH_PAYLOAD,
+                TunnelMode.SLOW_DNS
+            )
+        ) {
+            Text(
+                "Versi SNI/TLS di atas tersimpan saja untuk " +
+                    "mode ${draft.mode.label} — hanya TLS " +
+                    "SSH yang memakainya, diabaikan saat " +
+                    "connect.",
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        }
         ToggleRow(
             label = "allowInsecure — lewati verifikasi sertifikat (tidak aman)",
             checked = draft.allowInsecure,
@@ -2063,9 +2120,30 @@ private fun MethodSection(
             }
         )
         if (draft.allowInsecure) {
+            // Hanya TLS SSH + TLS Xray VMess/VLESS/Trojan
+            // non-REALITY yang memakainya (0.1.68).
+            val insecureApplies = draft.mode in setOf(
+                TunnelMode.SSH_DIRECT,
+                TunnelMode.SSH_WEBSOCKET,
+                TunnelMode.SSH_SSL_TLS,
+                TunnelMode.SSH_PAYLOAD,
+                TunnelMode.SLOW_DNS
+            ) || (draft.mode == TunnelMode.V2RAY &&
+                draft.v2rayProtocol in setOf(
+                    V2RayProtocol.VMESS,
+                    V2RayProtocol.VLESS,
+                    V2RayProtocol.TROJAN
+                ) && !draft.v2rayReality)
             Text(
-                "Sertifikat server tidak diverifikasi — koneksi " +
-                    "bisa di-MITM. Hanya untuk server self-signed.",
+                if (insecureApplies) {
+                    "Sertifikat server tidak diverifikasi — " +
+                        "koneksi bisa di-MITM. Hanya untuk " +
+                        "server self-signed."
+                } else {
+                    "allowInsecure tersimpan saja untuk " +
+                        "mode/protokol ini — tidak dipakai " +
+                        "saat connect."
+                },
                 color = LuwakTokens.Danger,
                 fontSize = 12.sp
             )
@@ -2287,7 +2365,30 @@ private fun V2RayFields(
         }
     }
 
-    SectionLabel("Transport")
+    // Transport + path/host/service hanya dibangun
+    // VMess/VLESS/Trojan (0.1.68).
+    val streamProtocol = draft.v2rayProtocol in setOf(
+        V2RayProtocol.VMESS,
+        V2RayProtocol.VLESS,
+        V2RayProtocol.TROJAN
+    )
+    SectionLabel(
+        if (streamProtocol) {
+            "Transport"
+        } else {
+            "Transport (tersimpan saja untuk " +
+                "${draft.v2rayProtocol.label})"
+        }
+    )
+    if (!streamProtocol) {
+        Text(
+            "Protokol ${draft.v2rayProtocol.label} tidak " +
+                "memakai transport — pilihan di bawah " +
+                "tersimpan saja dan diabaikan saat connect.",
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
+    }
     ChipGrid(
         labels = V2RayTransport.entries.map { it.label },
         selectedIndex = V2RayTransport.entries.indexOf(draft.v2rayTransport),
@@ -2328,10 +2429,7 @@ private fun V2RayFields(
     )
     // Kualifikasi 0.1.67: TLS/REALITY hanya dibangun untuk
     // VMess/VLESS/Trojan; protokol lain tersimpan saja.
-    val tlsApplies = draft.v2rayProtocol in setOf(
-        V2RayProtocol.VMESS, V2RayProtocol.VLESS,
-        V2RayProtocol.TROJAN
-    )
+    val tlsApplies = streamProtocol
     ToggleRow(
         label = if (tlsApplies) {
             "TLS/SNI"
@@ -2356,27 +2454,29 @@ private fun V2RayFields(
     )
     if (draft.v2rayTls || draft.v2rayReality) {
         EditorField(
-            label = "SNI (opsional)",
+            label = if (tlsApplies) {
+                "SNI (opsional)"
+            } else {
+                "SNI (tersimpan saja untuk " +
+                    "${draft.v2rayProtocol.label})"
+            },
             value = draft.sni,
             onValueChange = { onDraftChange(draft.copy(sni = it)) },
             placeholder = "kosong = pakai server host"
         )
-    }
-    if (draft.v2rayReality) {
-        EditorField(
-            label = "REALITY Public Key",
-            value = draft.v2rayRealityPublicKey,
-            onValueChange = { onDraftChange(draft.copy(v2rayRealityPublicKey = it)) }
-        )
+        // Fingerprint dipakai TLS dan REALITY protokol
+        // stream (0.1.68: dulu field ini hanya tampil
+        // saat REALITY, padahal nilai impornya juga
+        // diam-diam dipakai TLS). ALPN hanya TLS
+        // non-REALITY protokol stream; dulu tidak ada
+        // field-nya sama sekali padahal impor mengisinya.
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EditorField(
-                label = "Short ID (opsional)",
-                value = draft.v2rayRealityShortId,
-                onValueChange = { onDraftChange(draft.copy(v2rayRealityShortId = it)) },
-                modifier = Modifier.weight(1f)
-            )
-            EditorField(
-                label = "Fingerprint",
+                label = if (tlsApplies) {
+                    "Fingerprint (TLS/REALITY)"
+                } else {
+                    "Fingerprint (tersimpan saja)"
+                },
                 value = draft.v2rayRealityFingerprint,
                 onValueChange = {
                     onDraftChange(draft.copy(v2rayRealityFingerprint = it))
@@ -2384,7 +2484,39 @@ private fun V2RayFields(
                 placeholder = "chrome",
                 modifier = Modifier.weight(1f)
             )
+            EditorField(
+                label = when {
+                    !tlsApplies ->
+                        "ALPN (tersimpan saja)"
+                    draft.v2rayReality ->
+                        "ALPN (tersimpan saja, REALITY)"
+                    else -> "ALPN (opsional, TLS)"
+                },
+                value = draft.v2rayAlpn,
+                onValueChange = {
+                    onDraftChange(draft.copy(v2rayAlpn = it))
+                },
+                placeholder = "mis. h2,http/1.1",
+                modifier = Modifier.weight(1f)
+            )
         }
+    }
+    if (draft.v2rayReality) {
+        EditorField(
+            label = if (tlsApplies) {
+                "REALITY Public Key"
+            } else {
+                "REALITY Public Key (tersimpan saja untuk " +
+                    "${draft.v2rayProtocol.label})"
+            },
+            value = draft.v2rayRealityPublicKey,
+            onValueChange = { onDraftChange(draft.copy(v2rayRealityPublicKey = it)) }
+        )
+        EditorField(
+            label = "Short ID (opsional)",
+            value = draft.v2rayRealityShortId,
+            onValueChange = { onDraftChange(draft.copy(v2rayRealityShortId = it)) }
+        )
     }
 
     SectionLabel("JSON Xray Mentah (opsional)")
@@ -2528,8 +2660,8 @@ private fun OpenVpnParseInfo(rawOvpnConfig: String) {
         warnings.add(
             "Direktif berbahaya terdeteksi (" +
                 parsed.dangerousDirectives.joinToString(", ") +
-                ") — tidak akan dieksekusi; engine wajib " +
-                "membuangnya sebelum profil dipakai."
+                ") — tidak dieksekusi; engine membuangnya " +
+                "sebelum profil dipakai."
         )
     }
     if (parsed.externalFileRefs.isNotEmpty()) {
@@ -2646,21 +2778,26 @@ private fun TunnelMode.modeDescription(): String = when (this) {
             "Lanjutan > Metode Gabungan."
     TunnelMode.SSH_WEBSOCKET ->
         "SSH lewat WebSocket dengan payload upgrade HTTP. " +
-            "Wajib: host, port, username, password, dan " +
-            "payload WebSocket yang benar."
+            "Wajib: host, port, username, password. " +
+            "Payload kosong = request WebSocket bawaan; " +
+            "isi payload bila server/bug host memintanya."
     TunnelMode.SSH_SSL_TLS ->
         "SSH dibungkus TLS dengan SNI (bug host). Wajib: " +
-            "host, port, username, password, dan SNI — field " +
-            "SNI ada di bagian inti di bawah. Payload opsional."
+            "host, port, username, password. SNI opsional " +
+            "(kosong = server host) — field-nya di bagian " +
+            "inti di bawah. Payload opsional."
     TunnelMode.SSH_PAYLOAD ->
         "SSH dengan payload HTTP custom yang dikirim sebelum " +
             "handshake SSH. Wajib: host, port, username, " +
-            "password, dan payload."
+            "password. Payload kosong = request bawaan; " +
+            "isi payload custom bila bug host memintanya."
     TunnelMode.V2RAY ->
-        "Tunneling serbaguna: VMess/VLESS/Trojan/Shadowsocks/" +
-            "WireGuard/SOCKS5/HTTP dengan transport (WS/gRPC/" +
-            "dll) + TLS/REALITY. Pilih protokol & transport di " +
-            "bawah, isi UUID/password sesuai protokolnya."
+        "Tunneling serbaguna: VMess/VLESS/Trojan/" +
+            "Shadowsocks/WireGuard/SOCKS5/HTTP. Transport " +
+            "(WS/gRPC/dll) + TLS/REALITY hanya untuk " +
+            "VMess/VLESS/Trojan; sub-protokol lain " +
+            "menyimpannya saja. Isi UUID/password/key " +
+            "sesuai protokolnya di bawah."
     TunnelMode.UDP_CUSTOM ->
         "Akun UDP Custom (host:range port, username, " +
             "password) bisa disimpan dan diimpor, tapi engine " +
@@ -2678,16 +2815,17 @@ private fun TunnelMode.modeDescription(): String = when (this) {
     TunnelMode.PSIPHON ->
         "Fondasi saja: region dan server entry kustom bisa " +
             "disimpan, tapi engine menyusul — CONNECT akan " +
-            "gagal jujur. Server entry harus dari server " +
-            "Psiphon milik sendiri."
+            "gagal jujur sampai server Psiphon sendiri " +
+            "(VPS) siap. Server entry harus dari server " +
+            "milik sendiri, bukan aplikasi lain."
     TunnelMode.SHADOWSOCKS ->
         "Proxy Shadowsocks standalone. Wajib: host, port, " +
             "password, dan metode enkripsi yang sama dengan " +
             "server. Plugin SIP003 tidak didukung."
     TunnelMode.WIREGUARD ->
         "WireGuard standalone. Wajib: private key, public " +
-            "key peer, alamat tunnel, dan endpoint server " +
-            "(host:port)."
+            "key peer, dan endpoint server (host:port). " +
+            "Alamat tunnel kosong = 10.0.0.2/32."
     TunnelMode.HYSTERIA2 ->
         "Hysteria2 lewat QUIC/UDP. Wajib: host, port, dan " +
             "auth/password. SNI, obfs, dan insecure opsional " +

@@ -550,8 +550,8 @@ internal object FlatJsonMapper {
             TunnelMode.PSIPHON -> notes.add(
                 "Mode Psiphon tersimpan (region/entry/metode " +
                     "terbaca bila ada), tapi engine belum jalan: " +
-                    "tunnel-core GPL-3.0 dan butuh propagation " +
-                    "channel/sponsor resmi — CONNECT gagal " +
+                    "menunggu server Psiphon sendiri (VPS + " +
+                    "entry kustom) siap — CONNECT gagal " +
                     "presisi, lihat docs/PSIPHON.md"
             )
             TunnelMode.SLOW_DNS -> notes.add(

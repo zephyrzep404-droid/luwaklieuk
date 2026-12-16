@@ -5,20 +5,30 @@ import com.luwaklieuk.tunnel.ui.i18n.tr
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,11 +38,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
+import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -106,7 +119,12 @@ fun AppPickerScreen(
             color = LuwakTokens.Muted, fontSize = 13.sp
         )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                .background(LuwakTokens.InnerCard)
+                .goldCornerLines(LuwakTokens.ChipRadius)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -121,7 +139,14 @@ fun AppPickerScreen(
             )
             Switch(
                 checked = perAppVpnEnabled,
-                onCheckedChange = { onTogglePerAppVpn() }
+                onCheckedChange = { onTogglePerAppVpn() },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = LuwakTokens.White,
+                    checkedTrackColor = LuwakTokens.Cyan,
+                    uncheckedThumbColor = LuwakTokens.Muted,
+                    uncheckedTrackColor = LuwakTokens.Card,
+                    uncheckedBorderColor = LuwakTokens.CardBorder
+                )
             )
         }
         if (perAppVpnEnabled && selected.isEmpty()) {
@@ -130,11 +155,23 @@ fun AppPickerScreen(
                 color = LuwakTokens.Gold, fontSize = 12.sp
             )
         }
-        TextField(
+        OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             label = { Text(tr("Cari aplikasi")) },
             singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = LuwakTokens.White,
+                unfocusedTextColor = LuwakTokens.White,
+                focusedContainerColor = LuwakTokens.InnerCard,
+                unfocusedContainerColor = LuwakTokens.InnerCard,
+                cursorColor = LuwakTokens.Cyan,
+                focusedBorderColor = LuwakTokens.Cyan,
+                unfocusedBorderColor = LuwakTokens.CardBorder,
+                focusedLabelColor = LuwakTokens.Cyan,
+                unfocusedLabelColor = LuwakTokens.Muted
+            ),
+            shape = RoundedCornerShape(LuwakTokens.FieldRadius),
             modifier = Modifier.fillMaxWidth()
         )
         Text(
@@ -142,33 +179,79 @@ fun AppPickerScreen(
             color = LuwakTokens.Cyan, fontSize = 13.sp
         )
         if (loadedApps == null) {
-            Text(tr("Memuat aplikasi…"), color = LuwakTokens.Muted, fontSize = 13.sp)
+            PickerInfoText(tr("Memuat aplikasi…"))
         } else if (filtered.isEmpty()) {
-            Text(tr("Tidak ada aplikasi yang cocok."), color = LuwakTokens.Muted, fontSize = 13.sp)
+            PickerInfoText(tr("Tidak ada aplikasi yang cocok."))
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filtered, key = { it.packageName }) { app ->
                     val checked = app.packageName in selected
+                    fun setChecked(isChecked: Boolean) {
+                        selected = if (isChecked) {
+                            selected + app.packageName
+                        } else {
+                            selected - app.packageName
+                        }
+                    }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                            .background(
+                                if (checked) {
+                                    LuwakTokens.InnerCardTintCyan
+                                } else {
+                                    LuwakTokens.InnerCard
+                                }
+                            )
+                            // Border cyan penuh hanya penanda
+                            // TERPILIH; sisanya garis emas sudut
+                            // (0.1.68, seperti baris Daftar Server).
+                            .then(
+                                if (checked) {
+                                    Modifier.border(
+                                        1.dp,
+                                        LuwakTokens.Cyan,
+                                        RoundedCornerShape(
+                                            LuwakTokens.ChipRadius
+                                        )
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .goldCornerLines(LuwakTokens.ChipRadius)
+                            .clickable { setChecked(!checked) }
+                            .padding(end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = checked,
-                            onCheckedChange = { isChecked ->
-                                selected = if (isChecked) {
-                                    selected + app.packageName
-                                } else {
-                                    selected - app.packageName
-                                }
-                            }
+                            onCheckedChange = { setChecked(it) },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = LuwakTokens.Cyan,
+                                checkmarkColor = LuwakTokens.OnCyan,
+                                uncheckedColor = LuwakTokens.Muted
+                            )
                         )
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(app.label, color = LuwakTokens.White, fontSize = 14.sp)
-                            Text(app.packageName, color = LuwakTokens.Muted, fontSize = 12.sp)
+                            Text(
+                                app.label,
+                                color = LuwakTokens.White,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                app.packageName,
+                                color = LuwakTokens.Muted,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -183,15 +266,44 @@ fun AppPickerScreen(
                     PerAppVpnStore.saveSelectedPackages(context, selected)
                     onSaved()
                 },
-                modifier = Modifier.weight(1f)
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LuwakTokens.Cyan,
+                    contentColor = LuwakTokens.OnCyan
+                ),
+                modifier = Modifier.weight(1f).height(48.dp)
             ) {
-                Text(tr("Simpan"))
+                Text(tr("Simpan"), fontWeight = FontWeight.Bold)
             }
-            OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) {
+            OutlinedButton(
+                onClick = onClose,
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Cyan),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = LuwakTokens.Cyan
+                ),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
                 Text(tr("Batal"))
             }
         }
     }
+}
+
+/** Teks info pemilih (memuat/kosong) sebagai kartu garis emas. */
+@Composable
+private fun PickerInfoText(text: String) {
+    Text(
+        text,
+        color = LuwakTokens.Muted,
+        fontSize = 13.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .background(LuwakTokens.InnerCard)
+            .goldCornerLines(LuwakTokens.ChipRadius)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    )
 }
 
 /** Semua aplikasi terinstal yang bisa diluncurkan, diurutkan berdasarkan label. */
