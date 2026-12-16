@@ -2993,7 +2993,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     /**
      * Log kecepatan 0.1.43, diperluas 0.1.44: selama
-     * Connected, tiap ~3 detik ping metode Auto Ping
+     * Connected, tiap interval Auto Ping pilihan user
+     * (0.1.81; dulu tetap ~3 detik) ping metode Auto Ping
      * AKTIF (STUN/DNS/TCP/HTTP, target sesuai pengaturan —
      * bukan Google saja) lewat tunnel + kecepatan trafik
      * NYATA dari statistik TUN (byte/detik -> Mbps).
@@ -3032,9 +3033,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         var lastIpRefreshRequest =
             TunnelLogBus.tunnelIpRefreshRequest.value
         while (autoPingAlive(token) && isCurrent(generation)) {
-            if (TunnelLogBus.connectionState.value ==
-                ConnectionState.CONNECTED
-            ) {
+            val connectedNow =
+                TunnelLogBus.connectionState.value ==
+                    ConnectionState.CONNECTED
+            if (connectedNow) {
                 // Kartu Home: IP + provider lewat tunnel
                 // dicek sekali per pemicu (connect / ganti
                 // jaringan / refresh manual, 0.1.72).
@@ -3191,10 +3193,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 }
             }
-            // Tidur 3 dtk per 500ms; permintaan refresh
-            // IP manual membangunkan loop lebih awal.
+            // Tidur mengikuti interval Auto Ping pilihan
+            // user (0.1.81): dulu tetap 3 dtk, log Ping
+            // keluar jauh lebih cepat dari setting waktu
+            // user. Pengaturan dibaca ulang per 500ms
+            // (pola autoPingLoop) jadi perubahan interval
+            // saat terhubung langsung berlaku di tengah
+            // tidur. Belum CONNECTED: polling tetap 3 dtk
+            // supaya status berubah cepat tertangkap.
+            // Refresh IP manual membangunkan lebih awal.
             var sleptMs = 0L
-            while (sleptMs < 3_000L) {
+            while (true) {
                 if (!autoPingAlive(token) ||
                     !isCurrent(generation)
                 ) {
@@ -3205,6 +3214,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 ) {
                     break
                 }
+                val targetMs = if (connectedNow) {
+                    AppSettingsStore.readAutoPingSettings(this)
+                        .intervalSec * 1000L
+                } else {
+                    3_000L
+                }
+                if (sleptMs >= targetMs) break
                 try {
                     Thread.sleep(500)
                 } catch (_: InterruptedException) {

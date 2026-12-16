@@ -453,10 +453,13 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             "SSH HCR + Proxy Host ambigu: HCR mengirim HTTP " +
                 "CONNECT ke host:port akun itu sendiri. Kosongkan " +
                 "Proxy Host, atau pakai SSH Standard + proxy."
-        config.mode == TunnelMode.SSH_WEBSOCKET &&
+        (config.mode == TunnelMode.SSH_WEBSOCKET ||
+            config.mode == TunnelMode.SSH_PAYLOAD) &&
             !config.usePayload ->
-            "SSH + Websocket butuh metode Payload (handshake " +
-                "WebSocket adalah payload-nya) — nyalakan Payload " +
+            "Mode ini butuh metode Payload — tanpa itu " +
+                "koneksi jalan tanpa payload (SSH polos), " +
+                "beda dari nama modenya. Nyalakan Payload " +
+                "di editor (Lanjutan > Metode Gabungan) " +
                 "atau ganti mode."
         // Versi SNI hanya memblokir bila TLS benar-benar
         // dipakai; TLS mati = tersimpan saja (0.1.68).

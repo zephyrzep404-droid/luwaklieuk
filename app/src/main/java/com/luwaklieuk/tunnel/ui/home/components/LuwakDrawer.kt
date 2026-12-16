@@ -245,8 +245,10 @@ fun LuwakDrawerContent(
             "Ping Semua Server",
             onAutoPingClick,
             subtitle = "Jalankan ping host • tandai tercepat",
-            trailing = "▶",
-            iconTint = LuwakTokens.Gold
+            trailing = "▶"
+            // Mock 1 (0.1.81): ikon drawer cyan semua,
+            // judul section emas, nama menu putih, merah
+            // hanya aksen penanda ▶ di DrawerRow.
         )
         // 0.1.72: tiap utilitas membuka halaman fokusnya
         // sendiri dengan hasil sendiri — subtitle drawer
@@ -354,7 +356,7 @@ private fun DrawerRow(
             Text(
                 trailing,
                 color = if (trailing == "▶") {
-                    LuwakTokens.Gold
+                    LuwakTokens.Pink
                 } else {
                     LuwakTokens.White
                 },

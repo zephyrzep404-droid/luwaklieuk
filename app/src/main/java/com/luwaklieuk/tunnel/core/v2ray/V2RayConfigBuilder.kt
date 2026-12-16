@@ -486,8 +486,10 @@ object V2RayConfigBuilder {
         }
     }
 
-    /** CIDR IPv4/IPv6 sederhana: alamat/prefix numerik dalam rentang. */
-    private fun isCidr(value: String): Boolean {
+    /** CIDR IPv4/IPv6 sederhana: alamat/prefix numerik dalam rentang.
+     *  Publik sejak 0.1.81 supaya editor memvalidasi Address/
+     *  Allowed IPs WireGuard dengan aturan yang sama persis. */
+    fun isCidr(value: String): Boolean {
         val parts = value.trim().split('/')
         if (parts.size != 2 || parts[0].isBlank()) return false
         val prefix = parts[1].toIntOrNull() ?: return false

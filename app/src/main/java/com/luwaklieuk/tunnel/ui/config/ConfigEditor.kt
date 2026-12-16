@@ -385,6 +385,36 @@ private fun validateShadowsocksDraft(
     return null
 }
 
+/**
+ * IP literal IPv4/IPv6 (0.1.81): pola sama persis
+ * LuwakVpnService.isIpLiteral — DNS/Custom IP harus IP
+ * literal, hostname di kolom itu menggagalkan TUN atau
+ * diam-diam dibuang, jadi ditolak di editor.
+ */
+private fun isIpLiteral(value: String): Boolean {
+    val v = value.trim()
+    if (':' in v) {
+        if (!v.all {
+                it.isDigit() || it in 'a'..'f' ||
+                    it in 'A'..'F' || it == ':' || it == '.'
+            }
+        ) {
+            return false
+        }
+        return try {
+            java.net.InetAddress.getByName(v) != null
+        } catch (_: Exception) {
+            false
+        }
+    }
+    val octets = v.split('.')
+    return octets.size == 4 && octets.all { octet ->
+        octet.isNotEmpty() && octet.length <= 3 &&
+            octet.all { it.isDigit() } &&
+            (octet.toIntOrNull() ?: -1) in 0..255
+    }
+}
+
 private fun validateWireGuardDraft(
     draft: ConfigDraft
 ): DraftValidationError? {
@@ -401,6 +431,23 @@ private fun validateWireGuardDraft(
         !V2RayConfigBuilder.isWireGuardKey(draft.wireguardPresharedKey)
     ) {
         return DraftValidationError("wgPreshared", "Preshared key WireGuard harus Base64 32 byte (44 karakter, diakhiri '=').")
+    }
+    // Address/Allowed IPs divalidasi CIDR di editor
+    // (0.1.81) — dulu isian salah baru gagal di core saat
+    // CONNECT. Kosong = default engine, tetap boleh.
+    if (draft.wireguardAddress.isNotBlank() &&
+        !V2RayConfigBuilder.isCidr(draft.wireguardAddress)
+    ) {
+        return DraftValidationError("wgAddress", "Address WireGuard harus CIDR, mis. 10.0.0.2/32, " +
+            "atau kosongkan (default 10.0.0.2/32).")
+    }
+    val badAllowed = draft.wireguardAllowedIps
+        .split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        .firstOrNull { !V2RayConfigBuilder.isCidr(it) }
+    if (badAllowed != null) {
+        return DraftValidationError("wgAllowedIps", "Allowed IPs WireGuard '$badAllowed' tidak valid — " +
+            "pakai CIDR koma-terpisah, mis. 0.0.0.0/0, " +
+            "atau kosongkan.")
     }
     if (draft.wireguardMtu.isNotBlank()) {
         val mtu = draft.wireguardMtu.trim().toIntOrNull()
@@ -504,16 +551,18 @@ fun validateDraftDetailed(
     } else {
         null
     }
-    val psiphonEntryOnly = draft.mode == TunnelMode.PSIPHON &&
-        (draft.psiphonServerEntry.isNotBlank() ||
-            draft.psiphonServerEntryJson.isNotBlank())
+    // Psiphon (0.1.81): inti konfig region + server entry,
+    // engine belum aktif dan tidak memakai host/port sama
+    // sekali — keduanya info tersimpan saja, opsional
+    // (pola SlowDNS). Tanda * di form mengikuti ini.
+    val psiphonInfoOnly = draft.mode == TunnelMode.PSIPHON
     // SlowDNS (0.1.79): host/port SSH di form hanya info
     // akun dan TIDAK di-dial (tujuan SSH ditentukan server
     // DNSTT), jadi keduanya opsional — label form dan
     // validasi sekarang sama, tidak lagi bertentangan.
     val slowDnsInfoOnly = draft.mode == TunnelMode.SLOW_DNS
     if (draft.serverHost.isBlank() && ovpnRemote == null &&
-        rawV2ray == null && !psiphonEntryOnly && !slowDnsInfoOnly
+        rawV2ray == null && !psiphonInfoOnly && !slowDnsInfoOnly
     ) {
         return DraftValidationError("host", "Server host tidak boleh kosong.")
     }
@@ -522,9 +571,10 @@ fun validateDraftDetailed(
     // (disamakan saat simpan), jadi tidak divalidasi.
     if (rawV2ray == null &&
         (ovpnRemote == null || ovpnRemote.remotePortInvalid) &&
-        // SlowDNS: port info akun boleh kosong; kalau diisi
-        // tetap harus angka valid.
-        (!slowDnsInfoOnly || draft.serverPort.isNotBlank()) &&
+        // SlowDNS/Psiphon: port info boleh kosong; kalau
+        // diisi tetap harus angka valid.
+        ((!slowDnsInfoOnly && !psiphonInfoOnly) ||
+            draft.serverPort.isNotBlank()) &&
         (port == null || port !in 1..65535)
     ) {
         return DraftValidationError("port", "Port harus angka 1–65535.")
@@ -559,6 +609,29 @@ fun validateDraftDetailed(
             return DraftValidationError("alterId", "AlterId harus angka 0 atau lebih, atau kosongkan.")
         }
     }
+    // DNS/Custom IP (0.1.81): harus IP literal bila diisi.
+    // Hostname di DNS utama bisa menggagalkan TUN, DNS
+    // kedua tak valid diam-diam dibuang, Custom IP bukan
+    // IP literal gagal jujur saat CONNECT — semuanya
+    // ditolak di sini, ditandai kolomnya.
+    if (draft.dnsServer.isNotBlank() &&
+        !isIpLiteral(draft.dnsServer)
+    ) {
+        return DraftValidationError("dns", "DNS Server harus IP literal, mis. 1.1.1.1, " +
+            "atau kosongkan (default 1.1.1.1).")
+    }
+    if (draft.dnsServer2.isNotBlank() &&
+        !isIpLiteral(draft.dnsServer2)
+    ) {
+        return DraftValidationError("dns2", "DNS Server 2 harus IP literal, mis. 8.8.8.8, " +
+            "atau kosongkan.")
+    }
+    if (draft.customIp.isNotBlank() &&
+        !isIpLiteral(draft.customIp)
+    ) {
+        return DraftValidationError("customIp", "Custom IP harus IP literal, atau kosongkan " +
+            "(kosong = host asli).")
+    }
     // Metode gabungan: kombinasi mustahil ditolak di editor,
     // bukan baru gagal saat CONNECT.
     val isSshDraft = draft.mode in setOf(
@@ -572,9 +645,19 @@ fun validateDraftDetailed(
             "CONNECT ke host:port akun. Kosongkan Proxy Host " +
             "atau pakai SSH Standard.")
     }
-    if (draft.mode == TunnelMode.SSH_WEBSOCKET && !draft.usePayload) {
-        return DraftValidationError("payload", "SSH + Websocket butuh metode Payload — nyalakan " +
-            "Payload atau ganti mode.")
+    // SSH WS + SSH Payload (0.1.81): dua mode ini hidup
+    // dari payload. Toggle Payload mati = engine jalan
+    // TANPA payload diam-diam (SSH polos), beda dari
+    // keterangan mode — ditolak di editor. Error menandai
+    // kolom Payload inti DAN membuka Lanjutan supaya chip
+    // Payload-nya terlihat (showValidationError).
+    if ((draft.mode == TunnelMode.SSH_WEBSOCKET ||
+            draft.mode == TunnelMode.SSH_PAYLOAD) &&
+        !draft.usePayload
+    ) {
+        return DraftValidationError("payload", "Mode ini butuh chip Payload ON di Lanjutan > " +
+            "Metode Gabungan — tanpa itu koneksi jalan tanpa " +
+            "payload. Nyalakan chip Payload, atau ganti mode.")
     }
     if ((isSshDraft || draft.mode == TunnelMode.SLOW_DNS) &&
         draft.useSlowDns && draft.proxyHost.isNotBlank()
@@ -721,8 +804,36 @@ fun validateDraftDetailed(
                     "harus object JSON utuh, atau kosongkan.")
             }
         }
-        TunnelMode.UDP_CUSTOM,
-        TunnelMode.OPEN_VPN -> Unit
+        TunnelMode.OPEN_VPN -> {
+            // Profil auth-user-pass (0.1.81): username/
+            // password wajib — engine gagal tanpa itu.
+            // Profil autologin/tanpa profil tetap boleh
+            // disimpan sebagian.
+            val parsed = if (draft.rawOvpnConfig.isNotBlank()) {
+                OpenVpn.parse(draft.rawOvpnConfig)
+            } else {
+                null
+            }
+            if (parsed?.hasAuthUserPass == true) {
+                if (draft.sshUsername.isBlank()) {
+                    return DraftValidationError("username", "Profil ini auth-user-pass — Username wajib diisi.")
+                }
+                if (draft.sshPassword.isBlank()) {
+                    return DraftValidationError("password", "Profil ini auth-user-pass — Password wajib diisi.")
+                }
+            }
+        }
+        TunnelMode.UDP_CUSTOM -> {
+            // Username/password inti akun UDP Custom
+            // (0.1.81) — dulu opsional dan lolos simpan
+            // kosong padahal keterangan menyebutnya akun.
+            if (draft.sshUsername.isBlank()) {
+                return DraftValidationError("username", "Username akun UDP Custom tidak boleh kosong.")
+            }
+            if (draft.sshPassword.isBlank()) {
+                return DraftValidationError("password", "Password akun UDP Custom tidak boleh kosong.")
+            }
+        }
     }
     return null
 }
@@ -1235,12 +1346,13 @@ fun ConfigEditorForm(
         val advancedFieldKeys = setOf(
             "proxyHost", "proxyPort", "udpGwPort",
             "slowDnsNs", "slowDnsKey", "slowDnsResolver",
-            "sni"
+            "sni", "dns", "dns2", "customIp"
         )
-        val payloadInAdvanced = validationError.fieldKey == "payload" &&
-            draft.mode !in setOf(
-                TunnelMode.SSH_WEBSOCKET, TunnelMode.SSH_PAYLOAD
-            )
+        // Error payload selalu membuka Lanjutan (0.1.81):
+        // untuk SSH WS/Payload yang harus diubah chip
+        // Payload di Metode Gabungan, bukan kolomnya.
+        val payloadInAdvanced =
+            validationError.fieldKey == "payload"
         if (validationError.fieldKey in advancedFieldKeys ||
             payloadInAdvanced
         ) {
@@ -1335,6 +1447,31 @@ fun ConfigEditorForm(
             }
         )
         ModeDescriptionCard(mode = draft.mode)
+        // Metode gabungan warisan (0.1.81): pindah mode
+        // tidak mematikan metode lama (fitur gabungan
+        // disengaja), tapi keterangan "tanpa payload/TLS"
+        // mode Direct jadi bohong bila warisan masih ON —
+        // tampilkan apa adanya, jangan diam.
+        if (draft.mode == TunnelMode.SSH_DIRECT &&
+            (draft.usePayload || draft.useTls ||
+                draft.useSlowDns || draft.useEnhanced)
+        ) {
+            val inherited = listOfNotNull(
+                "Payload".takeIf { draft.usePayload },
+                "Enhanced".takeIf { draft.useEnhanced },
+                "TLS/SNI".takeIf { draft.useTls },
+                "SlowDNS".takeIf { draft.useSlowDns }
+            ).joinToString(" + ")
+            Text(
+                "⚠ Metode gabungan masih ON dari mode " +
+                    "sebelumnya: $inherited — koneksi Direct " +
+                    "ini tetap memakainya. Matikan di " +
+                    "Lanjutan > Metode Gabungan untuk SSH polos.",
+                color = LuwakTokens.Danger,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
         if (!editorNote.isNullOrBlank()) {
             Text(
                 editorNote,
@@ -1357,10 +1494,17 @@ fun ConfigEditorForm(
                 // SlowDNS: host/port ini info akun SSH saja,
                 // tidak di-dial — tujuan SSH ditentukan server
                 // DNSTT (dijelaskan di seksi SlowDNS di bawah).
-                label = if (draft.mode == TunnelMode.SLOW_DNS) {
-                    "Alamat Server SSH (info akun, opsional)"
-                } else {
-                    "Alamat Server (Host)"
+                label = when {
+                    draft.mode == TunnelMode.SLOW_DNS ->
+                        "Alamat Server SSH (info akun, opsional)"
+                    draft.mode == TunnelMode.PSIPHON ->
+                        "Alamat Server (opsional, tersimpan saja)"
+                    draft.mode == TunnelMode.WIREGUARD ||
+                        (draft.mode == TunnelMode.V2RAY &&
+                            draft.v2rayProtocol ==
+                            V2RayProtocol.WIREGUARD) ->
+                        "Endpoint Peer (Host)"
+                    else -> "Alamat Server (Host)"
                 },
                 value = draft.serverHost,
                 onValueChange = { draft = draft.copy(serverHost = it) },
@@ -1370,34 +1514,68 @@ fun ConfigEditorForm(
                 // JSON/.ovpn/entry Psiphon juga mengambil
                 // host dari isinya, jadi tanda * mengikuti.
                 required = draft.mode != TunnelMode.SLOW_DNS &&
+                    draft.mode != TunnelMode.PSIPHON &&
                     !(draft.mode == TunnelMode.V2RAY &&
                         draft.rawV2rayJson.isNotBlank()) &&
                     !(draft.mode == TunnelMode.OPEN_VPN &&
-                        draft.rawOvpnConfig.isNotBlank()) &&
-                    !(draft.mode == TunnelMode.PSIPHON &&
-                        (draft.psiphonServerEntry.isNotBlank() ||
-                            draft.psiphonServerEntryJson.isNotBlank())),
-                helper = if (draft.mode == TunnelMode.SLOW_DNS) {
-                    "Info akun saja — tidak dihubungi langsung."
-                } else {
-                    "Host/IP server tujuan."
+                        draft.rawOvpnConfig.isNotBlank()),
+                helper = when {
+                    draft.mode == TunnelMode.SLOW_DNS ->
+                        "Info akun saja — tidak dihubungi langsung."
+                    draft.mode == TunnelMode.PSIPHON ->
+                        "Tidak dipakai Psiphon — inti konfig " +
+                            "region + server entry di bawah."
+                    draft.mode == TunnelMode.UDP_CUSTOM ->
+                        "Host akun UDP Custom. Engine belum " +
+                            "aktif — tersimpan untuk nanti."
+                    draft.mode == TunnelMode.WIREGUARD ||
+                        (draft.mode == TunnelMode.V2RAY &&
+                            draft.v2rayProtocol ==
+                            V2RayProtocol.WIREGUARD) ->
+                        "Alamat endpoint peer WireGuard (host:port)."
+                    draft.mode == TunnelMode.OPEN_VPN &&
+                        draft.rawOvpnConfig.isNotBlank() ->
+                        "Diambil dari baris remote profil; " +
+                            "kolom ini diabaikan bila profil " +
+                            "punya remote."
+                    else -> "Host/IP server tujuan."
                 },
                 fieldKey = "host",
                 modifier = Modifier.weight(2f)
             )
             EditorField(
-                label = if (draft.mode == TunnelMode.SLOW_DNS) {
-                    "Port SSH (opsional)"
-                } else {
-                    "Port Server"
+                label = when {
+                    draft.mode == TunnelMode.SLOW_DNS ->
+                        "Port SSH (opsional)"
+                    draft.mode == TunnelMode.PSIPHON ->
+                        "Port (opsional, tersimpan saja)"
+                    draft.mode == TunnelMode.WIREGUARD ||
+                        (draft.mode == TunnelMode.V2RAY &&
+                            draft.v2rayProtocol ==
+                            V2RayProtocol.WIREGUARD) ->
+                        "Port Endpoint Peer"
+                    else -> "Port Server"
                 },
                 value = draft.serverPort,
                 onValueChange = { draft = draft.copy(serverPort = it) },
                 keyboardType = KeyboardType.Number,
                 required = draft.mode != TunnelMode.SLOW_DNS &&
+                    draft.mode != TunnelMode.PSIPHON &&
                     !(draft.mode == TunnelMode.V2RAY &&
-                        draft.rawV2rayJson.isNotBlank()),
-                helper = "Angka 1–65535.",
+                        draft.rawV2rayJson.isNotBlank()) &&
+                    !(draft.mode == TunnelMode.OPEN_VPN &&
+                        draft.rawOvpnConfig.isNotBlank() &&
+                        OpenVpn.parse(draft.rawOvpnConfig).hasRemote),
+                helper = if (draft.mode == TunnelMode.OPEN_VPN &&
+                    draft.rawOvpnConfig.isNotBlank() &&
+                    OpenVpn.parse(draft.rawOvpnConfig).hasRemote
+                ) {
+                    "Diambil dari baris remote profil; " +
+                        "kolom ini diabaikan bila profil " +
+                        "punya remote."
+                } else {
+                    "Angka 1–65535."
+                },
                 fieldKey = "port",
                 modifier = Modifier.weight(1f)
             )
@@ -1440,7 +1618,9 @@ fun ConfigEditorForm(
                             "[crlf]User-Agent: [ua][crlf][crlf]",
                         singleLine = false,
                         minLines = 3,
-                        helper = "Kosong = request bawaan. Token: " +
+                        helper = "Wajib: chip Payload di Lanjutan > " +
+                            "Metode Gabungan harus ON. Kosong = " +
+                            "request bawaan mode ini. Token: " +
                             "[host] [port] [sni] [ua] [auth] " +
                             "[crlf] [split] [delay] [rotate=a;b].",
                         fieldKey = "payload"
@@ -1458,6 +1638,22 @@ fun ConfigEditorForm(
                     SniCoreField(
                         draft = draft,
                         onDraftChange = { draft = it }
+                    )
+                }
+                if (draft.mode == TunnelMode.SSH_SSL_TLS) {
+                    // Perilaku otomatis engine (0.1.81):
+                    // keterangan lama cuma "Payload
+                    // opsional" — user tidak tahu payload
+                    // terisi dikirim sesudah TLS dan payload
+                    // kosong bergantian saat retry.
+                    Text(
+                        "Payload terisi (di Lanjutan > Metode " +
+                            "Gabungan) otomatis dikirim sesudah " +
+                            "TLS. Payload kosong: percobaan " +
+                            "bergantian TLS langsung dan payload " +
+                            "bawaan saat handshake diulang.",
+                        color = LuwakTokens.White,
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -1614,13 +1810,13 @@ fun ConfigEditorForm(
                     helper = "Format awal-akhir, mis. 20000-30000.",
                     fieldKey = "hysteriaPortRange"
                 )
-                SectionLabel("Hysteria2 — 4. Keamanan")
                 Text(
                     "Kalau range diisi, port server di atas disamakan " +
                         "ke awal range saat disimpan.",
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
+                SectionLabel("Hysteria2 — 4. Keamanan")
                 EditorField(
                     label = "Pin SHA256 Sertifikat (opsional)",
                     value = draft.hysteriaPinSha256,
@@ -1628,7 +1824,9 @@ fun ConfigEditorForm(
                         draft = draft.copy(hysteriaPinSha256 = it)
                     },
                     placeholder = "kosong = tanpa pinning",
-                    helper = "Pin sertifikat server bila penyedia memberi.",
+                    helper = "Sidik jari SHA256 sertifikat dari " +
+                        "penyedia (hex 64 karakter, boleh " +
+                        "dipisah ':'). Kosong = tanpa pinning.",
                     fieldKey = "hysteriaPin"
                 )
             }
@@ -1656,17 +1854,36 @@ fun ConfigEditorForm(
                     fieldKey = "rawOvpn"
                 )
                 OpenVpnParseInfo(draft.rawOvpnConfig)
+                // Label + tanda wajib mengikuti profil
+                // (0.1.81): auth-user-pass = wajib, bukan
+                // "(opsional)" yang menyesatkan.
+                val ovpnAuth = draft.rawOvpnConfig.isNotBlank() &&
+                    OpenVpn.parse(draft.rawOvpnConfig).hasAuthUserPass
                 EditorField(
-                    label = "Username (opsional)",
+                    label = if (ovpnAuth) {
+                        "Username — wajib, profil auth-user-pass"
+                    } else {
+                        "Username (opsional)"
+                    },
                     value = draft.sshUsername,
                     onValueChange = { draft = draft.copy(sshUsername = it) },
-                    helper = "Untuk auth-user-pass bila profil memintanya.",
+                    required = ovpnAuth,
+                    helper = if (ovpnAuth) {
+                        "Profil ini meminta login auth-user-pass."
+                    } else {
+                        "Untuk auth-user-pass bila profil memintanya."
+                    },
                     fieldKey = "username"
                 )
                 PasswordField(
-                    label = "Password (opsional)",
+                    label = if (ovpnAuth) {
+                        "Password — wajib, profil auth-user-pass"
+                    } else {
+                        "Password (opsional)"
+                    },
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) },
+                    required = ovpnAuth,
                     helper = "Pasangan username di atas.",
                     fieldKey = "password"
                 )
@@ -1694,14 +1911,16 @@ fun ConfigEditorForm(
                     label = "Username",
                     value = draft.sshUsername,
                     onValueChange = { draft = draft.copy(sshUsername = it) },
-                    helper = "Username akun UDP Custom/SSH.",
+                    required = true,
+                    helper = "Username akun UDP Custom/SSH — inti akun.",
                     fieldKey = "username"
                 )
                 PasswordField(
                     label = "Password",
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) },
-                    helper = "Password akun yang sama.",
+                    required = true,
+                    helper = "Password akun yang sama — inti akun.",
                     fieldKey = "password"
                 )
                 EditorField(
@@ -1883,7 +2102,8 @@ fun ConfigEditorForm(
                     value = draft.dnsServer,
                     onValueChange = { draft = draft.copy(dnsServer = it) },
                     placeholder = "1.1.1.1",
-                    helper = "DNS utama di dalam tunnel.",
+                    helper = "IP literal DNS di dalam tunnel. " +
+                        "Kosong = 1.1.1.1.",
                     fieldKey = "dns",
                     modifier = Modifier.weight(1f)
                 )
@@ -1891,8 +2111,11 @@ fun ConfigEditorForm(
                     label = "Custom IP (opsional, mode SSH)",
                     value = draft.customIp,
                     onValueChange = { draft = draft.copy(customIp = it) },
-                    placeholder = "kosong = auto",
-                    helper = "IP tujuan khusus mode SSH.",
+                    placeholder = "kosong = host asli",
+                    helper = "Mengganti alamat TCP tujuan (mode " +
+                        "SSH). Host asli tetap dipakai SNI & " +
+                        "payload [host]. IP literal, kosong = " +
+                        "host asli.",
                     fieldKey = "customIp",
                     modifier = Modifier.weight(1f)
                 )
@@ -1919,7 +2142,9 @@ fun ConfigEditorForm(
                 value = draft.dnsServer2,
                 onValueChange = { draft = draft.copy(dnsServer2 = it) },
                 placeholder = "mis. 8.8.8.8",
-                helper = "DNS cadangan bila DNS utama gagal.",
+                helper = "IP literal DNS kedua — keduanya " +
+                    "dipasang, bukan cadangan. Kosong = " +
+                    "hanya DNS utama.",
                 fieldKey = "dns2"
             )
 
@@ -2680,14 +2905,20 @@ private fun SlowDnsResolverFields(
             SlowDnsType.DOT -> "dns.example:853"
             else -> "kosong = 8.8.8.8:53 (UDP)"
         },
-        helper = "Resolver DNS untuk tunnel DNSTT.",
+        required = draft.slowDnsType == SlowDnsType.DOH ||
+            draft.slowDnsType == SlowDnsType.DOT,
+        helper = when (draft.slowDnsType) {
+            SlowDnsType.DOH ->
+                "Wajib URL https. Kosong ditolak saat simpan."
+            SlowDnsType.DOT ->
+                "Wajib host:853. Kosong ditolak saat simpan."
+            SlowDnsType.UDP ->
+                "Resolver UDP tunnel DNSTT. Kosong = 8.8.8.8:53."
+            SlowDnsType.AUTO ->
+                "URL https = DoH, akhiran :853 = DoT, " +
+                    "selain itu UDP. Kosong = UDP 8.8.8.8:53."
+        },
         fieldKey = "slowDnsResolver"
-    )
-    Text(
-        "Otomatis: URL https = DoH, akhiran :853 = DoT, " +
-            "selain itu UDP. Kosong = UDP default 8.8.8.8:53.",
-        color = LuwakTokens.White,
-        fontSize = 12.sp
     )
 }
 
@@ -2810,14 +3041,17 @@ private fun V2RayFields(
                 label = "Username (opsional)",
                 value = draft.sshUsername,
                 onValueChange = { onDraftChange(draft.copy(sshUsername = it)) },
-                helper = "Bila proxy minta login.",
+                helper = "Bila proxy minta login. Kolom bersama " +
+                    "akun SSH/OpenVPN/UDP Custom — mengubahnya " +
+                    "mengubah akun itu juga.",
                 fieldKey = "username"
             )
             PasswordField(
                 label = "Password (opsional)",
                 value = draft.proxyAuthPassword,
                 onValueChange = { onDraftChange(draft.copy(proxyAuthPassword = it)) },
-                helper = "Pasangan username di atas.",
+                helper = "Pasangan username di atas; kolom " +
+                    "bersama yang sama.",
                 fieldKey = "password"
             )
         }
@@ -2871,7 +3105,8 @@ private fun V2RayFields(
                 value = draft.v2rayPath,
                 onValueChange = { onDraftChange(draft.copy(v2rayPath = it)) },
                 placeholder = "/",
-                helper = "Path WebSocket/XHTTP dari penyedia.",
+                helper = "Path WebSocket/HTTP Upgrade/XHTTP " +
+                    "dari penyedia.",
                 fieldKey = "v2rayPath"
             )
             EditorField(
@@ -2895,8 +3130,25 @@ private fun V2RayFields(
         V2RayTransport.RAW, V2RayTransport.MKCP -> Unit
     }
 
+    // Mux hanya dibangun VMess/VLESS tanpa flow
+    // (V2RayConfigBuilder.muxApplies) — label jujur
+    // tersimpan-saja di luar itu (0.1.81), pola sama
+    // TLS/REALITY di bawah.
+    val muxApplies = draft.v2rayProtocol in setOf(
+        V2RayProtocol.VMESS, V2RayProtocol.VLESS
+    ) && draft.v2rayFlow.isBlank()
     ToggleRow(
-        label = "Mux (VMess/VLESS tanpa flow)",
+        label = if (muxApplies) {
+            "Mux (VMess/VLESS tanpa flow)"
+        } else {
+            "Mux (tersimpan saja untuk " +
+                "${draft.v2rayProtocol.label}" +
+                if (draft.v2rayFlow.isNotBlank()) {
+                    " + flow"
+                } else {
+                    ""
+                } + ")"
+        },
         checked = draft.v2rayMux,
         onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) }
     )
@@ -3291,18 +3543,25 @@ private fun TunnelMode.modeDescription(): String = when (this) {
             "Lanjutan > Metode Gabungan."
     TunnelMode.SSH_WEBSOCKET ->
         "SSH lewat WebSocket dengan payload upgrade HTTP. " +
-            "Wajib: host, port, username, password. " +
-            "Payload kosong = request WebSocket bawaan; " +
-            "isi payload bila server/bug host memintanya."
+            "Wajib: host, port, username, password, dan " +
+            "chip Payload ON (Lanjutan > Metode " +
+            "Gabungan). Payload kosong = request " +
+            "WebSocket bawaan; isi payload bila " +
+            "server/bug host memintanya."
     TunnelMode.SSH_SSL_TLS ->
         "SSH dibungkus TLS dengan SNI (bug host). Wajib: " +
             "host, port, username, password. SNI opsional " +
             "(kosong = server host) — field-nya di bagian " +
-            "inti di bawah. Payload opsional."
+            "inti di bawah. Payload terisi otomatis " +
+            "dikirim sesudah TLS; payload kosong " +
+            "bergantian TLS langsung / payload bawaan " +
+            "saat handshake diulang."
     TunnelMode.SSH_PAYLOAD ->
         "SSH dengan payload HTTP custom yang dikirim sebelum " +
             "handshake SSH. Wajib: host, port, username, " +
-            "password. Payload kosong = request bawaan; " +
+            "password, dan chip Payload ON (Lanjutan > " +
+            "Metode Gabungan) — tanpa itu jalan tanpa " +
+            "payload. Payload kosong = request bawaan; " +
             "isi payload custom bila bug host memintanya."
     TunnelMode.V2RAY ->
         "Tunneling serbaguna: VMess/VLESS/Trojan/" +

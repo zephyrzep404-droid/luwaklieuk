@@ -371,7 +371,8 @@ fun FeedbackScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         tr("Pratinjau info teknis yang akan ikut terkirim:"),
-                        color = LuwakTokens.Cyan,
+                        // Judul/sub-judul emas (0.1.81), isi putih.
+                        color = LuwakTokens.Gold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
