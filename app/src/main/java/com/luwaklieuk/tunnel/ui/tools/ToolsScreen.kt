@@ -102,6 +102,8 @@ fun ToolsScreen(
     if (showAppPicker) {
         AppPickerScreen(
             modifier = modifier,
+            perAppVpnEnabled = state.perAppVpnEnabled,
+            onTogglePerAppVpn = viewModel::togglePerAppVpn,
             onClose = { showAppPicker = false },
             onSaved = {
                 viewModel.refreshSelectedAppCount()

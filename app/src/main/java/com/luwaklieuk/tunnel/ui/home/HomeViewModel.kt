@@ -14,7 +14,6 @@ import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
-import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.core.settings.LogSettings
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
@@ -129,7 +128,28 @@ class HomeViewModel : ViewModel() {
                                 ?.protocol ?: "?") + ")"
                     } else {
                         config.v2rayProtocol.label +
-                            if (config.v2rayReality) " + REALITY" else if (config.v2rayTls) " + TLS" else ""
+                            // Kualifikasi 0.1.67: +REALITY/+TLS
+                            // hanya untuk VMess/VLESS/Trojan.
+                            if (config.v2rayProtocol in setOf(
+                                    V2RayProtocol.VMESS,
+                                    V2RayProtocol.VLESS,
+                                    V2RayProtocol.TROJAN
+                                )
+                            ) {
+                                if (config.v2rayReality) {
+                                    " + REALITY"
+                                } else if (config.v2rayTls) {
+                                    " + TLS"
+                                } else {
+                                    ""
+                                }
+                            } else if (config.v2rayReality ||
+                                config.v2rayTls
+                            ) {
+                                " (TLS/REALITY tersimpan saja)"
+                            } else {
+                                ""
+                            }
                     }
                     TunnelMode.SHADOWSOCKS -> config.v2rayMethod
                     TunnelMode.WIREGUARD -> config.wireguardAddress.ifBlank { "10.0.0.2/32" }
@@ -230,15 +250,6 @@ class HomeViewModel : ViewModel() {
         viewModelScope.launch {
             TunnelLogBus.logs.collect { line ->
                 appendLog(line)
-                // Engine gagal: baris log PINK yang mengandung kata
-                // gagal — direkam sebagai notifikasi supaya user
-                // melihatnya di daftar Bell, bukan cuma di log.
-                if (line.kind == LogKind.PINK) {
-                    val lower = line.text.lowercase()
-                    if (lower.contains("failed") || lower.contains("gagal")) {
-                        NotificationStore.add("Koneksi gagal", line.text)
-                    }
-                }
             }
         }
         viewModelScope.launch {
@@ -252,14 +263,6 @@ class HomeViewModel : ViewModel() {
                     previous != ConnectionState.DISCONNECTING
                 ) {
                     beforeDisconnecting = previous
-                }
-                if (state == ConnectionState.CONNECTED &&
-                    previous != ConnectionState.CONNECTED
-                ) {
-                    NotificationStore.add(
-                        "Terhubung",
-                        "${activeConfig?.mode?.label ?: _uiState.value.selectedMode.label} terhubung"
-                    )
                 }
                 if (state == ConnectionState.DISCONNECTED &&
                     previous != ConnectionState.DISCONNECTED
@@ -283,10 +286,6 @@ class HomeViewModel : ViewModel() {
                                 "Koneksi gagal — lihat log untuk alasannya"
                             )
                             ConnectionState.CONNECTED -> {
-                                NotificationStore.add(
-                                    "Terputus",
-                                    "Koneksi tunnel terputus"
-                                )
                                 notice("Koneksi terputus — lihat log")
                             }
                             else -> Unit
@@ -350,11 +349,6 @@ class HomeViewModel : ViewModel() {
                     }
                 }
                 delay(30_000L)
-            }
-        }
-        viewModelScope.launch {
-            NotificationStore.unreadCount.collect { count ->
-                _uiState.update { it.copy(unreadNotifications = count) }
             }
         }
     }
@@ -561,10 +555,6 @@ class HomeViewModel : ViewModel() {
                 notice = "Menghubungkan ${config.mode.label}..."
             )
         }
-        NotificationStore.add(
-            "Menghubungkan",
-            "${config.mode.label} • ${config.serverHost}:${config.serverPort}"
-        )
         val emitted = _connectRequest.tryEmit(effective)
         if (!emitted) {
             // Request tidak sampai ke MainActivity: jangan
@@ -660,11 +650,63 @@ class HomeViewModel : ViewModel() {
     }
     fun toggleTls() {
         if (connectionLocked()) return
-        _uiState.update { it.copy(tlsEnabled = !it.tlsEnabled, notice = "TLS: ${if (!it.tlsEnabled) "ON" else "OFF"}") }
+        _uiState.update {
+            val on = !it.tlsEnabled
+            it.copy(
+                tlsEnabled = on,
+                notice = "TLS: ${if (on) "ON" else "OFF"}" +
+                    tlsStoredOnlyNote(it.v2rayProtocol, on)
+            )
+        }
     }
     fun toggleReality() {
         if (connectionLocked()) return
-        _uiState.update { it.copy(realityEnabled = !it.realityEnabled, notice = "REALITY: ${if (!it.realityEnabled) "ON" else "OFF"}") }
+        _uiState.update {
+            val on = !it.realityEnabled
+            it.copy(
+                realityEnabled = on,
+                notice = "REALITY: ${if (on) "ON" else "OFF"}" +
+                    tlsStoredOnlyNote(it.v2rayProtocol, on)
+            )
+        }
+    }
+
+    /** Kualifikasi 0.1.67: TLS/REALITY hanya dibangun untuk
+     * VMess/VLESS/Trojan — notice toggle untuk sub-protokol
+     * lain wajib bilang tersimpan saja. */
+    private fun tlsStoredOnlyNote(
+        protocol: V2RayProtocol,
+        on: Boolean
+    ): String = if (on && protocol !in setOf(
+            V2RayProtocol.VMESS, V2RayProtocol.VLESS,
+            V2RayProtocol.TROJAN
+        )
+    ) {
+        " (tersimpan saja untuk ${protocol.label}, diabaikan)"
+    } else {
+        ""
+    }
+
+    /**
+     * Laporan crash pembukaan sebelumnya (0.1.67): halaman
+     * Notifikasi yatim dihapus, jadi laporan diarahkan ke
+     * LOG Home + notice — tidak hilang diam-diam. Halaman
+     * crash saat kejadian (CrashActivity) tetap ada.
+     */
+    fun onPreviousCrash(report: String) {
+        appendLog(
+            LogLine(
+                "Aplikasi crash pada pembukaan sebelumnya — " +
+                    "laporan di bawah, salin log untuk dilaporkan:",
+                LogKind.PINK
+            )
+        )
+        report.lineSequence().take(40).forEach { line ->
+            if (line.isNotBlank()) {
+                appendLog(LogLine(line.take(300), LogKind.PINK))
+            }
+        }
+        notice("Crash sebelumnya tercatat — lihat LOG")
     }
     fun toggleAutoScroll() { _uiState.update { it.copy(autoScrollEnabled = !it.autoScrollEnabled, notice = if (!it.autoScrollEnabled) "Auto-scroll ON" else "Auto-scroll OFF") } }
     fun toggleCustomDns() {

@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.ui.home.components
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +24,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
-import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
+import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import androidx.compose.ui.platform.LocalContext
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
@@ -109,9 +109,9 @@ fun LuwakDrawerContent(
     ) {
         // Header drawer: logo + nama + subjudul + tim + versi.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val logoBitmap = remember { LuwakLogoData.imageBitmap() }
+
             Image(
-                bitmap = logoBitmap,
+                painter = painterResource(R.drawable.luwak_logo),
                 contentDescription = "Logo Luwaklieuk",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -183,7 +183,9 @@ fun LuwakDrawerContent(
             when (LuwakI18n.language) {
                 AppLanguage.SYSTEM -> "Bahasa: Sistem (ikut HP)"
                 AppLanguage.INDONESIA -> "Bahasa: Indonesia"
-                AppLanguage.ENGLISH -> "Bahasa: English"
+                // Label jujur 0.1.67: kamus English baru
+                // menu utama, sisanya Indonesia.
+                AppLanguage.ENGLISH -> "Bahasa: English (parsial)"
             },
             {
                 val next = when (LuwakI18n.language) {

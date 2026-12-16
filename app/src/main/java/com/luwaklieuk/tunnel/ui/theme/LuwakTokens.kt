@@ -28,7 +28,6 @@ object LuwakTokens {
     val Cyan = Color(0xFF00E5FF)
     val Gold = Color(0xFFF5C542) // emas logo (0.1.52 grafik trafik)
     val Pink = Color(0xFFFF1E2D) // merah menyala (nama lama dipertahankan)
-    val PinkBorder = Color(0xFF8A1A1A)
     val Danger = Color(0xFFFF6B6B)
     val Green = Color(0xFF4ADE80)
     val Muted = Color(0xFF9FB4C8)
@@ -50,13 +49,11 @@ object LuwakTokens {
     // kontras aman; hanya membedakan kartu satu sama lain
     // secara halus. Active Configuration + Log = cyan,
     // Mode Tunneling = merah.
-    val CardTintCyan = Color(0xFF0E2A3E)
     val CardTintPink = Color(0xFF2A1218)
     val CardBorderTintCyan = Color(0xFF24506E)
     val CardBorderTintPink = Color(0xFF6A2A2E)
     val InnerCardTintCyan = Color(0xFF173A52)
     val InnerCardTintPink = Color(0xFF3A1A20)
-    val LogBackgroundTintCyan = Color(0xFF082638)
 
     // Gradien cyan <-> merah DI DALAM kartu: tint membaur
     // menyilang kartu di atas dasar navy yang sama — tetap
@@ -72,9 +69,6 @@ object LuwakTokens {
     val InnerGradientCyanToPink = Brush.horizontalGradient(
         listOf(Color(0xFF12344A), Color(0xFF1B2A3E), Color(0xFF44202A))
     )
-    val InnerGradientPinkToCyan = Brush.horizontalGradient(
-        listOf(Color(0xFF44202A), Color(0xFF1B2A3E), Color(0xFF12344A))
-    )
     val LogGradientCyanToPink = Brush.horizontalGradient(
         listOf(Color(0xFF0A2A40), Color(0xFF081422), Color(0xFF2E1014))
     )
@@ -82,10 +76,6 @@ object LuwakTokens {
     // Glow splash screen: radial lembut di belakang logo — cyan dari
     // satu sisi, merah dari sisi lain, logo + teks tetap jelas.
     val SplashGlowCyan = Color(0xFF00E5FF).copy(alpha = 0.30f)
-    val SplashGlowPink = Color(0xFFFF1E2D).copy(alpha = 0.28f)
-    val SplashRingGradient = Brush.sweepGradient(
-        listOf(Cyan, Pink, Cyan)
-    )
 
     // CONNECT / Simpan: merah -> cyan (mock 0.1.37).
     // Ujung-ujungnya sedikit lebih dalam dari Cyan/Pink

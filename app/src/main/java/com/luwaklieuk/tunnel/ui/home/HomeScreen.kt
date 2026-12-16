@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +42,7 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
-import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
+import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeTab
@@ -180,7 +181,7 @@ fun HomeScreen(
         // Watermark logo 0.1.56 (mock disetujui user): emblem
         // luwak emas besar samar di belakang menu awal, merah
         // kiri cyan kanan seperti logo. Aset logo yang sudah
-        // ada (LuwakLogoData base64), tanpa aset/ukuran baru.
+        // ada (drawable luwak_logo), tanpa aset/ukuran baru.
         // Kartu di atasnya semi-transparan dan teks tetap
         // terbaca; watermark tidak menerima sentuhan.
         Box(modifier = Modifier.fillMaxSize()) {
@@ -334,7 +335,7 @@ fun HomeScreen(
  */
 @Composable
 private fun HomeWatermark() {
-    val logoBitmap = remember { LuwakLogoData.imageBitmap() }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -350,7 +351,7 @@ private fun HomeWatermark() {
         contentAlignment = Alignment.Center
     ) {
         Image(
-            bitmap = logoBitmap,
+            painter = painterResource(R.drawable.luwak_logo),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             alpha = 0.12f,

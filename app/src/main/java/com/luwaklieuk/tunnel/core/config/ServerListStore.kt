@@ -52,8 +52,8 @@ import java.util.UUID
  * Urutan tampilan: favorit dulu, lalu addedAtMillis
  * terbaru dulu.
  *
- * init(context) dipanggil MainActivity.onCreate di samping
- * NotificationStore.init. Sebelum init, operasi tetap jalan
+ * init(context) dipanggil MainActivity.onCreate. Sebelum
+ * init, operasi tetap jalan
  * di memori supaya ViewModel tidak crash — persistensi
  * menyusul setelah init.
  */

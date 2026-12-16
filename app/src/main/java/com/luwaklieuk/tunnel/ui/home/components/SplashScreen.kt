@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.home.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
+import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlin.math.PI
 import kotlin.math.cos
@@ -52,8 +53,8 @@ import kotlin.math.sin
  * "V P N   T U N N E L I N G" berjarak tetap di bawah emblem,
  * dan "2026 © aconk&bhod team" di bawah.
  *
- * Logo memakai emblem existing dari LuwakLogoData (Base64 yang sama
- * dengan header/drawer) — tidak ada file biner baru. Cincin, glow,
+ * Logo memakai drawable luwak_logo yang sama dengan
+ * header/drawer (0.1.67) — tidak ada file biner baru. Cincin, glow,
  * dan titik-titik sirkuit kecil digambar dengan Canvas Compose.
  *
  * Durasi tampil ditentukan pemanggil (MainActivity, ~900ms);
@@ -63,7 +64,6 @@ import kotlin.math.sin
  */
 @Composable
 fun SplashScreen(modifier: Modifier = Modifier) {
-    val logoBitmap = remember { LuwakLogoData.imageBitmap() }
 
     // Satu progress 0f -> 1f menggerakkan semua animasi splash.
     // Digambar per-frame dengan withFrameMillis (runtime Compose,
@@ -240,7 +240,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                     }
                 }
                 Image(
-                    bitmap = logoBitmap,
+                    painter = painterResource(R.drawable.luwak_logo),
                     contentDescription = "Logo Luwaklieuk",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

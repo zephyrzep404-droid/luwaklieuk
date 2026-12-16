@@ -67,7 +67,6 @@ object LuwakI18n {
         "Ekspor Log (.txt)" to "Export Log (.txt)",
         "Belum ada log" to "No log yet",
         "Belum ada notifikasi" to "No notifications yet",
-        "Notifikasi" to "Notifications",
         "Bagikan konfig (tanpa password)" to "Share config (no password)",
         "Salin ringkasan" to "Copy summary",
         "Hapus log aktivitas" to "Clear activity log",
@@ -126,7 +125,7 @@ object LuwakI18n {
         "Sistem (ikut HP)" to "System (follow phone)",
         "Bahasa: Sistem (ikut HP)" to "Language: System",
         "Bahasa: Indonesia" to "Language: Indonesian",
-        "Bahasa: English" to "Language: English",
+        "Bahasa: English (parsial)" to "Language: English (partial)",
         "Ping semua server berjalan..." to "Pinging all servers...",
         "Pakai yang tercepat" to "Use the fastest",
     )

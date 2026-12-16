@@ -35,8 +35,6 @@ data class HomeUiState(
     val autoScrollEnabled: Boolean = true,
     val customDnsEnabled: Boolean = false,
     val logOverlayEnabled: Boolean = false,
-    /** Jumlah notifikasi belum dibaca — badge/dot di ikon Bell. */
-    val unreadNotifications: Int = 0,
     /** Statistik traffic live dari LuwakVpnService; null =
      * tidak terhubung / statistik tidak tersedia -> UI "—". */
     val stats: TunnelStats? = null,

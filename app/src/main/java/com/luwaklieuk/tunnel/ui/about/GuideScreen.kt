@@ -144,7 +144,10 @@ private val GUIDE_ENTRIES = listOf(
     ),
     GuideEntry(
         "Batas jujur metode",
-        "V2Ray: TLS/SNI/allowInsecure nyata lewat Xray; " +
+        "V2Ray: TLS/SNI/allowInsecure/REALITY nyata lewat " +
+            "Xray hanya untuk VMess/VLESS/Trojan; sub-protokol " +
+            "Shadowsocks/WireGuard/SOCKS5/HTTP menyimpannya " +
+            "saja (diabaikan saat connect). " +
             "Payload/SlowDNS di atas Xray belum dipakai. " +
             "OpenVPN memakai TLS profil .ovpn-nya. Psiphon & " +
             "UDP Custom: metode tersimpan, engine belum ada. " +

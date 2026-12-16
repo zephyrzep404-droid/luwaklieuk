@@ -102,6 +102,20 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 )
             )
         }
+        // localHttpPort (0.1.67): port HTTP proxy lokal dari
+        // config impor hanya tersimpan — Luwaklieuk tidak
+        // membuka proxy HTTP lokal. Umumkan jujur supaya
+        // user tidak mengira port itu hidup.
+        if (config.localHttpPort > 0) {
+            onLog(
+                LogLine(
+                    "Port HTTP lokal ${config.localHttpPort} " +
+                        "tersimpan saja dari config — proxy " +
+                        "HTTP lokal tidak dibuka, diabaikan",
+                    LogKind.PINK
+                )
+            )
+        }
         if (config.allowInsecure && !config.useTls &&
             config.mode != TunnelMode.V2RAY
         ) {

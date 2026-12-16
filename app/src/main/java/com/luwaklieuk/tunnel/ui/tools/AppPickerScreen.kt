@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -60,6 +61,12 @@ data class AppInfo(val label: String, val packageName: String)
 @Composable
 fun AppPickerScreen(
     modifier: Modifier = Modifier,
+    // Toggle Per-app VPN ikut di sini (0.1.67): drawer
+    // langsung membuka picker ini, jadi ON/OFF tidak perlu
+    // balik ke Utilitas. State milik ToolsViewModel yang
+    // sama dengan toggle Utilitas — tidak ada dua sumber.
+    perAppVpnEnabled: Boolean = false,
+    onTogglePerAppVpn: () -> Unit = {},
     onClose: () -> Unit = {},
     onSaved: () -> Unit = {}
 ) {
@@ -98,6 +105,31 @@ fun AppPickerScreen(
                 "Kosong = semua aplikasi lewat VPN.",
             color = LuwakTokens.Muted, fontSize = 13.sp
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                if (perAppVpnEnabled) {
+                    "Per-app VPN: ON"
+                } else {
+                    "Per-app VPN: OFF — daftar di bawah diabaikan"
+                },
+                color = LuwakTokens.White, fontSize = 14.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = perAppVpnEnabled,
+                onCheckedChange = { onTogglePerAppVpn() }
+            )
+        }
+        if (perAppVpnEnabled && selected.isEmpty()) {
+            Text(
+                "⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN.",
+                color = LuwakTokens.Gold, fontSize = 12.sp
+            )
+        }
         TextField(
             value = query,
             onValueChange = { query = it },

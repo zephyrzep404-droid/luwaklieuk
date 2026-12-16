@@ -5,7 +5,7 @@ import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +35,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.luwaklieuk.tunnel.core.logo.LuwakLogoData
+import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -43,12 +43,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Header Home redesign 0.1.4 (mockup disetujui user):
  * hamburger kiri; logo luwak + "LUWAKLIEUK" + teks kecil
  * "VPN Tunneling" di bawahnya; kanan Share + titik tiga.
- * Menu titik tiga menampung fungsi lama yang tidak hilang:
- * Notifikasi (daftar Bell + jumlah belum dibaca) dan Tools
- * (dulu ikon Tune). Semua tombol bekerja — Share = lembar
- * share Android, Notifikasi = layar daftar notifikasi,
- * Tools = buka layar Tools (semua di MainActivity;
- * navigasi bawah sudah dihapus di 0.1.5).
+ * Menu titik tiga menampung Bagikan aman, Salin
+ * ringkasan, Hapus log (0.1.58; halaman Notifikasi yatim
+ * dihapus total 0.1.67). Share = lembar share Android
+ * (MainActivity; navigasi bawah dihapus di 0.1.5).
  * Pill status TIDAK lagi di header (0.1.40): pindah ke
  * StatusConnectRow di bawah header, sejajar sama besar
  * dengan tombol CONNECT.
@@ -76,12 +74,11 @@ fun HomeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             HeaderIconButton(LuwakIcons.Menu, "Menu", onMenuClick)
-            // Logo luwak asli dari user: emblem kepala luwak
-            // geometris cyan/pink, dari LuwakLogoData (Base64)
-            // supaya sama di build lokal maupun GitHub.
-            val logoBitmap = remember { LuwakLogoData.imageBitmap() }
+            // Logo luwak asli dari user: drawable
+            // luwak_logo (0.1.67; dulu Base64 dex yang
+            // isinya PNG identik — satu salinan saja).
             Image(
-                bitmap = logoBitmap,
+                painter = painterResource(R.drawable.luwak_logo),
                 contentDescription = "Logo Luwaklieuk",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -130,7 +127,6 @@ fun HomeHeader(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         // Titik tiga 0.1.58 (mock disetujui):
-                        // Notifikasi/log aktivitas dihapus;
                         // isi Bagikan aman, Salin ringkasan,
                         // Hapus log. Tools tetap di drawer.
                         DropdownMenuItem(
@@ -172,15 +168,14 @@ fun HomeHeader(
 
 /** Ikon header 36dp — IconButton bawaan Material3 memaksa 48dp
  * dan membuat baris header meluber di layar 360dp.
- * badgeCount > 0: lingkaran pink kecil dengan angka di pojok
- * kanan atas ikon (notifikasi belum dibaca). */
+ * Badge jumlah belum dibaca dihapus 0.1.67 bersama halaman
+ * Notifikasi yatim. */
 @Composable
 private fun HeaderIconButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    badgeCount: Int = 0
+    modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
@@ -190,24 +185,5 @@ private fun HeaderIconButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = description, tint = LuwakTokens.White, modifier = Modifier.size(22.dp))
-        if (badgeCount > 0) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(LuwakTokens.Pink),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                    color = LuwakTokens.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
     }
 }

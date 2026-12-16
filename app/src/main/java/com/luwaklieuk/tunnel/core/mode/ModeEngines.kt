@@ -186,9 +186,41 @@ class V2RayEngine : XrayCoreEngine() {
         "V2Ray: ${config.v2rayProtocol.label} • " +
             "${config.v2rayTransport.label} • " +
             tlsLog(config) +
-            (if (config.allowInsecure) " • allowInsecure ON (tanpa verifikasi sertifikat)" else "") +
-            (if (config.v2rayReality) " • REALITY ON" else "") +
+            allowInsecureLog(config) +
+            realityLog(config) +
             muxLog(config)
+
+    /** Protokol yang streamSettings-nya benar-benar dibangun
+     * builder (VMess/VLESS/Trojan). SS/WG/SOCKS5/HTTP tidak
+     * membawa TLS/REALITY/allowInsecure — flag-nya tersimpan
+     * saja dan log wajib bilang begitu (0.1.67). */
+    private fun streamProtocol(config: LuwakConfig): Boolean =
+        config.v2rayProtocol in setOf(
+            V2RayProtocol.VMESS,
+            V2RayProtocol.VLESS,
+            V2RayProtocol.TROJAN
+        )
+
+    private fun allowInsecureLog(config: LuwakConfig): String = when {
+        !config.allowInsecure -> ""
+        // allowInsecure hanya masuk tlsSettings: protokol
+        // stream + TLS nyala + bukan REALITY (builder).
+        streamProtocol(config) && !config.v2rayReality &&
+            (config.v2rayTls || config.useTls) ->
+            " • allowInsecure ON (tanpa verifikasi sertifikat)"
+        else -> " • allowInsecure tersimpan saja — tidak " +
+            "dipakai untuk ${config.v2rayProtocol.label}" +
+            (if (config.v2rayReality) "/REALITY" else "") +
+            ", diabaikan"
+    }
+
+    private fun realityLog(config: LuwakConfig): String = when {
+        !config.v2rayReality -> ""
+        streamProtocol(config) -> " • REALITY ON"
+        else -> " • REALITY tersimpan saja — protokol " +
+            "${config.v2rayProtocol.label} tidak memakai " +
+            "REALITY, diabaikan"
+    }
 
     /**
      * TLS disebut apa adanya (0.1.66): streamSettings TLS

@@ -3141,21 +3141,52 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     /**
-     * IP + provider lewat tunnel (0.1.52): ip-api.com JSON
-     * lewat SOCKS lokal (OpenVPN: langsung lewat TUN).
-     * Gagal = ("","") — UI menampilkan gagal apa adanya,
-     * bukan data karangan. Cadangan ipify bila ip-api gagal
-     * memberi IP saja, provider tetap "" jujur.
+     * IP + provider lewat tunnel (0.1.52, HTTPS 0.1.67):
+     * ipwho.is lalu ipapi.co — layanan HTTPS yang sama
+     * dengan cek sebelum connect. Dulu ip-api.com HTTP
+     * polos: cleartext diblokir targetSdk 34 sehingga
+     * provider tidak pernah tampil dan selalu jatuh ke
+     * cadangan ipify (IP saja). Cleartext TIDAK diaktifkan.
+     * Gagal semua = cadangan ipify (IP saja, provider ""
+     * jujur); gagal juga = ("","").
      */
     private fun fetchTunnelIpInfo(
         config: LuwakConfig
     ): Pair<String, String> {
-        var connection: java.net.HttpURLConnection? = null
-        try {
-            val url = URL(
-                "http://ip-api.com/json/" +
-                    "?fields=status,query,isp,org"
-            )
+        val viaIpwho = fetchHttpsIpInfoViaTunnel(
+            config, "https://ipwho.is/"
+        ) { json ->
+            if (json.optBoolean("success", true)) {
+                val conn = json.optJSONObject("connection")
+                json.optString("ip").trim() to
+                    (conn?.optString("isp")?.ifBlank {
+                        conn.optString("org")
+                    } ?: "").trim()
+            } else {
+                "" to ""
+            }
+        }
+        if (viaIpwho.first.isNotEmpty()) return viaIpwho
+        val viaIpapi = fetchHttpsIpInfoViaTunnel(
+            config, "https://ipapi.co/json/"
+        ) { json ->
+            json.optString("ip").trim() to
+                json.optString("org").trim()
+        }
+        if (viaIpapi.first.isNotEmpty()) return viaIpapi
+        return fetchTunnelIpOnly(config) to ""
+    }
+
+    /** GET HTTPS JSON lewat SOCKS lokal (OpenVPN: langsung
+     * lewat TUN), parse IP+provider; gagal = ("",""). */
+    private fun fetchHttpsIpInfoViaTunnel(
+        config: LuwakConfig,
+        urlText: String,
+        parse: (org.json.JSONObject) -> Pair<String, String>
+    ): Pair<String, String> {
+        var connection: HttpsURLConnection? = null
+        return try {
+            val url = URL(urlText)
             connection = (if (config.mode != TunnelMode.OPEN_VPN) {
                 val proxy = Proxy(
                     Proxy.Type.SOCKS,
@@ -3164,34 +3195,29 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 url.openConnection(proxy)
             } else {
                 url.openConnection()
-            }) as java.net.HttpURLConnection
+            }) as HttpsURLConnection
             connection.connectTimeout = 5000
             connection.readTimeout = 5000
             connection.requestMethod = "GET"
-            if (connection.responseCode ==
-                java.net.HttpURLConnection.HTTP_OK
+            connection.setRequestProperty("User-Agent", "Luwaklieuk")
+            if (connection.responseCode !=
+                HttpsURLConnection.HTTP_OK
             ) {
-                val body = connection.inputStream.bufferedReader()
-                    .use { it.readText() }
-                val json = org.json.JSONObject(body)
-                if (json.optString("status") == "success") {
-                    val ip = json.optString("query").trim()
-                    val provider = json.optString("isp")
-                        .ifBlank { json.optString("org") }.trim()
-                    if (ip.matches(
-                            Regex("""\d{1,3}(\.\d{1,3}){3}""")
-                        )
-                    ) {
-                        return ip to provider
-                    }
-                }
+                return "" to ""
+            }
+            val body = connection.inputStream.bufferedReader()
+                .use { it.readText() }
+            val (ip, provider) = parse(org.json.JSONObject(body))
+            if (ip.matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))) {
+                ip to provider
+            } else {
+                "" to ""
             }
         } catch (e: Exception) {
-            // jatuh ke cadangan ipify di bawah
+            "" to ""
         } finally {
             connection?.disconnect()
         }
-        return fetchTunnelIpOnly(config) to ""
     }
 
     private fun fetchTunnelIpOnly(config: LuwakConfig): String {

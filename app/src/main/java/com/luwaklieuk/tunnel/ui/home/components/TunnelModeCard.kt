@@ -220,6 +220,25 @@ fun V2RayOptions(
                 onClick = onToggleReality
             )
         }
+        // Kualifikasi 0.1.67: TLS/REALITY hanya dibangun
+        // untuk VMess/VLESS/Trojan. Untuk SS/WG/SOCKS5/HTTP
+        // chip ini tersimpan saja — jangan klaim aktif.
+        if ((state.tlsEnabled || state.realityEnabled) &&
+            state.v2rayProtocol !in setOf(
+                V2RayProtocol.VMESS,
+                V2RayProtocol.VLESS,
+                V2RayProtocol.TROJAN
+            )
+        ) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "TLS/REALITY tersimpan saja untuk " +
+                    "${state.v2rayProtocol.label} — hanya " +
+                    "VMess/VLESS/Trojan yang memakainya, " +
+                    "diabaikan saat connect.",
+                color = LuwakTokens.Gold, fontSize = 12.sp
+            )
+        }
     }
 }
 

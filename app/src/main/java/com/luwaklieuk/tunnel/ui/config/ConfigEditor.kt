@@ -1374,7 +1374,10 @@ fun ConfigEditorForm(
                         onDraftChange = { draft = it },
                         showSniField = false,
                         note = "TLS/SNI/allowInsecure nyata lewat security " +
-                            "Xray. Payload & SlowDNS di atas Xray belum " +
+                            "Xray hanya untuk VMess/VLESS/Trojan; " +
+                            "Shadowsocks/WireGuard/SOCKS5/HTTP " +
+                            "menyimpannya saja (diabaikan). " +
+                            "Payload & SlowDNS di atas Xray belum " +
                             "dipakai engine — tersimpan saja."
                     )
                 }
@@ -2323,15 +2326,31 @@ private fun V2RayFields(
         checked = draft.v2rayMux,
         onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) }
     )
+    // Kualifikasi 0.1.67: TLS/REALITY hanya dibangun untuk
+    // VMess/VLESS/Trojan; protokol lain tersimpan saja.
+    val tlsApplies = draft.v2rayProtocol in setOf(
+        V2RayProtocol.VMESS, V2RayProtocol.VLESS,
+        V2RayProtocol.TROJAN
+    )
     ToggleRow(
-        label = "TLS/SNI",
+        label = if (tlsApplies) {
+            "TLS/SNI"
+        } else {
+            "TLS/SNI (tersimpan saja untuk " +
+                "${draft.v2rayProtocol.label})"
+        },
         checked = draft.v2rayTls,
         onCheckedChange = {
             onDraftChange(draft.copy(v2rayTls = it, useTls = it))
         }
     )
     ToggleRow(
-        label = "REALITY",
+        label = if (tlsApplies) {
+            "REALITY"
+        } else {
+            "REALITY (tersimpan saja untuk " +
+                "${draft.v2rayProtocol.label})"
+        },
         checked = draft.v2rayReality,
         onCheckedChange = { onDraftChange(draft.copy(v2rayReality = it)) }
     )

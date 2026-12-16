@@ -50,8 +50,7 @@ private val LICENSE_ENTRIES = listOf(
         note = "Dibangun dari source terpin commit 4f3bdef7 " +
             "saat build + glue JNI tulisan Luwaklieuk. " +
             "Corresponding source: tarball terpin persis dan " +
-            "glue di repo project (app/src/main/cpp-openvpn). " +
-            "Kode ics-openvpn (GPL) tidak dipakai."
+            "glue di repo project (app/src/main/cpp-openvpn)."
     ),
     LicenseEntry(
         name = "Asio 1.32.0",

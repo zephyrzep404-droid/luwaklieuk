@@ -9,7 +9,6 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.config.StoredServer
 import com.luwaklieuk.tunnel.core.net.Ping
-import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -246,10 +245,6 @@ class ConfigViewModel : ViewModel() {
                             if (result.note.isNotBlank()) "\n${result.note}" else ""
                     )
                 }
-                NotificationStore.add(
-                    "Config diimpor",
-                    "${config.sourceFileName} (${config.sourceFormat.label}) • mode ${config.mode.label}"
-                )
             }
             is ImportResult.Failure -> {
                 _uiState.update {
@@ -259,10 +254,6 @@ class ConfigViewModel : ViewModel() {
                             shortFailureReason(result.reason)
                     )
                 }
-                NotificationStore.add(
-                    "Gagal impor config",
-                    "${result.fileName}: ${result.reason}"
-                )
             }
         }
     }
@@ -305,10 +296,6 @@ class ConfigViewModel : ViewModel() {
                     if (becameActive) " dan jadi aktif" else ""
             )
         }
-        NotificationStore.add(
-            "Konfig dibuat manual",
-            "${config.name} • mode ${config.mode.label}"
-        )
         return true
     }
 
@@ -377,10 +364,6 @@ class ConfigViewModel : ViewModel() {
                     }
             )
         }
-        NotificationStore.add(
-            "Konfig diperbarui",
-            "${config.name} • mode ${config.mode.label}"
-        )
         return true
     }
 

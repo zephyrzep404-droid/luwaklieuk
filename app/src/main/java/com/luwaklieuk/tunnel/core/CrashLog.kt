@@ -18,9 +18,9 @@ import java.util.Locale
  * dibuktikan dari kode saja. Supaya crash berikutnya tidak
  * lagi buta, handler ini menulis stack trace crash ke file
  * internal SEBELUM proses mati, lalu MainActivity pada
- * pembukaan berikutnya memindahkannya ke daftar Notifikasi
- * dalam aplikasi (terlihat user, bisa disalin/dilaporkan
- * lewat Kritik & Saran) dan menghapus file-nya.
+ * pembukaan berikutnya memindahkannya ke LOG Home
+ * (0.1.67; terlihat user, bisa disalin/dilaporkan lewat
+ * Kritik & Saran) dan menghapus file-nya.
  *
  * Handler TIDAK menelan crash: sesudah menulis file, handler
  * bawaan sebelumnya tetap dipanggil (proses tetap mati

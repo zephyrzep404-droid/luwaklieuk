@@ -66,11 +66,9 @@ import com.luwaklieuk.tunnel.core.config.ImportIntent
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
-import com.luwaklieuk.tunnel.core.notifications.NotificationStore
 import com.luwaklieuk.tunnel.ui.about.GuideScreen
 import com.luwaklieuk.tunnel.ui.about.LicensesScreen
 import com.luwaklieuk.tunnel.ui.feedback.FeedbackScreen
-import com.luwaklieuk.tunnel.ui.notifications.NotificationsScreen
 import com.luwaklieuk.tunnel.ui.settings.AutoPingSettingsScreen
 import com.luwaklieuk.tunnel.ui.settings.SecurityConnectionScreen
 import com.luwaklieuk.tunnel.ui.settings.LogSettingsScreen
@@ -108,14 +106,14 @@ import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
  *   Target editor di editorKey. Batal/back kembali ke HOME
  *   (layar asal); simpan berhasil ke CONFIG (banner hasil +
  *   daftar).
- * - TOOLS: drawer UTILITAS/PENGATURAN + titik tiga header.
- * - NOTIFICATIONS: titik tiga header.
+ * - TOOLS: drawer UTILITAS/PENGATURAN.
  * - Log: tab LOG di Home (bukan layar terpisah lagi).
+ *   Halaman Notifikasi yatim dihapus total 0.1.67.
  * Back Android / tombol kembali di layar selain HOME selalu
  * kembali ke HOME.
  */
 enum class Screen {
-    HOME, CONFIG, CONFIG_EDITOR, TOOLS, NOTIFICATIONS,
+    HOME, CONFIG, CONFIG_EDITOR, TOOLS,
     LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK, SECURITY, EXPORT, LOG_SETTINGS
 }
 
@@ -123,8 +121,7 @@ enum class Screen {
  * MainActivity — wiring SEMUA tombol. Tanpa navigasi bawah
  * (0.1.5): satu state [Screen], Home layar utama.
  * - Header Share: teks dari HomeViewModel.shareText() dibuka
- *   lewat chooser Android (ACTION_SEND). Titik tiga:
- *   Notifikasi (NotificationsScreen) + Tools (ToolsScreen).
+ *   lewat chooser Android (ACTION_SEND).
  * - Drawer: Daftar Server -> ConfigScreen; Buat Konfig
  *   Baru -> editor kosong langsung (CONFIG_EDITOR);
  * - Chip mode Home (0.1.29): ketuk chip langsung membuka
@@ -143,7 +140,7 @@ enum class Screen {
  * - Copy Log: ClipboardManager + ClipData (MainActivity),
  *   notice jumlah baris lewat HomeViewModel.onLogsCopied.
  * - Notice dari Home tampil sebagai Snackbar, lalu dibersihkan.
- * - Back Android dari Config/Tools/Notifikasi -> Home;
+ * - Back Android dari Config/Tools -> Home;
  *   dari editor/AppPicker -> layar asalnya (BackHandler
  *   di form/picker itu sendiri, 0.1.12).
  * - Toggle drawer DNS Cloudflare + Panel Log Mini
@@ -168,6 +165,12 @@ class MainActivity : ComponentActivity() {
      */
     private val pendingImportUri = mutableStateOf<Uri?>(null)
 
+    /** Laporan crash pembukaan sebelumnya, menunggu
+     * HomeViewModel siap lalu diarahkan ke LOG Home
+     * (0.1.67; dulu ke halaman Notifikasi yang kini
+     * dihapus). Diisi sekali di onCreate. */
+    private var pendingCrashReport: String? = null
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -188,26 +191,17 @@ class MainActivity : ComponentActivity() {
         // Aplikasi dibuka dari ketukan file config: antrekan
         // URI-nya; komposisi memprosesnya begitu ViewModel siap.
         pendingImportUri.value = ImportIntent.uriFrom(intent)
-        // Notifikasi di dalam aplikasi: muat daftar tersimpan
-        // (SharedPreferences) sebelum UI pertama tampil.
-        // Pertahanan 0.1.34: inisialisasi nonkritis di
-        // startup tidak boleh menjatuhkan aplikasi (prefs
-        // lama/rusak sesudah install-over). Store-nya
-        // sendiri sudah aman-tipe; ini jaring kedua.
-        runCatching { NotificationStore.init(applicationContext) }
         // Daftar server (multi-config): muat daftar tersimpan
         // (SharedPreferences) sebelum UI pertama tampil.
         runCatching { ServerListStore.init(applicationContext) }
         // Crash pembukaan sebelumnya (CrashLog 0.1.34):
-        // pindahkan ke Notifikasi dalam aplikasi supaya
-        // terlihat + bisa dilaporkan user, sekali saja.
+        // 0.1.67 diarahkan ke LOG Home lewat
+        // HomeViewModel.onPreviousCrash (halaman Notifikasi
+        // dihapus) — terlihat + bisa disalin user, sekali
+        // saja, tidak hilang diam-diam.
         runCatching {
-            CrashLog.consume(applicationContext)?.let { report ->
-                NotificationStore.add(
-                    "Aplikasi crash pada pembukaan sebelumnya",
-                    report.take(1500)
-                )
-            }
+            pendingCrashReport =
+                CrashLog.consume(applicationContext)?.take(4000)
         }
         // 0.1.39: V2RayCore.init TIDAK lagi di onCreate.
         // Init itu memuat native lib Go (libgojni) — crash
@@ -248,6 +242,12 @@ class MainActivity : ComponentActivity() {
                 // Sekaligus ke ToolsViewModel: Ping pakai serverHost
                 // config, Test DNS pakai dnsServer config (null kalau
                 // belum ada config -> default 1.1.1.1 di Tools).
+                LaunchedEffect(Unit) {
+                    pendingCrashReport?.let { report ->
+                        homeViewModel.onPreviousCrash(report)
+                        pendingCrashReport = null
+                    }
+                }
                 LaunchedEffect(configState.activeConfig) {
                     homeViewModel.setActiveConfig(configState.activeConfig)
                     toolsViewModel.setServerHost(configState.activeConfig?.serverHost)
@@ -760,8 +760,6 @@ class MainActivity : ComponentActivity() {
                         // yang terlihat (tanpa navigasi bawah,
                         // user harus selalu punya jalan pulang ke
                         // Home selain tombol back Android).
-                        // Notifikasi sudah punya tombol kembali
-                        // sendiri di layarnya.
                         Screen.CONFIG -> Column(modifier = modifier.fillMaxSize()) {
                             ScreenHeader("Konfig", onBackClick = { screen = Screen.HOME })
                             ConfigScreen(
@@ -932,10 +930,6 @@ class MainActivity : ComponentActivity() {
                                 onActionConsumed = { toolsAction = null }
                             )
                         }
-                        Screen.NOTIFICATIONS -> NotificationsScreen(
-                            onBackClick = { screen = Screen.HOME },
-                            modifier = modifier
-                        )
                         // Pengaturan Auto Ping (0.1.31) dari
                         // drawer PENGATURAN.
                         Screen.AUTO_PING_SETTINGS -> Column(
