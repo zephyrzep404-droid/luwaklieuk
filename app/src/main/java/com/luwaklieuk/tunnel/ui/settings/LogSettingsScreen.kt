@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.settings
 
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -211,11 +213,19 @@ fun LogSettingsScreen(
                         }
                     }
                 },
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                // 0.1.82: gradasi merah-cyan kayak CONNECT +
+                // outline emas + teks putih.
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = LuwakTokens.Cyan,
-                    contentColor = LuwakTokens.InnerCard
+                    containerColor = Color.Transparent,
+                    contentColor = LuwakTokens.White
                 ),
                 modifier = Modifier.fillMaxWidth()
+                    .background(
+                        LuwakTokens.ConnectGradient,
+                        RoundedCornerShape(LuwakTokens.ButtonRadius)
+                    )
             ) {
                 Text(tr("Simpan"), fontWeight = FontWeight.Bold)
             }

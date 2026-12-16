@@ -246,11 +246,7 @@ fun FeedbackScreen(
                         val selected = entry == category
                         Text(
                             tr(entry.label),
-                            color = if (selected) {
-                                LuwakTokens.OnCyan
-                            } else {
-                                LuwakTokens.White
-                            },
+                            color = LuwakTokens.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -263,17 +259,24 @@ fun FeedbackScreen(
                                         LuwakTokens.ChipRadius
                                     )
                                 )
-                                .background(
+                                // 0.1.82: kategori terpilih
+                                // gradasi merah-cyan + outline
+                                // emas + teks putih.
+                                .then(
                                     if (selected) {
-                                        LuwakTokens.Cyan
+                                        Modifier.background(
+                                            LuwakTokens.ConnectGradient
+                                        )
                                     } else {
-                                        LuwakTokens.InnerCard
+                                        Modifier.background(
+                                            LuwakTokens.InnerCard
+                                        )
                                     }
                                 )
                                 .border(
                                     1.dp,
                                     if (selected) {
-                                        LuwakTokens.Cyan
+                                        LuwakTokens.Gold
                                     } else {
                                         LuwakTokens.CardBorder
                                     },
@@ -425,6 +428,11 @@ fun FeedbackScreen(
                         .height(52.dp)
                         .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
                         .background(LuwakTokens.ConnectGradient)
+                        .border(
+                            1.dp,
+                            LuwakTokens.Gold,
+                            RoundedCornerShape(LuwakTokens.ButtonRadius)
+                        )
                         .clickable { sendViaEmail() }
                 ) {
                     Icon(

@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -319,13 +320,20 @@ private fun ToggleToolButton(
         Button(
             onClick = onClick,
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            // 0.1.82: keadaan ON gradasi merah-cyan kayak
+            // CONNECT + outline emas + teks putih.
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
-                containerColor = LuwakTokens.Cyan,
-                contentColor = LuwakTokens.OnCyan
+                containerColor = Color.Transparent,
+                contentColor = LuwakTokens.White
             ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
+                .background(
+                    LuwakTokens.ConnectGradient,
+                    RoundedCornerShape(LuwakTokens.ButtonRadius)
+                )
         ) {
             Text(
                 tr(onLabel),
@@ -502,13 +510,29 @@ private fun FocusedToolContent(
             onClick = onRunAgain,
             enabled = !running,
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
-                containerColor = LuwakTokens.Cyan,
-                contentColor = LuwakTokens.OnCyan
+                containerColor = Color.Transparent,
+                contentColor = LuwakTokens.White,
+                disabledContainerColor = Color.Transparent,
+                disabledContentColor = LuwakTokens.White
             ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
+                .then(
+                    if (running) {
+                        Modifier.background(
+                            LuwakTokens.InnerCard,
+                            RoundedCornerShape(LuwakTokens.ButtonRadius)
+                        )
+                    } else {
+                        Modifier.background(
+                            LuwakTokens.ConnectGradient,
+                            RoundedCornerShape(LuwakTokens.ButtonRadius)
+                        )
+                    }
+                )
         ) {
             Text(
                 tr(

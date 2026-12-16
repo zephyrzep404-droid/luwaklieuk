@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.config
 
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -293,12 +294,20 @@ fun ExportScreen(
                     )
                 }
             },
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            // 0.1.82: gradasi merah-cyan kayak CONNECT +
+            // outline emas + teks putih.
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
-                containerColor = LuwakTokens.Cyan,
-                contentColor = LuwakTokens.OnCyan
+                containerColor = Color.Transparent,
+                contentColor = LuwakTokens.White
             ),
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    LuwakTokens.ConnectGradient,
+                    RoundedCornerShape(LuwakTokens.ButtonRadius)
+                )
                 .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(

@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.home.components
 
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,11 +105,19 @@ fun LogTabContent(
             Button(
                 onClick = onCopyLogs,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                // 0.1.82: tombol primer gradasi merah-cyan
+                // kayak CONNECT + outline emas + teks putih
+                // (cyan penuh susah dibaca, laporan conk).
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = LuwakTokens.Cyan,
-                    contentColor = LuwakTokens.OnCyan
+                    containerColor = Color.Transparent,
+                    contentColor = LuwakTokens.White
                 ),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f)
+                    .background(
+                        LuwakTokens.ConnectGradient,
+                        RoundedCornerShape(LuwakTokens.ButtonRadius)
+                    ),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
             ) { Text(tr("Copy"), fontSize = 11.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(

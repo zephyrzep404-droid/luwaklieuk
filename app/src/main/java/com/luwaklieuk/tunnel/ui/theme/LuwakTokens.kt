@@ -84,7 +84,10 @@ object LuwakTokens {
     // satu sisi, merah dari sisi lain, logo + teks tetap jelas.
     val SplashGlowCyan = Color(0xFF00E5FF).copy(alpha = 0.30f)
 
-    // CONNECT / Simpan: merah -> cyan (mock 0.1.37).
+    // CONNECT / tombol primer / chip terpilih: merah ->
+    // cyan (mock 0.1.37; 0.1.82 semua tombol cyan penuh
+    // diratakan ke gradasi ini + outline emas + teks
+    // putih — cyan penuh susah dibaca, laporan conk).
     // 0.1.76 (audit kontras): gradien DIGELAPKAN dan teks
     // di atasnya putih tebal — emas di ujung cyan lama
     // hanya 1,46:1. Putih vs ujung merah 6,11:1, tengah

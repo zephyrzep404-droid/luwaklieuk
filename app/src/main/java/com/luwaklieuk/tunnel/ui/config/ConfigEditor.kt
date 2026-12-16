@@ -2404,15 +2404,32 @@ fun ConfigEditorForm(
             },
             enabled = !testing,
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            // 0.1.82: gradasi merah-cyan kayak CONNECT +
+            // outline emas + teks putih; saat tes jalan
+            // (disabled) latar InnerCard gelap.
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
-                containerColor = LuwakTokens.Cyan,
-                contentColor = LuwakTokens.OnCyan,
-                disabledContainerColor = LuwakTokens.InnerCard,
+                containerColor = Color.Transparent,
+                contentColor = LuwakTokens.White,
+                disabledContainerColor = Color.Transparent,
                 disabledContentColor = LuwakTokens.White
             ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
+                .then(
+                    if (testing) {
+                        Modifier.background(
+                            LuwakTokens.InnerCard,
+                            RoundedCornerShape(LuwakTokens.ButtonRadius)
+                        )
+                    } else {
+                        Modifier.background(
+                            LuwakTokens.ConnectGradient,
+                            RoundedCornerShape(LuwakTokens.ButtonRadius)
+                        )
+                    }
+                )
                 .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
@@ -2470,6 +2487,7 @@ fun ConfigEditorForm(
                     }
                 },
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.Transparent,
                     contentColor = LuwakTokens.White
@@ -2843,12 +2861,18 @@ private fun MethodChip(
         modifier = modifier
             .height(LuwakTokens.ChipHeight)
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-            .background(
-                if (selected) LuwakTokens.Cyan else LuwakTokens.InnerCard
+            // 0.1.82: chip terpilih gradasi merah-cyan +
+            // outline emas + teks putih (rata tombol primer).
+            .then(
+                if (selected) {
+                    Modifier.background(LuwakTokens.ConnectGradient)
+                } else {
+                    Modifier.background(LuwakTokens.InnerCard)
+                }
             )
             .border(
                 1.dp,
-                if (selected) LuwakTokens.Cyan else LuwakTokens.CardBorder,
+                if (selected) LuwakTokens.Gold else LuwakTokens.CardBorder,
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
             .clickable { onToggle(!selected) }
@@ -2857,7 +2881,7 @@ private fun MethodChip(
     ) {
         Text(
             label,
-            color = if (selected) LuwakTokens.OnCyan else LuwakTokens.White,
+            color = LuwakTokens.White,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
@@ -3666,13 +3690,22 @@ private fun ChipGrid(
                             .weight(1f)
                             .height(LuwakTokens.ChipHeight)
                             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-                            .background(
-                                if (selected) LuwakTokens.Cyan
-                                else LuwakTokens.InnerCard
+                            // 0.1.82: chip terpilih gradasi
+                            // merah-cyan + outline emas.
+                            .then(
+                                if (selected) {
+                                    Modifier.background(
+                                        LuwakTokens.ConnectGradient
+                                    )
+                                } else {
+                                    Modifier.background(
+                                        LuwakTokens.InnerCard
+                                    )
+                                }
                             )
                             .border(
                                 1.dp,
-                                if (selected) LuwakTokens.Cyan
+                                if (selected) LuwakTokens.Gold
                                 else LuwakTokens.CardBorder,
                                 RoundedCornerShape(LuwakTokens.ChipRadius)
                             )
@@ -3685,8 +3718,7 @@ private fun ChipGrid(
                             // -> "SSH Websocket" supaya muat
                             // 1 baris; label data tidak berubah.
                             label.replace(" + ", " "),
-                            color = if (selected) LuwakTokens.OnCyan
-                            else LuwakTokens.White,
+                            color = LuwakTokens.White,
                             fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.Bold
                             else FontWeight.Normal,

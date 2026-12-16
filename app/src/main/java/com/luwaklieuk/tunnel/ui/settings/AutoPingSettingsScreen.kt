@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.settings
 
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -367,12 +369,17 @@ fun AutoPingSettingsScreen(
                     onSaved(safe)
                 }
             },
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
-                containerColor = LuwakTokens.Cyan,
-                contentColor = LuwakTokens.OnCyan
+                containerColor = Color.Transparent,
+                contentColor = LuwakTokens.White
             ),
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
             modifier = Modifier.fillMaxWidth()
+                .background(
+                    LuwakTokens.ConnectGradient,
+                    RoundedCornerShape(LuwakTokens.ButtonRadius)
+                )
         ) {
             Text(tr("Simpan Pengaturan Auto Ping"), fontWeight = FontWeight.Bold)
         }
@@ -504,21 +511,27 @@ private fun MethodChip(
 ) {
     Text(
         label,
-        color = if (selected) LuwakTokens.OnCyan else LuwakTokens.White,
+        color = LuwakTokens.White,
         fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,
         modifier = modifier
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-            .background(
-                if (selected) LuwakTokens.Cyan else LuwakTokens.InnerCard
+            // 0.1.82: chip terpilih gradasi merah-cyan +
+            // outline emas + teks putih.
+            .then(
+                if (selected) {
+                    Modifier.background(LuwakTokens.ConnectGradient)
+                } else {
+                    Modifier.background(LuwakTokens.InnerCard)
+                }
             )
             .then(
                 if (selected) {
                     Modifier.border(
                         1.dp,
-                        LuwakTokens.Cyan,
+                        LuwakTokens.Gold,
                         RoundedCornerShape(LuwakTokens.ChipRadius)
                     )
                 } else {

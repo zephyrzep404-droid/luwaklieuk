@@ -36,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -236,13 +237,21 @@ fun ConfigScreen(
         Button(
             onClick = { showPasteDialog = true },
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            // 0.1.82: gradasi merah-cyan kayak CONNECT +
+            // outline emas + teks putih (cyan penuh susah
+            // dibaca di screenshot conk).
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
-                containerColor = LuwakTokens.Cyan,
-                contentColor = LuwakTokens.OnCyan
+                containerColor = Color.Transparent,
+                contentColor = LuwakTokens.White
             ),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
+                .background(
+                    LuwakTokens.ConnectGradient,
+                    RoundedCornerShape(LuwakTokens.ButtonRadius)
+                )
                 .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
@@ -359,13 +368,18 @@ fun ConfigScreen(
                     Button(
                         onClick = onBackToHome,
                         shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                        border = BorderStroke(1.dp, LuwakTokens.Gold),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = LuwakTokens.Cyan,
-                            contentColor = LuwakTokens.OnCyan
+                            containerColor = Color.Transparent,
+                            contentColor = LuwakTokens.White
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
+                            .background(
+                                LuwakTokens.ConnectGradient,
+                                RoundedCornerShape(LuwakTokens.ButtonRadius)
+                            )
                             .goldCornerLines(LuwakTokens.ButtonRadius)
                     ) {
                         Text(tr("Ke Home — CONNECT"), fontWeight = FontWeight.Bold)
@@ -407,17 +421,33 @@ fun ConfigScreen(
                 onClick = { viewModel.autoPing() },
                 enabled = !state.autoPingRunning,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                // Kombinasi halaman Konfig: isi cyan tombol
-                // utama, border merah, garis emas sudut,
-                // judul Daftar Server emas di atas.
-                border = BorderStroke(1.dp, LuwakTokens.Pink),
+                // 0.1.82: gradasi merah-cyan kayak CONNECT +
+                // outline emas + teks putih; saat ping jalan
+                // (disabled) latar InnerCard gelap, bukan
+                // gradasi terang, supaya jujur terlihat mati.
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = LuwakTokens.Cyan,
-                    contentColor = LuwakTokens.OnCyan
+                    containerColor = Color.Transparent,
+                    contentColor = LuwakTokens.White,
+                    disabledContainerColor = Color.Transparent,
+                    disabledContentColor = LuwakTokens.White
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(40.dp)
+                    .then(
+                        if (state.autoPingRunning) {
+                            Modifier.background(
+                                LuwakTokens.InnerCard,
+                                RoundedCornerShape(LuwakTokens.ButtonRadius)
+                            )
+                        } else {
+                            Modifier.background(
+                                LuwakTokens.ConnectGradient,
+                                RoundedCornerShape(LuwakTokens.ButtonRadius)
+                            )
+                        }
+                    )
                     .goldCornerLines(LuwakTokens.ButtonRadius)
             ) {
                 Text(if (state.autoPingRunning) tr("Ping semua server berjalan...") else tr("Ping Semua Server"))

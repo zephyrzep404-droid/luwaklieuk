@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -269,11 +270,16 @@ fun AppPickerScreen(
                     onSaved()
                 },
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = LuwakTokens.Cyan,
-                    contentColor = LuwakTokens.OnCyan
+                    containerColor = Color.Transparent,
+                    contentColor = LuwakTokens.White
                 ),
                 modifier = Modifier.weight(1f).height(48.dp)
+                    .background(
+                        LuwakTokens.ConnectGradient,
+                        RoundedCornerShape(LuwakTokens.ButtonRadius)
+                    )
             ) {
                 Text(tr("Simpan"), fontWeight = FontWeight.Bold)
             }

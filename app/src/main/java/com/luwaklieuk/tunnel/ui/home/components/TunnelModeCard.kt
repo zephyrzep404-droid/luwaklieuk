@@ -110,9 +110,9 @@ private fun ModeChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Gaya mock: chip terpilih isi cyan + teks GELAP
-    // (OnCyan, kontras tinggi — bukan pink/putih di atas
-    // cyan); tidak terpilih slate InnerCard + teks putih.
+    // Chip terpilih gradasi merah-cyan ConnectGradient +
+    // teks putih + outline emas (0.1.82 rata tombol
+    // primer); tidak terpilih slate InnerCard + teks putih.
     // Tinggi seragam ChipHeight, radius ChipRadius.
     Box(
         modifier = modifier
@@ -127,9 +127,10 @@ private fun ModeChip(
             )
             .then(
                 if (selected) {
+                    // 0.1.82: outline emas rata tombol primer.
                     Modifier.border(
                         2.dp,
-                        LuwakTokens.AccentGradient,
+                        LuwakTokens.Gold,
                         RoundedCornerShape(LuwakTokens.ChipRadius)
                     )
                 } else {
