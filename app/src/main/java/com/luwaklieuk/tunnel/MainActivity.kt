@@ -825,6 +825,8 @@ class MainActivity : ComponentActivity() {
                                 homeState.logOverlayEnabled,
                             onToggleLogOverlay =
                                 homeViewModel::toggleLogOverlay,
+                            autoPingModeLabel =
+                                autoPingModeLabel,
                             onAutoPingSettingsClick = {
                                 drawerAction {
                                     screen =
