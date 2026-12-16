@@ -305,7 +305,18 @@ class TofuHostKeyRepository(
     var failureReason: String? = null
         private set
 
-    override fun check(host: String, key: ByteArray): Int {
+    // Semua parameter override di kelas ini nullable:
+    // interface Java JSch boleh mengirim null (terbukti di
+    // perangkat: getHostKey dipanggil dengan type=null dan
+    // parameter non-null Kotlin melempar
+    // "Parameter specified as non-null is null").
+    override fun check(host: String?, key: ByteArray?): Int {
+        if (key == null || key.isEmpty()) {
+            failureReason =
+                "Host key SSH untuk $displayTarget kosong — " +
+                    "connect dibatalkan sebelum password dikirim."
+            return HostKeyRepository.CHANGED
+        }
         // Satu kunci untuk baca-banding-simpan: dua connect
         // bersamaan ke identitas sama tidak boleh balapan
         // menimpa pin, dan reset dari UI tidak menyela di
@@ -403,9 +414,10 @@ class TofuHostKeyRepository(
      * untuk berjaga bila perilaku JSch berubah: simpan pin
      * dari HostKey yang diberikan, di bawah identitas ini.
      */
-    override fun add(hostkey: HostKey, ui: UserInfo?) {
+    override fun add(hostkey: HostKey?, ui: UserInfo?) {
+        val encoded = hostkey?.key ?: return
         val keyBlob = runCatching {
-            Base64.decode(hostkey.key, Base64.DEFAULT)
+            Base64.decode(encoded, Base64.DEFAULT)
         }.getOrNull() ?: return
         if (keyBlob.isEmpty()) return
         synchronized(SshHostKeyStore) {
@@ -425,18 +437,19 @@ class TofuHostKeyRepository(
         }
     }
 
-    override fun remove(host: String, type: String) {
+    override fun remove(host: String?, type: String?) {
         synchronized(SshHostKeyStore) {
             val stored = SshHostKeyStore.read(appContext, identity)
             if (stored != null &&
-                (type.isBlank() || stored.keyType == type)
+                (type.isNullOrBlank() || stored.keyType == type)
             ) {
                 SshHostKeyStore.reset(appContext, identity)
             }
         }
     }
 
-    override fun remove(host: String, type: String, key: ByteArray) {
+    override fun remove(host: String?, type: String?, key: ByteArray?) {
+        if (key == null) return
         synchronized(SshHostKeyStore) {
             val stored = SshHostKeyStore.read(appContext, identity)
             if (stored != null &&
@@ -464,12 +477,12 @@ class TofuHostKeyRepository(
     }
 
     override fun getHostKey(
-        host: String,
-        type: String
+        host: String?,
+        type: String?
     ): Array<HostKey> {
         val stored = SshHostKeyStore.read(appContext, identity)
             ?: return emptyArray()
-        if (type.isNotBlank() && stored.keyType != type) {
+        if (!type.isNullOrBlank() && stored.keyType != type) {
             return emptyArray()
         }
         return getHostKey()
