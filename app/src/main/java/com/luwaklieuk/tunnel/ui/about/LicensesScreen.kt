@@ -109,13 +109,21 @@ private val LICENSE_ENTRIES = listOf(
 @Composable
 fun LicensesScreen(
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMenuClick: () -> Unit = {}
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onMenuClick) {
+                Icon(
+                    LuwakIcons.Menu,
+                    contentDescription = tr("Buka menu"),
+                    tint = LuwakTokens.Cyan
+                )
+            }
             IconButton(onClick = onBackClick) {
                 Icon(
                     LuwakIcons.ArrowBack,

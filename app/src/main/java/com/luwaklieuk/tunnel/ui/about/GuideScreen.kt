@@ -162,7 +162,8 @@ private val GUIDE_ENTRIES = listOf(
 @Composable
 fun GuideScreen(
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMenuClick: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -171,6 +172,13 @@ fun GuideScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 8.dp)
         ) {
+            IconButton(onClick = onMenuClick) {
+                Icon(
+                    LuwakIcons.Menu,
+                    contentDescription = tr("Buka menu"),
+                    tint = LuwakTokens.Cyan
+                )
+            }
             IconButton(onClick = onBackClick) {
                 Icon(
                     LuwakIcons.ArrowBack,

@@ -84,6 +84,8 @@ fun LuwakDrawerContent(
     onSecurityClick: () -> Unit,
     onLogSettingsClick: () -> Unit,
     onConfigClick: () -> Unit,
+    onImportClick: () -> Unit,
+    onExportClick: () -> Unit,
     onPerAppVpnClick: () -> Unit,
     onHotspotClick: () -> Unit,
     onCheckIpClick: () -> Unit,
@@ -140,7 +142,25 @@ fun LuwakDrawerContent(
             LuwakIcons.List,
             "Konfig",
             onConfigClick,
-            subtitle = "Tempel • Impor • Ekspor • Daftar Server",
+            subtitle = "Tempel • Daftar Server • Ping Semua",
+            trailing = "›"
+        )
+        // 0.1.77 (permintaan conk): Impor/Ekspor juga
+        // langsung di drawer biar cepat, ikon panah
+        // bawah = Impor, panah atas = Ekspor (sama
+        // seperti halaman Konfig, tidak tertukar).
+        DrawerRow(
+            LuwakIcons.Download,
+            "Impor Konfig",
+            onImportClick,
+            subtitle = "Pilih file .lwk / JSON / .ovpn",
+            trailing = "›"
+        )
+        DrawerRow(
+            LuwakIcons.Upload,
+            "Ekspor Konfig",
+            onExportClick,
+            subtitle = "Simpan konfig aktif jadi file .lwk",
             trailing = "›"
         )
 

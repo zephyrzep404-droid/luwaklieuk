@@ -17,10 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -30,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +48,6 @@ import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.HomeTab
 import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
-import com.luwaklieuk.tunnel.ui.home.components.LuwakDrawerContent
 import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
 import com.luwaklieuk.tunnel.ui.home.components.SshLogTabs
 import com.luwaklieuk.tunnel.ui.home.components.StatsCard
@@ -63,8 +58,6 @@ import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
-import com.luwaklieuk.tunnel.ui.tools.ToolsAction
-import kotlinx.coroutines.launch
 
 /**
  * HomeScreen 0.1.5 — STATELESS kecuali state drawer + tab
@@ -96,13 +89,8 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     state: HomeUiState,
     onToggleConnection: () -> Unit,
+    onMenuClick: () -> Unit,
     onModeSelected: (TunnelMode) -> Unit,
-    onToggleCustomDns: () -> Unit,
-    onToggleLogOverlay: () -> Unit,
-    autoPingModeLabel: String,
-    onAutoPingSettingsClick: () -> Unit,
-    onSecurityClick: () -> Unit,
-    onLogSettingsClick: () -> Unit,
     onShareClick: () -> Unit,
     onCopySummaryClick: () -> Unit,
     onToggleAutoScroll: () -> Unit,
@@ -113,19 +101,11 @@ fun HomeScreen(
     onSelectV2RayTransport: (V2RayTransport) -> Unit,
     onToggleTls: () -> Unit,
     onToggleReality: () -> Unit,
-    onNavigateToConfig: () -> Unit,
-    onNavigateToTools: (ToolsAction) -> Unit,
-    onPingAllServersClick: () -> Unit,
-    onLicensesClick: () -> Unit,
-    onGuideClick: () -> Unit,
-    onFeedbackClick: () -> Unit,
     onRefreshIp: () -> Unit = {},
     onHomeVisible: () -> Unit = {},
     onNetworkChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
     var homeTab by remember { mutableStateOf(HomeTab.SSH) }
     // Buka-tutup kolom Trafik/CONNECTED 0.1.54 (persisten).
     val homeContext = LocalContext.current
@@ -177,46 +157,6 @@ fun HomeScreen(
             }
         }
     }
-    fun closeDrawer() { scope.launch { drawerState.close() } }
-    fun drawerAction(action: () -> Unit) {
-        closeDrawer()
-        action()
-    }
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = true,
-        drawerContent = {
-            LuwakDrawerContent(
-                customDnsEnabled = state.customDnsEnabled,
-                onToggleCustomDns = onToggleCustomDns,
-                logOverlayEnabled = state.logOverlayEnabled,
-                onToggleLogOverlay = onToggleLogOverlay,
-                autoPingModeLabel = autoPingModeLabel,
-                onAutoPingSettingsClick = {
-                    drawerAction(onAutoPingSettingsClick)
-                },
-                onSecurityClick = {
-                    drawerAction(onSecurityClick)
-                },
-                onLogSettingsClick = {
-                    drawerAction(onLogSettingsClick)
-                },
-                onConfigClick = { drawerAction(onNavigateToConfig) },
-                onPerAppVpnClick = { drawerAction { onNavigateToTools(ToolsAction.PER_APP_VPN) } },
-                onHotspotClick = { drawerAction { onNavigateToTools(ToolsAction.HOTSPOT) } },
-                onCheckIpClick = { drawerAction { onNavigateToTools(ToolsAction.CHECK_IP) } },
-                onAutoPingClick = { drawerAction(onPingAllServersClick) },
-                onPingClick = { drawerAction { onNavigateToTools(ToolsAction.PING) } },
-                onTestDnsClick = { drawerAction { onNavigateToTools(ToolsAction.TEST_DNS) } },
-                onClearCacheClick = { drawerAction { onNavigateToTools(ToolsAction.CLEAR_CACHE) } },
-                onLicensesClick = { drawerAction(onLicensesClick) },
-                onGuideClick = { drawerAction(onGuideClick) },
-                onFeedbackClick = { drawerAction(onFeedbackClick) }
-            )
-        },
-        modifier = modifier
-    ) {
         // Watermark logo 0.1.56 (mock disetujui user): emblem
         // luwak emas besar samar di belakang menu awal, merah
         // kiri cyan kanan seperti logo. Aset logo yang sudah
@@ -232,7 +172,7 @@ fun HomeScreen(
         ) {
             HomeHeader(
                 state = state,
-                onMenuClick = { scope.launch { drawerState.open() } },
+                onMenuClick = onMenuClick,
                 onShareClick = onShareClick,
                 onCopySummaryClick = onCopySummaryClick,
                 onClearLogsClick = onClearLogs
@@ -364,7 +304,6 @@ fun HomeScreen(
             }
         }
         }
-    }
 }
 
 /**

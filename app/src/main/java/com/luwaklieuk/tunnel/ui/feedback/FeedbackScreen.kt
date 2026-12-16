@@ -83,7 +83,8 @@ fun FeedbackScreen(
     recentLogLines: List<String>,
     sensitiveValues: List<String>,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMenuClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     // Disimpan sebagai nama String (0.1.34, pola sama
@@ -183,6 +184,13 @@ fun FeedbackScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 8.dp)
         ) {
+            IconButton(onClick = onMenuClick) {
+                Icon(
+                    LuwakIcons.Menu,
+                    contentDescription = tr("Buka menu"),
+                    tint = LuwakTokens.Cyan
+                )
+            }
             IconButton(onClick = onBackClick) {
                 Icon(
                     LuwakIcons.ArrowBack,

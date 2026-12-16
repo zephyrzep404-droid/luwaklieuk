@@ -21,7 +21,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -30,7 +29,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
@@ -80,6 +83,7 @@ import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.tools.ToolsViewModel
 import com.luwaklieuk.tunnel.ui.config.ConfigViewModel
 import com.luwaklieuk.tunnel.ui.home.HomeScreen
+import com.luwaklieuk.tunnel.ui.home.components.LuwakDrawerContent
 import com.luwaklieuk.tunnel.ui.home.components.NebulaBackground
 import com.luwaklieuk.tunnel.ui.home.components.SplashScreen
 import java.text.SimpleDateFormat
@@ -354,11 +358,36 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf("new")
                 }
 
-                // Back Android dari layar selain Home kembali ke
-                // Home (bukan keluar aplikasi). Di Home sendiri
+                // Drawer universal 0.1.77 (permintaan conk):
+                // menu geser garis tiga bisa dibuka dari
+                // halaman mana pun — tombol menu di header
+                // tiap halaman + geser tepi kiri layar.
+                // Dulu drawer hanya milik Home, jadi dari
+                // halaman lain harus pulang dulu.
+                val drawerState = rememberDrawerState(
+                    initialValue = DrawerValue.Closed
+                )
+                fun openDrawer() {
+                    scope.launch { drawerState.open() }
+                }
+                fun drawerAction(action: () -> Unit) {
+                    scope.launch { drawerState.close() }
+                    action()
+                }
+
+                // Back Android: drawer terbuka = tutup drawer
+                // dulu; layar selain Home kembali ke Home
+                // (bukan keluar aplikasi). Di Home sendiri
                 // back berperilaku bawaan (keluar).
-                BackHandler(enabled = screen != Screen.HOME) {
-                    screen = Screen.HOME
+                BackHandler(
+                    enabled = drawerState.isOpen ||
+                        screen != Screen.HOME
+                ) {
+                    if (drawerState.isOpen) {
+                        scope.launch { drawerState.close() }
+                    } else {
+                        screen = Screen.HOME
+                    }
                 }
 
                 // Share BENARAN: teks dari HomeViewModel.shareText()
@@ -783,6 +812,125 @@ class MainActivity : ComponentActivity() {
                     SplashScreen()
                 } else {
                 NebulaBackground {
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    gesturesEnabled = true,
+                    drawerContent = {
+                        LuwakDrawerContent(
+                            customDnsEnabled =
+                                homeState.customDnsEnabled,
+                            onToggleCustomDns =
+                                homeViewModel::toggleCustomDns,
+                            logOverlayEnabled =
+                                homeState.logOverlayEnabled,
+                            onToggleLogOverlay =
+                                homeViewModel::toggleLogOverlay,
+                            onAutoPingSettingsClick = {
+                                drawerAction {
+                                    screen =
+                                        Screen.AUTO_PING_SETTINGS
+                                }
+                            },
+                            onSecurityClick = {
+                                drawerAction {
+                                    screen = Screen.SECURITY
+                                }
+                            },
+                            onLogSettingsClick = {
+                                drawerAction {
+                                    screen = Screen.LOG_SETTINGS
+                                }
+                            },
+                            onConfigClick = {
+                                drawerAction {
+                                    configTitle = "Konfig"
+                                    screen = Screen.CONFIG
+                                }
+                            },
+                            // Impor/Ekspor langsung dari drawer
+                            // 0.1.77: jalur yang sama persis
+                            // dengan tombol di halaman Konfig
+                            // (file picker / halaman Ekspor).
+                            onImportClick = {
+                                drawerAction {
+                                    importLauncher.launch("*/*")
+                                }
+                            },
+                            onExportClick = {
+                                drawerAction { exportConfig() }
+                            },
+                            onPerAppVpnClick = {
+                                drawerAction {
+                                    toolsAction =
+                                        ToolsAction.PER_APP_VPN
+                                    toolsTitle = "Per-app VPN"
+                                    screen = Screen.TOOLS
+                                }
+                            },
+                            onHotspotClick = {
+                                drawerAction {
+                                    toolsAction = ToolsAction.HOTSPOT
+                                    toolsTitle = "Hotspot Lokal"
+                                    screen = Screen.TOOLS
+                                }
+                            },
+                            onCheckIpClick = {
+                                drawerAction {
+                                    toolsAction =
+                                        ToolsAction.CHECK_IP
+                                    toolsTitle = "Cek IP Publik"
+                                    screen = Screen.TOOLS
+                                }
+                            },
+                            onAutoPingClick = {
+                                drawerAction {
+                                    configViewModel.autoPing()
+                                    configTitle =
+                                        "Ping Semua Server"
+                                    screen = Screen.CONFIG
+                                }
+                            },
+                            onPingClick = {
+                                drawerAction {
+                                    toolsAction = ToolsAction.PING
+                                    toolsTitle = "Ping Host"
+                                    screen = Screen.TOOLS
+                                }
+                            },
+                            onTestDnsClick = {
+                                drawerAction {
+                                    toolsAction =
+                                        ToolsAction.TEST_DNS
+                                    toolsTitle = "Tes DNS"
+                                    screen = Screen.TOOLS
+                                }
+                            },
+                            onClearCacheClick = {
+                                drawerAction {
+                                    toolsAction =
+                                        ToolsAction.CLEAR_CACHE
+                                    toolsTitle = "Utilitas"
+                                    screen = Screen.TOOLS
+                                }
+                            },
+                            onLicensesClick = {
+                                drawerAction {
+                                    screen = Screen.LICENSES
+                                }
+                            },
+                            onGuideClick = {
+                                drawerAction {
+                                    screen = Screen.GUIDE
+                                }
+                            },
+                            onFeedbackClick = {
+                                drawerAction {
+                                    screen = Screen.FEEDBACK
+                                }
+                            }
+                        )
+                    }
+                ) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
@@ -793,6 +941,7 @@ class MainActivity : ComponentActivity() {
                         Screen.HOME -> HomeScreen(
                             state = homeState,
                             onToggleConnection = homeViewModel::toggleConnection,
+                            onMenuClick = ::openDrawer,
                             onRefreshIp = homeViewModel::refreshIpManually,
                             onHomeVisible = homeViewModel::onHomeVisible,
                             onNetworkChanged = homeViewModel::onNetworkChanged,
@@ -820,18 +969,6 @@ class MainActivity : ComponentActivity() {
                                     screen = Screen.CONFIG_EDITOR
                                 }
                             },
-                            onToggleCustomDns = homeViewModel::toggleCustomDns,
-                            onToggleLogOverlay = homeViewModel::toggleLogOverlay,
-                            autoPingModeLabel = autoPingModeLabel,
-                            onAutoPingSettingsClick = {
-                                screen = Screen.AUTO_PING_SETTINGS
-                            },
-                            onSecurityClick = {
-                                screen = Screen.SECURITY
-                            },
-                            onLogSettingsClick = {
-                                screen = Screen.LOG_SETTINGS
-                            },
                             onShareClick = ::shareConfig,
                             onCopySummaryClick = ::copySummaryToClipboard,
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
@@ -842,31 +979,6 @@ class MainActivity : ComponentActivity() {
                             onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
                             onToggleTls = homeViewModel::toggleTls,
                             onToggleReality = homeViewModel::toggleReality,
-                            onNavigateToConfig = { configTitle = "Konfig"; screen = Screen.CONFIG },
-                            onNavigateToTools = { action ->
-                                toolsAction = action
-                                toolsTitle = when (action) {
-                                    ToolsAction.PING -> "Ping Host"
-                                    ToolsAction.CHECK_IP -> "Cek IP Publik"
-                                    ToolsAction.TEST_DNS -> "Tes DNS"
-                                    ToolsAction.HOTSPOT -> "Hotspot Lokal"
-                                    ToolsAction.PER_APP_VPN -> "Per-app VPN"
-                                    else -> "Utilitas"
-                                }
-                                screen = Screen.TOOLS
-                            },
-                            // Ping Semua Server drawer 0.1.66:
-                            // langsung jalankan ping (bukan hanya
-                            // membuka halaman Config), hasilnya
-                            // tampil di Daftar Server.
-                            onPingAllServersClick = {
-                                configViewModel.autoPing()
-                                configTitle = "Ping Semua Server"
-                                screen = Screen.CONFIG
-                            },
-                            onLicensesClick = { screen = Screen.LICENSES },
-                            onGuideClick = { screen = Screen.GUIDE },
-                            onFeedbackClick = { screen = Screen.FEEDBACK },
                             modifier = modifier
                         )
                         // Config + Tools dibungkus header kembali
@@ -874,7 +986,7 @@ class MainActivity : ComponentActivity() {
                         // user harus selalu punya jalan pulang ke
                         // Home selain tombol back Android).
                         Screen.CONFIG -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader(configTitle, onBackClick = { screen = Screen.HOME })
+                            ScreenHeader(configTitle, onBackClick = { screen = Screen.HOME }, onMenuClick = ::openDrawer)
                             ConfigScreen(
                                 onImportClick = { importLauncher.launch("*/*") },
                                 onExportClick = ::exportConfig,
@@ -925,7 +1037,8 @@ class MainActivity : ComponentActivity() {
                                     homeViewModel
                                         .syncSelectedModeToActive()
                                     screen = Screen.HOME
-                                }
+                                },
+                                onMenuClick = ::openDrawer
                             )
                             Column(
                                 modifier = Modifier
@@ -1037,7 +1150,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         Screen.TOOLS -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader(toolsTitle, onBackClick = { screen = Screen.HOME })
+                            ScreenHeader(toolsTitle, onBackClick = { screen = Screen.HOME }, onMenuClick = ::openDrawer)
                             ToolsScreen(
                                 modifier = Modifier.weight(1f),
                                 initialAction = toolsAction,
@@ -1051,7 +1164,8 @@ class MainActivity : ComponentActivity() {
                         ) {
                             ScreenHeader(
                                 "Pengaturan Auto Ping",
-                                onBackClick = { screen = Screen.HOME }
+                                onBackClick = { screen = Screen.HOME },
+                                onMenuClick = ::openDrawer
                             )
                             AutoPingSettingsScreen(
                                 onSaved = { saved ->
@@ -1077,7 +1191,8 @@ class MainActivity : ComponentActivity() {
                                 onBackClick = {
                                     configTitle = "Konfig"
                                     screen = Screen.CONFIG
-                                }
+                                },
+                                onMenuClick = ::openDrawer
                             )
                             ExportScreen(
                                 config = configState.activeConfig,
@@ -1108,7 +1223,8 @@ class MainActivity : ComponentActivity() {
                         ) {
                             ScreenHeader(
                                 "Pengaturan Log",
-                                onBackClick = { screen = Screen.HOME }
+                                onBackClick = { screen = Screen.HOME },
+                                onMenuClick = ::openDrawer
                             )
                             LogSettingsScreen(
                                 onSaved = { saved ->
@@ -1122,7 +1238,8 @@ class MainActivity : ComponentActivity() {
                         ) {
                             ScreenHeader(
                                 "Keamanan & Koneksi",
-                                onBackClick = { screen = Screen.HOME }
+                                onBackClick = { screen = Screen.HOME },
+                                onMenuClick = ::openDrawer
                             )
                             SecurityConnectionScreen(
                                 modifier = Modifier.weight(1f)
@@ -1132,10 +1249,12 @@ class MainActivity : ComponentActivity() {
                         // (atribusi OpenVPN3 MPL-2.0 dll).
                         Screen.LICENSES -> LicensesScreen(
                             onBackClick = { screen = Screen.HOME },
+                            onMenuClick = ::openDrawer,
                             modifier = modifier
                         )
                         Screen.GUIDE -> GuideScreen(
                             onBackClick = { screen = Screen.HOME },
+                            onMenuClick = ::openDrawer,
                             modifier = modifier
                         )
                         // Kritik & Saran (0.1.33) dari drawer
@@ -1173,9 +1292,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                 } ?: emptyList(),
                             onBackClick = { screen = Screen.HOME },
+                            onMenuClick = ::openDrawer,
                             modifier = modifier
                         )
                     }
+                }
                 }
                 }
                 }
@@ -1214,21 +1335,33 @@ class MainActivity : ComponentActivity() {
 private fun ScreenHeader(
     title: String,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMenuClick: () -> Unit = {}
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onBackClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Icon(
-            LuwakIcons.ArrowBack,
-            contentDescription = tr("Kembali ke Home"),
-            tint = LuwakTokens.Cyan,
-            modifier = Modifier.size(24.dp)
-        )
+        // Menu geser universal 0.1.77: garis tiga di
+        // semua halaman, di samping panah kembali.
+        IconButton(onClick = onMenuClick) {
+            Icon(
+                LuwakIcons.Menu,
+                contentDescription = tr("Buka menu"),
+                tint = LuwakTokens.Cyan,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        IconButton(onClick = onBackClick) {
+            Icon(
+                LuwakIcons.ArrowBack,
+                contentDescription = tr("Kembali ke Home"),
+                tint = LuwakTokens.Cyan,
+                modifier = Modifier.size(24.dp)
+            )
+        }
         Text(
             tr(title),
             fontSize = 18.sp,
@@ -1236,7 +1369,7 @@ private fun ScreenHeader(
             color = LuwakTokens.White,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(start = 12.dp)
+            modifier = Modifier.padding(start = 4.dp)
         )
     }
 }
