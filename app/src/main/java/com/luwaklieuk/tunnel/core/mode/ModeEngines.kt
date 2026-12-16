@@ -99,7 +99,7 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
                                 "lokal; chip protokol/transport/TLS " +
                                 "Home + field V2Ray diabaikan" +
                                 if (prepared.v2rayMux) {
-                                    "; Mux config juga diabaikan " +
+                                    "; Mux konfig juga diabaikan " +
                                         "(JSON mentah yang menentukan)"
                                 } else {
                                     ""
@@ -305,10 +305,10 @@ class V2RayEngine : XrayCoreEngine() {
         V2RayConfigBuilder.muxApplies(config) ->
             " • Mux ON (concurrency 8)"
         config.v2rayFlow.isNotBlank() ->
-            " • Mux ON di config tapi diabaikan (flow ${config.v2rayFlow} " +
+            " • Mux ON di konfig tapi diabaikan (flow ${config.v2rayFlow} " +
                 "tidak kompatibel mux)"
         else ->
-            " • Mux ON di config tapi protokol ${config.v2rayProtocol.label} " +
+            " • Mux ON di konfig tapi protokol ${config.v2rayProtocol.label} " +
                 "tidak mendukung mux — diabaikan"
     }
 }
@@ -383,7 +383,7 @@ class UdpCustomEngine : BaseTunnelEngine() {
         val range = config.udpPortRange.trim()
         onLog(
             LogLine(
-                "UDP Custom config terbaca: server " +
+                "UDP Custom konfig terbaca: server " +
                     "${config.serverHost.ifBlank { "—" }}" +
                     (if (range.isNotBlank()) {
                         " • range port UDP $range"
@@ -439,7 +439,7 @@ class PsiphonEngine : BaseTunnelEngine() {
         val methods = config.methodText
         onLog(
             LogLine(
-                "Psiphon config terbaca: region " +
+                "Psiphon konfig terbaca: region " +
                     config.psiphonRegion.ifBlank { "otomatis" } +
                     " • server entry " +
                     (if (config.psiphonServerEntry.isNotBlank()) {
@@ -461,7 +461,7 @@ class PsiphonEngine : BaseTunnelEngine() {
         val reason = "Engine Psiphon belum aktif: jalur " +
             "yang dipilih adalah server Psiphon sendiri " +
             "(VPS + server entry kustom, core GPL proses " +
-            "terpisah) dan VPS-nya belum siap. Config " +
+            "terpisah) dan VPS-nya belum siap. Konfig " +
             "tersimpan apa adanya (docs/PSIPHON.md)."
         onLog(LogLine(reason, LogKind.PINK))
         return EngineResult.Failed(reason)

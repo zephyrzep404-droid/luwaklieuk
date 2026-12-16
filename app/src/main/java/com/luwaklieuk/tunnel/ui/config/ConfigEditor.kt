@@ -64,6 +64,7 @@ import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
+import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -431,7 +432,7 @@ private fun validateHysteriaDraft(draft: ConfigDraft): String? {
 }
 
 fun validateDraft(draft: ConfigDraft): String? {
-    if (draft.name.isBlank()) return "Nama config tidak boleh kosong."
+    if (draft.name.isBlank()) return "Nama konfig tidak boleh kosong."
     // V2Ray raw JSON terisi (0.1.17): JSON itu yang dipakai
     // CONNECT, jadi divalidasi penuh di sini (persis
     // validasi engine) dan kolom host/port/kredensial field
@@ -1157,10 +1158,10 @@ fun ConfigEditorForm(
     ) {
         Text(
             when {
-                initial != null -> "Edit Konfig"
+                initial != null -> tr("Edit Konfig")
                 initialMode != null ->
                     "Buat Konfig ${initialMode.label}"
-                else -> "Buat Konfig Manual"
+                else -> tr("Buat Konfig Manual")
             },
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
@@ -1648,7 +1649,7 @@ fun ConfigEditorForm(
                     "UDP Custom",
                     "Engine UDP Custom belum aktif — client resmi " +
                         "tertutup, jadi belum bisa dibuat tanpa " +
-                        "source/izin resmi atau server uji. Config " +
+                        "source/izin resmi atau server uji. Konfig " +
                         "tetap bisa disimpan; CONNECT akan gagal " +
                         "dengan pesan jelas."
                 )
@@ -1799,22 +1800,22 @@ fun ConfigEditorForm(
         }
 
         ToggleRow(
-            label = "Jadikan config aktif",
+            label = "Jadikan konfig aktif",
             checked = makeActive,
             enabled = true,
             onCheckedChange = { makeActive = it }
         )
         if (initiallyActive && makeActive) {
             Text(
-                "Config ini sedang aktif — tetap aktif setelah disimpan.",
+                tr("Konfig ini sedang aktif — tetap aktif setelah disimpan."),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
         }
         if (initiallyActive && !makeActive) {
             Text(
-                "Config ini akan BERHENTI jadi aktif setelah " +
-                    "disimpan — tidak ada config aktif sampai kamu " +
+                "Konfig ini akan BERHENTI jadi aktif setelah " +
+                    "disimpan — tidak ada konfig aktif sampai kamu " +
                     "memilih satu di Daftar Server, dan CONNECT " +
                     "tidak jalan sebelum itu.",
                 color = LuwakTokens.Pink,
@@ -1840,7 +1841,7 @@ fun ConfigEditorForm(
                     .weight(1f)
                     .height(52.dp)
             ) {
-                Text("Batal", fontWeight = FontWeight.Bold)
+                Text(tr("Batal"), fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = {
@@ -1850,7 +1851,7 @@ fun ConfigEditorForm(
                     } else if (onSave(draftToConfig(draft, initial), makeActive)) {
                         error = ""
                     } else {
-                        error = "Gagal menyimpan — config tidak ditemukan " +
+                        error = "Gagal menyimpan — konfig tidak ditemukan " +
                             "di daftar (mungkin sudah dihapus). Batal, lalu coba lagi."
                     }
                 },
@@ -1874,7 +1875,7 @@ fun ConfigEditorForm(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "Simpan",
+                        tr("Simpan"),
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         maxLines = 1,
@@ -1928,7 +1929,7 @@ private fun UdpGwFields(
     onDraftChange: (ConfigDraft) -> Unit
 ) {
     Text(
-        "UDP lewat SSH — UDPGW/BadVPN (opsional)",
+        tr("UDP lewat SSH — UDPGW/BadVPN (opsional)"),
         color = LuwakTokens.Muted,
         fontSize = 13.sp
     )
@@ -2275,7 +2276,7 @@ private fun V2RayFields(
     )
     if (draft.v2rayProtocol == V2RayProtocol.HYSTERIA2) {
         Text(
-            "Config ini berprotokol Hysteria2 dari impor — engine V2Ray " +
+            "Konfig ini berprotokol Hysteria2 dari impor — engine V2Ray " +
                 "(Xray-core) tidak mendukungnya dan akan gagal jujur saat " +
                 "connect. Pindah ke mode Hysteria2 di atas untuk engine " +
                 "Hysteria2 standalone, pilih protokol lain, atau simpan apa adanya.",
@@ -2686,7 +2687,7 @@ private fun OpenVpnParseInfo(rawOvpnConfig: String) {
 private fun ModeNote(modeLabel: String, text: String? = null) {
     Text(
         text ?: (
-            "Engine $modeLabel belum aktif — config tetap bisa " +
+            "Engine $modeLabel belum aktif — konfig tetap bisa " +
                 "disimpan, tapi CONNECT akan gagal dengan pesan " +
                 "jelas sampai engine-nya jadi."
             ),
@@ -2715,19 +2716,19 @@ private fun AdvancedToggleRow(open: Boolean, onToggle: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                "Lanjutan",
+                tr("Lanjutan"),
                 color = LuwakTokens.Cyan,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "Metode gabungan, proxy, DNS — buka hanya bila perlu",
+                tr("Metode gabungan, proxy, DNS — buka hanya bila perlu"),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
         }
         Text(
-            if (open) "Tutup ▲" else "Buka ▼",
+            if (open) tr("Tutup ▲") else tr("Buka ▼"),
             color = LuwakTokens.Pink,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
@@ -2740,7 +2741,7 @@ private fun AdvancedToggleRow(open: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text,
+        tr(text),
         color = LuwakTokens.Cyan,
         fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
@@ -2948,7 +2949,7 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            label,
+            tr(label),
             color = if (enabled) LuwakTokens.White else LuwakTokens.Muted,
             fontSize = 14.sp,
             modifier = Modifier.weight(1f)
@@ -2982,9 +2983,9 @@ private fun EditorField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(tr(label)) },
         placeholder = if (placeholder.isNotEmpty()) {
-            { Text(placeholder) }
+            { Text(tr(placeholder)) }
         } else {
             null
         },
@@ -3008,7 +3009,7 @@ private fun PasswordField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(tr(label)) },
         singleLine = true,
         visualTransformation = if (visible) {
             VisualTransformation.None
@@ -3025,9 +3026,9 @@ private fun PasswordField(
                         LuwakIcons.Visibility
                     },
                     contentDescription = if (visible) {
-                        "Sembunyikan $label"
+                        "${tr("Sembunyikan")} ${tr(label)}"
                     } else {
-                        "Lihat $label"
+                        "${tr("Lihat")} ${tr(label)}"
                     },
                     tint = LuwakTokens.Muted
                 )

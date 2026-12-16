@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
+import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -43,7 +44,7 @@ private val GUIDE_ENTRIES = listOf(
     GuideEntry(
         "Metode Gabungan",
         "Payload / Enhanced / TLS/SNI / SlowDNS bisa digabung " +
-            "per config (editor > Lanjutan > Metode Gabungan). " +
+            "per konfig (editor > Lanjutan > Metode Gabungan). " +
             "Cari SNI? Ketuk chip SSH TLS/SNI di Home, atau " +
             "nyalakan metode TLS/SNI di editor — field SNI " +
             "tampil di bagian inti editor bila TLS aktif. SSH " +
@@ -63,7 +64,7 @@ private val GUIDE_ENTRIES = listOf(
     ),
     GuideEntry(
         "Token server",
-        "[host] [server] [port] [host_port] dari config. " +
+        "[host] [server] [port] [host_port] dari konfig. " +
             "[ip] [ip_port] hanya bila ada Custom IP atau host " +
             "berupa IP literal; selain itu kosong + catatan log " +
             "(tidak ditebak dari DNS).",
@@ -73,9 +74,9 @@ private val GUIDE_ENTRIES = listOf(
         "Token per-protokol",
         "[ssh] [vpn] [openvpn] [v2ray] [psiphon] " +
             "[udp_custom]/[udpcustom] [slowdns]/[slow] + " +
-            "varian _host/_port. Nilai host:port config; " +
+            "varian _host/_port. Nilai host:port konfig; " +
             "SlowDNS host = nameserver DNSTT, port = port " +
-            "resolver. Kosong di config = kosong + log.",
+            "resolver. Kosong di konfig = kosong + log.",
         true
     ),
     GuideEntry(
@@ -173,12 +174,12 @@ fun GuideScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     LuwakIcons.ArrowBack,
-                    contentDescription = "Kembali ke Home",
+                    contentDescription = tr("Kembali ke Home"),
                     tint = LuwakTokens.Cyan
                 )
             }
             Text(
-                "Panduan Token & Proxy",
+                tr("Panduan Token & Proxy"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = LuwakTokens.White
@@ -220,11 +221,11 @@ fun GuideScreen(
                         .padding(LuwakTokens.CardPadding)
                 ) {
                     Text(
-                        entry.title +
+                        tr(entry.title) +
                             if (entry.supported) {
-                                " • didukung"
+                                tr(" • didukung")
                             } else {
-                                " • belum"
+                                tr(" • belum")
                             },
                         color = if (entry.supported) {
                             LuwakTokens.Cyan

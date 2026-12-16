@@ -100,7 +100,7 @@ class Hysteria2Engine : BaseTunnelEngine() {
                 "Hysteria2: QUIC/UDP ke ${config.serverHost}:" +
                     (config.hysteriaPortRange.trim().ifBlank { config.serverPort.toString() }) +
                     (if (obfsType.isNotEmpty()) " • obfs $obfsType" else "") +
-                    (if (config.hysteriaInsecure) " • TLS insecure (verifikasi sertifikat DIMATIKAN config)" else ""),
+                    (if (config.hysteriaInsecure) " • TLS insecure (verifikasi sertifikat DIMATIKAN konfig)" else ""),
                 LogKind.CYAN
             )
         )

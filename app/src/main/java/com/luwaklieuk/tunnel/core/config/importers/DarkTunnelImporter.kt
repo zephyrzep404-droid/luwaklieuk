@@ -84,7 +84,7 @@ class DarkTunnelImporter : ConfigImporter {
             "File ini tidak terbaca: bukan Base64-JSON dan bukan JSON " +
                 "yang valid — kemungkinan file native tersegel. Minta " +
                 "ekspor terbuka JSON/URI ke pembuatnya, atau isi " +
-                "manual di Config."
+                "manual di Konfig."
         )
         // flatten 2 tingkat + SELURUH object bersarang di
         // pohon encryptedLockedConfig (EncryptedLockedConfig
@@ -272,7 +272,7 @@ class DarkTunnelImporter : ConfigImporter {
             }
             typeRaw == "SSH_DNSTT" || typeRaw == "DNSTT" -> {
                 notes.add(
-                    "Config SSH lewat DNSTT: engine SlowDNS nyata " +
+                    "Konfig SSH lewat DNSTT: engine SlowDNS nyata " +
                         "(SSH over DNSTT, resolver UDP saja) — butuh " +
                         "nameserver, public key, dan akun SSH; resolver " +
                         "kosong memakai default 8.8.8.8:53."
@@ -331,7 +331,7 @@ class DarkTunnelImporter : ConfigImporter {
                             "inbound SOCKS lokal Luwaklieuk; inbound " +
                             "asli JSON tidak dijalankan."
                     } else {
-                        "Config V2Ray tapi JSON Xray mentahnya " +
+                        "Konfig V2Ray tapi JSON Xray mentahnya " +
                             "tidak terbaca (mungkin terkunci) — hanya " +
                             "field terbaca yang diimpor; paste JSON " +
                             "Xray-nya di editor V2Ray untuk melengkapi."
@@ -457,7 +457,7 @@ class DarkTunnelImporter : ConfigImporter {
         )
         if (locked && (serverHost.isNotBlank() || rawV2rayJson.isNotBlank())) {
             notes.add(
-                "Sebagian config terkunci oleh pembuatnya — bagian " +
+                "Sebagian konfig terkunci oleh pembuatnya — bagian " +
                     "terbaca diimpor, payload/SNI mungkin tidak ikut."
             )
         }
@@ -498,7 +498,7 @@ class DarkTunnelImporter : ConfigImporter {
         }
         if (unused.isNotEmpty()) {
             notes.add(
-                "Field config tidak dipakai Luwaklieuk: " +
+                "Field konfig tidak dipakai Luwaklieuk: " +
                     unused.joinToString(", ") + "."
             )
         }
@@ -507,7 +507,7 @@ class DarkTunnelImporter : ConfigImporter {
             ).isNotBlank()
         ) {
             notes.add(
-                "Config terikat Hardware ID pembuat — " +
+                "Konfig terikat Hardware ID pembuat — " +
                     "Luwaklieuk tidak memeriksa/menirunya, " +
                     "server mungkin menolak."
             )
@@ -516,7 +516,7 @@ class DarkTunnelImporter : ConfigImporter {
             listOf(json), "showConfigMessage"
         ) ?: true
         if (configMessage.isNotBlank() && showConfigMessage) {
-            notes.add("Pesan dari pembuat config: ${configMessage.take(300)}")
+            notes.add("Pesan dari pembuat konfig: ${configMessage.take(300)}")
         }
         if (locked && configLockedMessage.isNotBlank() &&
             (serverHost.isNotBlank() || rawV2rayJson.isNotBlank())
@@ -536,7 +536,7 @@ class DarkTunnelImporter : ConfigImporter {
         val expiredInDays = JsonLenient.expiryDaysFromEpoch(expiryRaw)
         if (expiredInDays == 0 && expiryRaw != 0L) {
             notes.add(
-                "Config sudah kedaluwarsa menurut pembuatnya — " +
+                "Konfig sudah kedaluwarsa menurut pembuatnya — " +
                     "tetap diimpor, server mungkin menolak."
             )
         }
@@ -689,7 +689,7 @@ class DarkTunnelImporter : ConfigImporter {
                 config.rawOvpnConfig.isBlank() && locked ->
                 ImportResult.Failure(
                     fileName,
-                    "Config '${config.name}' terkunci oleh pembuatnya — " +
+                    "Konfig '${config.name}' terkunci oleh pembuatnya — " +
                         "file native tersegel ini tidak terbaca isinya " +
                         "(server/akun di dalamnya tidak bisa dibaca)." +
                         (if (configLockedMessage.isNotBlank()) {
@@ -697,7 +697,7 @@ class DarkTunnelImporter : ConfigImporter {
                         } else {
                             ""
                         }) +
-                        " Minta versi unlock ke pembuatnya, atau isi manual di Config."
+                        " Minta versi unlock ke pembuatnya, atau isi manual di Konfig."
                 )
             config.serverHost.isBlank() && config.rawV2rayJson.isBlank() &&
                 config.rawOvpnConfig.isBlank() ->
@@ -706,12 +706,12 @@ class DarkTunnelImporter : ConfigImporter {
                     "File terbaca sebagai JSON (semi-terbaca), tapi field server " +
                         "tidak ditemukan di dalamnya (tipe: ${typeRaw.ifBlank { "tidak ada" }}). " +
                         "Periksa isi file-nya, minta versi unlock ke pembuatnya, " +
-                        "atau isi manual di Config."
+                        "atau isi manual di Konfig."
                 )
             config.serverPort !in 1..65535 -> ImportResult.Failure(
                 fileName,
-                "File config tidak valid: port ${config.serverPort} di luar 1-65535. " +
-                    "Perbaiki port-nya atau isi manual di Config."
+                "File konfig tidak valid: port ${config.serverPort} di luar 1-65535. " +
+                    "Perbaiki port-nya atau isi manual di Konfig."
             )
             else -> ImportResult.Success(config, config.importNote)
         }
@@ -737,7 +737,7 @@ class DarkTunnelImporter : ConfigImporter {
             when (injectMode) {
                 "DNSTT" -> {
                     notes.add(
-                        "Config SSH inject DNSTT: engine " +
+                        "Konfig SSH inject DNSTT: engine " +
                             "SlowDNS nyata (SSH over DNSTT) — " +
                             "butuh nameserver, public key, " +
                             "dan akun SSH; resolver kosong " +
@@ -748,12 +748,12 @@ class DarkTunnelImporter : ConfigImporter {
                 "PROXY" -> {
                     notes.add(
                         if (proxyHost.isNotBlank()) {
-                            "Config memakai proxy (PROXY): " +
+                            "Konfig memakai proxy (PROXY): " +
                                 "metode Payload+proxy tanpa " +
                                 "TLS, CONNECT lewat HTTP " +
                                 "CONNECT proxy ini."
                         } else {
-                            "Config PROXY tapi proxy tidak " +
+                            "Konfig PROXY tapi proxy tidak " +
                                 "terbaca (mungkin terkunci) — " +
                                 "CONNECT jalan sebagai SSH+" +
                                 "Payload langsung."
@@ -771,12 +771,12 @@ class DarkTunnelImporter : ConfigImporter {
                 "PROXY_SNI" -> {
                     notes.add(
                         if (proxyHost.isNotBlank()) {
-                            "Config memakai proxy (PROXY_SNI): " +
+                            "Konfig memakai proxy (PROXY_SNI): " +
                                 "metode Payload+proxy+TLS, " +
                                 "CONNECT mode SSH lewat HTTP " +
                                 "CONNECT proxy ini."
                         } else {
-                            "Config PROXY_SNI tapi proxy " +
+                            "Konfig PROXY_SNI tapi proxy " +
                                 "tidak terbaca (mungkin " +
                                 "terkunci) — CONNECT jalan " +
                                 "sebagai SSH+SSL/TLS langsung."

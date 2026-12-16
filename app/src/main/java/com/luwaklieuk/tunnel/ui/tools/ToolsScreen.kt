@@ -290,7 +290,7 @@ private fun ToggleToolButton(
                 .height(52.dp)
         ) {
             Text(
-                onLabel,
+                tr(onLabel),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
@@ -312,7 +312,7 @@ private fun ToggleToolButton(
                 .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
-                offLabel,
+                tr(offLabel),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
@@ -340,7 +340,7 @@ private fun ToolButton(label: String, onClick: () -> Unit) {
             .goldCornerLines(LuwakTokens.ButtonRadius)
     ) {
         Text(
-            label,
+            tr(label),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis

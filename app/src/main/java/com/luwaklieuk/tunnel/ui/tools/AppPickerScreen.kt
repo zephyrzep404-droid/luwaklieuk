@@ -114,8 +114,10 @@ fun AppPickerScreen(
     ) {
         Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.White)
         Text(
-            "Hanya aplikasi yang dicentang yang lewat VPN saat Per-app VPN ON. " +
-                "Kosong = semua aplikasi lewat VPN.",
+            tr(
+                "Hanya aplikasi yang dicentang yang lewat VPN saat Per-app VPN ON. " +
+                    "Kosong = semua aplikasi lewat VPN."
+            ),
             color = LuwakTokens.Muted, fontSize = 13.sp
         )
         Row(
@@ -132,7 +134,7 @@ fun AppPickerScreen(
                 if (perAppVpnEnabled) {
                     "Per-app VPN: ON"
                 } else {
-                    "Per-app VPN: OFF — daftar di bawah diabaikan"
+                    tr("Per-app VPN: OFF — daftar di bawah diabaikan")
                 },
                 color = LuwakTokens.White, fontSize = 14.sp,
                 modifier = Modifier.weight(1f)
@@ -151,7 +153,7 @@ fun AppPickerScreen(
         }
         if (perAppVpnEnabled && selected.isEmpty()) {
             Text(
-                "⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN.",
+                tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN."),
                 color = LuwakTokens.Gold, fontSize = 12.sp
             )
         }
@@ -175,7 +177,7 @@ fun AppPickerScreen(
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            "${selected.size} aplikasi dipilih",
+            "${selected.size} ${tr("aplikasi dipilih")}",
             color = LuwakTokens.Cyan, fontSize = 13.sp
         )
         if (loadedApps == null) {

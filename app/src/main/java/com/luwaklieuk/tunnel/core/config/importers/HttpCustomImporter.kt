@@ -76,7 +76,7 @@ class HttpCustomImporter : ConfigImporter {
             "File ini tidak terbaca sebagai JSON, Base64-JSON, atau YAML " +
                 "sederhana — kemungkinan file native tersegel yang " +
                 "isinya tidak terbuka. Minta ekspor terbuka JSON/URI " +
-                "ke pembuatnya, atau isi manual di Config."
+                "ke pembuatnya, atau isi manual di Konfig."
         )
         return mapJson(fileName, json)
     }
@@ -133,13 +133,13 @@ class HttpCustomImporter : ConfigImporter {
                     "File terbaca, tapi tidak ada field server " +
                         "di dalamnya — kemungkinan file native " +
                         "tersegel. Minta ekspor terbuka JSON/URI " +
-                        "ke pembuatnya, atau isi manual di Config."
+                        "ke pembuatnya, atau isi manual di Konfig."
                 )
             config.serverPort !in 1..65535 -> ImportResult.Failure(
                 fileName,
-                "File config tidak valid: port ${config.serverPort} " +
+                "File konfig tidak valid: port ${config.serverPort} " +
                     "di luar 1-65535. Perbaiki port-nya atau isi " +
-                    "manual di Config."
+                    "manual di Konfig."
             )
             else -> ImportResult.Success(config, config.importNote)
         }

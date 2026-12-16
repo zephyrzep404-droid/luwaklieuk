@@ -165,7 +165,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         if (resolverRaw.isBlank() && resolverType == SlowDnsType.UDP) {
             onLog(
                 LogLine(
-                    "SlowDNS: resolver UDP kosong di config — memakai " +
+                    "SlowDNS: resolver UDP kosong di konfig — memakai " +
                         "default $DEFAULT_RESOLVER_HOST:$DEFAULT_RESOLVER_PORT",
                     LogKind.PINK
                 )
@@ -180,7 +180,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 LogLine(
                     "SlowDNS: resolver '$resolverHost' bukan IP — " +
                         "resolusi diserahkan ke dnstt-client sesudah TUN naik, " +
-                        "bisa gagal; isi IP resolver di config lebih aman",
+                        "bisa gagal; isi IP resolver di konfig lebih aman",
                     LogKind.PINK
                 )
             )
@@ -194,7 +194,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                     } else {
                         "$resolverHost:$resolverPort"
                     }) + " • " +
-                    "SSH host/port config (${config.serverHost}:" +
+                    "SSH host/port konfig (${config.serverHost}:" +
                     "${config.serverPort}) hanya info akun — tujuan SSH " +
                     "ditentukan server DNSTT, bukan di-dial langsung",
                 LogKind.CYAN
@@ -542,7 +542,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         }
         if (!isValidPublicKey(publicKey)) {
             return "SlowDNS: public key DNSTT harus 64 karakter hex " +
-                "(32 byte) — periksa field public key config"
+                "(32 byte) — periksa field public key konfig"
         }
         if (resolverHost.any { it.isWhitespace() }) {
             return "SlowDNS: resolver ${resolverType.label} tidak " +

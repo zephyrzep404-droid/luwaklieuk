@@ -403,7 +403,7 @@ internal object FlatJsonMapper {
                     proxyPort = endpoint.port
                 } else if (endpoint.host.isNotBlank()) {
                     notes.add(
-                        "Proxy tanpa port di config — port " +
+                        "Proxy tanpa port di konfig — port " +
                             "default dipakai saat CONNECT " +
                             "(80, atau 443 bila jalur TLS; " +
                             "socks 1080), periksa bila proxy " +
@@ -514,7 +514,7 @@ internal object FlatJsonMapper {
             ).takeIf { it >= 0 }
         if (expiredInDays == 0 && expiryRaw != 0L) {
             notes.add(
-                "Config sudah kedaluwarsa menurut pembuatnya " +
+                "Konfig sudah kedaluwarsa menurut pembuatnya " +
                     "— tetap diimpor, server mungkin menolak"
             )
         }
@@ -561,7 +561,7 @@ internal object FlatJsonMapper {
             TunnelMode.HYSTERIA2 -> {
                 if ((v2?.hysteriaAuth ?: "").isBlank()) {
                     notes.add(
-                        "Config Hysteria2 terbaca tapi auth/" +
+                        "Konfig Hysteria2 terbaca tapi auth/" +
                             "password kosong — lengkapi manual"
                     )
                 }

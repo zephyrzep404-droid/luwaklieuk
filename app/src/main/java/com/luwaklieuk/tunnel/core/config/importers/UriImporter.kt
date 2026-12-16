@@ -70,7 +70,7 @@ class UriImporter : ConfigImporter {
                 "Tidak ada link vmess://, vless://, trojan://, ss://, ssh://, " +
                     "hysteria2://, atau akun UDP Custom " +
                     "(host:1-65535@username:password) yang terbaca di teks " +
-                    "ini. Tempel link/akun config yang utuh (boleh banyak " +
+                    "ini. Tempel link/akun konfig yang utuh (boleh banyak " +
                     "baris sekaligus), atau impor ekspor terbuka JSON/.lwk."
             )
         }
@@ -123,13 +123,13 @@ class UriImporter : ConfigImporter {
         val notes = mutableListOf<String>()
         if (configs.size > 1) {
             notes.add(
-                "${configs.size} config dari teks ini diimpor ke daftar " +
+                "${configs.size} konfig dari teks ini diimpor ke daftar " +
                     "server; yang pertama jadi aktif."
             )
         }
         if (duplicates > 0) {
             notes.add(
-                "$duplicates duplikat (config benar-benar sama) dilewati."
+                "$duplicates duplikat (konfig benar-benar sama) dilewati."
             )
         }
         if (failed > 0) {
@@ -352,8 +352,8 @@ class UriImporter : ConfigImporter {
             } catch (e: Exception) {
                 ImportResult.Failure(
                     fileName,
-                    "Link config gagal dibaca (${e.message ?: "format tidak valid"}). " +
-                        "Pastikan link tersalin utuh tanpa terpotong, atau isi manual di Config."
+                    "Link konfig gagal dibaca (${e.message ?: "format tidak valid"}). " +
+                        "Pastikan link tersalin utuh tanpa terpotong, atau isi manual di Konfig."
                 )
             }
         }
@@ -916,7 +916,7 @@ class UriImporter : ConfigImporter {
             ImportResult.Failure(
                 fileName,
                 "Link $scheme tidak bisa diimpor: $cause. " +
-                    "Pastikan link tersalin utuh dari sumbernya, atau isi manual di Config."
+                    "Pastikan link tersalin utuh dari sumbernya, atau isi manual di Konfig."
             )
     }
 }

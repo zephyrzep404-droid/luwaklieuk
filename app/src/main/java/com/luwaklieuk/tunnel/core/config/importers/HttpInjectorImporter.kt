@@ -101,8 +101,8 @@ class HttpInjectorImporter : ConfigImporter {
         return ImportResult.Failure(
             fileName,
             "$specific Jalan keluar: minta ekspor terbuka JSON/URI " +
-                "(vmess/vless/trojan/ss/ssh) ke pembuat config, atau salin " +
-                "server/username/password/payload-nya dan isi manual di Config Luwaklieuk."
+                "(vmess/vless/trojan/ss/ssh) ke pembuat konfig, atau salin " +
+                "server/username/password/payload-nya dan isi manual di Konfig Luwaklieuk."
         )
     }
 }

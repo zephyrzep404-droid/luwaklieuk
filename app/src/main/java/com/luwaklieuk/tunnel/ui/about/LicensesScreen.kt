@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
+import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -118,12 +119,12 @@ fun LicensesScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     LuwakIcons.ArrowBack,
-                    contentDescription = "Kembali",
+                    contentDescription = tr("Kembali"),
                     tint = LuwakTokens.White
                 )
             }
             Text(
-                "Lisensi & Tentang",
+                tr("Lisensi & Tentang"),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = LuwakTokens.White

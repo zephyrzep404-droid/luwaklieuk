@@ -136,8 +136,8 @@ object RawV2rayJson {
         val outbounds = root.optJSONArray("outbounds")
             ?: return Result.Invalid(
                 "JSON V2Ray mentah tidak punya array \"outbounds\" — " +
-                    "bukan config Xray utuh. Kosongkan kolom Raw V2Ray " +
-                    "JSON untuk memakai field biasa, atau paste config " +
+                    "bukan konfig Xray utuh. Kosongkan kolom Raw V2Ray " +
+                    "JSON untuk memakai field biasa, atau paste konfig " +
                     "Xray yang lengkap."
             )
         if (outbounds.length() == 0) {
@@ -169,7 +169,7 @@ object RawV2rayJson {
                         "belum terverifikasi didukung core Xray " +
                         "Luwaklieuk (yang dikenal: " +
                         TUNNEL_PROTOCOLS.joinToString(", ") +
-                        "). Config tidak dijalankan apa adanya."
+                        "). Konfig tidak dijalankan apa adanya."
                 )
             }
         }
@@ -199,7 +199,7 @@ object RawV2rayJson {
         if (originalInbounds != null && originalInbounds.length() > 0) {
             notes.add(
                 "${originalInbounds.length()} inbound asli JSON diganti " +
-                    "SOCKS lokal 127.0.0.1:$socksPort (inbound config " +
+                    "SOCKS lokal 127.0.0.1:$socksPort (inbound konfig " +
                     "tidak dijalankan)"
             )
         }

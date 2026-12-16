@@ -115,16 +115,18 @@ fun SecurityConnectionScreen(
                 }
             )
             Text(
-                if (ServerListStore.storageEncrypted) {
-                    "Konfig terenkripsi: ON — daftar server " +
-                        "tersimpan terenkripsi (kunci Android " +
-                        "Keystore), password/UUID tidak polos."
-                } else {
-                    "Konfig terenkripsi: belum aktif — " +
-                        "enkripsi Keystore tidak tersedia di " +
-                        "perangkat ini, konfig tetap tersimpan " +
-                        "lokal seperti sebelumnya."
-                },
+                tr(
+                    if (ServerListStore.storageEncrypted) {
+                        "Konfig terenkripsi: ON — daftar server " +
+                            "tersimpan terenkripsi (kunci Android " +
+                            "Keystore), password/UUID tidak polos."
+                    } else {
+                        "Konfig terenkripsi: belum aktif — " +
+                            "enkripsi Keystore tidak tersedia di " +
+                            "perangkat ini, konfig tetap tersimpan " +
+                            "lokal seperti sebelumnya."
+                    }
+                ),
                 color = if (ServerListStore.storageEncrypted) {
                     LuwakTokens.Green
                 } else {
@@ -149,9 +151,11 @@ fun SecurityConnectionScreen(
             )
             if (hostKeys.isEmpty()) {
                 Text(
-                    "Belum ada fingerprint tersimpan. Muncul " +
-                        "sesudah CONNECT SSH pertama berhasil " +
-                        "melewati pemeriksaan host key.",
+                    tr(
+                        "Belum ada fingerprint tersimpan. Muncul " +
+                            "sesudah CONNECT SSH pertama berhasil " +
+                            "melewati pemeriksaan host key."
+                    ),
                     color = LuwakTokens.Muted,
                     fontSize = 13.sp
                 )
@@ -168,9 +172,11 @@ fun SecurityConnectionScreen(
         SecurityCard(title = "RIWAYAT KONEKSI") {
             if (history.isEmpty()) {
                 Text(
-                    "Belum ada sesi terhubung tercatat. " +
-                        "Riwayat muncul sesudah CONNECT " +
-                        "berhasil lalu berakhir.",
+                    tr(
+                        "Belum ada sesi terhubung tercatat. " +
+                            "Riwayat muncul sesudah CONNECT " +
+                            "berhasil lalu berakhir."
+                    ),
                     color = LuwakTokens.Muted,
                     fontSize = 13.sp
                 )
@@ -195,9 +201,11 @@ fun SecurityConnectionScreen(
         }
 
         Text(
-            "Widget: tekan lama layar utama HP > Widget > " +
-                "Luwaklieuk untuk tombol CONNECT/DISCONNECT " +
-                "cepat beserta statusnya.",
+            tr(
+                "Widget: tekan lama layar utama HP > Widget > " +
+                    "Luwaklieuk untuk tombol CONNECT/DISCONNECT " +
+                    "cepat beserta statusnya."
+            ),
             color = LuwakTokens.Muted,
             fontSize = 13.sp,
             modifier = Modifier
@@ -212,7 +220,7 @@ fun SecurityConnectionScreen(
     pendingHostKeyReset?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingHostKeyReset = null },
-            title = { Text("Reset fingerprint host key?") },
+            title = { Text(tr("Reset fingerprint host key?")) },
             text = {
                 Text(
                     "Fingerprint tersimpan untuk " +
@@ -271,12 +279,12 @@ private fun HostKeyRow(
             fontSize = 12.sp
         )
         Text(
-            "Pertama tersimpan: " + if (entry.firstSeenMillis > 0L) {
+            tr("Pertama tersimpan:") + " " + if (entry.firstSeenMillis > 0L) {
                 SimpleDateFormat(
                     "dd MMM yyyy HH:mm", Locale("in", "ID")
                 ).format(Date(entry.firstSeenMillis))
             } else {
-                "tidak tercatat"
+                tr("tidak tercatat")
             },
             color = LuwakTokens.Muted,
             fontSize = 12.sp
@@ -287,7 +295,7 @@ private fun HostKeyRow(
             border = BorderStroke(1.dp, LuwakTokens.Pink),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Reset Fingerprint", color = LuwakTokens.Pink)
+            Text(tr("Reset Fingerprint"), color = LuwakTokens.Pink)
         }
     }
 }
@@ -309,7 +317,7 @@ private fun SecurityCard(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            title,
+            tr(title),
             color = LuwakTokens.Cyan,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
@@ -331,12 +339,12 @@ private fun ToggleRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                label,
+                tr(label),
                 color = LuwakTokens.White,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
-            Text(detail, color = LuwakTokens.Muted, fontSize = 12.sp)
+            Text(tr(detail), color = LuwakTokens.Muted, fontSize = 12.sp)
         }
         Switch(
             checked = checked,

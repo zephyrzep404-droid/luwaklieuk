@@ -96,7 +96,7 @@ fun ExportScreen(
     ) {
         if (config == null) {
             Text(
-                "Belum ada konfig aktif — impor atau buat konfig dulu.",
+                tr("Belum ada konfig aktif — impor atau buat konfig dulu."),
                 color = LuwakTokens.Muted
             )
             return@Column
@@ -125,7 +125,7 @@ fun ExportScreen(
             )
             if (promo.isNotBlank()) {
                 Text(
-                    "Pratinjau:",
+                    tr("Pratinjau:"),
                     color = LuwakTokens.Cyan,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
@@ -145,9 +145,11 @@ fun ExportScreen(
                 DateField(minute, { minute = it }, "Mnt", Modifier.weight(1f))
             }
             Text(
-                "Kosongkan semua = tanpa masa berlaku. Zona " +
-                    "otomatis Asia/Jakarta (WIB); lewat waktu " +
-                    "itu konfig tidak bisa connect.",
+                tr(
+                    "Kosongkan semua = tanpa masa berlaku. Zona " +
+                        "otomatis Asia/Jakarta (WIB); lewat waktu " +
+                        "itu konfig tidak bisa connect."
+                ),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
@@ -160,12 +162,12 @@ fun ExportScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        field.label,
+                        tr(field.label),
                         color = LuwakTokens.White,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        if (visible[field] == true) "Tampil" else "Private",
+                        if (visible[field] == true) tr("Tampil") else "Private",
                         color = if (visible[field] == true) {
                             LuwakTokens.Green
                         } else {
@@ -180,9 +182,11 @@ fun ExportScreen(
                 }
             }
             Text(
-                "Private terkunci kata sandi di file; Tampil " +
-                    "bisa dibaca pembeli. Field teknis lain " +
-                    "selalu Private.",
+                tr(
+                    "Private terkunci kata sandi di file; Tampil " +
+                        "bisa dibaca pembeli. Field teknis lain " +
+                        "selalu Private."
+                ),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
@@ -245,7 +249,7 @@ fun ExportScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                "Ekspor Polos (tanpa kunci, kredensial terbaca)",
+                tr("Ekspor Polos (tanpa kunci, kredensial terbaca)"),
                 color = LuwakTokens.Cyan
             )
         }
@@ -267,7 +271,7 @@ private fun ExportCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            title,
+            tr(title),
             color = LuwakTokens.Cyan,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp
@@ -286,7 +290,7 @@ private fun DateField(
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(it.filter { c -> c.isDigit() }.take(4)) },
-        label = { Text(label, fontSize = 12.sp) },
+        label = { Text(tr(label), fontSize = 12.sp) },
         singleLine = true,
         modifier = modifier
     )

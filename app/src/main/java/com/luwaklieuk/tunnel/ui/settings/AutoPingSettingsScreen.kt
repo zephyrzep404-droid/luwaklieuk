@@ -110,9 +110,11 @@ fun AutoPingSettingsScreen(
         verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
     ) {
         Text(
-            "Ping berkala lewat tunnel selama terhubung. " +
-                "Hasilnya tampil di log Home. Perubahan " +
-                "langsung berlaku walau sedang terhubung.",
+            tr(
+                "Ping berkala lewat tunnel selama terhubung. " +
+                    "Hasilnya tampil di log Home. Perubahan " +
+                    "langsung berlaku walau sedang terhubung."
+            ),
             color = LuwakTokens.Muted,
             fontSize = 13.sp
         )
@@ -159,7 +161,7 @@ fun AutoPingSettingsScreen(
                             "(port 53), jadi STUN di sana gagal " +
                             "jujur di log — pakai DNS/TCP/HTTP."
                     AutoPingMethod.DNS ->
-                        "Query DNS host URL ke server DNS config " +
+                        "Query DNS host URL ke server DNS konfig " +
                             "(UDP port 53) lewat tunnel. Jalan " +
                             "di semua mode, termasuk SSH."
                     AutoPingMethod.TCP ->
@@ -285,7 +287,7 @@ fun AutoPingSettingsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Tampilkan laporan Auto Ping di log",
+                        tr("Tampilkan laporan Auto Ping di log"),
                         color = LuwakTokens.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
@@ -377,8 +379,10 @@ fun AutoPingSettingsScreen(
         OutlinedButton(
             onClick = {
                 applySettings(AutoPingSettings())
-                notice = "Nilai bawaan dimuat — ketuk Simpan " +
-                    "untuk menerapkannya."
+                notice = tr(
+                    "Nilai bawaan dimuat — ketuk Simpan " +
+                        "untuk menerapkannya."
+                )
                 noticeIsError = false
             },
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
@@ -409,7 +413,7 @@ private fun SettingsCard(
             .padding(LuwakTokens.CardPadding)
     ) {
         Text(
-            title,
+            tr(title),
             color = LuwakTokens.Pink,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
@@ -472,7 +476,7 @@ private fun ModeRow(
         )
         Column(modifier = Modifier.padding(start = 12.dp)) {
             Text(
-                mode.label,
+                tr(mode.label),
                 color = if (selected) {
                     LuwakTokens.Cyan
                 } else {
@@ -482,7 +486,7 @@ private fun ModeRow(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                mode.description,
+                tr(mode.description),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
@@ -539,7 +543,7 @@ private fun SettingsField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(tr(label)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         colors = OutlinedTextFieldDefaults.colors(

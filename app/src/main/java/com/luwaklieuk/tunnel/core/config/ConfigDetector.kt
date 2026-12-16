@@ -168,8 +168,8 @@ object ConfigDetector {
             return ImportResult.Failure(
                 fileName,
                 "File terbaca sebagai JSON, tapi field server tidak ditemukan " +
-                    "di dalamnya. Periksa isi file config-nya, minta versi " +
-                    "unlock ke pembuatnya, atau isi manual di Config."
+                    "di dalamnya. Periksa isi file konfig-nya, minta versi " +
+                    "unlock ke pembuatnya, atau isi manual di Konfig."
             )
         }
         // 6. Tidak dikenal sama sekali.
@@ -186,7 +186,7 @@ object ConfigDetector {
                 "profil OpenVPN .ovpn. File native tersegel " +
                 "tidak terbaca isinya — minta ekspor terbuka " +
                 "JSON/URI atau isi manual. Periksa file/teks-nya " +
-                "atau isi manual di Config."
+                "atau isi manual di Konfig."
         )
     }
 

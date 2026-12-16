@@ -94,6 +94,7 @@ import com.luwaklieuk.tunnel.ui.tools.ToolsAction
 import com.luwaklieuk.tunnel.ui.tools.ToolsScreen
 import com.luwaklieuk.tunnel.ui.i18n.AppLanguage
 import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
+import com.luwaklieuk.tunnel.ui.i18n.tr
 
 /**
  * Layar yang bisa dibuka dari Home. Navigasi bawah
@@ -339,6 +340,8 @@ class MainActivity : ComponentActivity() {
                 // halaman Config + minta dialog tempelnya
                 // tampil; ConfigScreen mengonsumsi bendera ini.
                 var pasteRequested by remember { mutableStateOf(false) }
+                var configTitle by remember { mutableStateOf("Daftar Server") }
+                var toolsTitle by remember { mutableStateOf("Utilitas") }
 
                 // Target editor manual (0.1.29): "new" = drawer
                 // Buat Konfig Baru (mode default editor),
@@ -367,7 +370,7 @@ class MainActivity : ComponentActivity() {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, text)
                     }
-                    startActivity(Intent.createChooser(sendIntent, "Bagikan config"))
+                    startActivity(Intent.createChooser(sendIntent, "Bagikan konfig"))
                 }
 
                 // Salin ringkasan aman (0.1.58): nama +
@@ -518,13 +521,15 @@ class MainActivity : ComponentActivity() {
                 if (showExportConfirm) {
                     AlertDialog(
                         onDismissRequest = { showExportConfirm = false },
-                        title = { Text("Ekspor konfig?") },
+                        title = { Text(tr("Ekspor konfig?")) },
                         text = {
                             Text(
-                                "File .lwk hasil ekspor berisi kredensial " +
-                                    "(password/UUID/private key) apa adanya. " +
-                                    "Simpan dan bagikan hanya ke orang yang " +
-                                    "kamu percaya. Lanjut?"
+                                tr(
+                                    "File .lwk hasil ekspor berisi kredensial " +
+                                        "(password/UUID/private key) apa adanya. " +
+                                        "Simpan dan bagikan hanya ke orang yang " +
+                                        "kamu percaya. Lanjut?"
+                                )
                             )
                         },
                         confirmButton = {
@@ -535,11 +540,11 @@ class MainActivity : ComponentActivity() {
                                     pendingExport = pending
                                     exportLauncher.launch(pending.first)
                                 }
-                            }) { Text("Lanjut ekspor") }
+                            }) { Text(tr("Lanjut ekspor")) }
                         },
                         dismissButton = {
                             TextButton(onClick = { showExportConfirm = false }) {
-                                Text("Batal")
+                                Text(tr("Batal"))
                             }
                         }
                     )
@@ -552,20 +557,22 @@ class MainActivity : ComponentActivity() {
                         onDismissRequest = {
                             configViewModel.cancelPendingImport()
                         },
-                        title = { Text("Konfig terkunci") },
+                        title = { Text(tr("Konfig terkunci")) },
                         text = {
                             Column {
                                 Text(
-                                    "File ini terkunci kata sandi. " +
-                                        "Masukkan kata sandi dari " +
-                                        "pembuat konfig."
+                                    tr(
+                                        "File ini terkunci kata sandi. " +
+                                            "Masukkan kata sandi dari " +
+                                            "pembuat konfig."
+                                    )
                                 )
                                 androidx.compose.material3.OutlinedTextField(
                                     value = unlockPassword,
                                     onValueChange = {
                                         unlockPassword = it
                                     },
-                                    label = { Text("Kata sandi") },
+                                    label = { Text(tr("Kata sandi")) },
                                     visualTransformation =
                                         androidx.compose.ui.text.input
                                             .PasswordVisualTransformation(),
@@ -577,12 +584,12 @@ class MainActivity : ComponentActivity() {
                             TextButton(onClick = {
                                 configViewModel
                                     .unlockPendingImport(unlockPassword)
-                            }) { Text("Buka") }
+                            }) { Text(tr("Buka")) }
                         },
                         dismissButton = {
                             TextButton(onClick = {
                                 configViewModel.cancelPendingImport()
-                            }) { Text("Batal") }
+                            }) { Text(tr("Batal")) }
                         }
                     )
                 }
@@ -786,6 +793,7 @@ class MainActivity : ComponentActivity() {
                             onImportClick = { importLauncher.launch("*/*") },
                             onPasteClick = {
                                 pasteRequested = true
+                                configTitle = "Tempel Link / Akun / JSON"
                                 screen = Screen.CONFIG
                             },
                             onExportClick = ::exportConfig,
@@ -799,13 +807,21 @@ class MainActivity : ComponentActivity() {
                             onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
                             onToggleTls = homeViewModel::toggleTls,
                             onToggleReality = homeViewModel::toggleReality,
-                            onNavigateToConfig = { screen = Screen.CONFIG },
+                            onNavigateToConfig = { configTitle = "Daftar Server"; screen = Screen.CONFIG },
                             onCreateNewConfig = {
                                 editorKey = "new"
                                 screen = Screen.CONFIG_EDITOR
                             },
                             onNavigateToTools = { action ->
                                 toolsAction = action
+                                toolsTitle = when (action) {
+                                    ToolsAction.PING -> "Ping Host"
+                                    ToolsAction.CHECK_IP -> "Cek IP Publik"
+                                    ToolsAction.TEST_DNS -> "Tes DNS"
+                                    ToolsAction.HOTSPOT -> "Hotspot Lokal"
+                                    ToolsAction.PER_APP_VPN -> "Per-app VPN"
+                                    else -> "Utilitas"
+                                }
                                 screen = Screen.TOOLS
                             },
                             // Ping Semua Server drawer 0.1.66:
@@ -814,6 +830,7 @@ class MainActivity : ComponentActivity() {
                             // tampil di Daftar Server.
                             onPingAllServersClick = {
                                 configViewModel.autoPing()
+                                configTitle = "Ping Semua Server"
                                 screen = Screen.CONFIG
                             },
                             onLicensesClick = { screen = Screen.LICENSES },
@@ -826,7 +843,7 @@ class MainActivity : ComponentActivity() {
                         // user harus selalu punya jalan pulang ke
                         // Home selain tombol back Android).
                         Screen.CONFIG -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader("Konfig", onBackClick = { screen = Screen.HOME })
+                            ScreenHeader(configTitle, onBackClick = { screen = Screen.HOME })
                             ConfigScreen(
                                 onImportClick = { importLauncher.launch("*/*") },
                                 onBackToHome = { screen = Screen.HOME },
@@ -906,7 +923,7 @@ class MainActivity : ComponentActivity() {
                                                     configState
                                                         .activeConfigId,
                                             editorNote =
-                                                "Mengedit config aktif " +
+                                                "Mengedit konfig aktif " +
                                                     "(${editEntry.config.mode.label}) " +
                                                     "— simpan memperbarui " +
                                                     "entri ini.",
@@ -936,24 +953,24 @@ class MainActivity : ComponentActivity() {
                                             val active = configState
                                                 .activeConfig
                                             if (active != null) {
-                                                "Config BARU mode " +
+                                                "Konfig BARU mode " +
                                                     "${newMode.label}. " +
-                                                    "Config aktif " +
+                                                    "Konfig aktif " +
                                                     "(${active.mode.label}) " +
                                                     "tidak diubah — " +
                                                     "simpan = entri baru, " +
                                                     "jadi aktif hanya " +
                                                     "bila toggle 'Jadikan " +
-                                                    "config aktif' di " +
+                                                    "konfig aktif' di " +
                                                     "bawah ON."
                                             } else {
-                                                "Config BARU mode " +
+                                                "Konfig BARU mode " +
                                                     "${newMode.label} — " +
-                                                    "belum ada config " +
-                                                    "aktif; config ini " +
+                                                    "belum ada konfig " +
+                                                    "aktif; konfig ini " +
                                                     "jadi aktif bila " +
                                                     "toggle 'Jadikan " +
-                                                    "config aktif' ON."
+                                                    "konfig aktif' ON."
                                             }
                                         } else {
                                             null
@@ -988,7 +1005,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         Screen.TOOLS -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader("Utilitas", onBackClick = { screen = Screen.HOME })
+                            ScreenHeader(toolsTitle, onBackClick = { screen = Screen.HOME })
                             ToolsScreen(
                                 modifier = Modifier.weight(1f),
                                 initialAction = toolsAction,
@@ -1166,12 +1183,12 @@ private fun ScreenHeader(
     ) {
         Icon(
             LuwakIcons.ArrowBack,
-            contentDescription = "Kembali ke Home",
+            contentDescription = tr("Kembali ke Home"),
             tint = LuwakTokens.Cyan,
             modifier = Modifier.size(24.dp)
         )
         Text(
-            title,
+            tr(title),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
             color = LuwakTokens.White,

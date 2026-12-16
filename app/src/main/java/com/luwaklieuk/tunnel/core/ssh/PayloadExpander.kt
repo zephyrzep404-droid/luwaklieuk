@@ -267,12 +267,12 @@ object PayloadExpander {
             }
             when (name) {
                 key -> return if (protoHost.isBlank()) {
-                    unavailable(name, "host protokol kosong di config")
+                    unavailable(name, "host protokol kosong di konfig")
                 } else {
                     "$protoHost:$protoPort"
                 }
                 "${key}_host" -> return protoHost.ifBlank {
-                    unavailable(name, "host protokol kosong di config")
+                    unavailable(name, "host protokol kosong di konfig")
                 }
                 "${key}_port" -> return protoPort
             }
@@ -294,15 +294,15 @@ object PayloadExpander {
                 "$ip:$port"
             }
             "proxy_host" -> config.proxyHost.ifBlank {
-                unavailable(name, "proxy kosong di config")
+                unavailable(name, "proxy kosong di konfig")
             }
             "proxy_port" -> if (config.proxyHost.isBlank()) {
-                unavailable(name, "proxy kosong di config")
+                unavailable(name, "proxy kosong di konfig")
             } else {
                 config.effectiveProxyPort.toString()
             }
             "proxy" -> if (config.proxyHost.isBlank()) {
-                unavailable(name, "proxy kosong di config")
+                unavailable(name, "proxy kosong di konfig")
             } else {
                 "${config.proxyHost}:${config.effectiveProxyPort}"
             }
@@ -321,7 +321,7 @@ object PayloadExpander {
                     Base64.NO_WRAP
                 )
             } else {
-                unavailable(name, "tidak ada auth proxy di config")
+                unavailable(name, "tidak ada auth proxy di konfig")
             }
             "ws_key", "ws-key", "wskey" -> wsKey.ifBlank {
                 unavailable(name, "kunci WebSocket tidak tersedia")

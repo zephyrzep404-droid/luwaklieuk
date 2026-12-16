@@ -86,7 +86,7 @@ fun LogSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                "PENGATURAN LOG",
+                tr("PENGATURAN LOG"),
                 color = LuwakTokens.Cyan,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
@@ -97,15 +97,17 @@ fun LogSettingsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Hapus log otomatis",
+                        tr("Hapus log otomatis"),
                         color = LuwakTokens.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Baris log lama terhapus sendiri " +
-                            "sesuai batas di bawah. Mati = " +
-                            "simpan maksimal 1000 baris saja.",
+                        tr(
+                            "Baris log lama terhapus sendiri " +
+                                "sesuai batas di bawah. Mati = " +
+                                "simpan maksimal 1000 baris saja."
+                        ),
                         color = LuwakTokens.Muted,
                         fontSize = 12.sp
                     )
@@ -132,8 +134,10 @@ fun LogSettingsScreen(
                 }
             )
             Text(
-                "Isi sendiri, contoh 100 / 500 / 1000. " +
-                    "Rentang 10–10000 baris.",
+                tr(
+                    "Isi sendiri, contoh 100 / 500 / 1000. " +
+                        "Rentang 10–10000 baris."
+                ),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
@@ -147,8 +151,10 @@ fun LogSettingsScreen(
                 }
             )
             Text(
-                "Isi sendiri, contoh 24 = log kemarin " +
-                    "terhapus. Rentang 1–8760 jam.",
+                tr(
+                    "Isi sendiri, contoh 24 = log kemarin " +
+                        "terhapus. Rentang 1–8760 jam."
+                ),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
@@ -227,7 +233,7 @@ private fun LogNumberField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = { Text(tr(label)) },
         singleLine = true,
         enabled = enabled,
         keyboardOptions = KeyboardOptions(

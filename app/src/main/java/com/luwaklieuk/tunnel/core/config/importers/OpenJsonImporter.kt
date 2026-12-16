@@ -215,14 +215,14 @@ object OpenJsonImporter {
             return ImportResult.Failure(
                 fileName,
                 "File terbaca sebagai ekspor terbuka JSON, tapi tidak " +
-                    "ada entri config dengan server yang valid di dalamnya. " +
-                    "Periksa isi file-nya atau isi manual di Config."
+                    "ada entri konfig dengan server yang valid di dalamnya. " +
+                    "Periksa isi file-nya atau isi manual di Konfig."
             )
         }
         val notes = mutableListOf<String>()
         if (configs.size > 1) {
             notes.add(
-                "${configs.size} config dari file ini diimpor ke daftar " +
+                "${configs.size} konfig dari file ini diimpor ke daftar " +
                     "server; yang pertama jadi aktif."
             )
         }
@@ -431,7 +431,7 @@ object OpenJsonImporter {
             "File terbaca sebagai ekspor terbuka JSON, tapi " +
                 "field server kosong/tidak terbaca — kemungkinan " +
                 "isinya tersegel. Minta versi terbuka ke " +
-                "pembuatnya atau isi manual di Config."
+                "pembuatnya atau isi manual di Konfig."
         )
         return finish(fileName, config, "ekspor terbuka JSON")
     }
@@ -553,7 +553,7 @@ object OpenJsonImporter {
             "File terbaca sebagai ekspor terbuka JSON, tapi " +
                 "field server kosong/tidak terbaca — kemungkinan " +
                 "isinya memang tersegel. Minta versi terbuka ke " +
-                "pembuatnya atau isi manual di Config."
+                "pembuatnya atau isi manual di Konfig."
         )
         return finish(fileName, config, "ekspor terbuka JSON")
     }
@@ -591,7 +591,7 @@ object OpenJsonImporter {
                     fileName,
                     "V2RayConfig.EncryptedConfig terlihat JSON " +
                         "tapi tidak valid — periksa file-nya atau " +
-                        "isi manual di Config."
+                        "isi manual di Konfig."
                 )
             }
             val summary = RawV2rayJson.summarize(v2rayText)
@@ -599,7 +599,7 @@ object OpenJsonImporter {
                     fileName,
                     "V2RayConfig.EncryptedConfig adalah JSON, " +
                         "tapi outbound tunnel-nya tidak terbaca — " +
-                        "config tidak disimpan sebagai raw yang " +
+                        "konfig tidak disimpan sebagai raw yang " +
                         "pasti gagal. Periksa JSON-nya di editor."
                 )
             val note = (notes + listOf(
@@ -691,7 +691,7 @@ object OpenJsonImporter {
                 fileName,
                 "File terbaca sebagai ekspor terbuka JSON, tapi profiles[] " +
                     "tidak ditemukan. Periksa isi file-nya atau " +
-                    "isi manual di Config."
+                    "isi manual di Konfig."
             )
         val configs = mutableListOf<LuwakConfig>()
         var skipped = 0
@@ -711,7 +711,7 @@ object OpenJsonImporter {
                     "dengan bagian unlocked yang bisa diimpor — " +
                     "bagian _locked tersegel dan tidak dibobol. " +
                     "Minta versi unlock ke pembuatnya atau isi " +
-                    "manual di Config."
+                    "manual di Konfig."
             )
         }
         return finishMulti(
@@ -763,7 +763,7 @@ object OpenJsonImporter {
             if (result is ImportResult.Success) {
                 val base = result.config
                 val mergedNotes = (notes + listOf(
-                    "xrayLink dipakai sebagai config " +
+                    "xrayLink dipakai sebagai konfig " +
                         "V2Ray utama"
                 )).joinToString(". ")
                 return base.copy(
@@ -969,11 +969,11 @@ object OpenJsonImporter {
                 "File terbaca sebagai ekspor terbuka JSON lama " +
                     "(connectionMode/sshField), tapi tidak ada " +
                     "entri dengan server yang valid. Periksa " +
-                    "isi file-nya atau isi manual di Config."
+                    "isi file-nya atau isi manual di Konfig."
             )
         }
         return finishMulti(
-            fileName, configs, skipped, "config ekspor terbuka lama"
+            fileName, configs, skipped, "konfig ekspor terbuka lama"
         )
     }
 
@@ -1191,8 +1191,8 @@ object OpenJsonImporter {
             ?: return ImportResult.Failure(
                 fileName,
                 "File terbaca sebagai ekspor terbuka JSON, tapi object " +
-                    "config tidak ditemukan. Periksa isi " +
-                    "file-nya atau isi manual di Config."
+                    "konfig tidak ditemukan. Periksa isi " +
+                    "file-nya atau isi manual di Konfig."
             )
         val notes = mutableListOf<String>()
         val metadata = json.optJSONObject("metadata")
@@ -1210,9 +1210,9 @@ object OpenJsonImporter {
             )
             if (parts.isNotEmpty()) {
                 notes.add(
-                    "Metadata config (${parts.joinToString(", ")}) " +
+                    "Metadata konfig (${parts.joinToString(", ")}) " +
                         "hanya dicatat — tidak ada dekripsi, " +
-                        "bagian config yang terbaca yang diimpor"
+                        "bagian konfig yang terbaca yang diimpor"
                 )
             }
         }
@@ -1237,7 +1237,7 @@ object OpenJsonImporter {
             }
             if (ssh != null) {
                 notes.add(
-                    "Config membawa xray + ssh — " +
+                    "Konfig membawa xray + ssh — " +
                         "xray dipakai sebagai jalur utama"
                 )
             }
@@ -1251,7 +1251,7 @@ object OpenJsonImporter {
                 "File terbaca, tapi config.xray/ssh " +
                     "tidak ditemukan — kemungkinan tersegel. " +
                     "Minta versi terbuka ke pembuatnya atau " +
-                    "isi manual di Config."
+                    "isi manual di Konfig."
             )
         }
         val config = FlatJsonMapper.map(
@@ -1265,7 +1265,7 @@ object OpenJsonImporter {
             "File terbaca, tapi field server di " +
                 "config.xray/ssh kosong — kemungkinan " +
                 "tersegel. Minta versi terbuka ke " +
-                "pembuatnya atau isi manual di Config."
+                "pembuatnya atau isi manual di Konfig."
         )
         val named = config.copy(
             name = configObj.optString("name").trim()
@@ -1345,12 +1345,12 @@ object OpenJsonImporter {
             fileName,
             "File terbaca sebagai $schemaLabel, tapi field server kosong/" +
                 "tidak terbaca — kemungkinan isinya memang tersegel. " +
-                "Minta versi terbuka ke pembuatnya atau isi manual di Config."
+                "Minta versi terbuka ke pembuatnya atau isi manual di Konfig."
         )
         config.serverPort !in 1..65535 -> ImportResult.Failure(
             fileName,
             "File $schemaLabel tidak valid: port ${config.serverPort} " +
-                "di luar 1-65535. Perbaiki port-nya atau isi manual di Config."
+                "di luar 1-65535. Perbaiki port-nya atau isi manual di Konfig."
         )
         else -> ImportResult.Success(config, config.importNote)
     }

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
+import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -58,27 +59,17 @@ fun TrafficChartCard(
     }
     val ipLine = if (state.isConnected) {
         when {
-            state.tunnelIp == null ->
-                "📍 IP config: mengecek… · Provider: mengecek…"
-            state.tunnelIp.isEmpty() ->
-                "📍 IP config: gagal dicek" +
-                    (state.tunnelIpError?.let { " ($it)" } ?: "") +
-                    " · Provider: gagal dicek"
-            else -> "📍 IP config: ${state.tunnelIp} · Provider: " +
-                (state.tunnelProvider?.takeIf { it.isNotEmpty() }
-                    ?: "tidak diketahui")
+            state.tunnelIp == null -> "📍 IP: mengecek…"
+            state.tunnelIp.isEmpty() -> "📍 IP: gagal dicek" +
+                (state.tunnelIpError?.let { " ($it)" } ?: "")
+            else -> "📍 IP: ${state.tunnelIp}"
         }
     } else {
         when {
-            state.localIp == null ->
-                "📍 IP provider: mengecek… · Provider: mengecek…"
-            state.localIp.isEmpty() ->
-                "📍 IP provider: gagal dicek" +
-                    (state.localIpError?.let { " ($it)" } ?: "") +
-                    " · Provider: gagal dicek"
-            else -> "📍 IP provider: ${state.localIp} · Provider: " +
-                (state.localProvider?.takeIf { it.isNotEmpty() }
-                    ?: "tidak diketahui")
+            state.localIp == null -> "📍 IP: mengecek…"
+            state.localIp.isEmpty() -> "📍 IP: gagal dicek" +
+                (state.localIpError?.let { " ($it)" } ?: "")
+            else -> "📍 IP: ${state.localIp}"
         }
     }
     Column(
@@ -98,7 +89,7 @@ fun TrafficChartCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Trafik",
+                text = tr("Trafik"),
                 color = LuwakTokens.White,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
@@ -152,7 +143,7 @@ fun TrafficChartCard(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "↓ Download (emas) · ↑ Upload (merah)",
+                text = tr("↓ Download (emas) · ↑ Upload (merah)"),
                 color = LuwakTokens.Muted,
                 fontSize = 10.sp,
                 maxLines = 1,
@@ -175,9 +166,9 @@ fun TrafficChartCard(
                 // minta service cek ulang IP config.
                 Text(
                     text = if (state.ipRefreshing) {
-                        "↻ Mengecek…"
+                        tr("↻ Mengecek…")
                     } else {
-                        "↻ Refresh IP"
+                        tr("↻ Refresh IP")
                     },
                     color = LuwakTokens.Cyan,
                     fontSize = 10.sp,

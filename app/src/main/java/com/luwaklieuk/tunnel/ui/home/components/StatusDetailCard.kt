@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -68,22 +69,14 @@ fun StatusDetailCard(
     // connect IP config/tunnel (0.1.68) — sama dengan
     // kartu Trafik, gagal tampil jujur + alasannya.
     val ipLine = when {
-        state.isConnected && state.tunnelIp == null ->
-            "IP config: mengecek…"
+        state.isConnected && state.tunnelIp == null -> "IP: mengecek…"
         state.isConnected && state.tunnelIp?.isEmpty() == true ->
-            "IP config: gagal dicek" +
-                (state.tunnelIpError?.let { " ($it)" } ?: "")
-        state.isConnected ->
-            "IP config: ${state.tunnelIp}" +
-                (state.tunnelProvider?.takeIf { it.isNotEmpty() }
-                    ?.let { " · $it" } ?: "")
-        state.localIp == null -> "IP provider: mengecek…"
+            "IP: gagal dicek" + (state.tunnelIpError?.let { " ($it)" } ?: "")
+        state.isConnected -> "IP: ${state.tunnelIp}"
+        state.localIp == null -> "IP: mengecek…"
         state.localIp.isEmpty() ->
-            "IP provider: gagal dicek" +
-                (state.localIpError?.let { " ($it)" } ?: "")
-        else -> "IP provider: ${state.localIp}" +
-            (state.localProvider?.takeIf { it.isNotEmpty() }
-                ?.let { " · $it" } ?: "")
+            "IP: gagal dicek" + (state.localIpError?.let { " ($it)" } ?: "")
+        else -> "IP: ${state.localIp}"
     }
     val pingLine = when {
         !state.isConnected -> "Ping: —"
@@ -192,9 +185,9 @@ fun StatusDetailCard(
         ) {
             Text(
                 text = if (state.ipRefreshing) {
-                    "↻ Mengecek…"
+                    tr("↻ Mengecek…")
                 } else {
-                    "↻ Refresh IP"
+                    tr("↻ Refresh IP")
                 },
                 color = LuwakTokens.Cyan,
                 fontSize = 10.sp,
@@ -210,7 +203,7 @@ fun StatusDetailCard(
             Icon(
                 imageVector = LuwakIcons.Edit,
                 contentDescription = if (state.config != null) {
-                    "Edit konfig aktif"
+                    tr("Edit konfig aktif")
                 } else {
                     "Buat konfig baru ${state.selectedMode.label}"
                 },

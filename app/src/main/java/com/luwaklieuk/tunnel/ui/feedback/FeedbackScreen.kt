@@ -186,12 +186,12 @@ fun FeedbackScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     LuwakIcons.ArrowBack,
-                    contentDescription = "Kembali ke Home",
+                    contentDescription = tr("Kembali ke Home"),
                     tint = LuwakTokens.Cyan
                 )
             }
             Text(
-                "Kritik & Saran",
+                tr("Kritik & Saran"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = LuwakTokens.White
@@ -212,17 +212,19 @@ fun FeedbackScreen(
                     .padding(LuwakTokens.CardPadding)
             ) {
                 Text(
-                    "Sampaikan kritik, saran, atau laporan bug " +
-                        "ke pengembang lewat email. Form ini " +
-                        "membuka aplikasi email perangkatmu " +
-                        "dengan teks yang sudah terisi.",
+                    tr(
+                        "Sampaikan kritik, saran, atau laporan bug " +
+                            "ke pengembang lewat email. Form ini " +
+                            "membuka aplikasi email perangkatmu " +
+                            "dengan teks yang sudah terisi."
+                    ),
                     color = LuwakTokens.Muted,
                     fontSize = 13.sp
                 )
                 Spacer(Modifier.height(16.dp))
 
                 Text(
-                    "KATEGORI",
+                    tr("KATEGORI"),
                     color = LuwakTokens.Pink,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
@@ -235,7 +237,7 @@ fun FeedbackScreen(
                     FeedbackCategory.entries.forEach { entry ->
                         val selected = entry == category
                         Text(
-                            entry.label,
+                            tr(entry.label),
                             color = if (selected) {
                                 LuwakTokens.OnCyan
                             } else {
@@ -300,9 +302,11 @@ fun FeedbackScreen(
                     label = { Text(tr("Isi")) },
                     placeholder = {
                         Text(
-                            "Ceritakan kritik/saranmu, atau untuk " +
-                                "bug: langkahnya, yang terjadi, dan " +
-                                "yang diharapkan."
+                            tr(
+                                "Ceritakan kritik/saranmu, atau untuk " +
+                                    "bug: langkahnya, yang terjadi, dan " +
+                                    "yang diharapkan."
+                            )
                         )
                     },
                     singleLine = false,
@@ -336,7 +340,7 @@ fun FeedbackScreen(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Sertakan info teknis",
+                            tr("Sertakan info teknis"),
                             color = LuwakTokens.White,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
@@ -345,7 +349,7 @@ fun FeedbackScreen(
                             "Versi aplikasi, mode aktif, dan " +
                                 "$FEEDBACK_MAX_LOG_LINES baris log " +
                                 "terakhir. Username, password, dan " +
-                                "host akun config disembunyikan " +
+                                "host akun konfig disembunyikan " +
                                 "dari log. Tanpa centang ini, hanya " +
                                 "kategori, judul, dan isi di atas " +
                                 "yang masuk teks email.",
@@ -358,7 +362,7 @@ fun FeedbackScreen(
                 if (technicalInfo != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Pratinjau info teknis yang akan ikut terkirim:",
+                        tr("Pratinjau info teknis yang akan ikut terkirim:"),
                         color = LuwakTokens.Cyan,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -421,7 +425,7 @@ fun FeedbackScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        "Buka Aplikasi Email",
+                        tr("Buka Aplikasi Email"),
                         color = LuwakTokens.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
@@ -430,7 +434,7 @@ fun FeedbackScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Salin Teks Saja",
+                    tr("Salin Teks Saja"),
                     color = LuwakTokens.Cyan,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,

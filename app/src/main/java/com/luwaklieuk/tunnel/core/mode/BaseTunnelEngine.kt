@@ -46,7 +46,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
         if (config.payload.isNotBlank() && !payloadUsed) {
             onLog(
                 LogLine(
-                    "Payload tersimpan di config tapi mode $modeName " +
+                    "Payload tersimpan di konfig tapi mode $modeName " +
                         "tidak memakainya — diabaikan" +
                         if (config.usePayload) {
                             " (metode Payload di mode ini belum " +
@@ -81,7 +81,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 LogLine(
                     "Metode TLS/SNI tersimpan tapi OpenVPN memakai " +
                         "TLS dari profil .ovpn-nya sendiri — SNI/" +
-                        "allowInsecure config tidak dipakai",
+                        "allowInsecure konfig tidak dipakai",
                     LogKind.PINK
                 )
             )
@@ -98,7 +98,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 LogLine(
                     "Metode TLS/SNI tersimpan tapi mode $modeName " +
                         "tidak memakainya — koneksi jalan tanpa " +
-                        "TLS tambahan dari config",
+                        "TLS tambahan dari konfig",
                     LogKind.PINK
                 )
             )
@@ -111,7 +111,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
             onLog(
                 LogLine(
                     "Port HTTP lokal ${config.localHttpPort} " +
-                        "tersimpan saja dari config — proxy " +
+                        "tersimpan saja dari konfig — proxy " +
                         "HTTP lokal tidak dibuka, diabaikan",
                     LogKind.PINK
                 )
@@ -191,7 +191,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
         ) {
             onLog(
                 LogLine(
-                    "Proxy ${config.proxyHost}:${config.proxyPort} tersimpan di config " +
+                    "Proxy ${config.proxyHost}:${config.proxyPort} tersimpan di konfig " +
                         "tapi mode $modeName tidak memakai proxy HTTP CONNECT " +
                         "(hanya mode SSH) — koneksi jalan langsung",
                     LogKind.PINK
@@ -205,7 +205,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
         ) {
             onLog(
                 LogLine(
-                    "Custom IP ${config.customIp} tersimpan di config tapi " +
+                    "Custom IP ${config.customIp} tersimpan di konfig tapi " +
                         "mode $modeName tidak memakainya (hanya mode SSH)",
                     LogKind.PINK
                 )

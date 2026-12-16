@@ -149,7 +149,7 @@ class OpenVpnEngine : BaseTunnelEngine() {
             onLog(
                 LogLine(
                     "OpenVPN: proxy ${config.proxyHost}:" +
-                        "${config.proxyPort} di config tidak " +
+                        "${config.proxyPort} di konfig tidak " +
                         "diterapkan — proxy OpenVPN hanya dari " +
                         "direktif http-proxy di profil; username/" +
                         "password proxy diteruskan bila profil " +
@@ -417,7 +417,7 @@ class OpenVpnEngine : BaseTunnelEngine() {
         if (externalRefs.isNotEmpty()) {
             return "OpenVPN: profil menunjuk file eksternal (" +
                 externalRefs.joinToString(", ") +
-                ") yang tidak ikut di config — pakai profil " +
+                ") yang tidak ikut di konfig — pakai profil " +
                 "inline (<ca>/<cert>/<key>/<tls-auth>) dari " +
                 "penyedia server"
         }

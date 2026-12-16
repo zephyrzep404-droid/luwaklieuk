@@ -513,11 +513,11 @@ class HomeViewModel : ViewModel() {
         // atau mengembalikan chip ke mode config aktif.
         if (current.selectedMode != config.mode) {
             val warning = "Chip mode ${current.selectedMode.label} " +
-                "beda dari config aktif (${config.mode.label}) — " +
+                "beda dari konfig aktif (${config.mode.label}) — " +
                 "CONNECT tidak dijalankan. Ketuk chip " +
-                "${current.selectedMode.label} untuk buat config " +
+                "${current.selectedMode.label} untuk buat konfig " +
                 "mode itu di editor, atau ketuk chip " +
-                "${config.mode.label} untuk memakai config ini."
+                "${config.mode.label} untuk memakai konfig ini."
             appendLog(LogLine("CONNECT dibatalkan: $warning", LogKind.PINK))
             notice(warning)
             return
@@ -649,16 +649,16 @@ class HomeViewModel : ViewModel() {
             // adalah config BARU mode chip — config aktif tidak
             // diubah diam-diam, dan CONNECT tidak jalan sampai
             // config mode chip disimpan + dijadikan aktif.
-            val warning = "Editor config BARU ${mode.label} — " +
-                "config aktif ${config.mode.label} tidak diubah"
+            val warning = "Editor konfig BARU ${mode.label} — " +
+                "konfig aktif ${config.mode.label} tidak diubah"
             _uiState.update { it.copy(selectedMode = mode, notice = warning) }
             appendLog(LogLine(warning, LogKind.PINK))
             return true
         }
         val notice = if (config != null) {
-            "Editor config aktif ${mode.label}"
+            "Editor konfig aktif ${mode.label}"
         } else {
-            "Editor config baru ${mode.label}"
+            "Editor konfig baru ${mode.label}"
         }
         _uiState.update { it.copy(selectedMode = mode, notice = notice) }
         appendLog(LogLine("Mode dipilih: ${mode.engineName}", LogKind.NORMAL))
@@ -771,7 +771,7 @@ class HomeViewModel : ViewModel() {
                 // Perilaku nyata saat CONNECT: ON = VPN pakai
                 // 1.1.1.1 (Cloudflare), OFF = pakai DNS dari config.
                 notice = if (on) "Custom DNS ON — VPN pakai 1.1.1.1 (Cloudflare)"
-                else "Custom DNS OFF — VPN pakai DNS dari config"
+                else "Custom DNS OFF — VPN pakai DNS dari konfig"
             )
         }
     }
@@ -938,7 +938,7 @@ class HomeViewModel : ViewModel() {
                         tunnelIpError = null,
                         ipRefreshing = true,
                         notice = if (manual) {
-                            "Mengecek ulang IP config…"
+                            "Mengecek ulang IP konfig…"
                         } else {
                             it.notice
                         }

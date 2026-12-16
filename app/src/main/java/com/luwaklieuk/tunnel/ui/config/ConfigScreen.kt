@@ -118,7 +118,7 @@ fun ConfigScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(tr("Hapus konfig?")) },
-            text = { Text(tr("\"${server.config.name}\" akan dihapus dari daftar server.")) },
+            text = { Text("\"${server.config.name}\" ${tr("akan dihapus dari daftar server.")}") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteConfig(server.id)
@@ -152,16 +152,18 @@ fun ConfigScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Tempel satu atau banyak baris sekaligus: " +
-                            "vmess://, vless://, trojan://, ss://, " +
-                            "ssh://, hysteria2://, " +
-                            "akun UDP host:1-65535@username:password, " +
-                            "subscription Base64, JSON terbuka, atau " +
-                            "JSON Xray mentah. Semua yang terbaca " +
-                            "masuk Daftar Server, yang pertama jadi " +
-                            "aktif. File native tersegel tidak " +
-                            "terbaca isinya — minta ekspor terbuka " +
-                            "JSON/URI atau isi manual.",
+                        tr(
+                            "Tempel satu atau banyak baris sekaligus: " +
+                                "vmess://, vless://, trojan://, ss://, " +
+                                "ssh://, hysteria2://, " +
+                                "akun UDP host:1-65535@username:password, " +
+                                "subscription Base64, JSON terbuka, atau " +
+                                "JSON Xray mentah. Semua yang terbaca " +
+                                "masuk Daftar Server, yang pertama jadi " +
+                                "aktif. File native tersegel tidak " +
+                                "terbaca isinya — minta ekspor terbuka " +
+                                "JSON/URI atau isi manual."
+                        ),
                         color = LuwakTokens.Muted,
                         fontSize = 12.sp
                     )
@@ -280,7 +282,7 @@ fun ConfigScreen(
                 .height(48.dp)
         ) {
             Text(
-                "Tempel Link / Akun / JSON",
+                tr("Tempel Link / Akun / JSON"),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false
@@ -288,7 +290,7 @@ fun ConfigScreen(
         }
         // 0.1.46: satu baris saja (mock disetujui user).
         Text(
-            ".lwk • JSON terbuka • link URI • .ovpn",
+            tr(".lwk • JSON terbuka • link URI • .ovpn"),
             color = LuwakTokens.Muted,
             fontSize = 12.sp
         )
@@ -337,7 +339,7 @@ fun ConfigScreen(
                     IconButton(onClick = { viewModel.clearMessage() }) {
                         Icon(
                             imageVector = LuwakIcons.Close,
-                            contentDescription = "Tutup pesan",
+                            contentDescription = tr("Tutup pesan"),
                             tint = LuwakTokens.Muted
                         )
                     }
@@ -365,13 +367,13 @@ fun ConfigScreen(
         // + label "Aktif") di dalam daftar ini.
         if (state.servers.isEmpty()) {
             Text(
-                "Belum ada konfig — impor file atau buat manual di atas.",
+                tr("Belum ada konfig — impor file atau buat manual di atas."),
                 color = LuwakTokens.Muted,
                 fontSize = 13.sp
             )
         } else {
             Text(
-                "Daftar Server (${state.servers.size})",
+                "${tr("Daftar Server")} (${state.servers.size})",
                 color = LuwakTokens.Cyan,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
@@ -401,10 +403,10 @@ fun ConfigScreen(
                     .fillMaxWidth()
                     .height(40.dp)
             ) {
-                Text(if (state.autoPingRunning) "Ping semua server berjalan..." else "Ping Semua Server")
+                Text(if (state.autoPingRunning) tr("Ping semua server berjalan...") else tr("Ping Semua Server"))
             }
             Text(
-                "Ping host (ICMP) ke tiap server — bukan kecepatan tunnel.",
+                tr("Ping host (ICMP) ke tiap server — bukan kecepatan tunnel."),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
@@ -423,7 +425,7 @@ fun ConfigScreen(
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Text(tr("Pakai yang tercepat: ${fastest.config.name} (${fastest.lastPingMs}ms)"))
+                    Text("${tr("Pakai yang tercepat")}: ${fastest.config.name} (${fastest.lastPingMs}ms)")
                 }
             }
         }
@@ -501,7 +503,7 @@ private fun ServerRow(
                 )
                 if (isActive) {
                     Text(
-                        "Aktif",
+                        tr("Aktif"),
                         color = LuwakTokens.OnCyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -515,7 +517,7 @@ private fun ServerRow(
                 }
                 if (isFastest) {
                     Text(
-                        "Tercepat",
+                        tr("Tercepat"),
                         color = LuwakTokens.OnPink,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -551,21 +553,21 @@ private fun ServerRow(
         IconButton(onClick = onEdit) {
             Icon(
                 imageVector = LuwakIcons.Edit,
-                contentDescription = "Edit konfig ${config.name}",
+                contentDescription = "${tr("Edit konfig")} ${config.name}",
                 tint = LuwakTokens.Cyan
             )
         }
         IconButton(onClick = onToggleFavorite) {
             Icon(
                 imageVector = if (server.favorite) LuwakIcons.Star else LuwakIcons.StarBorder,
-                contentDescription = if (server.favorite) "Hapus dari favorit" else "Jadikan favorit",
+                contentDescription = if (server.favorite) tr("Hapus dari favorit") else tr("Jadikan favorit"),
                 tint = if (server.favorite) LuwakTokens.Cyan else LuwakTokens.Muted
             )
         }
         IconButton(onClick = onDelete) {
             Icon(
                 imageVector = LuwakIcons.Delete,
-                contentDescription = "Hapus konfig ${config.name}",
+                contentDescription = "${tr("Hapus konfig")} ${config.name}",
                 tint = LuwakTokens.Danger
             )
         }

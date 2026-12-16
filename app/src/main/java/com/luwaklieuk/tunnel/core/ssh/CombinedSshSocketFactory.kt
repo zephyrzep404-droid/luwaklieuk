@@ -210,9 +210,9 @@ internal fun wrapTls(
 ): Socket {
     val sni = config.sni.ifBlank { host }
     val sniSource = if (config.sni.isBlank()) {
-        "SNI kosong di config, pakai host"
+        "SNI kosong di konfig, pakai host"
     } else {
-        "SNI dari config"
+        "SNI dari konfig"
     }
     onLog(
         LogLine(

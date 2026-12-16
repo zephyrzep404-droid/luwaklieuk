@@ -168,7 +168,7 @@ fun LuwakDrawerContent(
         // menunjukkan mode tersimpan saat ini.
         DrawerRow(
             LuwakIcons.Speed,
-            "Auto Ping: $autoPingModeLabel",
+            "Auto Ping: ${tr(autoPingModeLabel)}",
             onAutoPingSettingsClick
         )
         // Keamanan & Koneksi 0.1.47: kill switch, sambung

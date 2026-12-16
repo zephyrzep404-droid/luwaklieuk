@@ -96,7 +96,7 @@ class ConfigViewModel : ViewModel() {
                 it.copy(
                     lastImportOk = false,
                     lastMessage = "Tempel teks kosong — tempel link/akun/" +
-                        "JSON config dulu."
+                        "JSON konfig dulu."
                 )
             }
             return
@@ -224,7 +224,7 @@ class ConfigViewModel : ViewModel() {
                 // gagal dibaca di sumber yang sama.
                 val totalImported = 1 + result.extraConfigs.size
                 val headline = if (totalImported > 1 || result.failedCount > 0) {
-                    "Berhasil: $totalImported config diimpor" +
+                    "Berhasil: $totalImported konfig diimpor" +
                         if (result.failedCount > 0) {
                             ", ${result.failedCount} gagal dibaca"
                         } else {
@@ -358,7 +358,7 @@ class ConfigViewModel : ViewModel() {
                     when {
                         activeId == id -> " dan jadi aktif"
                         wasActive && !makeActive ->
-                            " dan berhenti jadi aktif — pilih config " +
+                            " dan berhenti jadi aktif — pilih konfig " +
                                 "aktif di Daftar Server"
                         else -> ""
                     }
@@ -516,7 +516,7 @@ class ConfigViewModel : ViewModel() {
  */
 private fun shortFailureReason(reason: String): String =
     if ("terkunci" in reason || "tersegel" in reason) {
-        "Config-nya tersegel/terkunci, isinya tidak bisa dibaca " +
+        "Konfig-nya tersegel/terkunci, isinya tidak bisa dibaca " +
             "di luar app asalnya. Pakai ekspor JSON/URI terbuka, " +
             "atau isi lewat Buat Konfig Manual."
     } else {

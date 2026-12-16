@@ -583,7 +583,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         autoPingKeepService.set(false)
         dropToken.incrementAndGet()
         val config = intent?.let { configFromIntent(it) } ?: run {
-            TunnelLogBus.emit(LogLine("Connection failed: config tidak ditemukan di Intent", LogKind.PINK))
+            TunnelLogBus.emit(LogLine("Connection failed: konfig tidak ditemukan di Intent", LogKind.PINK))
             setState(ConnectionState.DISCONNECTED)
             stopSelf()
             return Service.START_NOT_STICKY
@@ -887,7 +887,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         TunnelLogBus.emit(
             LogLine(
                 "Sambung ulang otomatis gagal 5 kali — " +
-                    "berhenti mencoba. Cek config/server, " +
+                    "berhenti mencoba. Cek konfig/server, " +
                     "lalu CONNECT manual.",
                 LogKind.PINK
             )
@@ -1806,9 +1806,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         .distinct()
                     chosen = fallback.ifEmpty { listOf("1.1.1.1") }
                     reason = if (fallback.isNotEmpty()) {
-                        "server tidak push DNS, pakai DNS config"
+                        "server tidak push DNS, pakai DNS konfig"
                     } else {
-                        "server tidak push DNS dan config kosong, " +
+                        "server tidak push DNS dan konfig kosong, " +
                             "fallback 1.1.1.1"
                     }
                 }
@@ -2401,7 +2401,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 ) {
                     TunnelLogBus.emit(
                         LogLine(
-                            "SlowDNS: resolver UDP kosong di config — " +
+                            "SlowDNS: resolver UDP kosong di konfig — " +
                                 "memakai default " +
                                 "${SlowDnsEngine.DEFAULT_RESOLVER_HOST}:" +
                                 SlowDnsEngine.DEFAULT_RESOLVER_PORT,
@@ -3384,7 +3384,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                                 "tercapai — berhenti menyambung ulang, " +
                                 "tunnel dibiarkan apa adanya dan ping " +
                                 "lanjut sebagai Keep-alive sampai ada " +
-                                "ping sukses. Cek config/server, atau " +
+                                "ping sukses. Cek konfig/server, atau " +
                                 "DISCONNECT lalu CONNECT manual.",
                             LogKind.PINK
                         )
@@ -3466,7 +3466,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             "$AUTO_PING_MAX_RECONNECT_ATTEMPTS kali " +
                             "percobaan tercapai dan tunnel tetap " +
                             "gagal tersambung — berhenti mencoba. " +
-                            "Cek config/server, lalu CONNECT manual.",
+                            "Cek konfig/server, lalu CONNECT manual.",
                         LogKind.PINK
                     )
                 )

@@ -62,6 +62,7 @@ import com.luwaklieuk.tunnel.ui.home.components.StatusDetailCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficChartCard
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import com.luwaklieuk.tunnel.ui.tools.ToolsAction
 import kotlinx.coroutines.launch
@@ -322,13 +323,13 @@ fun HomeScreen(
                     ) {
                         Text(
                             "Chip ${state.selectedMode.label} beda dari " +
-                                "config aktif (${activeMode.label}). " +
+                                "konfig aktif (${activeMode.label}). " +
                                 "CONNECT tidak jalan dengan mode chip " +
-                                "di atas config lain — ketuk chip " +
+                                "di atas konfig lain — ketuk chip " +
                                 "${state.selectedMode.label} lagi untuk " +
-                                "buat config mode itu di editor, atau " +
+                                "buat konfig mode itu di editor, atau " +
                                 "ketuk chip ${activeMode.label} untuk " +
-                                "edit/memakai config aktif.",
+                                "edit/memakai konfig aktif.",
                             color = LuwakTokens.Pink,
                             fontSize = 12.sp,
                             modifier = Modifier
@@ -437,7 +438,7 @@ private fun LogOverlayPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "PANEL LOG MINI",
+                text = tr("PANEL LOG MINI"),
                 color = LuwakTokens.Cyan,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -445,7 +446,7 @@ private fun LogOverlayPanel(
                 softWrap = false
             )
             Text(
-                text = "5 TERAKHIR",
+                text = tr("5 TERAKHIR"),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -456,7 +457,7 @@ private fun LogOverlayPanel(
         Spacer(Modifier.height(8.dp))
         if (lastLogs.isEmpty()) {
             Text(
-                text = "Belum ada log",
+                text = tr("Belum ada log"),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )

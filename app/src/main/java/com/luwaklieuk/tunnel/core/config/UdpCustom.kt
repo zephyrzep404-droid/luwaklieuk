@@ -37,7 +37,7 @@ object UdpCustom {
             "sertifikat hard-coded dan control message login " +
             "yang diubah; client Hysteria stok macet di login). " +
             "Butuh source/izin resmi atau akun/server uji dari " +
-            "user — config tetap tersimpan apa adanya."
+            "user — konfig tetap tersimpan apa adanya."
 
     /**
      * Range port UDP ternormalisasi dari teks "awal-akhir"

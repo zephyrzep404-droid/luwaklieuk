@@ -175,7 +175,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
 
     final override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
-            val reason = "Username/password SSH kosong — isi di Config atau impor ekspor terbuka/.lwk yang berisi akun"
+            val reason = "Username/password SSH kosong — isi di Konfig atau impor ekspor terbuka/.lwk yang berisi akun"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             return EngineResult.Failed(reason)
         }
@@ -277,8 +277,16 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             // Penolakan host key (berubah/gagal simpan pin)
             // membawa pesan jelas sendiri; pesan generik JSch
             // ("HostKey has been changed: ...") tidak dipakai.
-            val reason = hostKeyRepo.failureReason
+            val rawReason = hostKeyRepo.failureReason
                 ?: e.message ?: genericFailure
+            val reason = if (rawReason.contains(
+                    "closed by foreign host", ignoreCase = true
+                )
+            ) {
+                rawReason + " — server menutup koneksi " +
+                    "sebelum SSH masuk; cek SNI/port dan " +
+                    "akun masih aktif, atau coba server lain"
+            } else rawReason
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             EngineResult.Failed(reason)
         }

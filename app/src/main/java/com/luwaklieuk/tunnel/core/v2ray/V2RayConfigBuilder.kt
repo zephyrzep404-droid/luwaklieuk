@@ -54,28 +54,28 @@ object V2RayConfigBuilder {
         when (config.v2rayProtocol) {
             V2RayProtocol.VMESS, V2RayProtocol.VLESS -> {
                 if (config.v2rayUuid.isBlank()) {
-                    return "UUID V2Ray kosong — impor config V2Ray yang berisi UUID " +
+                    return "UUID V2Ray kosong — impor konfig V2Ray yang berisi UUID " +
                         "(vmess:// / vless:// atau ekspor terbuka/.lwk dengan field v2ray_uuid)"
                 }
             }
             V2RayProtocol.TROJAN -> {
                 if (config.v2rayPassword.isBlank()) {
-                    return "Password Trojan kosong — impor config Trojan yang berisi password"
+                    return "Password Trojan kosong — impor konfig Trojan yang berisi password"
                 }
             }
             V2RayProtocol.SHADOWSOCKS -> {
                 if (config.ssPlugin.isNotBlank()) {
-                    return "Config Shadowsocks memakai plugin SIP003 " +
+                    return "Konfig Shadowsocks memakai plugin SIP003 " +
                         "(${config.ssPlugin.substringBefore(';')}) — plugin " +
                         "obfs/v2ray-plugin tidak didukung core Xray di " +
-                        "Luwaklieuk. Hapus plugin dari config atau pakai " +
+                        "Luwaklieuk. Hapus plugin dari konfig atau pakai " +
                         "server Shadowsocks tanpa plugin."
                 }
                 if (config.v2rayPassword.isBlank()) {
-                    return "Password Shadowsocks kosong — impor config yang berisi password"
+                    return "Password Shadowsocks kosong — impor konfig yang berisi password"
                 }
                 if (config.v2rayMethod.isBlank()) {
-                    return "Metode Shadowsocks kosong — impor config yang berisi metode enkripsi"
+                    return "Metode Shadowsocks kosong — impor konfig yang berisi metode enkripsi"
                 }
                 if (config.v2rayMethod.lowercase() !in SUPPORTED_SS_METHODS) {
                     return "Metode Shadowsocks '${config.v2rayMethod}' tidak " +
@@ -95,7 +95,7 @@ object V2RayConfigBuilder {
                     config.v2rayWireguardPublicKey.isBlank()
                 ) {
                     return "WireGuard butuh private key + public key — " +
-                        "impor config yang berisi keduanya"
+                        "impor konfig yang berisi keduanya"
                 }
                 if (!isWireGuardKey(config.v2rayWireguardPrivateKey)) {
                     return "Private key WireGuard tidak valid — harus " +
@@ -147,7 +147,7 @@ object V2RayConfigBuilder {
         if (streamProtocol && config.v2rayReality &&
             config.v2rayRealityPublicKey.isBlank()
         ) {
-            return "REALITY butuh public key — impor config yang berisi " +
+            return "REALITY butuh public key — impor konfig yang berisi " +
                 "reality_public_key (pbk) + short_id"
         }
         // Flow hanya dipakai outbound VLESS; flow tersimpan

@@ -44,7 +44,7 @@ object ConfigValidator {
         if (!hostOptional && config.serverHost.isBlank()) {
             return "Alamat server (host) kosong untuk mode " +
                 "${config.mode.label} — isi Server Host di editor " +
-                "atau impor config yang lengkap"
+                "atau impor konfig yang lengkap"
         }
         if (config.serverPort !in 1..65535 &&
             config.mode != TunnelMode.OPEN_VPN &&
@@ -60,7 +60,7 @@ object ConfigValidator {
                     config.sshPassword.isBlank()
                 ) {
                     "Username/password SSH kosong — isi akun SSH " +
-                        "di editor (bagian inti) atau impor config " +
+                        "di editor (bagian inti) atau impor konfig " +
                         "yang berisi akun"
                 } else if (config.useSlowDns &&
                     (config.dnsttServerName.isBlank() ||

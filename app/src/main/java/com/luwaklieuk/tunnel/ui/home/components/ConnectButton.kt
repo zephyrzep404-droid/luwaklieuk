@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -106,7 +107,7 @@ fun ConnectButton(
                     )
                 }
                 Text(
-                    buttonText,
+                    tr(buttonText),
                     fontWeight = FontWeight.Bold,
                     // CONNECT/DISCONNECT 15sp seperti pill
                     // status; teks proses yang panjang turun
