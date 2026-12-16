@@ -318,6 +318,7 @@ class HomeViewModel : ViewModel() {
                     // dicek ulang sekarang juga (0.1.68),
                     // bukan menunggu jadwal berkala — IP
                     // lama dari sebelum connect bisa basi.
+                    _uiState.update { it.copy(connectionState = state) }
                     refreshLocalIp(manual = false)
                 }
                 if (state == ConnectionState.CONNECTING &&

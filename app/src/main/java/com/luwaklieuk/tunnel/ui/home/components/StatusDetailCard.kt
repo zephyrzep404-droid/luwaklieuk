@@ -70,7 +70,7 @@ fun StatusDetailCard(
     val ipLine = when {
         state.isConnected && state.tunnelIp == null ->
             "IP config: mengecek…"
-        state.isConnected && state.tunnelIp.isEmpty() ->
+        state.isConnected && state.tunnelIp?.isEmpty() == true ->
             "IP config: gagal dicek" +
                 (state.tunnelIpError?.let { " ($it)" } ?: "")
         state.isConnected ->
