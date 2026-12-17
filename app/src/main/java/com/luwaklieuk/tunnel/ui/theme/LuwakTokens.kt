@@ -32,6 +32,10 @@ object LuwakTokens {
     // (Pink/Danger) + cyan untuk elemen tertentu/tombol
     // utama. Emas TIDAK PERNAH di atas cyan (1,05:1).
     val Gold = Color(0xFFF5C542) // emas logo (0.1.52 grafik trafik)
+    // Emas pekat satu warna (0.1.88, pilihan nomor 2 conk
+    // dari mock): tulisan bawaan "Luwaklieuk" besar di
+    // Banner Promosi, bukan gradien.
+    val GoldSolid = Color(0xFFD99A16)
     val Pink = Color(0xFFFF1E2D) // merah menyala (nama lama dipertahankan)
     val Danger = Color(0xFFFF6B6B)
     val Green = Color(0xFF4ADE80)

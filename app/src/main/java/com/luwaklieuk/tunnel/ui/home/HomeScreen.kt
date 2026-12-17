@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -563,17 +562,11 @@ private fun PromoBody(config: TunnelConfig?) {
         )
         config == null || config.promoHtml.isBlank() -> Text(
             "Luwaklieuk",
-            style = TextStyle(
-                brush = Brush.horizontalGradient(
-                    listOf(
-                        LuwakTokens.Gold,
-                        LuwakTokens.White,
-                        LuwakTokens.Cyan
-                    )
-                ),
-                fontSize = 36.sp,
-                fontWeight = FontWeight.ExtraBold
-            ),
+            // 0.1.88 pilihan nomor 2 conk: emas pekat satu
+            // warna, bukan gradien emas-putih-cyan.
+            color = LuwakTokens.GoldSolid,
+            fontSize = 36.sp,
+            fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
