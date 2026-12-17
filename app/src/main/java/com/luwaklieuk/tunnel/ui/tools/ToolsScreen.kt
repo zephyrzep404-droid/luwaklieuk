@@ -9,18 +9,24 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
@@ -173,10 +180,10 @@ fun ToolsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(
-                start = 16.dp, end = 16.dp,
-                top = 16.dp, bottom = 24.dp
+                start = 12.dp, end = 12.dp,
+                top = 12.dp, bottom = 20.dp
             ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Judul "Tools" ada di header MainActivity, tidak diulang.
         // Hasil rinci tiap alat tampil sekali di kartu notice
@@ -186,108 +193,143 @@ fun ToolsScreen(
             Text(
                 it,
                 color = LuwakTokens.White,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                     .background(LuwakTokens.InnerCardTintCyan)
                     .goldCornerLines(LuwakTokens.ChipRadius)
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
 
         // ------------------------------------------------------- Per-app VPN ---
-        ToggleToolButton(
-            enabled = state.perAppVpnEnabled,
-            onLabel = "Per-app VPN: ON — ketuk untuk OFF",
-            offLabel = "Per-app VPN: OFF — ketuk untuk ON",
-            onClick = viewModel::togglePerAppVpn
-        )
-        when {
-            state.perAppVpnEnabled && state.selectedAppCount == 0 ->
-                // ON tapi kosong membingungkan: semua tetap lewat VPN.
-                Text(
-                    tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN. Ketuk Pilih Aplikasi."),
-                    color = LuwakTokens.Danger, fontSize = 12.sp
-                )
-            !state.perAppVpnEnabled ->
-                Text(
-                    tr("Kalau OFF, daftar aplikasi di bawah diabaikan — semua aplikasi lewat VPN."),
-                    color = LuwakTokens.White, fontSize = 12.sp
-                )
-            // ON + ada pilihan: tanpa teks tambahan, jumlahnya
-            // sudah terbaca di tombol Pilih Aplikasi.
-            else -> Unit
-        }
-        OutlinedButton(
-            onClick = { showAppPicker = true },
-            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            border = BorderStroke(1.dp, LuwakTokens.Cyan),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = LuwakTokens.Cyan
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-        ) {
-            Text(
-                "${tr("Pilih Aplikasi")} (${state.selectedAppCount} ${tr("dipilih")})",
-                maxLines = 1, softWrap = false
+        // 0.1.96 (batch 4 ringkas): tombol besar bertumpuk
+        // jadi baris ringkas di kartu per kelompok — nama +
+        // keterangan kegunaan satu baris abu-abu + nilai di
+        // kanan. Garis emas hanya di kartu.
+        ToolsSectionTitle("PER-APP VPN")
+        ToolsGroupCard {
+            ToolSwitchRow(
+                label = "Per-app VPN",
+                caption = if (state.perAppVpnEnabled) {
+                    "Hanya aplikasi terpilih lewat VPN."
+                } else {
+                    "OFF — daftar diabaikan, semua lewat VPN."
+                },
+                checked = state.perAppVpnEnabled,
+                onToggle = viewModel::togglePerAppVpn
             )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Pilih Aplikasi",
+                caption = "Ketuk untuk ubah daftar.",
+                value = "${state.selectedAppCount} ${tr("dipilih")}",
+                onClick = { showAppPicker = true }
+            )
+            if (state.perAppVpnEnabled &&
+                state.selectedAppCount == 0
+            ) {
+                // ON tapi kosong membingungkan: semua tetap
+                // lewat VPN — peringatan jujur tetap tampil.
+                Text(
+                    tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN."),
+                    color = LuwakTokens.Danger,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
 
         // ------------------------------------------------- Tes jaringan ---
         // Urutan sama dengan UTILITAS di drawer. Hasil ringkas
-        // di tombol, rincian (via tunnel / sebab gagal) di
-        // kartu notice di atas.
+        // di kanan baris, rincian (via tunnel / sebab gagal)
+        // di kartu notice di atas.
         ToolsSectionTitle("TES JARINGAN")
-        ToolButton(
-            "Ping Host" + (state.lastPingMs?.let { " — ${it}ms" } ?: ""),
-            viewModel::runPing
-        )
-        ToolButton(
-            if (state.lastIp == "—") tr("Cek IP Publik")
-            else "${tr("Cek IP Publik")} — ${state.lastIp}",
-            viewModel::checkIp
-        )
-        ToolButton(
-            // lastDns rinci ("DNS 1.1.1.1 OK • 12ms") tampil di
-            // notice; tombol cukup OK/Gagal supaya tidak dobel
-            // "Tes DNS — DNS ...".
-            when {
-                state.lastDns == "—" -> tr("Tes DNS")
-                state.lastDns.contains("gagal", ignoreCase = true) ->
-                    "${tr("Tes DNS")} — Gagal"
-                else -> "${tr("Tes DNS")} — OK"
-            },
-            viewModel::testDns
-        )
+        ToolsGroupCard {
+            ToolActionRow(
+                label = "Ping Host",
+                caption = "ICMP ke host aktif / 1.1.1.1.",
+                value = state.lastPingMs?.let { "${it}ms" },
+                onClick = viewModel::runPing
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Cek IP Publik",
+                caption = "IP + provider terlihat kini.",
+                value = if (state.lastIp == "—") {
+                    tr("Cek")
+                } else {
+                    state.lastIp
+                },
+                onClick = viewModel::checkIp
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Tes DNS",
+                caption = "Query DNS nyata: OK/gagal + ms.",
+                // lastDns rinci tampil di notice; baris cukup
+                // OK/Gagal supaya tidak dobel.
+                value = when {
+                    state.lastDns == "—" -> null
+                    state.lastDns.contains(
+                        "gagal", ignoreCase = true
+                    ) -> "Gagal"
+                    else -> "OK"
+                },
+                onClick = viewModel::testDns
+            )
+        }
 
         // -------------------------------------------------- Hotspot lokal ---
-        ToggleToolButton(
-            enabled = state.hotspotEnabled,
-            onLabel = "Hotspot Lokal: ON — ketuk untuk OFF",
-            offLabel = "Hotspot Lokal: OFF — ketuk untuk ON",
-            onClick = {
-                if (state.hotspotEnabled) viewModel.stopHotspot() else requestHotspot()
-            }
-        )
-        Text(
-            // JUJUR (startLocalOnlyHotspot): hanya jaringan
-            // lokal, internet maupun tunnel TIDAK dibagikan.
-            tr("Hotspot lokal saja: perangkat lain bisa terhubung ke SSID ini, tapi internet & tunnel TIDAK dibagikan."),
-            color = LuwakTokens.White, fontSize = 12.sp
-        )
-        if (state.hotspotEnabled) {
-            state.hotspotSsid?.let {
-                Text(tr("SSID: $it"), color = LuwakTokens.White, fontSize = 14.sp)
-            }
-            state.hotspotPassword?.let {
-                Text(tr("Password: $it"), color = LuwakTokens.White, fontSize = 14.sp)
+        ToolsSectionTitle("HOTSPOT LOKAL")
+        ToolsGroupCard {
+            ToolSwitchRow(
+                label = "Hotspot Lokal",
+                // JUJUR (startLocalOnlyHotspot): hanya jaringan
+                // lokal, internet maupun tunnel TIDAK
+                // dibagikan. Di daftar cukup baris inti ini;
+                // teks penuhnya tetap di halaman fokus
+                // Hotspot (drawer langsung ke sana).
+                caption = "Internet & tunnel TIDAK dibagikan.",
+                checked = state.hotspotEnabled,
+                onToggle = {
+                    if (state.hotspotEnabled) {
+                        viewModel.stopHotspot()
+                    } else {
+                        requestHotspot()
+                    }
+                }
+            )
+            if (state.hotspotEnabled) {
+                state.hotspotSsid?.let {
+                    Text(
+                        tr("SSID: $it"),
+                        color = LuwakTokens.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                state.hotspotPassword?.let {
+                    Text(
+                        tr("Password: $it"),
+                        color = LuwakTokens.White,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
 
-        ToolButton("Bersihkan Cache Aplikasi Ini", viewModel::clearCache)
+        // ---------------------------------------------------------- Cache ---
+        ToolsSectionTitle("CACHE")
+        ToolsGroupCard {
+            ToolActionRow(
+                label = "Bersihkan Cache",
+                caption = "Cache Luwaklieuk saja, hasil KB.",
+                value = tr("Bersihkan"),
+                onClick = viewModel::clearCache
+            )
+        }
     }
 }
 
@@ -297,99 +339,148 @@ private fun ToolsSectionTitle(title: String) {
     Text(
         tr(title),
         color = LuwakTokens.Gold,
-        fontSize = 12.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false
     )
 }
 
-/** Tombol toggle Tools: ON = isi cyan + teks gelap
- * (kontras tinggi, tanpa garis emas seperti tombol
- * CONNECT), OFF = kartu InnerCard + garis emas sudut
- * (0.1.65) + teks putih. Radius/tinggi seragam dengan
- * tombol lain. */
+/** Kartu kelompok Utilitas (0.1.96): garis emas memudar
+ * hanya di kartu, baris di dalam dipisah garis tipis —
+ * pola yang sama dengan drawer/konfig ringkas. */
 @Composable
-private fun ToggleToolButton(
-    enabled: Boolean,
-    onLabel: String,
-    offLabel: String,
-    onClick: () -> Unit
+private fun ToolsGroupCard(
+    content: @Composable () -> Unit
 ) {
-    if (enabled) {
-        Button(
-            onClick = onClick,
-            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            // 0.1.82: keadaan ON gradasi merah-cyan kayak
-            // CONNECT + outline emas + teks putih.
-            border = BorderStroke(1.dp, LuwakTokens.Gold),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Transparent,
-                contentColor = LuwakTokens.White
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .background(
-                    LuwakTokens.ConnectGradient,
-                    RoundedCornerShape(LuwakTokens.ButtonRadius)
-                )
-        ) {
-            Text(
-                tr(onLabel),
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            border = null,
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = LuwakTokens.InnerCard,
-                contentColor = LuwakTokens.White
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .goldCornerLines(LuwakTokens.ButtonRadius)
-        ) {
-            Text(
-                tr(offLabel),
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .background(LuwakTokens.Card)
+            .goldCornerLines(LuwakTokens.ChipRadius)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        content()
     }
 }
 
-/** Tombol pengukuran Tools: kartu InnerCard + garis emas
- * sudut (0.1.65, border lama diganti), 1 baris ellipsis. */
 @Composable
-private fun ToolButton(label: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-        border = null,
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = LuwakTokens.InnerCard,
-            contentColor = LuwakTokens.White
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .goldCornerLines(LuwakTokens.ButtonRadius)
-    ) {
+private fun ToolRowDivider() {
+    HorizontalDivider(
+        color = LuwakTokens.Muted.copy(alpha = 0.18f)
+    )
+}
+
+/** Nama + keterangan kegunaan satu baris abu-abu. */
+@Composable
+private fun ToolRowTexts(
+    label: String,
+    caption: String,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
         Text(
             tr(label),
+            color = LuwakTokens.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
-            softWrap = false,
             overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            tr(caption),
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Baris toggle Utilitas: switch yang sama dengan di
+ * Pilih Aplikasi, nilai ON/OFF tertulis di kanan supaya
+ * status terbaca sebagai teks, bukan warna saja. */
+@Composable
+private fun ToolSwitchRow(
+    label: String,
+    caption: String,
+    checked: Boolean,
+    onToggle: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ToolRowTexts(
+            label = label,
+            caption = caption,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            if (checked) "ON" else "OFF",
+            color = if (checked) {
+                LuwakTokens.Cyan
+            } else {
+                LuwakTokens.Muted
+            },
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = { onToggle() },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = LuwakTokens.White,
+                checkedTrackColor = LuwakTokens.Cyan,
+                uncheckedThumbColor = LuwakTokens.Muted,
+                uncheckedTrackColor = LuwakTokens.Card,
+                uncheckedBorderColor = LuwakTokens.CardBorder
+            )
+        )
+    }
+}
+
+/** Baris aksi Utilitas: ketuk menjalankan alatnya, hasil
+ * ringkas (nilai) di kanan + penanda ›. */
+@Composable
+private fun ToolActionRow(
+    label: String,
+    caption: String,
+    value: String?,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clickable { onClick() }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ToolRowTexts(
+            label = label,
+            caption = caption,
+            modifier = Modifier.weight(1f)
+        )
+        if (value != null) {
+            Text(
+                value,
+                color = LuwakTokens.Cyan,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(end = 4.dp)
+            )
+        }
+        Text(
+            "›",
+            color = LuwakTokens.Muted,
+            fontSize = 16.sp
         )
     }
 }
@@ -459,34 +550,36 @@ private fun FocusedToolContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(
-                start = 16.dp, end = 16.dp,
-                top = 16.dp, bottom = 24.dp
+                start = 12.dp, end = 12.dp,
+                top = 12.dp, bottom = 20.dp
             ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             tr(title),
             color = LuwakTokens.Gold,
-            fontSize = 18.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold
         )
+        // Penjelasan abu-abu ringkas; teks hotspot di sini
+        // tetap penuh (drawer membuka halaman ini langsung).
         Text(
             tr(description),
-            color = LuwakTokens.White,
-            fontSize = 13.sp
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
         )
         // Kartu hasil alat ini saja.
         Text(
             result ?: tr("Belum dijalankan — ketuk tombol di bawah."),
             color = LuwakTokens.White,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                 .background(LuwakTokens.InnerCardTintCyan)
                 .goldCornerLines(LuwakTokens.ChipRadius)
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         )
         if (action == ToolsAction.HOTSPOT &&
             state.hotspotEnabled
@@ -519,7 +612,7 @@ private fun FocusedToolContent(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(40.dp)
                 .then(
                     if (running) {
                         Modifier.background(
@@ -561,7 +654,7 @@ private fun FocusedToolContent(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(40.dp)
         ) {
             Text(
                 tr("Lihat Semua Utilitas"),
