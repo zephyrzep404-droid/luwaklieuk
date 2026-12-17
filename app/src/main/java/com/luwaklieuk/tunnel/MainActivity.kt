@@ -1095,9 +1095,6 @@ class MainActivity : ComponentActivity() {
                             onToggleConnection = homeViewModel::toggleConnection,
                             onMenuClick = ::openDrawer,
                             onRefreshIp = homeViewModel::refreshIpManually,
-                            // Pensil Banner Promosi ->
-                            // Ekspor kolom Teks Promo HTML.
-                            onEditPromoClick = ::exportConfig,
                             onHomeVisible = homeViewModel::onHomeVisible,
                             onNetworkChanged = homeViewModel::onNetworkChanged,
                             // Pensil kartu status -> editor

@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import android.content.Context
 import android.net.ConnectivityManager
@@ -62,7 +61,6 @@ import com.luwaklieuk.tunnel.ui.home.components.TrafficChartCard
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.ui.i18n.tr
-import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -111,7 +109,6 @@ fun HomeScreen(
     onToggleTls: () -> Unit,
     onToggleReality: () -> Unit,
     onRefreshIp: () -> Unit = {},
-    onEditPromoClick: () -> Unit = {},
     onHomeVisible: () -> Unit = {},
     onNetworkChanged: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -272,7 +269,6 @@ fun HomeScreen(
                 // PROMO|LOG; judul tengah atas dibungkus
                 // kolom, bisa dilipat kayak Trafik.
                 BannerPromosiCard(
-                    onEditPromoClick = onEditPromoClick,
                     expanded = bannerExpanded,
                     onToggleExpanded = {
                         bannerExpanded = !bannerExpanded
@@ -471,7 +467,6 @@ private fun LogOverlayPanel(
 private fun BannerPromosiCard(
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
-    onEditPromoClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -483,7 +478,7 @@ private fun BannerPromosiCard(
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
             .goldCornerLines()
-            .padding(7.dp)
+            .padding(6.dp)
     ) {
         // Judul tengah atas dibungkus kolom pil garis
         // emas (0.1.89); panah lipat kanan kayak Trafik.
@@ -491,7 +486,7 @@ private fun BannerPromosiCard(
             Text(
                 tr("BANNER PROMOSI"),
                 color = LuwakTokens.Gold,
-                fontSize = 9.5.sp,
+                fontSize = 8.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
@@ -503,12 +498,12 @@ private fun BannerPromosiCard(
                         RoundedCornerShape(999.dp)
                     )
                     .clickable { onToggleExpanded() }
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .padding(horizontal = 6.dp, vertical = 1.dp)
             )
             Text(
                 text = if (expanded) "\u2303" else "\u2304",
                 color = LuwakTokens.Cyan,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -518,30 +513,10 @@ private fun BannerPromosiCard(
         }
         if (expanded) {
             Spacer(Modifier.height(3.dp))
-            // Pensil edit HTML 0.1.102 (mock disetujui
-            // conk): cyan kanan bawah kartu, membuka
-            // Ekspor Konfig kolom Teks Promo HTML.
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Column { content() }
-                Icon(
-                    imageVector = LuwakIcons.Edit,
-                    contentDescription = tr(
-                        "Edit teks promo HTML"
-                    ),
-                    tint = LuwakTokens.Cyan,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(LuwakTokens.Card)
-                        .border(
-                            1.dp, LuwakTokens.Cyan,
-                            CircleShape
-                        )
-                        .clickable { onEditPromoClick() }
-                        .padding(6.dp)
-                )
-            }
+            // Pensil edit HTML dihilangkan 0.1.104
+            // (mock disetujui conk); edit teks HTML
+            // tetap lewat menu Ekspor Konfig.
+            content()
         }
     }
 }

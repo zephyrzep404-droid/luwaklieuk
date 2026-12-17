@@ -267,7 +267,6 @@ object LuwakI18n {
         "TEKS PROMO (HTML)" to "PROMO TEXT (HTML)",
         "PESAN KONFIG" to "CONFIG MESSAGE",
         "BANNER PROMOSI" to "PROMOTION BANNER",
-        "Edit teks promo HTML" to "Edit promo HTML text",
         "MODE" to "MODE",
         "Pilih mode tunneling" to "Choose tunneling mode",
         "PILIH MODE TUNNELING" to "CHOOSE TUNNELING MODE",
