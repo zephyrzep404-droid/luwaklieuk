@@ -1300,7 +1300,7 @@ class MainActivity : ComponentActivity() {
                             modifier = modifier.fillMaxSize()
                         ) {
                             ScreenHeader(
-                                "Pengaturan Auto Ping",
+                                "Auto Ping",
                                 onBackClick = { screen = Screen.HOME },
                                 onMenuClick = ::openDrawer
                             )

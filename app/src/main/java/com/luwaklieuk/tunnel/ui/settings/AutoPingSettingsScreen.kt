@@ -113,24 +113,54 @@ fun AutoPingSettingsScreen(
     ) {
         Text(
             tr(
-                "Ping berkala lewat tunnel; hasil di log Home, " +
-                    "perubahan langsung berlaku."
+                "Ping berkala lewat tunnel, hasil tampil di log " +
+                    "Home. Berlaku langsung walau terhubung."
             ),
             color = LuwakTokens.Muted,
             fontSize = 11.sp
         )
 
+        // 0.1.97 selaras mock persis: mode chip sebaris
+        // + keterangan mode terpilih saja (sebelumnya 4
+        // baris radio bertumpuk, keterangan semua tampil).
         SettingsCard(title = "MODE AUTO PING") {
-            AutoPingMode.entries.forEach { mode ->
-                ModeRow(
-                    mode = mode,
-                    selected = settings.mode == mode,
-                    onClick = {
-                        settings = settings.copy(mode = mode)
-                        notice = null
-                    }
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AutoPingMode.entries.forEach { mode ->
+                    MethodChip(
+                        label = tr(mode.label),
+                        selected = settings.mode == mode,
+                        onClick = {
+                            settings = settings.copy(mode = mode)
+                            notice = null
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                tr(
+                    when (settings.mode) {
+                        AutoPingMode.OFF ->
+                            "Tidak ada ping otomatis. Tunnel " +
+                                "dibiarkan apa adanya."
+                        AutoPingMode.KEEP_ALIVE ->
+                            "Ping berkala, hasil di log. Koneksi " +
+                                "tidak disentuh walau ping gagal."
+                        AutoPingMode.RESET ->
+                            "Gagal mencapai ambang berturut-turut " +
+                                "\u2192 sambung ulang tunnel otomatis."
+                        AutoPingMode.AGGRESSIVE ->
+                            "Seperti Reset, plus coba ulang " +
+                                "berkala bila sambung ulangnya gagal."
+                    }
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
+            )
         }
 
         SettingsCard(title = "METODE PING") {
@@ -154,29 +184,27 @@ fun AutoPingSettingsScreen(
             Text(
                 when (settings.method) {
                     AutoPingMethod.STUN ->
-                        "STUN UDP lewat tunnel — butuh UDP umum. " +
-                            "SSH/SlowDNS hanya DNS (port 53), " +
-                            "STUN di sana gagal jujur; pakai " +
-                            "DNS/TCP/HTTP."
+                        "UDP ke server STUN lewat tunnel. Butuh UDP " +
+                            "umum — di SSH/SlowDNS gagal jujur, " +
+                            "pakai DNS/TCP/HTTP."
                     AutoPingMethod.DNS ->
-                        "Query DNS host URL (UDP 53) lewat " +
-                            "tunnel — jalan di semua mode."
+                        "Query DNS (UDP 53) lewat tunnel. Jalan di " +
+                            "semua mode, termasuk SSH."
                     AutoPingMethod.TCP ->
-                        "TCP connect ke host:port URL lewat " +
-                            "tunnel — jalan di semua mode."
+                        "TCP connect ke host:port URL lewat tunnel. " +
+                            "Jalan di semua mode."
                     AutoPingMethod.HTTP ->
-                        "HTTP(S) GET ke URL lewat tunnel; HTTPS " +
-                            "TLS + verifikasi hostname beneran."
+                        "HTTP(S) GET lewat tunnel; HTTPS pakai TLS + " +
+                            "verifikasi hostname beneran."
                 },
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
             )
-        }
-
-        SettingsCard(title = "TARGET") {
-          // 0.1.95: kolom target mengikuti metode —
-          // STUN saja yang menampilkan Target+Port STUN,
-          // metode lain cukup URL.
+            // 0.1.97 selaras mock: kolom target di dalam
+            // kartu METODE PING (bukan kartu TARGET
+            // terpisah), mengikuti metode terpilih —
+            // STUN saja Target+Port STUN, lain cukup URL.
+            Spacer(Modifier.height(8.dp))
           if (settings.method == AutoPingMethod.STUN) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -221,7 +249,7 @@ fun AutoPingSettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SettingsField(
-                    label = "Interval (detik)",
+                    label = "Interval (dtk)",
                     value = intervalText,
                     onValueChange = {
                         intervalText = it.filter { c -> c.isDigit() }
@@ -231,7 +259,7 @@ fun AutoPingSettingsScreen(
                     modifier = Modifier.weight(1f)
                 )
                 SettingsField(
-                    label = "Batas waktu (detik)",
+                    label = "Batas waktu (dtk)",
                     value = timeoutText,
                     onValueChange = {
                         timeoutText = it.filter { c -> c.isDigit() }
@@ -247,7 +275,7 @@ fun AutoPingSettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SettingsField(
-                    label = "Ambang kegagalan (kali)",
+                    label = "Ambang gagal (kali)",
                     value = thresholdText,
                     onValueChange = {
                         thresholdText = it.filter { c -> c.isDigit() }
@@ -257,7 +285,7 @@ fun AutoPingSettingsScreen(
                     modifier = Modifier.weight(1f)
                 )
                 SettingsField(
-                    label = "Jeda coba ulang (detik)",
+                    label = "Jeda coba ulang (dtk)",
                     value = retryDelayText,
                     onValueChange = {
                         retryDelayText = it.filter { c -> c.isDigit() }
@@ -269,9 +297,12 @@ fun AutoPingSettingsScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Ambang + jeda untuk Reset/Agresif; sambung " +
-                    "ulang maks $AUTO_PING_MAX_RECONNECT_ATTEMPTS " +
-                    "kali berturut-turut tanpa ping sukses.",
+                "Ambang + jeda dipakai mode Reset/Agresif. " +
+                    "Sambung ulang maks " +
+                    "$AUTO_PING_MAX_RECONNECT_ATTEMPTS kali " +
+                    "berturut-turut tanpa ping sukses — batas " +
+                    "tercapai ditulis di log, ping lanjut " +
+                    "Keep-alive.",
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
             )
@@ -284,14 +315,14 @@ fun AutoPingSettingsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        tr("Tampilkan laporan Auto Ping di log"),
+                        tr("Tampilkan laporan di log"),
                         color = LuwakTokens.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Ping ms + Mbps di log. OFF = laporan " +
-                            "disembunyikan, monitor tetap jalan.",
+                        "Baris ping (ms) + Mbps. OFF = disembunyikan, " +
+                            "monitor tetap jalan.",
                         color = LuwakTokens.Muted,
                         fontSize = 11.sp
                     )
@@ -340,55 +371,73 @@ fun AutoPingSettingsScreen(
             )
         }
 
-        Button(
-            onClick = {
-                val candidate = settings.copy(
-                    stunPort = stunPortText.toIntOrNull() ?: -1,
-                    intervalSec = intervalText.toIntOrNull() ?: -1,
-                    timeoutSec = timeoutText.toIntOrNull() ?: -1,
-                    failThreshold = thresholdText.toIntOrNull() ?: -1,
-                    retryDelaySec = retryDelayText.toIntOrNull() ?: -1
-                )
-                val problem = candidate.validationProblem()
-                if (problem != null) {
-                    notice = problem
-                    noticeIsError = true
-                } else {
-                    val safe = candidate.sanitized()
-                    AppSettingsStore.saveAutoPingSettings(context, safe)
-                    applySettings(safe)
-                    notice = "Auto Ping tersimpan: ${safe.summary()}"
+        // 0.1.97 selaras mock: tombol sejajar —
+        // Kembalikan Bawaan kiri, Simpan Auto Ping kanan.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    applySettings(AutoPingSettings())
+                    notice = tr(
+                        "Nilai bawaan dimuat — ketuk Simpan " +
+                            "untuk menerapkannya."
+                    )
                     noticeIsError = false
-                    onSaved(safe)
-                }
-            },
-            border = BorderStroke(1.dp, LuwakTokens.Gold),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Transparent,
-                contentColor = LuwakTokens.White
-            ),
-            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            modifier = Modifier.fillMaxWidth()
-                .background(
-                    LuwakTokens.ConnectGradient,
-                    RoundedCornerShape(LuwakTokens.ButtonRadius)
+                },
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    tr("Kembalikan Bawaan"),
+                    color = LuwakTokens.White,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
-        ) {
-            Text(tr("Simpan Pengaturan Auto Ping"), fontWeight = FontWeight.Bold)
-        }
-        OutlinedButton(
-            onClick = {
-                applySettings(AutoPingSettings())
-                notice = tr(
-                    "Nilai bawaan dimuat — ketuk Simpan " +
-                        "untuk menerapkannya."
+            }
+            Button(
+                onClick = {
+                    val candidate = settings.copy(
+                        stunPort = stunPortText.toIntOrNull() ?: -1,
+                        intervalSec = intervalText.toIntOrNull() ?: -1,
+                        timeoutSec = timeoutText.toIntOrNull() ?: -1,
+                        failThreshold = thresholdText.toIntOrNull() ?: -1,
+                        retryDelaySec = retryDelayText.toIntOrNull() ?: -1
+                    )
+                    val problem = candidate.validationProblem()
+                    if (problem != null) {
+                        notice = problem
+                        noticeIsError = true
+                    } else {
+                        val safe = candidate.sanitized()
+                        AppSettingsStore.saveAutoPingSettings(context, safe)
+                        applySettings(safe)
+                        notice = "Auto Ping tersimpan: ${safe.summary()}"
+                        noticeIsError = false
+                        onSaved(safe)
+                    }
+                },
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = LuwakTokens.White
+                ),
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                modifier = Modifier.weight(1f)
+                    .background(
+                        LuwakTokens.ConnectGradient,
+                        RoundedCornerShape(LuwakTokens.ButtonRadius)
+                    )
+            ) {
+                Text(
+                    tr("Simpan Auto Ping"),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                noticeIsError = false
-            },
-            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(tr("Kembalikan Bawaan"), color = LuwakTokens.Danger)
+            }
         }
         Spacer(Modifier.height(16.dp))
     }
@@ -424,77 +473,6 @@ private fun SettingsCard(
 }
 
 @Composable
-private fun ModeRow(
-    mode: AutoPingMode,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-            .then(
-                if (selected) {
-                    Modifier.background(
-                        LuwakTokens.InnerGradientCyanToPink,
-                        RoundedCornerShape(LuwakTokens.ChipRadius)
-                    )
-                } else {
-                    Modifier.background(
-                        LuwakTokens.InnerCard,
-                        RoundedCornerShape(LuwakTokens.ChipRadius)
-                    )
-                }
-            )
-            // Border cyan penuh hanya penanda TERPILIH;
-            // yang tidak terpilih cukup garis emas sudut.
-            .then(
-                if (selected) {
-                    Modifier.border(
-                        1.dp,
-                        LuwakTokens.Cyan,
-                        RoundedCornerShape(LuwakTokens.ChipRadius)
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp)
-    ) {
-        // Penanda radio neon: lingkaran isi cyan bila terpilih.
-        Text(
-            if (selected) "◉" else "○",
-            color = if (selected) {
-                LuwakTokens.Cyan
-            } else {
-                LuwakTokens.Muted
-            },
-            fontSize = 15.sp
-        )
-        Column(modifier = Modifier.padding(start = 12.dp)) {
-            Text(
-                tr(mode.label),
-                color = if (selected) {
-                    LuwakTokens.Cyan
-                } else {
-                    LuwakTokens.White
-                },
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                tr(mode.description),
-                color = LuwakTokens.Muted,
-                fontSize = 11.sp
-            )
-        }
-    }
-    Spacer(Modifier.height(6.dp))
-}
-
-@Composable
 private fun MethodChip(
     label: String,
     selected: Boolean,
@@ -504,7 +482,7 @@ private fun MethodChip(
     Text(
         label,
         color = LuwakTokens.White,
-        fontSize = 12.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,
@@ -544,24 +522,30 @@ private fun SettingsField(
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(tr(label)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = LuwakTokens.White,
-            unfocusedTextColor = LuwakTokens.White,
-            focusedContainerColor = LuwakTokens.InnerCard,
-            unfocusedContainerColor = LuwakTokens.InnerCard,
-            cursorColor = LuwakTokens.Cyan,
-            focusedBorderColor = LuwakTokens.Cyan,
-            unfocusedBorderColor = LuwakTokens.CardBorder,
-            focusedLabelColor = LuwakTokens.Cyan,
-            unfocusedLabelColor = LuwakTokens.White
-        ),
-        shape = RoundedCornerShape(LuwakTokens.FieldRadius),
-        modifier = modifier.fillMaxWidth()
-    )
+    Column(modifier = modifier) {
+        Text(
+            tr(label),
+            color = LuwakTokens.Gold,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(3.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = LuwakTokens.White,
+                unfocusedTextColor = LuwakTokens.White,
+                focusedContainerColor = LuwakTokens.InnerCard,
+                unfocusedContainerColor = LuwakTokens.InnerCard,
+                cursorColor = LuwakTokens.Cyan,
+                focusedBorderColor = LuwakTokens.Cyan,
+                unfocusedBorderColor = LuwakTokens.CardBorder
+            ),
+            shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }

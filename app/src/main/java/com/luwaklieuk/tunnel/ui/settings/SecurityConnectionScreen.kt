@@ -2,7 +2,6 @@ package com.luwaklieuk.tunnel.ui.settings
 
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -87,8 +85,8 @@ fun SecurityConnectionScreen(
         SecurityCard(title = "KEAMANAN & KONEKSI") {
             ToggleRow(
                 label = "Kill switch",
-                detail = "Tunnel putus: internet diblokir, " +
-                    "tidak bocor tanpa VPN.",
+                detail = "Tunnel putus tak terduga: internet " +
+                    "diblokir, bukan bocor tanpa VPN.",
                 checked = settings.killSwitch,
                 onCheckedChange = {
                     update(settings.copy(killSwitch = it))
@@ -96,8 +94,8 @@ fun SecurityConnectionScreen(
             )
             ToggleRow(
                 label = "Sambung ulang otomatis",
-                detail = "Putus/ping gagal: sambung ulang " +
-                    "sendiri, maks 5 kali.",
+                detail = "Tunnel putus / ping gagal beruntun: " +
+                    "sambung ulang sendiri (maks 5 kali).",
                 checked = settings.autoReconnect,
                 onCheckedChange = {
                     update(settings.copy(autoReconnect = it))
@@ -106,7 +104,7 @@ fun SecurityConnectionScreen(
             ToggleRow(
                 label = "Keep-alive",
                 detail = "Ping berkala supaya koneksi tidak " +
-                    "tidur; atur di Auto Ping.",
+                    "tidur. Metode/interval di Auto Ping.",
                 checked = settings.keepAlive,
                 onCheckedChange = {
                     update(settings.copy(keepAlive = it))
@@ -115,7 +113,9 @@ fun SecurityConnectionScreen(
             Text(
                 tr(
                     if (ServerListStore.storageEncrypted) {
-                        "Konfig terenkripsi: ON (Android Keystore)."
+                        "Konfig terenkripsi: ON — daftar server " +
+                                "tersimpan terenkripsi (Android " +
+                                "Keystore), password/UUID tidak polos."
                     } else {
                         "Konfig terenkripsi: belum aktif di " +
                             "perangkat ini, tersimpan lokal."
@@ -136,7 +136,8 @@ fun SecurityConnectionScreen(
             }
             Text(
                 "Fingerprint server disimpan saat CONNECT " +
-                    "pertama; beda = dibatalkan sebelum " +
+                    "pertama dan wajib sama berikutnya — " +
+                    "beda = koneksi dibatalkan sebelum " +
                     "password dikirim (anti-MITM).",
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
@@ -199,36 +200,33 @@ fun SecurityConnectionScreen(
                 history.forEach { entry ->
                     HistoryRow(entry)
                 }
-                OutlinedButton(
+                // 0.1.97 selaras mock: Hapus Riwayat teks
+                // emas di tengah, keterangan widget di
+                // dalam kartu riwayat.
+                TextButton(
                     onClick = {
                         ConnectionHistoryStore.clear(context)
                         history = emptyList()
                     },
-                    shape = RoundedCornerShape(
-                        LuwakTokens.ButtonRadius
-                    ),
-                    border = BorderStroke(1.dp, LuwakTokens.Cyan),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(tr("Hapus Riwayat"), color = LuwakTokens.Cyan)
+                    Text(
+                        tr("Hapus Riwayat"),
+                        color = LuwakTokens.Gold,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
+            Text(
+                tr(
+                    "Widget: tekan lama layar utama > Widget > " +
+                        "Luwaklieuk — tombol CONNECT/DISCONNECT " +
+                        "cepat + status."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
+            )
         }
-
-        Text(
-            tr(
-                "Widget: tekan lama layar utama > Widget > " +
-                    "Luwaklieuk."
-            ),
-            color = LuwakTokens.Muted,
-            fontSize = 11.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-                .background(LuwakTokens.InnerCard)
-                .goldCornerLines(LuwakTokens.ChipRadius)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-        )
     }
 
     pendingHostKeyReset?.let { entry ->
@@ -272,43 +270,41 @@ private fun HostKeyRow(
     entry: SshHostKeyStore.Entry,
     onReset: () -> Unit
 ) {
+    // 0.1.97 selaras mock: dua baris polos (target;
+    // fingerprint (tipe) \u00b7 tersimpan tanggal) +
+    // Reset Fingerprint teks emas di tengah.
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-            .background(LuwakTokens.InnerCard)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             entry.displayTarget,
             color = LuwakTokens.White,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
-            "${entry.fingerprint} (${entry.keyType})",
+            "${entry.fingerprint} (${entry.keyType}) " +
+                "\u00b7 " + tr("tersimpan") + " " +
+                if (entry.firstSeenMillis > 0L) {
+                    SimpleDateFormat(
+                        "dd MMM yyyy HH:mm", Locale("in", "ID")
+                    ).format(Date(entry.firstSeenMillis))
+                } else {
+                    tr("tidak tercatat")
+                },
             color = LuwakTokens.Muted,
             fontSize = 11.sp
         )
-        Text(
-            tr("Pertama tersimpan:") + " " + if (entry.firstSeenMillis > 0L) {
-                SimpleDateFormat(
-                    "dd MMM yyyy HH:mm", Locale("in", "ID")
-                ).format(Date(entry.firstSeenMillis))
-            } else {
-                tr("tidak tercatat")
-            },
-            color = LuwakTokens.Muted,
-            fontSize = 11.sp
-        )
-        OutlinedButton(
+        TextButton(
             onClick = onReset,
-            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            border = BorderStroke(1.dp, LuwakTokens.Pink),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(tr("Reset Fingerprint"), color = LuwakTokens.Danger)
+            Text(
+                tr("Reset Fingerprint"),
+                color = LuwakTokens.Gold,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
@@ -322,7 +318,10 @@ private fun SecurityCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(LuwakTokens.CardRadius))
-            .background(LuwakTokens.Card)
+            .background(
+                LuwakTokens.CardGradientCyanToPink,
+                RoundedCornerShape(LuwakTokens.CardRadius)
+            )
             // 0.1.68: radius disamakan kartu lain (20dp),
             // border netral lama diganti garis emas sudut.
             .goldCornerLines()
@@ -378,36 +377,40 @@ private fun HistoryRow(entry: ConnectionHistoryEntry) {
     val dateFormat = remember {
         SimpleDateFormat("dd MMM HH:mm", Locale("in", "ID"))
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-            .background(LuwakTokens.InnerCard)
-            .padding(horizontal = 10.dp, vertical = 7.dp)
-    ) {
-        Text(
-            "${entry.configName.ifBlank { "Konfig" }} • " +
-                entry.modeLabel,
-            color = LuwakTokens.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            "${dateFormat.format(Date(entry.startedAtMillis))} • " +
-                "durasi ${formatDuration(entry.durationMillis)} • " +
-                "↓${formatBytes(entry.downloadBytes)} " +
-                "↑${formatBytes(entry.uploadBytes)}",
-            color = LuwakTokens.Muted,
-            fontSize = 11.sp
-        )
+    // 0.1.97 selaras mock: satu baris teks (nama emas,
+    // sisanya abu-abu); mode + alasan putus tetap ikut
+    // supaya tidak ada info jujur yang hilang.
+    val rest = " \u00b7 " + entry.modeLabel + " \u00b7 " +
+        dateFormat.format(Date(entry.startedAtMillis)) +
+        " \u00b7 durasi " + formatDuration(entry.durationMillis) +
+        " \u00b7 \u2193" + formatBytes(entry.downloadBytes) +
+        " \u2191" + formatBytes(entry.uploadBytes) +
         if (entry.endReason.isNotBlank()) {
-            Text(
-                entry.endReason,
-                color = LuwakTokens.Muted,
-                fontSize = 11.sp
-            )
+            " \u00b7 " + entry.endReason
+        } else {
+            ""
         }
-    }
+    Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = LuwakTokens.Gold,
+                    fontWeight = FontWeight.Bold
+                )
+            ) {
+                append(entry.configName.ifBlank { "Konfig" })
+            }
+            withStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = LuwakTokens.Muted
+                )
+            ) {
+                append(rest)
+            }
+        },
+        fontSize = 11.sp,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 private fun formatDuration(millis: Long): String {

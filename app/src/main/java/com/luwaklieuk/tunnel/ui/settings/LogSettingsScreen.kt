@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -80,7 +82,10 @@ fun LogSettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(LuwakTokens.CardRadius))
-                .background(LuwakTokens.Card)
+                .background(
+                    LuwakTokens.CardGradientCyanToPink,
+                    RoundedCornerShape(LuwakTokens.CardRadius)
+                )
                 // 0.1.68: radius disamakan kartu lain,
                 // border netral lama diganti garis emas.
                 .goldCornerLines()
@@ -106,8 +111,8 @@ fun LogSettingsScreen(
                     )
                     Text(
                         tr(
-                            "Log lama terhapus sesuai batas; " +
-                                "mati = maks 1000 baris."
+                            "Baris lama terhapus sendiri sesuai batas. " +
+                                "Mati = maks 1000 baris."
                         ),
                         color = LuwakTokens.Muted,
                         fontSize = 11.sp
@@ -140,7 +145,7 @@ fun LogSettingsScreen(
                     modifier = Modifier.weight(1f)
                 )
                 LogNumberField(
-                    label = "Hapus lebih tua dari (jam)",
+                    label = "Hapus lebih tua (jam)",
                     value = maxAgeText,
                     enabled = autoDelete,
                     onValueChange = {
@@ -152,80 +157,81 @@ fun LogSettingsScreen(
             }
             Text(
                 tr(
-                    "Rentang 10–10000 baris, 1–8760 jam."
+                    "Rentang 10–10000 baris · 1–8760 jam " +
+                            "(24 = log kemarin terhapus)."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
             )
-            message?.let { text ->
-                Text(
-                    text,
-                    color = if (messageIsError) {
-                        LuwakTokens.Pink
-                    } else {
-                        LuwakTokens.Green
-                    },
-                    fontSize = 13.sp
-                )
-            }
-            Button(
-                onClick = {
-                    val maxLines = maxLinesText.toIntOrNull()
-                    val maxAge = maxAgeText.toIntOrNull()
-                    when {
-                        autoDelete && (maxLines == null ||
-                            maxLines !in 10..10000) -> {
-                            messageIsError = true
-                            message = "Simpan maksimal harus " +
-                                "angka 10–10000 baris."
-                        }
-                        autoDelete && (maxAge == null ||
-                            maxAge !in 1..8760) -> {
-                            messageIsError = true
-                            message = "Batas umur harus angka " +
-                                "1–8760 jam."
-                        }
-                        else -> {
-                            val saved = LogSettings(
-                                autoDelete = autoDelete,
-                                maxLines = maxLines
-                                    ?: stored.maxLines,
-                                maxAgeHours = maxAge
-                                    ?: stored.maxAgeHours
-                            ).sanitized()
-                            AppSettingsStore.saveLogSettings(
-                                context, saved
-                            )
-                            onSaved(saved)
-                            messageIsError = false
-                            message = if (saved.autoDelete) {
-                                "Tersimpan. Log disimpan " +
-                                    "maksimal ${saved.maxLines} " +
-                                    "baris dan ${saved.maxAgeHours} " +
-                                    "jam terakhir."
-                            } else {
-                                "Tersimpan. Hapus otomatis mati; " +
-                                    "log disimpan maksimal 1000 baris."
-                            }
+        }
+        message?.let { text ->
+            Text(
+                text,
+                color = if (messageIsError) {
+                    LuwakTokens.Pink
+                } else {
+                    LuwakTokens.Green
+                },
+                fontSize = 13.sp
+            )
+        }
+        Button(
+            onClick = {
+                val maxLines = maxLinesText.toIntOrNull()
+                val maxAge = maxAgeText.toIntOrNull()
+                when {
+                    autoDelete && (maxLines == null ||
+                        maxLines !in 10..10000) -> {
+                        messageIsError = true
+                        message = "Simpan maksimal harus " +
+                            "angka 10–10000 baris."
+                    }
+                    autoDelete && (maxAge == null ||
+                        maxAge !in 1..8760) -> {
+                        messageIsError = true
+                        message = "Batas umur harus angka " +
+                            "1–8760 jam."
+                    }
+                    else -> {
+                        val saved = LogSettings(
+                            autoDelete = autoDelete,
+                            maxLines = maxLines
+                                ?: stored.maxLines,
+                            maxAgeHours = maxAge
+                                ?: stored.maxAgeHours
+                        ).sanitized()
+                        AppSettingsStore.saveLogSettings(
+                            context, saved
+                        )
+                        onSaved(saved)
+                        messageIsError = false
+                        message = if (saved.autoDelete) {
+                            "Tersimpan. Log disimpan " +
+                                "maksimal ${saved.maxLines} " +
+                                "baris dan ${saved.maxAgeHours} " +
+                                "jam terakhir."
+                        } else {
+                            "Tersimpan. Hapus otomatis mati; " +
+                                "log disimpan maksimal 1000 baris."
                         }
                     }
-                },
-                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                // 0.1.82: gradasi merah-cyan kayak CONNECT +
-                // outline emas + teks putih.
-                border = BorderStroke(1.dp, LuwakTokens.Gold),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = LuwakTokens.White
-                ),
-                modifier = Modifier.fillMaxWidth()
-                    .background(
-                        LuwakTokens.ConnectGradient,
-                        RoundedCornerShape(LuwakTokens.ButtonRadius)
-                    )
-            ) {
-                Text(tr("Simpan"), fontWeight = FontWeight.Bold)
-            }
+                }
+            },
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            // 0.1.82: gradasi merah-cyan kayak CONNECT +
+            // outline emas + teks putih.
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Transparent,
+                contentColor = LuwakTokens.White
+            ),
+            modifier = Modifier.fillMaxWidth()
+                .background(
+                    LuwakTokens.ConnectGradient,
+                    RoundedCornerShape(LuwakTokens.ButtonRadius)
+                )
+        ) {
+            Text(tr("Simpan"), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -238,16 +244,23 @@ private fun LogNumberField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        label = { Text(tr(label)) },
-        singleLine = true,
-        enabled = enabled,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        colors = OutlinedTextFieldDefaults.colors(
+    Column(modifier = modifier) {
+        Text(
+            tr(label),
+            color = LuwakTokens.Gold,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(3.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            enabled = enabled,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number
+            ),
+            colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = LuwakTokens.White,
             unfocusedTextColor = LuwakTokens.White,
             disabledTextColor = LuwakTokens.Muted,
@@ -257,10 +270,9 @@ private fun LogNumberField(
             cursorColor = LuwakTokens.Cyan,
             focusedBorderColor = LuwakTokens.Cyan,
             unfocusedBorderColor = LuwakTokens.CardBorder,
-            focusedLabelColor = LuwakTokens.Cyan,
-            unfocusedLabelColor = LuwakTokens.White
-        ),
-        shape = RoundedCornerShape(LuwakTokens.FieldRadius),
-        modifier = modifier.fillMaxWidth()
-    )
+            ),
+            shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
