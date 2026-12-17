@@ -112,6 +112,36 @@ fun StatusDetailCard(
         "Trafik sesi: —"
     }
     val expiresAt = state.config?.expiresAtEpochMs ?: 0L
+    // 0.1.95 (permintaan conk): posisi Kedaluwarsa dan
+    // IP ditukar — Kedaluwarsa di atas (posisi IP lama),
+    // IP di bawah dekat Refresh IP (posisi Kedaluwarsa
+    // lama). Keduanya SELALU tampil walau kartu dilipat,
+    // supaya peringatan kedaluwarsa langsung kelihatan
+    // dan Refresh IP tidak yatim tanpa IP-nya.
+    val expiryText: String? = if (expiresAt > 0L) {
+        val remainingMs = expiresAt - nowMs
+        if (remainingMs <= 0L) {
+            tr("⚠ Sudah kedaluwarsa")
+        } else {
+            val days = remainingMs / 86_400_000L
+            val hours = (remainingMs % 86_400_000L) / 3_600_000L
+            val english = LuwakI18n.isEnglish
+            val format = SimpleDateFormat(
+                "dd MMM yyyy HH:mm",
+                if (english) Locale.ENGLISH else Locale("in", "ID")
+            )
+            format.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+            val whenText = format.format(Date(expiresAt))
+            if (english) {
+                "⚠ Expires $whenText WIB · ${days}d ${hours}h left"
+            } else {
+                "⚠ Kedaluwarsa $whenText WIB · sisa " +
+                    "${days} hari ${hours} jam"
+            }
+        }
+    } else {
+        null
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -147,16 +177,18 @@ fun StatusDetailCard(
             )
         }
         Spacer(Modifier.height(3.dp))
-        Text(
-            text = ipLine,
-            color = LuwakTokens.White,
-            fontSize = 10.sp,
-            maxLines = 1,
-            softWrap = false,
-            overflow = androidx.compose.ui.text.style
-                .TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
+        expiryText?.let { text ->
+            Text(
+                text = text,
+                color = LuwakTokens.Danger,
+                fontSize = 10.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style
+                    .TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         if (expanded) {
         // 0.1.76 (audit 2): dulu satu baris panjang
         // kepotong tepi kanan; sekarang dua baris, masing-
@@ -181,39 +213,17 @@ fun StatusDetailCard(
                 .TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth()
         )
-        if (expiresAt > 0L) {
-            val remainingMs = expiresAt - nowMs
-            val expiryText = if (remainingMs <= 0L) {
-                tr("⚠ Sudah kedaluwarsa")
-            } else {
-                val days = remainingMs / 86_400_000L
-                val hours = (remainingMs % 86_400_000L) / 3_600_000L
-                val english = LuwakI18n.isEnglish
-                val format = SimpleDateFormat(
-                    "dd MMM yyyy HH:mm",
-                    if (english) Locale.ENGLISH else Locale("in", "ID")
-                )
-                format.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
-                val whenText = format.format(Date(expiresAt))
-                if (english) {
-                    "⚠ Expires $whenText WIB · ${days}d ${hours}h left"
-                } else {
-                    "⚠ Kedaluwarsa $whenText WIB · sisa " +
-                        "${days} hari ${hours} jam"
-                }
-            }
-            Text(
-                text = expiryText,
-                color = LuwakTokens.Danger,
-                fontSize = 10.sp,
-                maxLines = 1,
-                softWrap = false,
-                overflow = androidx.compose.ui.text.style
-                    .TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
-        }
+        Text(
+            text = ipLine,
+            color = LuwakTokens.White,
+            fontSize = 10.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style
+                .TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
         // Ikon pensil 0.1.61 (permintaan user): membuka
         // editor manual jalur chip mode yang sama. Label
         // jujur (0.1.68): ada konfig aktif = edit konfig

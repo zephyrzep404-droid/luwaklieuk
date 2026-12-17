@@ -106,19 +106,18 @@ fun AutoPingSettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(
-                start = 16.dp, end = 16.dp,
-                top = 8.dp, bottom = 16.dp
+                start = 12.dp, end = 12.dp,
+                top = 8.dp, bottom = 12.dp
             ),
-        verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             tr(
-                "Ping berkala lewat tunnel selama terhubung. " +
-                    "Hasilnya tampil di log Home. Perubahan " +
-                    "langsung berlaku walau sedang terhubung."
+                "Ping berkala lewat tunnel; hasil di log Home, " +
+                    "perubahan langsung berlaku."
             ),
-            color = LuwakTokens.White,
-            fontSize = 13.sp
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
         )
 
         SettingsCard(title = "MODE AUTO PING") {
@@ -155,31 +154,30 @@ fun AutoPingSettingsScreen(
             Text(
                 when (settings.method) {
                     AutoPingMethod.STUN ->
-                        "STUN Binding Request UDP ke target STUN " +
-                            "lewat tunnel. Butuh UDP umum: jalan " +
-                            "di V2Ray/Shadowsocks/WireGuard/" +
-                            "Hysteria2/OpenVPN. Mode SSH + " +
-                            "SlowDNS hanya meneruskan DNS " +
-                            "(port 53), jadi STUN di sana gagal " +
-                            "jujur di log — pakai DNS/TCP/HTTP."
+                        "STUN UDP lewat tunnel — butuh UDP umum. " +
+                            "SSH/SlowDNS hanya DNS (port 53), " +
+                            "STUN di sana gagal jujur; pakai " +
+                            "DNS/TCP/HTTP."
                     AutoPingMethod.DNS ->
-                        "Query DNS host URL ke server DNS konfig " +
-                            "(UDP port 53) lewat tunnel. Jalan " +
-                            "di semua mode, termasuk SSH."
+                        "Query DNS host URL (UDP 53) lewat " +
+                            "tunnel — jalan di semua mode."
                     AutoPingMethod.TCP ->
                         "TCP connect ke host:port URL lewat " +
-                            "tunnel. Jalan di semua mode."
+                            "tunnel — jalan di semua mode."
                     AutoPingMethod.HTTP ->
-                        "HTTP(S) GET ke URL lewat tunnel, baris " +
-                            "status dibaca. HTTPS memakai TLS " +
-                            "+ verifikasi hostname beneran."
+                        "HTTP(S) GET ke URL lewat tunnel; HTTPS " +
+                            "TLS + verifikasi hostname beneran."
                 },
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
             )
         }
 
         SettingsCard(title = "TARGET") {
+          // 0.1.95: kolom target mengikuti metode —
+          // STUN saja yang menampilkan Target+Port STUN,
+          // metode lain cukup URL.
+          if (settings.method == AutoPingMethod.STUN) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -204,7 +202,7 @@ fun AutoPingSettingsScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
-            Spacer(Modifier.height(8.dp))
+          } else {
             SettingsField(
                 label = "URL (DNS/TCP/HTTP)",
                 value = settings.url,
@@ -214,6 +212,7 @@ fun AutoPingSettingsScreen(
                 },
                 keyboardType = KeyboardType.Uri
             )
+          }
         }
 
         SettingsCard(title = "WAKTU & AMBANG") {
@@ -270,15 +269,11 @@ fun AutoPingSettingsScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Ambang + jeda dipakai mode Reset/Agresif. " +
-                    "Sambung ulang dibatasi " +
-                    "$AUTO_PING_MAX_RECONNECT_ATTEMPTS kali " +
-                    "berturut-turut tanpa ping sukses, supaya " +
-                    "tidak jadi loop reconnect — batas tercapai " +
-                    "ditulis di log dan ping lanjut sebagai " +
-                    "Keep-alive sampai ada ping sukses.",
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                "Ambang + jeda untuk Reset/Agresif; sambung " +
+                    "ulang maks $AUTO_PING_MAX_RECONNECT_ATTEMPTS " +
+                    "kali berturut-turut tanpa ping sukses.",
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
             )
         }
 
@@ -291,16 +286,14 @@ fun AutoPingSettingsScreen(
                     Text(
                         tr("Tampilkan laporan Auto Ping di log"),
                         color = LuwakTokens.White,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Baris ping (ms) + kecepatan Mbps untuk " +
-                            "semua metode (STUN/DNS/TCP/HTTP). " +
-                            "OFF = laporan disembunyikan, " +
-                            "monitor tetap jalan.",
-                        color = LuwakTokens.White,
-                        fontSize = 12.sp
+                        "Ping ms + Mbps di log. OFF = laporan " +
+                            "disembunyikan, monitor tetap jalan.",
+                        color = LuwakTokens.Muted,
+                        fontSize = 11.sp
                     )
                 }
                 Switch(
@@ -417,15 +410,15 @@ private fun SettingsCard(
             // 0.1.68: border netral lama diganti garis
             // emas sudut memudar seperti kartu Home/Konfig.
             .goldCornerLines()
-            .padding(LuwakTokens.CardPadding)
+            .padding(12.dp)
     ) {
         Text(
             tr(title),
             color = LuwakTokens.Gold,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         content()
     }
 }
@@ -467,9 +460,8 @@ private fun ModeRow(
                     Modifier
                 }
             )
-            .goldCornerLines(LuwakTokens.ChipRadius)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
         // Penanda radio neon: lingkaran isi cyan bila terpilih.
         Text(
@@ -479,7 +471,7 @@ private fun ModeRow(
             } else {
                 LuwakTokens.Muted
             },
-            fontSize = 18.sp
+            fontSize = 15.sp
         )
         Column(modifier = Modifier.padding(start = 12.dp)) {
             Text(
@@ -489,17 +481,17 @@ private fun ModeRow(
                 } else {
                     LuwakTokens.White
                 },
-                fontSize = 15.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 tr(mode.description),
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
             )
         }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(6.dp))
 }
 
 @Composable
@@ -512,7 +504,7 @@ private fun MethodChip(
     Text(
         label,
         color = LuwakTokens.White,
-        fontSize = 14.sp,
+        fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,
@@ -538,9 +530,8 @@ private fun MethodChip(
                     Modifier
                 }
             )
-            .goldCornerLines(LuwakTokens.ChipRadius)
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 7.dp),
         textAlign = TextAlign.Center
     )
 }

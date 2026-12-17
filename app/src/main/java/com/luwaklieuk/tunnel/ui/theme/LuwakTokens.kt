@@ -77,6 +77,16 @@ object LuwakTokens {
     val CardGradientPinkToCyan = Brush.horizontalGradient(
         listOf(Color(0xFF3D1418), Color(0xFF0F1D2E), Color(0xFF0C3049))
     )
+    // 0.1.95 (permintaan conk): panel PILIH MODE
+    // TUNNELING sedikit transparan — latar Home samar
+    // kelihatan, teks tetap 100% pekat supaya terbaca.
+    val ModePanelGradient = Brush.horizontalGradient(
+        listOf(
+            Color(0xD13D1418), Color(0xD10F1D2E),
+            Color(0xD10C3049)
+        )
+    )
+    val InnerCardTranslucent = Color(0xB8172A42)
     val InnerGradientCyanToPink = Brush.horizontalGradient(
         listOf(Color(0xFF12344A), Color(0xFF1B2A3E), Color(0xFF44202A))
     )

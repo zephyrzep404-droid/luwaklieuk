@@ -780,6 +780,45 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                // Impor dedup (0.1.95, permintaan conk):
+                // akun/server sama dengan entri lama —
+                // tanya perbarui lama atau tambah baru,
+                // tidak ada yang hilang diam-diam.
+                if (configState.pendingDuplicateName != null) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            configViewModel
+                                .cancelDuplicateImport()
+                        },
+                        title = {
+                            Text(tr("Konfig sudah ada"))
+                        },
+                        text = {
+                            Text(
+                                tr(
+                                    "Akun/server konfig ini sama " +
+                                        "dengan yang sudah ada " +
+                                        "di daftar. Perbarui " +
+                                        "yang lama, atau tambah " +
+                                        "sebagai konfig baru?"
+                                )
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                configViewModel
+                                    .resolveDuplicateImport(true)
+                            }) { Text(tr("Tambah Baru")) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                configViewModel
+                                    .resolveDuplicateImport(false)
+                            }) { Text(tr("Perbarui Lama")) }
+                        }
+                    )
+                }
+
                 // CONNECT -> (Android 13+) minta izin notifikasi
                 // runtime dulu, lalu izin VpnService.prepare, lalu
                 // jalankan LuwakVpnService. Urutannya disengaja

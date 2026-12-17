@@ -41,7 +41,14 @@ data class ConfigUiState(
      */
     val fastestServerId: String? = null,
     /** File .lwk terkunci menunggu kata sandi (0.1.48). */
-    val pendingLockedName: String? = null
+    val pendingLockedName: String? = null,
+    /**
+     * Nama konfig impor yang akun/server-nya SAMA dengan
+     * entri lama (0.1.95, permintaan conk): dialog tanya
+     * perbarui lama atau tambah sebagai konfig baru.
+     * Null = tidak ada yang menunggu keputusan.
+     */
+    val pendingDuplicateName: String? = null
 )
 
 /**
@@ -137,6 +144,44 @@ class ConfigViewModel : ViewModel() {
         }
     }
 
+    /** Impor menunggu keputusan dedup (0.1.95). Isi
+     * kredensial hanya di memori, tidak disimpan/log. */
+    private data class PendingDuplicateImport(
+        val config: LuwakConfig,
+        val extraConfigs: List<LuwakConfig>,
+        val failedCount: Int,
+        val note: String,
+        val existingId: String
+    )
+
+    private var pendingDuplicate: PendingDuplicateImport? = null
+
+    /** Keputusan dialog dedup: true = tambah entri baru,
+     * false = perbarui entri lama (pindah ke atas). */
+    fun resolveDuplicateImport(addAsNew: Boolean) {
+        val pending = pendingDuplicate ?: return
+        pendingDuplicate = null
+        _uiState.update { it.copy(pendingDuplicateName = null) }
+        finishImport(
+            pending.config, pending.extraConfigs,
+            pending.failedCount, pending.note,
+            if (addAsNew) null else pending.existingId
+        )
+    }
+
+    fun cancelDuplicateImport() {
+        val pending = pendingDuplicate ?: return
+        pendingDuplicate = null
+        _uiState.update {
+            it.copy(
+                pendingDuplicateName = null,
+                lastImportOk = null,
+                lastMessage = "Impor \"${pending.config.name}\" " +
+                    "dibatalkan — daftar tidak berubah."
+            )
+        }
+    }
+
     private fun importBytes(fileName: String, bytes: ByteArray) {
         if (LockedExport.isLocked(bytes)) {
             pendingLockedBytes = bytes
@@ -154,95 +199,39 @@ class ConfigViewModel : ViewModel() {
             is ImportResult.Success -> {
                 val config = result.config
                 val current = _uiState.value
-                // Dedup: kunci host lowercase + port + mode (hanya
-                // kalau host tidak kosong). Entri yang sama
-                // MENGGANTIKAN isi config, id + favorit lama
-                // dipertahankan, lalu jadi aktif.
+                // Dedup (0.1.95, permintaan conk): akun/
+                // server sama dengan entri lama TIDAK lagi
+                // diam-diam menimpa — tanya dulu lewat
+                // dialog: perbarui lama atau tambah baru.
+                // Nama/promo/kedaluwarsa tidak ikut kunci,
+                // jadi file beda promo pun kena dialog ini
+                // dan tidak hilang diam-diam.
                 val key = ServerListStore.dedupKey(config)
                 val existing = key?.let { k ->
-                    current.servers.firstOrNull { ServerListStore.dedupKey(it.config) == k }
-                }
-                val now = System.currentTimeMillis()
-                val (updated, activeId, verb) = if (existing != null) {
-                    val replaced = current.servers.map {
-                        // Config diganti -> hasil ping lama tidak
-                        // berlaku lagi untuk isi yang baru.
-                        if (it.id == existing.id) {
-                            it.copy(config = config, lastPingMs = null, lastPingAtMillis = null)
-                        } else it
+                    current.servers.firstOrNull {
+                        ServerListStore.dedupKey(it.config) == k
                     }
-                    Triple(ServerListStore.sortServers(replaced), existing.id, "diperbarui")
-                } else {
-                    val entry = StoredServer(
-                        id = ServerListStore.newId(),
-                        config = config,
-                        favorite = false,
-                        addedAtMillis = now
-                    )
-                    Triple(
-                        ServerListStore.sortServers(current.servers + entry),
-                        entry.id,
-                        "ditambahkan ke daftar server dan jadi aktif"
-                    )
                 }
-                // Config tambahan dari file yang sama (export
-                // app lain array): simpan semua dengan
-                // dedup yang sama; yang aktif tetap config
-                // pertama.
-                var allServers = updated
-                for (extra in result.extraConfigs) {
-                    val extraKey = ServerListStore.dedupKey(extra)
-                    val extraExisting = extraKey?.let { k ->
-                        allServers.firstOrNull {
-                            ServerListStore.dedupKey(it.config) == k
-                        }
-                    }
-                    allServers = if (extraExisting != null) {
-                        allServers.map {
-                            if (it.id == extraExisting.id) {
-                                it.copy(
-                                    config = extra,
-                                    lastPingMs = null,
-                                    lastPingAtMillis = null
-                                )
-                            } else it
-                        }
-                    } else {
-                        allServers + StoredServer(
-                            id = ServerListStore.newId(),
-                            config = extra,
-                            favorite = false,
-                            addedAtMillis = now
+                if (existing != null) {
+                    pendingDuplicate = PendingDuplicateImport(
+                        config, result.extraConfigs,
+                        result.failedCount, result.note,
+                        existing.id
+                    )
+                    _uiState.update {
+                        it.copy(
+                            pendingDuplicateName = config.name,
+                            lastImportOk = null,
+                            lastMessage = "Konfig ini sama dengan " +
+                                "\"${existing.config.name}\" yang " +
+                                "sudah ada — pilih perbarui lama " +
+                                "atau tambah sebagai konfig baru."
                         )
                     }
-                }
-                val finalServers = ServerListStore.sortServers(allServers)
-                ServerListStore.save(finalServers, activeId)
-                // Banner menyebut jumlah berhasil/gagal apa
-                // adanya untuk impor multi (multi-URI, array
-                // JSON): total config yang masuk + entri yang
-                // gagal dibaca di sumber yang sama.
-                val totalImported = 1 + result.extraConfigs.size
-                val headline = if (totalImported > 1 || result.failedCount > 0) {
-                    "Berhasil: $totalImported konfig diimpor" +
-                        if (result.failedCount > 0) {
-                            ", ${result.failedCount} gagal dibaca"
-                        } else {
-                            ""
-                        } +
-                        " — yang aktif \"${config.name}\" " +
-                        "(${config.mode.label}) $verb."
                 } else {
-                    "Berhasil: \"${config.name}\" (${config.mode.label}) $verb."
-                }
-                _uiState.update {
-                    it.copy(
-                        servers = finalServers,
-                        activeConfigId = activeId,
-                        activeConfig = config,
-                        lastImportOk = true,
-                        lastMessage = headline +
-                            if (result.note.isNotBlank()) "\n${result.note}" else ""
+                    finishImport(
+                        config, result.extraConfigs,
+                        result.failedCount, result.note, null
                     )
                 }
             }
@@ -255,6 +244,117 @@ class ConfigViewModel : ViewModel() {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Selesaikan impor sesudah keputusan dedup (0.1.95).
+     * [existingId] non-null = perbarui entri lama DAN
+     * perbarui addedAtMillis supaya pindah ke atas daftar;
+     * null = entri baru. Banner eksplisit menyebut jumlah
+     * daftar supaya tidak terasa file hilang.
+     */
+    private fun finishImport(
+        config: LuwakConfig,
+        extraConfigs: List<LuwakConfig>,
+        failedCount: Int,
+        note: String,
+        existingId: String?
+    ) {
+        val current = _uiState.value
+        val now = System.currentTimeMillis()
+        val (updated, activeId) = if (existingId != null &&
+            current.servers.any { it.id == existingId }
+        ) {
+            val replaced = current.servers.map {
+                if (it.id == existingId) {
+                    it.copy(
+                        config = config,
+                        addedAtMillis = now,
+                        lastPingMs = null,
+                        lastPingAtMillis = null
+                    )
+                } else {
+                    it
+                }
+            }
+            ServerListStore.sortServers(replaced) to existingId
+        } else {
+            val entry = StoredServer(
+                id = ServerListStore.newId(),
+                config = config,
+                favorite = false,
+                addedAtMillis = now
+            )
+            ServerListStore.sortServers(
+                current.servers + entry
+            ) to entry.id
+        }
+        // Config tambahan dari file yang sama: dedup yang
+        // sama, diperbarui di tempat + pindah ke atas;
+        // yang aktif tetap config pertama.
+        var allServers = updated
+        for (extra in extraConfigs) {
+            val extraKey = ServerListStore.dedupKey(extra)
+            val extraExisting = extraKey?.let { k ->
+                allServers.firstOrNull {
+                    ServerListStore.dedupKey(it.config) == k
+                }
+            }
+            allServers = if (extraExisting != null) {
+                allServers.map {
+                    if (it.id == extraExisting.id) {
+                        it.copy(
+                            config = extra,
+                            addedAtMillis = now,
+                            lastPingMs = null,
+                            lastPingAtMillis = null
+                        )
+                    } else {
+                        it
+                    }
+                }
+            } else {
+                allServers + StoredServer(
+                    id = ServerListStore.newId(),
+                    config = extra,
+                    favorite = false,
+                    addedAtMillis = now
+                )
+            }
+        }
+        val finalServers = ServerListStore.sortServers(allServers)
+        ServerListStore.save(finalServers, activeId)
+        val totalImported = 1 + extraConfigs.size
+        val verb = if (existingId != null) {
+            "diperbarui — jumlah daftar tetap " +
+                "${finalServers.size}, tidak ditambah baru"
+        } else {
+            "ditambahkan sebagai konfig baru dan jadi " +
+                "aktif (daftar sekarang ${finalServers.size})"
+        }
+        val headline = if (totalImported > 1 || failedCount > 0) {
+            "Berhasil: $totalImported konfig diimpor" +
+                if (failedCount > 0) {
+                    ", $failedCount gagal dibaca"
+                } else {
+                    ""
+                } +
+                " — yang aktif \"${config.name}\" " +
+                "(${config.mode.label}) $verb."
+        } else {
+            "Berhasil: \"${config.name}\" " +
+                "(${config.mode.label}) $verb."
+        }
+        _uiState.update {
+            it.copy(
+                servers = finalServers,
+                activeConfigId = activeId,
+                activeConfig = config,
+                lastImportOk = true,
+                lastMessage = headline +
+                    if (note.isNotBlank()) "\n$note" else ""
+            )
         }
     }
 

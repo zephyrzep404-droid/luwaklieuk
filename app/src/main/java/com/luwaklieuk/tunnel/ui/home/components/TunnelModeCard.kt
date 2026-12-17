@@ -68,7 +68,7 @@ fun ModeChipsGrid(
         modifier = modifier
             .fillMaxWidth()
             .background(
-                LuwakTokens.CardGradientPinkToCyan,
+                LuwakTokens.ModePanelGradient,
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
             .goldCornerLines()
@@ -143,7 +143,7 @@ private fun ModeChip(
                 if (selected) {
                     Modifier.background(LuwakTokens.ConnectGradient)
                 } else {
-                    Modifier.background(LuwakTokens.InnerCard)
+                    Modifier.background(LuwakTokens.InnerCardTranslucent)
                 }
             )
             .then(

@@ -31,6 +31,15 @@ object LuwakI18n {
         if (isEnglish) EN[text] ?: text else text
 
     private val EN: Map<String, String> = mapOf(
+        "Ping berkala lewat tunnel; hasil di log Home, perubahan langsung berlaku." to "Periodic ping through the tunnel; results in the Home log, changes apply immediately.",
+        "Konfig sudah ada" to "Config already exists",
+        "Akun/server konfig ini sama dengan yang sudah ada di daftar. Perbarui yang lama, atau tambah sebagai konfig baru?" to "This config's account/server matches one already in the list. Update the old one, or add it as a new config?",
+        "Tambah Baru" to "Add as New",
+        "Perbarui Lama" to "Update Old",
+        "Baca detail ▾" to "Read detail ▾",
+        "Tutup detail ▴" to "Close detail ▴",
+        "Konfig terenkripsi: ON (Android Keystore)." to "Encrypted config: ON (Android Keystore).",
+        "Rentang 10–10000 baris, 1–8760 jam." to "Range 10–10000 lines, 1–8760 hours.",
         "Daftar Server" to "Server List",
         "Ping Semua" to "Ping All",
         "Ping berjalan..." to "Pinging...",

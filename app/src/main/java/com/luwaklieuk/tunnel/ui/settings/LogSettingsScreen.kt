@@ -71,10 +71,10 @@ fun LogSettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(
-                start = 16.dp, end = 16.dp,
-                top = 8.dp, bottom = 16.dp
+                start = 12.dp, end = 12.dp,
+                top = 8.dp, bottom = 12.dp
             ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(
             modifier = Modifier
@@ -84,13 +84,13 @@ fun LogSettingsScreen(
                 // 0.1.68: radius disamakan kartu lain,
                 // border netral lama diganti garis emas.
                 .goldCornerLines()
-                .padding(LuwakTokens.CardPadding),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
                 tr("PENGATURAN LOG"),
                 color = LuwakTokens.Gold,
-                fontSize = 13.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
             Row(
@@ -101,17 +101,16 @@ fun LogSettingsScreen(
                     Text(
                         tr("Hapus log otomatis"),
                         color = LuwakTokens.White,
-                        fontSize = 15.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         tr(
-                            "Baris log lama terhapus sendiri " +
-                                "sesuai batas di bawah. Mati = " +
-                                "simpan maksimal 1000 baris saja."
+                            "Log lama terhapus sesuai batas; " +
+                                "mati = maks 1000 baris."
                         ),
-                        color = LuwakTokens.White,
-                        fontSize = 12.sp
+                        color = LuwakTokens.Muted,
+                        fontSize = 11.sp
                     )
                 }
                 Switch(
@@ -126,39 +125,37 @@ fun LogSettingsScreen(
                     )
                 )
             }
-            LogNumberField(
-                label = "Simpan maksimal (baris)",
-                value = maxLinesText,
-                enabled = autoDelete,
-                onValueChange = {
-                    maxLinesText = it.filter { c -> c.isDigit() }
-                        .take(5)
-                }
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LogNumberField(
+                    label = "Simpan maksimal (baris)",
+                    value = maxLinesText,
+                    enabled = autoDelete,
+                    onValueChange = {
+                        maxLinesText = it.filter { c -> c.isDigit() }
+                            .take(5)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                LogNumberField(
+                    label = "Hapus lebih tua dari (jam)",
+                    value = maxAgeText,
+                    enabled = autoDelete,
+                    onValueChange = {
+                        maxAgeText = it.filter { c -> c.isDigit() }
+                            .take(4)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Text(
                 tr(
-                    "Isi sendiri, contoh 100 / 500 / 1000. " +
-                        "Rentang 10–10000 baris."
+                    "Rentang 10–10000 baris, 1–8760 jam."
                 ),
-                color = LuwakTokens.White,
-                fontSize = 12.sp
-            )
-            LogNumberField(
-                label = "Hapus lebih tua dari (jam)",
-                value = maxAgeText,
-                enabled = autoDelete,
-                onValueChange = {
-                    maxAgeText = it.filter { c -> c.isDigit() }
-                        .take(4)
-                }
-            )
-            Text(
-                tr(
-                    "Isi sendiri, contoh 24 = log kemarin " +
-                        "terhapus. Rentang 1–8760 jam."
-                ),
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
             )
             message?.let { text ->
                 Text(
@@ -238,7 +235,8 @@ private fun LogNumberField(
     label: String,
     value: String,
     enabled: Boolean,
-    onValueChange: (String) -> Unit
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     OutlinedTextField(
         value = value,
@@ -263,6 +261,6 @@ private fun LogNumberField(
             unfocusedLabelColor = LuwakTokens.White
         ),
         shape = RoundedCornerShape(LuwakTokens.FieldRadius),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     )
 }

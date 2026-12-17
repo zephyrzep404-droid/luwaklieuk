@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,17 +79,16 @@ fun SecurityConnectionScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(
-                start = 16.dp, end = 16.dp,
-                top = 8.dp, bottom = 16.dp
+                start = 12.dp, end = 12.dp,
+                top = 8.dp, bottom = 12.dp
             ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         SecurityCard(title = "KEAMANAN & KONEKSI") {
             ToggleRow(
                 label = "Kill switch",
-                detail = "Tunnel putus tak terduga: internet " +
-                    "diblokir, bukan bocor tanpa VPN, sampai " +
-                    "tersambung lagi atau kamu DISCONNECT.",
+                detail = "Tunnel putus: internet diblokir, " +
+                    "tidak bocor tanpa VPN.",
                 checked = settings.killSwitch,
                 onCheckedChange = {
                     update(settings.copy(killSwitch = it))
@@ -96,9 +96,8 @@ fun SecurityConnectionScreen(
             )
             ToggleRow(
                 label = "Sambung ulang otomatis",
-                detail = "Tunnel putus / ping gagal beruntun: " +
-                    "sambung ulang sendiri (maks 5 kali " +
-                    "berturut-turut).",
+                detail = "Putus/ping gagal: sambung ulang " +
+                    "sendiri, maks 5 kali.",
                 checked = settings.autoReconnect,
                 onCheckedChange = {
                     update(settings.copy(autoReconnect = it))
@@ -106,9 +105,8 @@ fun SecurityConnectionScreen(
             )
             ToggleRow(
                 label = "Keep-alive",
-                detail = "Ping berkala lewat tunnel selama " +
-                    "terhubung supaya koneksi tidak tidur. " +
-                    "Metode/interval diatur di Auto Ping.",
+                detail = "Ping berkala supaya koneksi tidak " +
+                    "tidur; atur di Auto Ping.",
                 checked = settings.keepAlive,
                 onCheckedChange = {
                     update(settings.copy(keepAlive = it))
@@ -117,47 +115,65 @@ fun SecurityConnectionScreen(
             Text(
                 tr(
                     if (ServerListStore.storageEncrypted) {
-                        "Konfig terenkripsi: ON — daftar server " +
-                            "tersimpan terenkripsi (kunci Android " +
-                            "Keystore), password/UUID tidak polos."
+                        "Konfig terenkripsi: ON (Android Keystore)."
                     } else {
-                        "Konfig terenkripsi: belum aktif — " +
-                            "enkripsi Keystore tidak tersedia di " +
-                            "perangkat ini, konfig tetap tersimpan " +
-                            "lokal seperti sebelumnya."
+                        "Konfig terenkripsi: belum aktif di " +
+                            "perangkat ini, tersimpan lokal."
                     }
                 ),
                 color = if (ServerListStore.storageEncrypted) {
                     LuwakTokens.Green
                 } else {
-                    LuwakTokens.White
+                    LuwakTokens.Muted
                 },
-                fontSize = 13.sp
+                fontSize = 11.sp
             )
         }
 
         SecurityCard(title = "HOST KEY SSH") {
+            var showHostKeyDetail by remember {
+                mutableStateOf(false)
+            }
             Text(
-                "Fingerprint host key server SSH disimpan saat " +
-                    "CONNECT pertama (TOFU) dan wajib sama pada " +
-                    "CONNECT berikutnya — beda = koneksi " +
-                    "dibatalkan sebelum password dikirim " +
-                    "(anti-MITM). Reset hanya kalau server sah " +
-                    "berganti/reinstall; sesudah reset, CONNECT " +
-                    "berikutnya menyimpan fingerprint baru apa " +
-                    "adanya.",
-                color = LuwakTokens.White,
-                fontSize = 13.sp
+                "Fingerprint server disimpan saat CONNECT " +
+                    "pertama; beda = dibatalkan sebelum " +
+                    "password dikirim (anti-MITM).",
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
             )
+            Text(
+                tr(
+                    if (showHostKeyDetail) {
+                        "Tutup detail ▴"
+                    } else {
+                        "Baca detail ▾"
+                    }
+                ),
+                color = LuwakTokens.Cyan,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable {
+                    showHostKeyDetail = !showHostKeyDetail
+                }
+            )
+            if (showHostKeyDetail) {
+                Text(
+                    "Reset hanya kalau server sah berganti/" +
+                        "reinstall; sesudah reset, CONNECT " +
+                        "berikutnya menyimpan fingerprint baru " +
+                        "apa adanya.",
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp
+                )
+            }
             if (hostKeys.isEmpty()) {
                 Text(
                     tr(
-                        "Belum ada fingerprint tersimpan. Muncul " +
-                            "sesudah CONNECT SSH pertama berhasil " +
-                            "melewati pemeriksaan host key."
+                        "Belum ada fingerprint; muncul sesudah " +
+                            "CONNECT SSH pertama."
                     ),
-                    color = LuwakTokens.White,
-                    fontSize = 13.sp
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp
                 )
             } else {
                 hostKeys.forEach { entry ->
@@ -173,12 +189,11 @@ fun SecurityConnectionScreen(
             if (history.isEmpty()) {
                 Text(
                     tr(
-                        "Belum ada sesi terhubung tercatat. " +
-                            "Riwayat muncul sesudah CONNECT " +
-                            "berhasil lalu berakhir."
+                        "Belum ada riwayat; muncul sesudah " +
+                            "sesi CONNECT berakhir."
                     ),
-                    color = LuwakTokens.White,
-                    fontSize = 13.sp
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp
                 )
             } else {
                 history.forEach { entry ->
@@ -202,18 +217,17 @@ fun SecurityConnectionScreen(
 
         Text(
             tr(
-                "Widget: tekan lama layar utama HP > Widget > " +
-                    "Luwaklieuk untuk tombol CONNECT/DISCONNECT " +
-                    "cepat beserta statusnya."
+                "Widget: tekan lama layar utama > Widget > " +
+                    "Luwaklieuk."
             ),
-            color = LuwakTokens.White,
-            fontSize = 13.sp,
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                 .background(LuwakTokens.InnerCard)
                 .goldCornerLines(LuwakTokens.ChipRadius)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         )
     }
 
@@ -263,20 +277,19 @@ private fun HostKeyRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
             .background(LuwakTokens.InnerCard)
-            .goldCornerLines(LuwakTokens.ChipRadius)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             entry.displayTarget,
             color = LuwakTokens.White,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
             "${entry.fingerprint} (${entry.keyType})",
-            color = LuwakTokens.White,
-            fontSize = 12.sp
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
         )
         Text(
             tr("Pertama tersimpan:") + " " + if (entry.firstSeenMillis > 0L) {
@@ -286,8 +299,8 @@ private fun HostKeyRow(
             } else {
                 tr("tidak tercatat")
             },
-            color = LuwakTokens.White,
-            fontSize = 12.sp
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
         )
         OutlinedButton(
             onClick = onReset,
@@ -313,13 +326,13 @@ private fun SecurityCard(
             // 0.1.68: radius disamakan kartu lain (20dp),
             // border netral lama diganti garis emas sudut.
             .goldCornerLines()
-            .padding(LuwakTokens.CardPadding),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
             tr(title),
             color = LuwakTokens.Gold,
-            fontSize = 13.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold
         )
         content()
@@ -341,10 +354,10 @@ private fun ToggleRow(
             Text(
                 tr(label),
                 color = LuwakTokens.White,
-                fontSize = 15.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
-            Text(tr(detail), color = LuwakTokens.White, fontSize = 12.sp)
+            Text(tr(detail), color = LuwakTokens.Muted, fontSize = 11.sp)
         }
         Switch(
             checked = checked,
@@ -370,14 +383,13 @@ private fun HistoryRow(entry: ConnectionHistoryEntry) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
             .background(LuwakTokens.InnerCard)
-            .goldCornerLines(LuwakTokens.ChipRadius)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
         Text(
             "${entry.configName.ifBlank { "Konfig" }} • " +
                 entry.modeLabel,
             color = LuwakTokens.White,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
         Text(
@@ -385,14 +397,14 @@ private fun HistoryRow(entry: ConnectionHistoryEntry) {
                 "durasi ${formatDuration(entry.durationMillis)} • " +
                 "↓${formatBytes(entry.downloadBytes)} " +
                 "↑${formatBytes(entry.uploadBytes)}",
-            color = LuwakTokens.White,
-            fontSize = 12.sp
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
         )
         if (entry.endReason.isNotBlank()) {
             Text(
                 entry.endReason,
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
             )
         }
     }
