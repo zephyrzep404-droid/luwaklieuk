@@ -395,8 +395,11 @@ private fun HomeWatermark() {
  * hilang lewat jalur toggle yang sama dengan drawer
  * (state + tersimpan, switch drawer ikut OFF,
  * nyalakan lagi dari drawer). Lepas sebelum ambang
- * = panel kembali. Long-press mencegah scroll Home
- * dan tombol Salin/Hapus/Ekspor ketarik tak sengaja.
+ * = panel kembali. Selama digeser panel juga miring
+ * berputar sedikit mengikuti gerakan (maks ±12°)
+ * buat dimain-mainkan, tetap memudar. Long-press
+ * mencegah scroll Home dan tombol Salin/Hapus/
+ * Ekspor ketarik tak sengaja.
  */
 @Composable
 private fun LogOverlayPanel(
@@ -424,9 +427,11 @@ private fun LogOverlayPanel(
     // pointerInput(Unit) selalu membaca nilai terbaru.
     val dragArmedState = remember { mutableStateOf(false) }
     val dragOffsetState = remember { mutableFloatStateOf(0f) }
+    val dragOffsetYState = remember { mutableFloatStateOf(0f) }
     val panelWidthState = remember { mutableIntStateOf(1) }
     val dragArmed = dragArmedState.value
     val dragOffsetX = dragOffsetState.floatValue
+    val dragOffsetY = dragOffsetYState.floatValue
     val panelWidthPx = panelWidthState.intValue
     val logScroll = rememberScrollState()
     LaunchedEffect(lastLogs.size, count) {
@@ -438,6 +443,11 @@ private fun LogOverlayPanel(
             .onSizeChanged { panelWidthState.intValue = it.width.coerceAtLeast(1) }
             .graphicsLayer {
                 translationX = dragOffsetX
+                translationY = (dragOffsetY * 0.35f)
+                    .coerceIn(-60f, 60f)
+                rotationZ = (dragOffsetX /
+                    panelWidthPx.toFloat() * 14f)
+                    .coerceIn(-12f, 12f)
                 alpha = (1f - kotlin.math.abs(dragOffsetX) /
                     panelWidthPx.toFloat() * 0.75f)
                     .coerceIn(0.2f, 1f)
@@ -451,15 +461,18 @@ private fun LogOverlayPanel(
                                 panelWidthState.intValue * 0.4f
                         dragArmedState.value = false
                         dragOffsetState.floatValue = 0f
+                        dragOffsetYState.floatValue = 0f
                         if (dismiss) onHidePanel()
                     },
                     onDragCancel = {
                         dragArmedState.value = false
                         dragOffsetState.floatValue = 0f
+                        dragOffsetYState.floatValue = 0f
                     }
                 ) { change, dragAmount ->
                     change.consume()
                     dragOffsetState.floatValue += dragAmount.x
+                    dragOffsetYState.floatValue += dragAmount.y
                 }
             }
             .semantics {
