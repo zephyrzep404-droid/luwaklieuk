@@ -1,54 +1,50 @@
-# Build APK debug Luwaklieuk di GitHub Actions.
-# Jalan tiap push ke main + bisa dijalankan manual (workflow_dispatch).
-# Build jalan di runner GitHub (bukan di sandbox), jadi tidak kena
-# blokir Java TCP yang ada di environment lokal.
-#
-# Yang dibutuhin runner: JDK 17, Android SDK 34, NDK 27.2.12479018,
-# Gradle 8.7 (AGP 8.5.2 butuh Gradle 8.7+; distribusi 8.5.2 tidak ada).
-# Repo TIDAK punya Gradle wrapper (gradle-wrapper.jar itu binary dan
-# tidak bisa di-push lewat snapshot text-only), jadi Gradle dipasang
-# lewat gradle/actions/setup-gradle dengan gradle-version: '8.7'.
-# Hasil: app-debug.apk sebagai artifact (retention 14 hari).
-name: Build APK (debug)
-
+name: Build APK
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install Android SDK packages
-        run: |
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {java-version: '17', distribution: 'temurin'}
+      - uses: android-actions/setup-android@v4
+      - run: |
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
           yes | sdkmanager --licenses
-
-      - name: Set up Gradle 8.7
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.7'
-
-      - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: gradle/actions/setup-gradle@v3
+        with: {gradle-version: '8.7'}
+      - run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
         with:
           name: luwaklieuk-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {java-version: '17', distribution: 'temurin'}
+      - uses: android-actions/setup-android@v4
+      - run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+          yes | sdkmanager --licenses
+      - uses: gradle/actions/setup-gradle@v3
+        with: {gradle-version: '8.7'}
+      - env:
+          LUWAK_KEYSTORE_B64: ${{ secrets.LUWAK_KEYSTORE_B64 }}
+          LUWAK_KEYSTORE_PASSWORD: ${{ secrets.LUWAK_KEYSTORE_PASSWORD }}
+          LUWAK_KEY_ALIAS: ${{ secrets.LUWAK_KEY_ALIAS }}
+          LUWAK_KEY_PASSWORD: ${{ secrets.LUWAK_KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luwaklieuk-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
