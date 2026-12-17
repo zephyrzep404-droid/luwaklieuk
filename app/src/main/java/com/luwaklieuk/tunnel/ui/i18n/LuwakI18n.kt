@@ -218,7 +218,7 @@ object LuwakI18n {
         // --- Ekspor ---
         "TEKS PROMO (HTML)" to "PROMO TEXT (HTML)",
         "PESAN KONFIG" to "CONFIG MESSAGE",
-        "KOLOM PROMOSI" to "PROMOTION COLUMN",
+        "BANNER PROMOSI" to "PROMOTION BANNER",
         "MODE TUNNELING" to "TUNNELING MODE",
         "Belum ada konfig aktif — impor atau buat konfig dulu, pesan promonya tampil di sini." to "No active config yet — import or create one first, its promo message shows here.",
         "Konfig aktif tidak punya teks promo. Pembuat konfig bisa mengisinya di Ekspor Konfig." to "The active config has no promo text. The config maker can fill it in Export Config.",

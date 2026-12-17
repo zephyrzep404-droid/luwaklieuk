@@ -268,7 +268,7 @@ fun HomeScreen(
                     // 0.1.84: kolom promo konfig aktif di
                     // ruang bekas chip mode (chip pindah ke
                     // drawer Mode, persis sama).
-                    KolomPromosiCard(
+                    BannerPromosiCard(
                         tab = homeTab,
                         onSelectTab = { homeTab = it }
                     ) {
@@ -328,7 +328,7 @@ fun HomeScreen(
                     // log lama di sini sudah pindah ke tab LOG.
                     Spacer(Modifier.height(24.dp))
                 }
-                HomeTab.LOG -> KolomPromosiCard(
+                HomeTab.LOG -> BannerPromosiCard(
                     tab = homeTab,
                     onSelectTab = { homeTab = it },
                     modifier = Modifier.weight(1f)
@@ -451,14 +451,14 @@ private fun LogOverlayPanel(
 }
 
 /**
- * KOLOM PROMOSI 0.1.86 (A1, mock disetujui conk): tab
+ * BANNER PROMOSI 0.1.86 (A1, mock disetujui conk): tab
  * PROMO, tab LOG, dan judul PESAN KONFIG lama digabung
- * jadi satu kartu ini — kiri judul emas KOLOM PROMOSI,
+ * jadi satu kartu ini — kiri judul emas BANNER PROMOSI,
  * kanan tombol kecil PROMO | LOG. Isi bawah berganti
  * sesuai tab; log tidak hilang.
  */
 @Composable
-private fun KolomPromosiCard(
+private fun BannerPromosiCard(
     tab: HomeTab,
     onSelectTab: (HomeTab) -> Unit,
     modifier: Modifier = Modifier,
@@ -480,7 +480,7 @@ private fun KolomPromosiCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                tr("KOLOM PROMOSI"),
+                tr("BANNER PROMOSI"),
                 color = LuwakTokens.Gold,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
