@@ -1585,22 +1585,26 @@ fun ConfigEditorForm(
             TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
             TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD -> {
                 SectionLabel("Akun SSH — bagian inti")
-                EditorField(
-                    label = "Username",
-                    value = draft.sshUsername,
-                    onValueChange = { draft = draft.copy(sshUsername = it) },
-                    required = true,
-                    helper = "Username akun SSH dari penyedia server.",
-                    fieldKey = "username"
-                )
-                PasswordField(
-                    label = "Password",
-                    value = draft.sshPassword,
-                    onValueChange = { draft = draft.copy(sshPassword = it) },
-                    required = true,
-                    helper = "Password akun SSH yang sama.",
-                    fieldKey = "password"
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EditorField(
+                        label = "Username",
+                        value = draft.sshUsername,
+                        onValueChange = { draft = draft.copy(sshUsername = it) },
+                        required = true,
+                        helper = "Username akun SSH dari penyedia.",
+                        fieldKey = "username",
+                        modifier = Modifier.weight(1f)
+                    )
+                    PasswordField(
+                        label = "Password",
+                        value = draft.sshPassword,
+                        onValueChange = { draft = draft.copy(sshPassword = it) },
+                        required = true,
+                        helper = "Password akun SSH yang sama.",
+                        fieldKey = "password",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 // Payload di INTI untuk SSH WS & SSH Payload
                 // (0.1.79): dua mode ini memang hidup dari
                 // payload, tidak dikubur di Lanjutan. Metode
@@ -1609,7 +1613,7 @@ fun ConfigEditorForm(
                     draft.mode == TunnelMode.SSH_PAYLOAD
                 ) {
                     EditorField(
-                        label = "Payload (opsional)",
+                        label = "Payload (teks opsional)",
                         value = draft.payload,
                         onValueChange = {
                             draft = draft.copy(payload = it)
@@ -1618,9 +1622,7 @@ fun ConfigEditorForm(
                             "[crlf]User-Agent: [ua][crlf][crlf]",
                         singleLine = false,
                         minLines = 3,
-                        helper = "Wajib: chip Payload di Lanjutan > " +
-                            "Metode Gabungan harus ON. Kosong = " +
-                            "request bawaan mode ini. Token: " +
+                        helper = "Teks kosong = request bawaan; yang wajib chip Payload ON (Lanjutan). Token: " +
                             "[host] [port] [sni] [ua] [auth] " +
                             "[crlf] [split] [delay] [rotate=a;b].",
                         fieldKey = "payload"
@@ -1679,6 +1681,7 @@ fun ConfigEditorForm(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
+                Caption("Cipher enkripsi; harus sama persis dengan server.")
                 ChipGrid(
                     labels = SS_METHOD_CHIPS,
                     selectedIndex = SS_METHOD_CHIPS.indexOfFirst {
@@ -1734,7 +1737,8 @@ fun ConfigEditorForm(
                     checked = draft.hysteriaInsecure,
                     onCheckedChange = {
                         draft = draft.copy(hysteriaInsecure = it)
-                    }
+                    },
+                    helper = "Hanya untuk server sertifikat self-signed."
                 )
                 if (draft.hysteriaInsecure) {
                     Text(
@@ -1746,6 +1750,7 @@ fun ConfigEditorForm(
                     )
                 }
                 SectionLabel("Hysteria2 — 2. Obfs (pengaburan QUIC)")
+                Caption("Pengaburan trafik QUIC; pilih hanya bila server memakainya.")
                 ChipGrid(
                     labels = HYSTERIA_OBFS_LABELS,
                     selectedIndex = HYSTERIA_OBFS_VALUES.indexOf(
@@ -2175,6 +2180,7 @@ fun ConfigEditorForm(
                     val proxySchemes = listOf(
                         "", "http", "https", "socks5", "socks4a", "socks4"
                     )
+                    Caption("Jenis proxy perantara sebelum server SSH; Auto = tebak dari alamat.")
                     ChipGrid(
                         labels = listOf(
                             "Auto", "HTTP", "HTTPS", "SOCKS5",
@@ -2310,7 +2316,8 @@ fun ConfigEditorForm(
             label = "Jadikan konfig aktif",
             checked = makeActive,
             enabled = true,
-            onCheckedChange = { makeActive = it }
+            onCheckedChange = { makeActive = it },
+            helper = "Konfig aktif yang dipakai tombol CONNECT di Home."
         )
         if (initiallyActive && makeActive) {
             Text(
@@ -2649,6 +2656,7 @@ private fun MethodSection(
     note: String
 ) {
     SectionLabel("Metode Gabungan")
+    Caption("Lapisan tambahan yang bisa digabung; nyalakan hanya yang akunmu pakai.")
     if (showSshMode) {
         Text(
             "SSH Mode",
@@ -2656,6 +2664,7 @@ private fun MethodSection(
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
         )
+        Caption("Standard = SSH langsung; HCR = lewat HTTP CONNECT dulu.")
         ChipGrid(
             labels = SshMode.entries.map { it.label },
             selectedIndex = SshMode.entries.indexOf(draft.sshMode),
@@ -2673,6 +2682,7 @@ private fun MethodSection(
             )
         }
     }
+    Caption("Payload=request HTTP awal; Enhanced=lepas banner SSH; TLS/SNI=bungkus TLS; SlowDNS=lewat DNS.")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MethodChip("Payload", draft.usePayload, Modifier.weight(1f)) {
             onDraftChange(
@@ -2708,14 +2718,14 @@ private fun MethodSection(
     }
     if (draft.usePayload && showPayloadField) {
         EditorField(
-            label = "Payload (opsional)",
+            label = "Payload (teks opsional)",
             value = draft.payload,
             onValueChange = { onDraftChange(draft.copy(payload = it)) },
             placeholder = "GET / HTTP/1.1[crlf]Host: [host][crlf]" +
                 "User-Agent: [ua][crlf][crlf]",
             singleLine = false,
             minLines = 3,
-            helper = "Kosong = request bawaan mode ini.",
+            helper = "Teks kosong = request bawaan; chip Payload di atas yang wajib ON.",
             fieldKey = "payload"
         )
         Text(
@@ -2757,6 +2767,7 @@ private fun MethodSection(
             fontWeight = FontWeight.Bold
         )
         val versions = listOf("", "TLSv1.2", "TLSv1.3")
+        Caption("Otomatis disarankan; paksa versi hanya bila server menolak.")
         ChipGrid(
             labels = listOf("Otomatis", "TLS 1.2", "TLS 1.3"),
             selectedIndex = versions.indexOf(draft.sniVersion),
@@ -2790,7 +2801,8 @@ private fun MethodSection(
             checked = draft.allowInsecure,
             onCheckedChange = {
                 onDraftChange(draft.copy(allowInsecure = it))
-            }
+            },
+            helper = "Hanya untuk server sertifikat self-signed."
         )
         if (draft.allowInsecure) {
             // Hanya TLS SSH + TLS Xray VMess/VLESS/Trojan
@@ -2904,6 +2916,7 @@ private fun SlowDnsResolverFields(
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold
     )
+    Caption("Jalur DNS ke nameserver: UDP biasa, DoH lewat HTTPS, DoT lewat TLS.")
     ChipGrid(
         labels = SlowDnsType.entries.map { it.label },
         selectedIndex = SlowDnsType.entries.indexOf(draft.slowDnsType),
@@ -2962,6 +2975,7 @@ private fun V2RayFields(
         V2RayProtocol.SOCKS5, V2RayProtocol.HTTP
     )
     SectionLabel("V2Ray — 1. Protokol")
+    Caption("Pilih sesuai akun dari penyedia; kolom kredensial di bawah mengikuti pilihan ini.")
     ChipGrid(
         labels = offered.map { it.label },
         selectedIndex = offered.indexOf(draft.v2rayProtocol),
@@ -2995,7 +3009,7 @@ private fun V2RayFields(
                     value = draft.v2rayAlterId,
                     onValueChange = { onDraftChange(draft.copy(v2rayAlterId = it)) },
                     keyboardType = KeyboardType.Number,
-                    helper = "Umumnya 0.",
+                    helper = "ID tambahan VMess lama; umumnya 0, isi sesuai akun.",
                     fieldKey = "alterId",
                     modifier = Modifier.weight(1f)
                 )
@@ -3019,14 +3033,16 @@ private fun V2RayFields(
                 helper = "UUID akun VLESS dari penyedia.",
                 fieldKey = "uuid"
             )
-            EditorField(
-                label = "Flow (opsional)",
-                value = draft.v2rayFlow,
-                onValueChange = { onDraftChange(draft.copy(v2rayFlow = it)) },
-                placeholder = "mis. xtls-rprx-vision",
-                helper = "Flow butuh TLS/REALITY menyala.",
-                fieldKey = "v2rayFlow"
-            )
+            if (draft.v2rayTransport == V2RayTransport.RAW) {
+                EditorField(
+                    label = "Flow (opsional, RAW saja)",
+                    value = draft.v2rayFlow,
+                    onValueChange = { onDraftChange(draft.copy(v2rayFlow = it)) },
+                    placeholder = "mis. xtls-rprx-vision",
+                    helper = "Isi hanya bila penyedia memberi; selain itu kosongkan. Butuh TLS/REALITY.",
+                    fieldKey = "v2rayFlow"
+                )
+            }
         }
         V2RayProtocol.TROJAN -> {
             PasswordField(
@@ -3114,6 +3130,7 @@ private fun V2RayFields(
             fontSize = 12.sp
         )
     }
+    Caption("Cara koneksi dibungkus; pilih sesuai akun (umum WebSocket/RAW).")
     ChipGrid(
         labels = V2RayTransport.entries.map { it.label },
         selectedIndex = V2RayTransport.entries.indexOf(draft.v2rayTransport),
@@ -3174,7 +3191,8 @@ private fun V2RayFields(
                 } + ")"
         },
         checked = draft.v2rayMux,
-        onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) }
+        onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) },
+        helper = "Gabung banyak koneksi jadi satu; nyalakan hanya bila akun mendukung."
     )
     // Kualifikasi 0.1.67: TLS/REALITY hanya dibangun untuk
     // VMess/VLESS/Trojan; protokol lain tersimpan saja.
@@ -3190,7 +3208,8 @@ private fun V2RayFields(
         checked = draft.v2rayTls,
         onCheckedChange = {
             onDraftChange(draft.copy(v2rayTls = it, useTls = it))
-        }
+        },
+        helper = "Bungkus koneksi dengan TLS memakai nama SNI di bawah."
     )
     ToggleRow(
         label = if (tlsApplies) {
@@ -3200,7 +3219,8 @@ private fun V2RayFields(
                 "${draft.v2rayProtocol.label})"
         },
         checked = draft.v2rayReality,
-        onCheckedChange = { onDraftChange(draft.copy(v2rayReality = it)) }
+        onCheckedChange = { onDraftChange(draft.copy(v2rayReality = it)) },
+        helper = "Penyamaran TLS REALITY; butuh public key dari penyedia."
     )
     if (draft.v2rayTls || draft.v2rayReality) {
         EditorField(
@@ -3234,7 +3254,7 @@ private fun V2RayFields(
                     onDraftChange(draft.copy(v2rayRealityFingerprint = it))
                 },
                 placeholder = "chrome",
-                helper = "Sidik jari TLS, umum chrome.",
+                helper = "Sidik jari browser untuk TLS; umum chrome.",
                 fieldKey = "fingerprint",
                 modifier = Modifier.weight(1f)
             )
@@ -3251,7 +3271,7 @@ private fun V2RayFields(
                     onDraftChange(draft.copy(v2rayAlpn = it))
                 },
                 placeholder = "mis. h2,http/1.1",
-                helper = "Daftar ALPN dipisah koma.",
+                helper = "Protokol TLS yang ditawarkan, dipisah koma; kosong = bawaan.",
                 fieldKey = "alpn",
                 modifier = Modifier.weight(1f)
             )
@@ -3303,16 +3323,7 @@ private fun V2RayFields(
         helper = "Kosong = pakai field grup 1–4 di atas.",
         fieldKey = "rawV2rayJson"
     )
-    Text(
-        "Kalau terisi, JSON ini yang dipakai CONNECT: diumpan " +
-            "utuh ke core Xray dengan inbound SOCKS lokal " +
-            "Luwaklieuk mengganti inbound asli JSON, dan field " +
-            "V2Ray di atas + chip Home diabaikan. Kosongkan " +
-            "untuk memakai field biasa. Host/port ringkasan " +
-            "diambil dari outbound utama JSON saat simpan.",
-        color = LuwakTokens.White,
-        fontSize = 12.sp
-    )
+    Caption("Inbound JSON diganti SOCKS lokal Luwaklieuk; host/port ringkasan dari outbound utama.")
 }
 
 @Composable
@@ -3524,6 +3535,11 @@ private fun AdvancedToggleRow(open: Boolean, onToggle: () -> Unit) {
             softWrap = false
         )
     }
+}
+
+@Composable
+private fun Caption(text: String) {
+    Text(tr(text), color = LuwakTokens.White, fontSize = 12.sp)
 }
 
 @Composable
@@ -3744,7 +3760,8 @@ private fun ToggleRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    helper: String = ""
 ) {
     Row(
         modifier = Modifier
@@ -3753,12 +3770,16 @@ private fun ToggleRow(
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            tr(label),
-            color = if (enabled) LuwakTokens.White else LuwakTokens.Muted,
-            fontSize = 14.sp,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                tr(label),
+                color = if (enabled) LuwakTokens.White else LuwakTokens.Muted,
+                fontSize = 14.sp
+            )
+            if (helper.isNotBlank()) {
+                Text(tr(helper), color = LuwakTokens.White, fontSize = 12.sp)
+            }
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
