@@ -1071,8 +1071,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         )
         // PublicIpInfo lewat java.net.Proxy SOCKS: auth-nya
         // lewat Authenticator default proses ini. Di-scope
-        // (0.1.100): hanya menjawab peminta SOCKS ke
-        // 127.0.0.1:port sesi, bukan siapa pun di proses ini.
+        // (0.1.100, dilonggarkan 0.1.102): hanya menjawab
+        // peminta PROXY ke port sesi. Host TIDAK dicek:
+        // di Android permintaan auth SOCKS tidak membawa
+        // requestingHost "127.0.0.1" persis, scope host
+        // membuat cek IP ditolak "authentication failed"
+        // walau internet tunnel OK (tes HP conk 0.1.101).
+        // Kredensial tetap acak per sesi, dicabut saat putus.
         val authPort = sessionSocksPort
         val authUser = sessionSocksUser
         val authPass = sessionSocksPass
@@ -1081,7 +1086,6 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 override fun getPasswordAuthentication():
                     java.net.PasswordAuthentication? =
                     if (requestorType == RequestorType.PROXY &&
-                        requestingHost == "127.0.0.1" &&
                         requestingPort == authPort
                     ) {
                         java.net.PasswordAuthentication(

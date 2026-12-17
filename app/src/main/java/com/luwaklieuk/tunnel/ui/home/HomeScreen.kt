@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import android.content.Context
 import android.net.ConnectivityManager
@@ -61,6 +62,7 @@ import com.luwaklieuk.tunnel.ui.home.components.TrafficChartCard
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.ui.i18n.tr
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -109,6 +111,7 @@ fun HomeScreen(
     onToggleTls: () -> Unit,
     onToggleReality: () -> Unit,
     onRefreshIp: () -> Unit = {},
+    onEditPromoClick: () -> Unit = {},
     onHomeVisible: () -> Unit = {},
     onNetworkChanged: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -269,6 +272,7 @@ fun HomeScreen(
                 // PROMO|LOG; judul tengah atas dibungkus
                 // kolom, bisa dilipat kayak Trafik.
                 BannerPromosiCard(
+                    onEditPromoClick = onEditPromoClick,
                     expanded = bannerExpanded,
                     onToggleExpanded = {
                         bannerExpanded = !bannerExpanded
@@ -467,6 +471,7 @@ private fun LogOverlayPanel(
 private fun BannerPromosiCard(
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
+    onEditPromoClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -478,7 +483,7 @@ private fun BannerPromosiCard(
                 RoundedCornerShape(LuwakTokens.CardRadius)
             )
             .goldCornerLines()
-            .padding(9.dp)
+            .padding(7.dp)
     ) {
         // Judul tengah atas dibungkus kolom pil garis
         // emas (0.1.89); panah lipat kanan kayak Trafik.
@@ -486,7 +491,7 @@ private fun BannerPromosiCard(
             Text(
                 tr("BANNER PROMOSI"),
                 color = LuwakTokens.Gold,
-                fontSize = 10.5.sp,
+                fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
@@ -498,12 +503,12 @@ private fun BannerPromosiCard(
                         RoundedCornerShape(999.dp)
                     )
                     .clickable { onToggleExpanded() }
-                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
             )
             Text(
                 text = if (expanded) "\u2303" else "\u2304",
                 color = LuwakTokens.Cyan,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
@@ -512,8 +517,31 @@ private fun BannerPromosiCard(
             )
         }
         if (expanded) {
-            Spacer(Modifier.height(4.dp))
-            content()
+            Spacer(Modifier.height(3.dp))
+            // Pensil edit HTML 0.1.102 (mock disetujui
+            // conk): cyan kanan bawah kartu, membuka
+            // Ekspor Konfig kolom Teks Promo HTML.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column { content() }
+                Icon(
+                    imageVector = LuwakIcons.Edit,
+                    contentDescription = tr(
+                        "Edit teks promo HTML"
+                    ),
+                    tint = LuwakTokens.Cyan,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(LuwakTokens.Card)
+                        .border(
+                            1.dp, LuwakTokens.Cyan,
+                            CircleShape
+                        )
+                        .clickable { onEditPromoClick() }
+                        .padding(6.dp)
+                )
+            }
         }
     }
 }
@@ -539,34 +567,34 @@ private fun PromoBody(config: TunnelConfig?) {
                     "hubungi pembuat konfig."
             ),
             color = LuwakTokens.Danger,
-            fontSize = 12.5.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp)
+                .padding(vertical = 10.dp)
         )
         config == null || config.promoHtml.isBlank() -> Text(
             "Luwaklieuk",
             // 0.1.88 pilihan nomor 2 conk: emas pekat satu
             // warna, bukan gradien emas-putih-cyan.
             color = LuwakTokens.GoldSolid,
-            fontSize = 28.sp,
+            fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp)
+                .padding(vertical = 10.dp)
         )
         else -> Text(
             renderPromoHtml(config.promoHtml),
             color = LuwakTokens.White,
-            fontSize = 12.5.sp,
+            fontSize = 11.5.sp,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 132.dp)
+                .heightIn(max = 120.dp)
                 .verticalScroll(rememberScrollState())
         )
     }
