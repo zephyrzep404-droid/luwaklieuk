@@ -30,8 +30,8 @@ class HevTunForwarder(private val context: Context) : TunForwarder {
         onLog: (LogLine) -> Unit,
         socksUser: String,
         socksPass: String
-    ) {
-        try {
+    ): Boolean {
+        return try {
             val config = HevConfigBuilder.build(
                 tunIpv4 = "10.8.0.2",
                 mtu = 1500,
@@ -44,26 +44,36 @@ class HevTunForwarder(private val context: Context) : TunForwarder {
             val configFile = File(context.filesDir, "hev-socks5-tunnel.yaml").apply {
                 writeText(config)
             }
-            val ok = TProxyService.TProxyStartService(configFile.absolutePath, tunFd.fd)
+            val ok = TProxyService.TProxyStartService(configFile.absolutePath, tunFd.fd) &&
+                TProxyService.TProxyIsRunning()
             started = ok
             if (ok) {
                 onLog(LogLine("tun2socks (hev) started • SOCKS 127.0.0.1:$socksPort", LogKind.CYAN))
             } else {
-                onLog(LogLine("tun2socks (hev) gagal start — fallback ke NoOp", LogKind.PINK))
+                onLog(LogLine("tun2socks (hev) gagal start", LogKind.PINK))
             }
+            ok
         } catch (e: UnsatisfiedLinkError) {
             onLog(LogLine("tun2socks native tidak ada di APK: ${e.message}", LogKind.PINK))
             started = false
+            false
         } catch (e: Exception) {
             onLog(LogLine("tun2socks (hev) error: ${e.message}", LogKind.PINK))
             started = false
+            false
         }
     }
 
     override fun stop() {
-        if (!started) return
-        try { TProxyService.TProxyStopService() } catch (_: Exception) { }
+        if (started) {
+            try { TProxyService.TProxyStopService() } catch (_: Exception) { }
+        }
         started = false
+        // YAML berisi user/pass SOCKS sesi: jangan tinggalkan
+        // kredensial basi di filesDir sesudah disconnect.
+        try {
+            File(context.filesDir, "hev-socks5-tunnel.yaml").delete()
+        } catch (_: Exception) { }
     }
 
     override fun stats(): LongArray? {

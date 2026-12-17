@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.InternetProof
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -85,7 +86,13 @@ fun StatusConnectRow(
                         .background(
                             when (state.connectionState) {
                                 ConnectionState.CONNECTED ->
-                                    LuwakTokens.Green
+                                    if (state.internetProof ==
+                                        InternetProof.VERIFIED
+                                    ) {
+                                        LuwakTokens.Green
+                                    } else {
+                                        LuwakTokens.Gold
+                                    }
                                 ConnectionState.CONNECTING,
                                 ConnectionState.DISCONNECTING ->
                                     LuwakTokens.Gold

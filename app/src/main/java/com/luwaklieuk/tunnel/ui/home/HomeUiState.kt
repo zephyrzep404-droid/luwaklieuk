@@ -56,8 +56,14 @@ data class HomeUiState(
      * refresh menampilkan "mengecek…" dan tidak dobel. */
     val ipRefreshing: Boolean = false,
     val notice: String? = null,
-    /** Dialog peringatan allowInsecure (0.1.83). */
-    val insecureConfirmPending: Boolean = false
+    /** Dialog peringatan insecure (0.1.83, gerbang tunggal
+     * 0.1.100) + alasan persisnya untuk dirinci di dialog. */
+    val insecureConfirmPending: Boolean = false,
+    val insecureReasons: List<String> = emptyList(),
+    /** Bukti internet sesi (0.1.100): CONNECTED belum tentu
+     * internet terbukti — status dibedakan di UI. */
+    val internetProof: com.luwaklieuk.tunnel.core.mode.InternetProof =
+        com.luwaklieuk.tunnel.core.mode.InternetProof.CHECKING
 ) {
     /** Turunan: true hanya saat engine benar-benar terhubung. */
     val isConnected: Boolean
@@ -78,7 +84,14 @@ data class HomeUiState(
             // 0.1.76: titik status digambar sebagai lingkaran
             // berwarna di pill (ConnectRow), bukan karakter
             // ● sewarna teks — kata status tetap penanda utama.
-            ConnectionState.CONNECTED -> "CONNECTED"
+            ConnectionState.CONNECTED ->
+                if (internetProof ==
+                    com.luwaklieuk.tunnel.core.mode.InternetProof.VERIFIED
+                ) {
+                    "CONNECTED"
+                } else {
+                    "CONNECTED ?"
+                }
             ConnectionState.CONNECTING -> "CONNECTING"
             ConnectionState.DISCONNECTING -> "DISCONNECTING"
             ConnectionState.DISCONNECTED -> "DISCONNECTED"

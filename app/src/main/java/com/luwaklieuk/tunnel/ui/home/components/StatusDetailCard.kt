@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.InternetProof
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
@@ -61,7 +62,14 @@ fun StatusDetailCard(
     }
     val modeLabel = state.config?.mode?.label ?: state.selectedMode.label
     val statusLine = when (state.connectionState) {
-        ConnectionState.CONNECTED -> "🟢 CONNECTED · $modeLabel"
+        ConnectionState.CONNECTED -> when (state.internetProof) {
+            InternetProof.VERIFIED ->
+                "🟢 CONNECTED · $modeLabel · internet OK"
+            InternetProof.CHECKING ->
+                "🟡 CONNECTED · $modeLabel · tes internet…"
+            InternetProof.UNPROVEN ->
+                "🟡 CONNECTED · $modeLabel · internet belum terbukti"
+        }
         ConnectionState.CONNECTING -> "🟡 CONNECTING · $modeLabel"
         ConnectionState.DISCONNECTING -> "🟡 DISCONNECTING · $modeLabel"
         ConnectionState.DISCONNECTED -> "🔴 DISCONNECTED · $modeLabel"

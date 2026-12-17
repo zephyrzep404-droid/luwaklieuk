@@ -13,11 +13,20 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Ekspor .lwk terkunci kata sandi (0.1.48, mock penjual
  * disetujui user). Field yang dipilih Tampil terbaca di
- * file; field Private + semua field teknis lain masuk blob
- * terenkripsi AES-256-GCM, kunci turunan kata sandi
- * (PBKDF2-HMAC-SHA256). Impor meminta kata sandi; kata
- * sandi salah = gagal jujur, tidak ada jalan pintas.
+ * file; blob terenkripsi AES-256-GCM, kunci turunan kata
+ * sandi (PBKDF2-HMAC-SHA256). Impor meminta kata sandi;
+ * kata sandi salah = gagal jujur, tidak ada jalan pintas.
  * File .lwk polos lama tetap terbaca seperti biasa.
+ *
+ * Format v2 (0.1.100): marker 2, PBKDF2 600.000 iterasi,
+ * kata sandi minimum 8, header+visible terikat AAD, dan
+ * blob private berisi konfig UTUH yang otoritatif (visible
+ * hanya salinan display, tidak di-merge) — masa berlaku/
+ * nama/mode/promo Tampil tidak bisa diedit tanpa kata
+ * sandi. File v2 tidak bisa dibuka app <=0.1.99 (marker
+ * tidak dikenal, gagal jujur). Format v1 lama tetap bisa
+ * diimpor apa adanya; visible v1 memang tidak
+ * terautentikasi dan itu tidak bisa diperbaiki retroaktif.
  */
 enum class ExportField(val label: String, val keys: List<String>) {
     NAME("Nama server", listOf("name")),
@@ -34,10 +43,17 @@ enum class ExportField(val label: String, val keys: List<String>) {
 object LockedExport {
 
     private const val MARKER = "luwaklieuk_locked"
-    private const val ITERATIONS = 120_000
+    private const val VERSION = 2
+    private const val ITERATIONS = 600_000
+    private const val MIN_PASSWORD = 8
+    // Batas iterasi impor (anti DoS file jahat): file legit
+    // v1 selalu 120.000, v2 selalu >= 600.000. Di luar
+    // rentang ditolak SEBELUM derivasi, bukan di-clamp.
+    private const val MIN_ITERATIONS_V1 = 10_000
+    private const val MAX_ITERATIONS = 2_000_000
 
     fun isLocked(bytes: ByteArray): Boolean = runCatching {
-        JSONObject(bytes.decodeToString()).optInt(MARKER, 0) == 1
+        JSONObject(bytes.decodeToString()).optInt(MARKER, 0) in 1..2
     }.getOrDefault(false)
 
     /** Info terbaca tanpa kata sandi (untuk dialog impor). */
@@ -50,43 +66,99 @@ object LockedExport {
         password: String,
         visibleFields: Set<ExportField>
     ): String {
+        require(password.trim().length >= MIN_PASSWORD) {
+            "Kata sandi ekspor terkunci minimal $MIN_PASSWORD karakter."
+        }
         val full = ConfigExporter.toJsonObject(config)
         val visibleKeys = visibleFields.flatMap { it.keys }.toSet()
         val visible = JSONObject()
-        val privateJson = JSONObject()
         val keys = full.keys()
         while (keys.hasNext()) {
             val key = keys.next()
             if (key in visibleKeys) {
                 visible.put(key, full.get(key))
-            } else {
-                privateJson.put(key, full.get(key))
             }
         }
         val random = SecureRandom()
         val salt = ByteArray(16).also { random.nextBytes(it) }
         val iv = ByteArray(12).also { random.nextBytes(it) }
+        val saltB64 = Base64.encodeToString(salt, Base64.NO_WRAP)
+        val ivB64 = Base64.encodeToString(iv, Base64.NO_WRAP)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(
             Cipher.ENCRYPT_MODE,
             deriveKey(password, salt),
             GCMParameterSpec(128, iv)
         )
+        cipher.updateAAD(
+            aad(VERSION, ITERATIONS, saltB64, ivB64, visible)
+        )
+        // Blob = konfig UTUH (v2): hasil unlock hanya dari
+        // blob, visible tidak di-merge — edit visible tanpa
+        // kata sandi tidak mengubah apa pun (dan AAD membuat
+        // unlock-nya gagal sekalian).
         val cipherText = cipher.doFinal(
-            privateJson.toString().toByteArray(Charsets.UTF_8)
+            full.toString().toByteArray(Charsets.UTF_8)
         )
         return JSONObject()
-            .put(MARKER, 1)
+            .put(MARKER, VERSION)
             .put("kdf", "PBKDF2WithHmacSHA256")
             .put("iterations", ITERATIONS)
-            .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-            .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+            .put("salt", saltB64)
+            .put("iv", ivB64)
             .put("visible", visible)
             .put(
                 "private",
                 Base64.encodeToString(cipherText, Base64.NO_WRAP)
             )
             .toString(2)
+    }
+
+    /**
+     * AAD v2: header + visible kanonis. Kanonisasi tidak
+     * mengandalkan urutan key JSONObject: key terurut, nilai
+     * skalar bertanda tipe, angka integral dinormalisasi ke
+     * Long (epoch ms terbaca Long saat parse). Visible
+     * non-skalar ditolak.
+     */
+    private fun aad(
+        version: Int,
+        iterations: Int,
+        saltB64: String,
+        ivB64: String,
+        visible: JSONObject
+    ): ByteArray {
+        val sb = StringBuilder()
+        sb.append("luwaklieuk-locked-v2\u0000")
+        sb.append(version).append('\u0000')
+        sb.append("PBKDF2WithHmacSHA256\u0000")
+        sb.append(iterations).append('\u0000')
+        sb.append(saltB64).append('\u0000')
+        sb.append(ivB64).append('\u0000')
+        val keys = mutableListOf<String>()
+        val it = visible.keys()
+        while (it.hasNext()) keys += it.next()
+        for (key in keys.sorted()) {
+            val value = visible.get(key)
+            sb.append(key.length).append(':').append(key)
+            when (value) {
+                is String ->
+                    sb.append("s:").append(value.length)
+                        .append(':').append(value)
+                is Boolean -> sb.append("b:").append(value)
+                is Number -> {
+                    val d = value.toDouble()
+                    if (d == d.toLong().toDouble()) {
+                        sb.append("n:").append(d.toLong())
+                    } else {
+                        sb.append("n:").append(d)
+                    }
+                }
+                else -> error("visible non-skalar tidak didukung")
+            }
+            sb.append('\u0000')
+        }
+        return sb.toString().toByteArray(Charsets.UTF_8)
     }
 
     /**
@@ -113,19 +185,41 @@ object LockedExport {
     ): ByteArray? =
         runCatching {
             val root = JSONObject(bytes.decodeToString())
-            require(root.optInt(MARKER, 0) == 1)
-            val salt = Base64.decode(root.getString("salt"), Base64.NO_WRAP)
-            val iv = Base64.decode(root.getString("iv"), Base64.NO_WRAP)
+            val version = root.optInt(MARKER, 0)
+            require(version in 1..2)
+            require(
+                root.optString("kdf") == "PBKDF2WithHmacSHA256"
+            )
+            val iterations = root.optInt("iterations", 0)
+            // Tolak iterasi di luar rentang SEBELUM derivasi
+            // (file jahat tidak bisa menggantung unlock).
+            require(
+                iterations in
+                    (if (version == 2) ITERATIONS
+                    else MIN_ITERATIONS_V1)..MAX_ITERATIONS
+            )
+            val saltB64 = root.getString("salt")
+            val ivB64 = root.getString("iv")
+            val salt = Base64.decode(saltB64, Base64.NO_WRAP)
+            val iv = Base64.decode(ivB64, Base64.NO_WRAP)
+            require(salt.size in 16..64)
+            require(iv.size == 12)
             val cipherText = Base64.decode(
                 root.getString("private"), Base64.NO_WRAP
             )
-            // Kunci manual UTF-8 dulu (jalan API 24+);
-            // file lama non-ASCII dari PBKDF2 sistem
-            // (API 26+) dicoba sebagai fallback.
-            val iterations = root.optInt("iterations", ITERATIONS)
-            var plainText: String? = null
-            for (key in deriveKeys(password, salt, iterations)) {
-                plainText = runCatching {
+            require(cipherText.isNotEmpty())
+            val visible = root.optJSONObject("visible") ?: JSONObject()
+            val aadBytes = if (version == 2) {
+                aad(version, iterations, saltB64, ivB64, visible)
+            } else {
+                null
+            }
+            // Kunci manual UTF-8 dulu (jalan API 24+); kunci
+            // legacy sistem hanya dicoba bila manual gagal
+            // DAN kata sandi non-ASCII (ASCII identik) dan
+            // format v1 — v2 selalu manual.
+            fun tryDecrypt(key: SecretKeySpec): String? =
+                runCatching {
                     val cipher = Cipher.getInstance(
                         "AES/GCM/NoPadding"
                     )
@@ -133,17 +227,29 @@ object LockedExport {
                         Cipher.DECRYPT_MODE, key,
                         GCMParameterSpec(128, iv)
                     )
+                    if (aadBytes != null) cipher.updateAAD(aadBytes)
                     cipher.doFinal(cipherText).decodeToString()
                 }.getOrNull()
-                if (plainText != null) break
+            var plainText = tryDecrypt(
+                deriveKey(password, salt, iterations)
+            )
+            if (plainText == null && version == 1 &&
+                password.any { it.code > 127 }
+            ) {
+                for (key in deriveLegacyKeys(password, salt, iterations)) {
+                    plainText = tryDecrypt(key)
+                    if (plainText != null) break
+                }
             }
             val privateJson = JSONObject(
                 plainText ?: error("kata sandi salah")
             )
+            if (version == 2) {
+                // Blob utuh otoritatif; visible tidak di-merge.
+                return@runCatching privateJson.toString()
+                    .toByteArray(Charsets.UTF_8)
+            }
             val merged = JSONObject()
-            val visible = root.optJSONObject("visible") ?: JSONObject()
-            // Private menang atas visible untuk key yang sama:
-            // nilai asli konfig ada di blob terenkripsi.
             listOf(visible, privateJson).forEach { part ->
                 val partKeys = part.keys()
                 while (partKeys.hasNext()) {
@@ -166,28 +272,23 @@ object LockedExport {
         "AES"
     )
 
-    private fun deriveKeys(
+    private fun deriveLegacyKeys(
         password: String,
         salt: ByteArray,
         iterations: Int
     ): List<SecretKeySpec> {
-        val keys = mutableListOf(deriveKey(password, salt, iterations))
-        // Fallback file lama: PBKDF2WithHmacSHA256 sistem
+        // Fallback file v1 lama: PBKDF2WithHmacSHA256 sistem
         // hanya ada API 26+; di API 24/25 runCatching gagal
-        // dan kunci manual di atas yang dipakai.
-        runCatching {
+        // dan kunci manual yang dipakai.
+        return runCatching {
             val spec = PBEKeySpec(
                 password.toCharArray(), salt, iterations, 256
             )
             val legacy = SecretKeyFactory
                 .getInstance("PBKDF2WithHmacSHA256")
                 .generateSecret(spec).encoded
-            val legacyKey = SecretKeySpec(legacy, "AES")
-            if (!legacy.contentEquals(keys[0].encoded)) {
-                keys.add(legacyKey)
-            }
-        }
-        return keys
+            listOf(SecretKeySpec(legacy, "AES"))
+        }.getOrDefault(emptyList())
     }
 
     /**

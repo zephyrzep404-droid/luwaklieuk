@@ -225,6 +225,11 @@ data class LuwakConfig(
     // Berbahaya (MITM) — hanya bila config/user memintanya;
     // engine me-log peringatan setiap CONNECT.
     val allowInsecure: Boolean = false,
+    // Transien (0.1.100): true hanya pada config efektif
+    // sesudah user menyetujui dialog InsecureGate di Home.
+    // TIDAK disimpan/diekspor/diimpor — config dari daftar/
+    // widget selalu false, service menolak insecure tanpa ini.
+    val insecureConfirmed: Boolean = false,
     // Resolver SlowDNS: jenis + nilai bentuknya (UDP/DoT =
     // host:port, DoH = URL https://.../dns-query). Kosong =
     // fallback field lama dnsttUdpDnsHost:dnsttUdpDnsPort,

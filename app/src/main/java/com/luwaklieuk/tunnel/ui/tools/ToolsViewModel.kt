@@ -9,8 +9,8 @@ import android.os.Looper
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.TunnelMode
-import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.SessionSocks
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.net.Ping
@@ -183,18 +183,28 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
      * hasil Cek IP/Test DNS benar-benar IP/DNS tunnel,
      * bukan jaringan asli yang menyamar.
      */
-    private fun tunnelSocksPort(): Int? {
+    private fun tunnelSocks(): SessionSocks? {
         if (TunnelLogBus.connectionState.value != ConnectionState.CONNECTED) {
             return null
         }
         if (TunnelLogBus.currentMode.value == TunnelMode.OPEN_VPN) {
             return null
         }
-        val activeId = ServerListStore.loadActiveId() ?: return null
-        return ServerListStore.load()
-            .firstOrNull { it.id == activeId }
-            ?.config?.socksPort
+        // Port+auth SESI acak (0.1.100), diterbitkan service.
+        // Port config tersimpan (1080) sudah tidak dipakai
+        // engine sejak 0.1.83 — memakainya membuat Cek IP/
+        // Tes DNS gagal atau menyamar.
+        return TunnelLogBus.sessionSocks.value
     }
+
+    /** CONNECTED mode SOCKS tapi sesi tidak diterbitkan:
+     * hasil jujur gagal, JANGAN jatuh ke jaringan asli
+     * berlabel tunnel. */
+    private fun sessionMissing(): Boolean =
+        TunnelLogBus.connectionState.value ==
+            ConnectionState.CONNECTED &&
+            TunnelLogBus.currentMode.value != TunnelMode.OPEN_VPN &&
+            TunnelLogBus.sessionSocks.value == null
 
     /** IP publik BENARAN (0.1.68 jalur bersama
      * PublicIpInfo): HTTPS ipwho/ipinfo/ipapi/ipify,
@@ -204,7 +214,20 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(ipRunning = true, ipResult = "Mengecek IP publik…")
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val socksPort = tunnelSocksPort()
+            if (sessionMissing()) {
+                _uiState.update {
+                    it.copy(
+                        ipRunning = false,
+                        ipResult = "Gagal cek IP: sesi SOCKS " +
+                            "tunnel tidak tersedia",
+                        notice = "Gagal cek IP: sesi SOCKS " +
+                            "tunnel tidak tersedia"
+                    )
+                }
+                return@launch
+            }
+            val socks = tunnelSocks()
+            val socksPort = socks?.port
             val proxy = socksPort?.let {
                 Proxy(
                     Proxy.Type.SOCKS,
@@ -267,10 +290,24 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         viewModelScope.launch(Dispatchers.IO) {
-            val socksPort = tunnelSocksPort()
-            if (socksPort != null) {
+            if (sessionMissing()) {
+                _uiState.update {
+                    it.copy(
+                        dnsRunning = false,
+                        dnsResult = "Tes DNS gagal: sesi SOCKS " +
+                            "tunnel tidak tersedia",
+                        notice = "Test DNS gagal: sesi SOCKS " +
+                            "tunnel tidak tersedia"
+                    )
+                }
+                return@launch
+            }
+            val socks = tunnelSocks()
+            if (socks != null) {
                 val (ok, detail) = try {
-                    ConnectivityTest.dnsViaSocksUdp(socksPort, server)
+                    ConnectivityTest.dnsViaSocksUdp(
+                        socks.port, server, socks.user, socks.pass
+                    )
                 } catch (e: Exception) {
                     false to "DNS gagal: ${e.message ?: e.javaClass.simpleName}"
                 }

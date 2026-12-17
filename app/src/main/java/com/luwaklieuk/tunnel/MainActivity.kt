@@ -671,13 +671,9 @@ class MainActivity : ComponentActivity() {
                         },
                         text = {
                             Text(
-                                tr(
-                                    "Konfig ini allowInsecure ON: " +
-                                        "sertifikat TLS server tidak " +
-                                        "diverifikasi, koneksi bisa " +
-                                        "disadap di tengah jalan. " +
-                                        "Tetap CONNECT?"
-                                )
+                                homeState.insecureReasons
+                                    .joinToString("\n\n") +
+                                    "\n\nTetap CONNECT?"
                             )
                         },
                         confirmButton = {

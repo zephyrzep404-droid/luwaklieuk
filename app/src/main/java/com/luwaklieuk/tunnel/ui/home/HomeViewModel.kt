@@ -9,6 +9,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigValidator
+import com.luwaklieuk.tunnel.core.config.InsecureGate
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
@@ -373,6 +374,11 @@ class HomeViewModel : ViewModel() {
             }
         }
         viewModelScope.launch {
+            TunnelLogBus.internetProof.collect { value ->
+                _uiState.update { it.copy(internetProof = value) }
+            }
+        }
+        viewModelScope.launch {
             TunnelLogBus.tunnelIp.collect { value ->
                 _uiState.update { it.copy(tunnelIp = value) }
             }
@@ -472,7 +478,7 @@ class HomeViewModel : ViewModel() {
         _uiState.update { it.copy(insecureConfirmPending = false) }
         appendLog(
             LogLine(
-                "CONNECT dibatalkan: peringatan allowInsecure " +
+                "CONNECT dibatalkan: peringatan insecure " +
                     "tidak disetujui",
                 LogKind.PINK
             )
@@ -544,23 +550,6 @@ class HomeViewModel : ViewModel() {
             notice(warning)
             return
         }
-        // Peringatan allowInsecure (0.1.83): konfig impor
-        // bisa mematikan verifikasi sertifikat TLS diam-diam;
-        // CONNECT pertama tiap ketukan minta persetujuan
-        // eksplisit lewat dialog, bukan cuma baris log.
-        if (config.allowInsecure && !insecureConfirmed) {
-            _uiState.update {
-                it.copy(insecureConfirmPending = true)
-            }
-            appendLog(
-                LogLine(
-                    "PERINGATAN: konfig ini allowInsecure ON — " +
-                        "sertifikat TLS server tidak diverifikasi",
-                    LogKind.PINK
-                )
-            )
-            return
-        }
         if (!config.mode.engineReady) {
             appendLog(
                 LogLine(
@@ -620,6 +609,29 @@ class HomeViewModel : ViewModel() {
             notice(problem)
             return
         }
+        // Gerbang insecure TUNGGAL (0.1.100): dinilai pada
+        // config EFEKTIF (chip TLS Home ikut menentukan),
+        // mencakup allowInsecure efektif, Hysteria2 insecure,
+        // dan raw JSON allowInsecure/direct luas. Dialog
+        // merinci alasannya; persetujuan ditandai transien
+        // supaya service (lapis terakhir) bisa membedakan.
+        val insecureReasons = InsecureGate.assess(effective)
+        if (insecureReasons.isNotEmpty() && !insecureConfirmed) {
+            _uiState.update {
+                it.copy(
+                    insecureConfirmPending = true,
+                    insecureReasons = insecureReasons
+                )
+            }
+            insecureReasons.forEach { reason ->
+                appendLog(
+                    LogLine("PERINGATAN: $reason", LogKind.PINK)
+                )
+            }
+            return
+        }
+        val confirmedEffective =
+            effective.copy(insecureConfirmed = insecureConfirmed)
         // CONNECTING dicatat SEBELUM request di-emit: ketukan
         // kedua sesudah ini membaca CONNECTING dan menjadi
         // BATAL, bukan CONNECT kedua (anti dobel-ketuk).
@@ -631,7 +643,7 @@ class HomeViewModel : ViewModel() {
                 notice = "Menghubungkan ${config.mode.label}..."
             )
         }
-        val emitted = _connectRequest.tryEmit(effective)
+        val emitted = _connectRequest.tryEmit(confirmedEffective)
         if (!emitted) {
             // Request tidak sampai ke MainActivity: jangan
             // tinggalkan UI di MENGHUBUNGKAN selamanya.

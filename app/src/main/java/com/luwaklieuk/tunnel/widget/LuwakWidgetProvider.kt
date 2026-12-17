@@ -11,6 +11,7 @@ import android.os.Build
 import android.widget.RemoteViews
 import com.luwaklieuk.tunnel.MainActivity
 import com.luwaklieuk.tunnel.R
+import com.luwaklieuk.tunnel.core.config.InsecureGate
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
@@ -69,6 +70,14 @@ class LuwakWidgetProvider : AppWidgetProvider() {
             .firstOrNull { it.id == activeId }?.config
         if (config == null || config.isExpired ||
             VpnService.prepare(context) != null) {
+            openApp(context)
+            return
+        }
+        // Gerbang insecure (0.1.100): widget tanpa UI tidak
+        // bisa meminta persetujuan — fail-closed, buka app
+        // supaya dialog peringatan tampil di Home. Ketukan
+        // widget bukan persetujuan sadar soal MITM/direct.
+        if (InsecureGate.assess(config).isNotEmpty()) {
             openApp(context)
             return
         }

@@ -23,8 +23,11 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigValidator
+import com.luwaklieuk.tunnel.core.config.InsecureGate
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.InternetProof
+import com.luwaklieuk.tunnel.core.mode.SessionSocks
 import com.luwaklieuk.tunnel.core.mode.EngineResult
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelEngineManager
@@ -204,6 +207,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 putExtra("sshMode", config.sshMode.name)
                 putExtra("sniVersion", config.sniVersion)
                 putExtra("allowInsecure", config.allowInsecure)
+                putExtra("insecureConfirmed", config.insecureConfirmed)
                 putExtra("slowDnsType", config.slowDnsType.name)
                 putExtra("slowDnsResolver", config.slowDnsResolver)
                 putExtra("proxyScheme", config.proxyScheme)
@@ -333,6 +337,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 sniVersion = intent.getStringExtra("sniVersion") ?: "",
                 allowInsecure =
                     intent.getBooleanExtra("allowInsecure", false),
+                insecureConfirmed =
+                    intent.getBooleanExtra("insecureConfirmed", false),
                 slowDnsType = runCatching {
                     SlowDnsType.valueOf(
                         intent.getStringExtra("slowDnsType") ?: "AUTO"
@@ -455,6 +461,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     /** Ubah status + sinkronkan widget home screen. */
     private fun setState(state: ConnectionState) {
+        if (state == ConnectionState.DISCONNECTED) {
+            // Kredensial sesi tidak tinggal sesudah putus
+            // (0.1.100): Authenticator dicabut, field dibersihkan.
+            // TunnelLogBus juga membersihkan SessionSocks-nya.
+            try {
+                java.net.Authenticator.setDefault(null)
+            } catch (_: Exception) { }
+            sessionSocksUser = ""
+            sessionSocksPass = ""
+        }
         TunnelLogBus.setConnectionState(state)
         LuwakWidgetProvider.publishState(
             this, state,
@@ -604,6 +620,30 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         if (problem != null) {
             TunnelLogBus.emit(
                 LogLine("Connection failed: $problem", LogKind.PINK)
+            )
+            setState(ConnectionState.DISCONNECTED)
+            stopSelf()
+            return Service.START_NOT_STICKY
+        }
+        // Gerbang insecure lapis terakhir (0.1.100): jalur
+        // mana pun yang sampai service tanpa persetujuan
+        // dialog Home ditolak jujur sebelum engine/TUN.
+        val insecureReasons = InsecureGate.assess(config)
+        if (insecureReasons.isNotEmpty() &&
+            !config.insecureConfirmed
+        ) {
+            insecureReasons.forEach { reason ->
+                TunnelLogBus.emit(
+                    LogLine("PERINGATAN: $reason", LogKind.PINK)
+                )
+            }
+            TunnelLogBus.emit(
+                LogLine(
+                    "Connection failed: konfig insecure belum " +
+                        "disetujui — CONNECT dari aplikasi dan " +
+                        "setujui peringatannya dulu",
+                    LogKind.PINK
+                )
             )
             setState(ConnectionState.DISCONNECTED)
             stopSelf()
@@ -1022,16 +1062,34 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             localSocksUser = sessionSocksUser,
             localSocksPass = sessionSocksPass
         )
+        // Terbitkan sesi ke Tools (0.1.100): Cek IP/Tes DNS
+        // memakai port+auth yang sama dengan engine.
+        TunnelLogBus.setSessionSocks(
+            SessionSocks(
+                sessionSocksPort, sessionSocksUser, sessionSocksPass
+            )
+        )
         // PublicIpInfo lewat java.net.Proxy SOCKS: auth-nya
-        // lewat Authenticator default proses ini.
+        // lewat Authenticator default proses ini. Di-scope
+        // (0.1.100): hanya menjawab peminta SOCKS ke
+        // 127.0.0.1:port sesi, bukan siapa pun di proses ini.
+        val authPort = sessionSocksPort
+        val authUser = sessionSocksUser
+        val authPass = sessionSocksPass
         java.net.Authenticator.setDefault(
             object : java.net.Authenticator() {
                 override fun getPasswordAuthentication():
-                    java.net.PasswordAuthentication =
-                    java.net.PasswordAuthentication(
-                        sessionSocksUser,
-                        sessionSocksPass.toCharArray()
-                    )
+                    java.net.PasswordAuthentication? =
+                    if (requestorType == RequestorType.PROXY &&
+                        requestingHost == "127.0.0.1" &&
+                        requestingPort == authPort
+                    ) {
+                        java.net.PasswordAuthentication(
+                            authUser, authPass.toCharArray()
+                        )
+                    } else {
+                        null
+                    }
             }
         )
         // V2Ray: inisialisasi core (idempotent — sudah dipanggil
@@ -1116,7 +1174,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     try { fd.close() } catch (_: Exception) { }
                     return
                 }
-                fwd.start(
+                val forwarding = fwd.start(
                     fd,
                     effectiveConfig.socksPort,
                     tunSupportsIpv6(effectiveConfig.mode),
@@ -1124,6 +1182,19 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     effectiveConfig.localSocksUser,
                     effectiveConfig.localSocksPass
                 )
+                if (!forwarding) {
+                    // hev/NoOp gagal (0.1.100): TUN tanpa
+                    // forwarding = blackhole semua aplikasi.
+                    // Gagalkan CONNECT jujur, jangan CONNECTED.
+                    failConnect(
+                        generation,
+                        startId,
+                        config.mode,
+                        "Connection failed: tun2socks (hev) " +
+                            "gagal start — trafik tidak diteruskan"
+                    )
+                    return
+                }
                 // Transisi CONNECTED atomik terhadap stopTunnel:
                 // yang mengambil kunci duluan yang menang. Kalau
                 // batal menang, engine yang baru jalan ini
@@ -1286,9 +1357,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     ConnectionState.CONNECTED
                 )
                 TunnelLogBus.emit(
-                    LogLine("TERHUBUNG • OpenVPN tersambung ulang", LogKind.CYAN)
+                    LogLine("OpenVPN tersambung ulang — tes internet diulang", LogKind.CYAN)
                 )
                 updateNotification("Terhubung • OpenVPN")
+                // Bukti internet sesi lama tidak berlaku
+                // sesudah reconnect (0.1.100): CONNECTING
+                // sudah mereset proof ke CHECKING, tes ulang.
+                sessionConfig?.let { cfg ->
+                    runConnectivityTestAsync(
+                        currentGeneration, cfg, null
+                    )
+                }
             }
         }
     }
@@ -2799,6 +2878,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 TunnelLogBus.emit(LogLine(socksCounters, LogKind.NORMAL))
             }
             if (!isCurrent(generation)) return@Thread
+            TunnelLogBus.setInternetProof(
+                if (result.allOk) {
+                    InternetProof.VERIFIED
+                } else {
+                    InternetProof.UNPROVEN
+                }
+            )
             if (result.allOk) {
                 // 0.1.65: baris sukses dipersingkat jadi
                 // TERHUBUNG saja (detail DNS/HTTP sudah di

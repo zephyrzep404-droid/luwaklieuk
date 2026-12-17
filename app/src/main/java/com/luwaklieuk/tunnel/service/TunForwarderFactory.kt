@@ -5,10 +5,10 @@ import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 
 /**
- * Pilih forwarder: hev dulu, kalau library native tidak ada
- * atau start gagal, jatuh ke NoOp (log jelas, app tetap jalan
- * dengan SOCKS saja). LuwakVpnService memakai factory ini,
- * bukan NoOp langsung.
+ * Pilih forwarder: hev dulu; kalau library native tidak ada,
+ * NoOp yang start()-nya false sehingga CONNECT digagalkan
+ * jujur (0.1.100), bukan CONNECTED tanpa forwarding.
+ * LuwakVpnService memakai factory ini, bukan NoOp langsung.
  */
 object TunForwarderFactory {
     fun create(context: Context, onLog: (LogLine) -> Unit): TunForwarder {

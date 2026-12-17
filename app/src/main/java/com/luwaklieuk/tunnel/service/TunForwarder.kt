@@ -18,7 +18,7 @@ interface TunForwarder {
         onLog: (LogLine) -> Unit,
         socksUser: String = "",
         socksPass: String = ""
-    )
+    ): Boolean
     fun stop()
 
     /**
@@ -33,10 +33,10 @@ interface TunForwarder {
 /**
  * Fallback: TIDAK meneruskan paket — jujur di log.
  * Dipakai TunForwarderFactory kalau library native hev belum
- * ter-build / tidak ada di APK. TUN sudah dibuka dan SOCKS
- * sudah jalan, tapi traffic sistem belum dialihkan. Jangan
- * mengira traffic aplikasi sudah lewat tunnel hanya karena
- * status CONNECTED.
+ * ter-build / tidak ada di APK. Sejak 0.1.100 start()
+ * mengembalikan false dan CONNECT digagalkan jujur: TUN
+ * yang menangkap trafik tanpa forwarding adalah blackhole,
+ * bukan koneksi.
  */
 class NoOpTunForwarder : TunForwarder {
     override fun start(
@@ -46,9 +46,9 @@ class NoOpTunForwarder : TunForwarder {
         onLog: (LogLine) -> Unit,
         socksUser: String,
         socksPass: String
-    ) {
-        onLog(LogLine("TUN opened, SOCKS 127.0.0.1:$socksPort ready", LogKind.CYAN))
+    ): Boolean {
         onLog(LogLine("Packet routing needs tun2socks native (not installed yet)", LogKind.PINK))
+        return false
     }
     override fun stop() { }
 }

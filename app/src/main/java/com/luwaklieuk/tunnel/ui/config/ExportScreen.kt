@@ -282,8 +282,9 @@ fun ExportScreen(
             )
             Caption(
                 tr(
-                    "Min. 4 karakter. Ketuk mata untuk " +
-                        "lihat isi. Kosong = tanpa kunci."
+                    "Min. 8 karakter (12+ / frasa lebih " +
+                        "aman). Ketuk mata untuk lihat isi. " +
+                        "Kosong = tanpa kunci."
                 )
             )
         }
@@ -337,8 +338,8 @@ fun ExportScreen(
             onClick = {
                 val expiry = parseExpiry(day, month, year, hour, minute)
                 error = when {
-                    password.trim().length < 4 ->
-                        "Kata sandi minimal 4 karakter."
+                    password.trim().length < 8 ->
+                        "Kata sandi minimal 8 karakter."
                     password.trim() != passwordConfirm.trim() ->
                         "Kata sandi tidak sama."
                     expiry == null ->

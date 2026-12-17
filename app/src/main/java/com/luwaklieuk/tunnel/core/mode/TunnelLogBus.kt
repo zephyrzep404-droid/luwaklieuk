@@ -54,6 +54,32 @@ enum class ConnectionState {
 }
 
 /**
+ * Bukti internet sesi ini (0.1.100): CONNECTED hanya berarti
+ * engine + TUN naik; internet baru VERIFIED sesudah tes
+ * DNS+HTTP internal lolos. CHECKING = tes belum selesai,
+ * UNPROVEN = tes gagal (tunnel tetap naik, UI wajib
+ * membedakannya, bukan hijau seolah internet jalan).
+ */
+enum class InternetProof {
+    CHECKING,
+    VERIFIED,
+    UNPROVEN
+}
+
+/**
+ * SOCKS lokal sesi berjalan (0.1.100): port acak + auth acak
+ * per CONNECT diterbitkan service ke sini supaya Tools
+ * Cek IP/Tes DNS memakai sesi yang sama, bukan port config
+ * tersimpan lama. Hanya memori proses, dibersihkan saat
+ * DISCONNECTED, tidak pernah di-log/diekspor.
+ */
+data class SessionSocks(
+    val port: Int,
+    val user: String,
+    val pass: String
+)
+
+/**
  * Bus log + status koneksi antara LuwakVpnService (proses service)
  * dan HomeViewModel (UI). Service emit log lewat sini, UI
  * mengumpulkannya dan menampilkan di Home/Logs.
@@ -164,6 +190,11 @@ object TunnelLogBus {
                 _tunnelIp.value = null
                 _tunnelProvider.value = null
                 _tunnelIpError.value = null
+                _sessionSocks.value = null
+                _internetProof.value = InternetProof.CHECKING
+            }
+            ConnectionState.CONNECTING -> {
+                _internetProof.value = InternetProof.CHECKING
             }
             else -> Unit
         }
@@ -195,4 +226,21 @@ object TunnelLogBus {
     val currentMode: StateFlow<TunnelMode?> = _currentMode.asStateFlow()
 
     fun setCurrentMode(mode: TunnelMode?) { _currentMode.value = mode }
+
+    private val _sessionSocks = MutableStateFlow<SessionSocks?>(null)
+    val sessionSocks: StateFlow<SessionSocks?> =
+        _sessionSocks.asStateFlow()
+
+    fun setSessionSocks(value: SessionSocks?) {
+        _sessionSocks.value = value
+    }
+
+    private val _internetProof =
+        MutableStateFlow(InternetProof.CHECKING)
+    val internetProof: StateFlow<InternetProof> =
+        _internetProof.asStateFlow()
+
+    fun setInternetProof(value: InternetProof) {
+        _internetProof.value = value
+    }
 }

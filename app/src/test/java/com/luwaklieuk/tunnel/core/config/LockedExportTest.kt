@@ -179,4 +179,82 @@ class LockedExportTest {
         assertNull(ConfigCrypto.decrypt("enc1:@@@:@@@"))
         assertNull(ConfigCrypto.decrypt("enc1:hanya-satu-bagian"))
     }
+
+    @Test
+    fun v2VisibleDiutakAtikGagalUnlock() {
+        val withExpiry = config.copy(
+            expiresAtEpochMs = 1893456000000L,
+            promoHtml = "<b>promo dummy</b>"
+        )
+        val locked = LockedExport.toLockedJson(
+            withExpiry, "kata-sandi-dummy",
+            setOf(ExportField.NAME, ExportField.EXPIRY, ExportField.PROMO)
+        )
+        val root = JSONObject(locked)
+        assertEquals(2, root.optInt("luwaklieuk_locked"))
+        assertEquals(600_000, root.optInt("iterations"))
+        // Perpanjang expiry di visible tanpa kata sandi: AAD
+        // membuat unlock gagal, bukan expiry palsu diterima.
+        root.getJSONObject("visible")
+            .put("expires_at_epoch_ms", 4102444800000L)
+        assertNull(
+            LockedExport.unlock(
+                root.toString().encodeToByteArray(),
+                "kata-sandi-dummy"
+            )
+        )
+        // Suntik key alias ke visible juga gagal.
+        val root2 = JSONObject(locked)
+        root2.getJSONObject("visible").put("rawOvpnConfig", "suntikan")
+        assertNull(
+            LockedExport.unlock(
+                root2.toString().encodeToByteArray(),
+                "kata-sandi-dummy"
+            )
+        )
+        // Asli tetap terbuka dan expiry dari blob yang menang.
+        val unlocked = LockedExport.unlock(
+            locked.encodeToByteArray(), "kata-sandi-dummy"
+        )
+        assertNotNull(unlocked)
+        assertEquals(
+            1893456000000L,
+            JSONObject(unlocked!!.decodeToString())
+                .optLong("expires_at_epoch_ms")
+        )
+    }
+
+    @Test
+    fun v2IterasiDiLuarRentangDitolak() {
+        val locked = LockedExport.toLockedJson(
+            config, "kata-sandi-dummy", setOf(ExportField.NAME)
+        )
+        val huge = JSONObject(locked).put("iterations", 2_000_000_000)
+        assertNull(
+            LockedExport.unlock(
+                huge.toString().encodeToByteArray(),
+                "kata-sandi-dummy"
+            )
+        )
+        val downgrade = JSONObject(locked).put("iterations", 120_000)
+        assertNull(
+            LockedExport.unlock(
+                downgrade.toString().encodeToByteArray(),
+                "kata-sandi-dummy"
+            )
+        )
+    }
+
+    @Test
+    fun kataSandiDiBawahDelapanDitolakCore() {
+        var rejected = false
+        try {
+            LockedExport.toLockedJson(
+                config, "tujuh77", setOf(ExportField.NAME)
+            )
+        } catch (e: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+    }
 }
