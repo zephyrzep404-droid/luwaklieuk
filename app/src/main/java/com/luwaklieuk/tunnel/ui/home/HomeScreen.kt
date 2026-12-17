@@ -5,6 +5,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,10 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,6 +121,7 @@ fun HomeScreen(
     onRefreshIp: () -> Unit = {},
     onHomeVisible: () -> Unit = {},
     onNetworkChanged: () -> Unit = {},
+    onHideLogPanel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Panel 12 chip mode dari tombol kanan atas (0.1.86).
@@ -290,7 +298,8 @@ fun HomeScreen(
                         logs = state.logs,
                         onCopyLogs = onCopyLogs,
                         onClearLogs = onClearLogs,
-                        onExportLogs = onExportLogs
+                        onExportLogs = onExportLogs,
+                        onHidePanel = onHideLogPanel
                     )
                 }
                 val activeMode = state.config?.mode
@@ -380,6 +389,14 @@ private fun HomeWatermark() {
  * panel), dan switch Auto Ping kanan bawah adalah
  * saklar utama — OFF menghentikan ping sungguhan di
  * service, bukan sekadar mengubah mode.
+ * 0.1.106 (mock disetujui conk): tekan lama panel
+ * lalu geser kanan/kiri — panel ikut jari dan
+ * memudar; lepas melewati 40% lebar panel = panel
+ * hilang lewat jalur toggle yang sama dengan drawer
+ * (state + tersimpan, switch drawer ikut OFF,
+ * nyalakan lagi dari drawer). Lepas sebelum ambang
+ * = panel kembali. Long-press mencegah scroll Home
+ * dan tombol Salin/Hapus/Ekspor ketarik tak sengaja.
  */
 @Composable
 private fun LogOverlayPanel(
@@ -387,6 +404,7 @@ private fun LogOverlayPanel(
     onCopyLogs: () -> Unit = {},
     onClearLogs: () -> Unit = {},
     onExportLogs: () -> Unit = {},
+    onHidePanel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -402,6 +420,14 @@ private fun LogOverlayPanel(
         )
     }
     val lastLogs = logs.takeLast(count)
+    // State eksplisit (bukan delegate) supaya lambda
+    // pointerInput(Unit) selalu membaca nilai terbaru.
+    val dragArmedState = remember { mutableStateOf(false) }
+    val dragOffsetState = remember { mutableFloatStateOf(0f) }
+    val panelWidthState = remember { mutableIntStateOf(1) }
+    val dragArmed = dragArmedState.value
+    val dragOffsetX = dragOffsetState.floatValue
+    val panelWidthPx = panelWidthState.intValue
     val logScroll = rememberScrollState()
     LaunchedEffect(lastLogs.size, count) {
         logScroll.scrollTo(logScroll.maxValue)
@@ -409,7 +435,50 @@ private fun LogOverlayPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .onSizeChanged { panelWidthState.intValue = it.width.coerceAtLeast(1) }
+            .graphicsLayer {
+                translationX = dragOffsetX
+                alpha = (1f - kotlin.math.abs(dragOffsetX) /
+                    panelWidthPx.toFloat() * 0.75f)
+                    .coerceIn(0.2f, 1f)
+            }
+            .pointerInput(Unit) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { dragArmedState.value = true },
+                    onDragEnd = {
+                        val dismiss =
+                            kotlin.math.abs(dragOffsetState.floatValue) >
+                                panelWidthState.intValue * 0.4f
+                        dragArmedState.value = false
+                        dragOffsetState.floatValue = 0f
+                        if (dismiss) onHidePanel()
+                    },
+                    onDragCancel = {
+                        dragArmedState.value = false
+                        dragOffsetState.floatValue = 0f
+                    }
+                ) { change, dragAmount ->
+                    change.consume()
+                    dragOffsetState.floatValue += dragAmount.x
+                }
+            }
+            .semantics {
+                contentDescription = tr(
+                    "Panel log mini, tekan lama lalu geser " +
+                        "untuk menyembunyikan"
+                )
+            }
             .background(LuwakTokens.CardTintPink, RoundedCornerShape(LuwakTokens.CardRadius))
+            .then(
+                if (dragArmed) {
+                    Modifier.border(
+                        1.5.dp, LuwakTokens.Cyan,
+                        RoundedCornerShape(LuwakTokens.CardRadius)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .goldCornerLines()
             .padding(LuwakTokens.CardPadding)
     ) {

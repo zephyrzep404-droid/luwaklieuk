@@ -1112,6 +1112,8 @@ class MainActivity : ComponentActivity() {
                             onSelectV2RayTransport = homeViewModel::selectV2RayTransport,
                             onToggleTls = homeViewModel::toggleTls,
                             onToggleReality = homeViewModel::toggleReality,
+                            onHideLogPanel =
+                                homeViewModel::toggleLogOverlay,
                             modifier = modifier
                         )
                         // Config + Tools dibungkus header kembali

@@ -226,6 +226,7 @@ object LuwakI18n {
         "Agresif" to "Aggressive",
         // --- Home ---
         "PANEL LOG MINI" to "MINI LOG PANEL",
+        "Panel log mini, tekan lama lalu geser untuk menyembunyikan" to "Mini log panel, long-press then swipe to hide",
         "TERAKHIR" to "LAST",
         "Jumlah tampil:" to "Show count:",
         "Trafik" to "Traffic",
