@@ -46,3 +46,12 @@
 -keep class com.luwaklieuk.tunnel.MainActivity { *; }
 -keep class com.luwaklieuk.tunnel.CrashActivity { *; }
 -keep class com.luwaklieuk.tunnel.core.CrashLog { *; }
+
+# 0.1.103 crash release: R8 me-rename interface+impl
+# ServiceLoader coroutines (META-INF/services jadi n2.y/o2.a)
+# sehingga Main dispatcher hilang dan app crash saat dibuka.
+# Nama interface, impl, dan file services harus utuh.
+-keep class kotlinx.coroutines.internal.MainDispatcherFactory { *; }
+-keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
+-keep class kotlinx.coroutines.CoroutineExceptionHandler { *; }
+-keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
