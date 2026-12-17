@@ -573,6 +573,15 @@ private fun ServerRow(
                 fontSize = 11.sp,
                 maxLines = 2
             )
+            if (config.sourceFileName.isNotBlank()) {
+                Text(
+                    tr("File: ") + config.sourceFileName,
+                    color = LuwakTokens.Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
             Icon(

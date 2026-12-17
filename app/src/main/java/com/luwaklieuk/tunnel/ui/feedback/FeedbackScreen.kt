@@ -220,16 +220,11 @@ fun FeedbackScreen(
                     .padding(LuwakTokens.CardPadding)
             ) {
                 Text(
-                    tr(
-                        "Sampaikan kritik, saran, atau laporan bug " +
-                            "ke pengembang lewat email. Form ini " +
-                            "membuka aplikasi email perangkatmu " +
-                            "dengan teks yang sudah terisi."
-                    ),
-                    color = LuwakTokens.White,
-                    fontSize = 13.sp
+                    tr("Kirim lewat aplikasi email perangkatmu; teks sudah terisi, kamu tetap menekan kirim di sana."),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
 
                 Text(
                     tr("KATEGORI"),
@@ -292,7 +287,7 @@ fun FeedbackScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
 
                 OutlinedTextField(
                     value = title,
@@ -321,12 +316,12 @@ fun FeedbackScreen(
                         )
                     },
                     singleLine = false,
-                    minLines = 5,
+                    minLines = 4,
                     colors = feedbackFieldColors(),
                     shape = RoundedCornerShape(LuwakTokens.FieldRadius),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -357,15 +352,9 @@ fun FeedbackScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Versi aplikasi, mode aktif, dan " +
-                                "$FEEDBACK_MAX_LOG_LINES baris log " +
-                                "terakhir. Username, password, dan " +
-                                "host akun konfig disembunyikan " +
-                                "dari log. Tanpa centang ini, hanya " +
-                                "kategori, judul, dan isi di atas " +
-                                "yang masuk teks email.",
-                            color = LuwakTokens.White,
-                            fontSize = 12.sp
+                            "Versi, mode aktif, $FEEDBACK_MAX_LOG_LINES baris log terakhir yang sudah disanitasi. Tanpa centang, hanya kategori, judul, dan isi yang masuk email.",
+                            color = LuwakTokens.Muted,
+                            fontSize = 11.sp
                         )
                     }
                 }
@@ -419,13 +408,13 @@ fun FeedbackScreen(
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(44.dp)
                         .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
                         .background(LuwakTokens.ConnectGradient)
                         .border(
@@ -468,7 +457,7 @@ fun FeedbackScreen(
                         .padding(vertical = 12.dp)
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
         }
     }
 }

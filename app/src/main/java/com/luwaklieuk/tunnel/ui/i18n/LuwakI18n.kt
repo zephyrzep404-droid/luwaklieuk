@@ -170,6 +170,8 @@ object LuwakI18n {
         "KATA SANDI KUNCI (OPSIONAL)" to "LOCK PASSWORD (OPTIONAL)",
         "Nama file .lwk" to ".lwk file name",
         "File: " to "File: ",
+        "Ketuk judul untuk membuka isi. Semua penjelasan lama tetap lengkap di dalam lipatan." to "Tap a title to open it. All previous explanations remain complete inside the folds.",
+        "Kirim lewat aplikasi email perangkatmu; teks sudah terisi, kamu tetap menekan kirim di sana." to "Send via your device email app; the text is prefilled, you still press send there.",
         "Kosong = tanpa batas. Lewat waktu, konfig tidak bisa connect." to "Empty = no limit. After that time, the config cannot connect.",
         "⚠ Private hanya terkunci bila pakai kata sandi. Tanpa kata sandi, semua isi file terbaca." to "⚠ Private is only locked when a password is used. Without a password, the whole file is readable.",
         "Min. 4 karakter. Ketuk mata untuk lihat isi. Kosong = tanpa kunci." to "Min. 4 characters. Tap the eye to see it. Empty = no lock.",

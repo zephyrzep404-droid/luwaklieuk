@@ -3,21 +3,24 @@ package com.luwaklieuk.tunnel.ui.about
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -193,62 +196,51 @@ fun GuideScreen(
                 color = LuwakTokens.Gold
             )
         }
-        LazyColumn(
+        var expanded by remember { mutableStateOf(setOf(0)) }
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            // Ujung bawah kolom tidak mepet tepi layar.
-            contentPadding = PaddingValues(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp)
         ) {
-            items(GUIDE_ENTRIES) { entry ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(LuwakTokens.CardRadius))
-                        .background(LuwakTokens.Card)
-                        // 0.1.68: border netral lama diganti
-                        // garis emas sudut memudar; border
-                        // merah penuh hanya penanda semantik
-                        // "belum didukung" (judulnya juga
-                        // merah), yang didukung cukup emas.
-                        .then(
-                            if (entry.supported) {
-                                Modifier
-                            } else {
-                                Modifier.border(
-                                    1.dp,
-                                    LuwakTokens.Danger,
-                                    RoundedCornerShape(
-                                        LuwakTokens.CardRadius
-                                    )
-                                )
+            Text(
+                tr("Ketuk judul untuk membuka isi. Semua penjelasan lama tetap lengkap di dalam lipatan."),
+                color = LuwakTokens.Muted, fontSize = 11.sp,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(LuwakTokens.CardRadius))
+                    .background(LuwakTokens.Card)
+                    .goldCornerLines()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                GUIDE_ENTRIES.forEachIndexed { index, entry ->
+                    if (index > 0) HorizontalDivider(color = LuwakTokens.CardBorder)
+                    val open = index in expanded
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable {
+                                expanded = if (open) expanded - index else expanded + index
                             }
+                            .padding(vertical = 10.dp)
+                    ) {
+                        Text(
+                            tr(entry.title) + if (entry.supported) tr(" • didukung") else tr(" • belum"),
+                            color = if (entry.supported) LuwakTokens.Gold else LuwakTokens.Danger,
+                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
                         )
-                        .goldCornerLines()
-                        .padding(LuwakTokens.CardPadding)
-                ) {
-                    Text(
-                        tr(entry.title) +
-                            if (entry.supported) {
-                                tr(" • didukung")
-                            } else {
-                                tr(" • belum")
-                            },
-                        color = if (entry.supported) {
-                            LuwakTokens.Gold
-                        } else {
-                            LuwakTokens.Danger
-                        },
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        entry.body,
-                        color = LuwakTokens.White,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                        Text(if (open) "▴" else "▾", color = LuwakTokens.Cyan, fontSize = 14.sp)
+                    }
+                    if (open) {
+                        Text(
+                            entry.body, color = LuwakTokens.White, fontSize = 12.sp,
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
+                    }
                 }
             }
         }
