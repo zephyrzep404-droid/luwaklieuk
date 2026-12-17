@@ -16,6 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,12 +41,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.config.ConfigExporter
 import com.luwaklieuk.tunnel.core.config.ExportField
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import java.util.Calendar
 import java.util.TimeZone
@@ -60,6 +67,13 @@ import java.util.TimeZone
  * Tampil/Private lebih pendek), kolom promo fleksibel
  * memanjang lalu gulir di dalam kolomnya sendiri, kolom
  * masa berlaku dirampingkan (label tidak lagi patah).
+ * 0.1.93 batch 1 antrean ringkas (mock disetujui
+ * conk): garis emas hanya di kartu, kolom bersih &
+ * pendek, label emas kecil di atas kolom, keterangan
+ * satu baris abu-abu, promo dibatasi gulir di dalam,
+ * baris Tampil/Private kecil, peringatan dobel
+ * digabung satu, ikon mata kata sandi, tombol singkat.
+ * Fungsi/validasi ekspor tidak berubah.
  */
 @Composable
 fun ExportScreen(
@@ -114,8 +128,8 @@ fun ExportScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (config == null) {
             Text(
@@ -127,65 +141,64 @@ fun ExportScreen(
         Text(
             "Konfig: ${config.name} • ${config.mode.label}",
             color = LuwakTokens.Gold,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp
         )
 
         ExportCard("NAMA FILE") {
+            FieldLabel("Nama file .lwk")
             OutlinedTextField(
                 value = fileNameInput,
                 onValueChange = { fileNameInput = it },
-                label = { Text(tr("Nama file .lwk")) },
                 singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .goldCornerLines(LuwakTokens.FieldRadius)
+                textStyle = TextStyle(fontSize = 13.sp),
+                colors = exportFieldColors(),
+                shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+                modifier = Modifier.fillMaxWidth()
             )
-            Text(
-                tr("File yang dibuat: ") +
+            Caption(
+                tr("File: ") +
                     ConfigExporter.sanitizeFileName(
                         fileNameInput, config
-                    ),
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                    )
             )
         }
 
         ExportCard("TEKS PROMO (HTML)") {
+            FieldLabel("Teks promo")
             OutlinedTextField(
                 value = promo,
                 onValueChange = { promo = it },
                 placeholder = {
                     Text(tr("Kosong — isi & edit sendiri…"))
                 },
-                // 0.1.84: kolom promo fleksibel — memanjang
-                // mengikuti isi sampai 10 baris, sesudah itu
-                // gulir di dalam kolom ini saja (halaman
-                // tidak ikut memanjang tanpa batas).
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .goldCornerLines(LuwakTokens.FieldRadius),
-                minLines = 3,
-                maxLines = 10
+                // 0.1.93: promo dibatasi 6 baris, gulir di
+                // dalam kolomnya; halaman tidak memanjang.
+                textStyle = TextStyle(fontSize = 12.sp),
+                colors = exportFieldColors(),
+                shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                maxLines = 6
             )
-            Text(
+            Caption(
                 "Contoh: <b><font color=\"#f472b6\">PROMO!</font></b> " +
-                    "<i>Server cepat</i> — script tidak dijalankan.",
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                    "— script tidak dijalankan."
             )
             if (promo.isNotBlank()) {
                 Text(
                     tr("Pratinjau:"),
                     color = LuwakTokens.Gold,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    fontSize = 12.sp
                 )
                 Text(
                     renderPromoHtml(promo),
+                    fontSize = 13.sp,
                     color = LuwakTokens.White,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 120.dp)
+                        .heightIn(max = 72.dp)
                         .verticalScroll(rememberScrollState())
                 )
             }
@@ -201,29 +214,31 @@ fun ExportScreen(
                 DateField(hour, { hour = it }, "Jam", Modifier.weight(0.95f))
                 DateField(minute, { minute = it }, "Mnt", Modifier.weight(0.95f))
             }
-            Text(
+            Caption(
                 tr(
-                    "Kosongkan semua = tanpa masa berlaku. Zona " +
-                        "otomatis Asia/Jakarta (WIB); lewat waktu " +
-                        "itu konfig tidak bisa connect."
-                ),
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                    "Kosong = tanpa batas. Lewat waktu, " +
+                        "konfig tidak bisa connect."
+                )
             )
         }
 
         ExportCard("TAMPIL / PRIVATE") {
-            ExportField.entries.forEach { field ->
+            ExportField.entries.forEachIndexed { index, field ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        color = LuwakTokens.CardBorder.copy(alpha = 0.5f)
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(36.dp),
+                        .height(32.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         tr(field.label),
                         color = LuwakTokens.White,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
@@ -233,57 +248,43 @@ fun ExportScreen(
                         } else {
                             LuwakTokens.Danger
                         },
-                        fontSize = 13.sp
+                        fontSize = 12.sp
                     )
                     Switch(
                         checked = visible[field] == true,
-                        onCheckedChange = { visible[field] = it }
+                        onCheckedChange = { visible[field] = it },
+                        modifier = Modifier.scale(0.85f)
                     )
                 }
             }
             Text(
                 tr(
-                    "⚠ Private HANYA terkunci bila ekspor " +
-                        "memakai kata sandi (tombol Ekspor " +
-                        "Terkunci di bawah). Ekspor TANPA kata " +
-                        "sandi: SEMUA isi file terbaca, " +
-                        "termasuk field Private (host, " +
-                        "username, password) — siapa pun yang " +
-                        "memegang file bisa membacanya. Tampil " +
-                        "selalu bisa dibaca pembeli."
+                    "⚠ Private hanya terkunci bila pakai " +
+                        "kata sandi. Tanpa kata sandi, semua " +
+                        "isi file terbaca."
                 ),
                 color = LuwakTokens.Danger,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp
+                fontSize = 11.sp
             )
         }
 
         ExportCard("KATA SANDI KUNCI (OPSIONAL)") {
-            OutlinedTextField(
+            PasswordExportField(
+                label = "Kata sandi",
                 value = password,
-                onValueChange = { password = it },
-                label = { Text(tr("Kata sandi")) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password
-                ),
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .goldCornerLines(LuwakTokens.FieldRadius)
+                onValueChange = { password = it }
             )
-            OutlinedTextField(
+            PasswordExportField(
+                label = "Ulangi kata sandi",
                 value = passwordConfirm,
-                onValueChange = { passwordConfirm = it },
-                label = { Text(tr("Ulangi kata sandi")) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password
-                ),
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .goldCornerLines(LuwakTokens.FieldRadius)
+                onValueChange = { passwordConfirm = it }
+            )
+            Caption(
+                tr(
+                    "Min. 4 karakter. Ketuk mata untuk " +
+                        "lihat isi. Kosong = tanpa kunci."
+                )
             )
         }
 
@@ -325,23 +326,13 @@ fun ExportScreen(
                     LuwakTokens.ConnectGradient,
                     RoundedCornerShape(LuwakTokens.ButtonRadius)
                 )
-                .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
-                tr("Ekspor File .lwk (tanpa kata sandi)"),
+                tr("Ekspor .lwk (tanpa kata sandi)"),
                 fontWeight = FontWeight.Bold
             )
         }
-        Text(
-            tr(
-                "Hasilnya file format .lwk beneran dan bisa " +
-                    "diimpor balik. Tanpa kata sandi SEMUA " +
-                    "isinya terbaca, termasuk field Private " +
-                    "dan kredensial — simpan/bagikan hati-hati."
-            ),
-            color = LuwakTokens.White,
-            fontSize = 12.sp
-        )
+        Caption(tr("File .lwk, bisa diimpor balik."))
         OutlinedButton(
             onClick = {
                 val expiry = parseExpiry(day, month, year, hour, minute)
@@ -367,12 +358,10 @@ fun ExportScreen(
                     )
                 }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .goldCornerLines(LuwakTokens.ButtonRadius)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                tr("Ekspor Terkunci Kata Sandi (opsional)"),
+                tr("Ekspor Terkunci (kata sandi)"),
                 color = LuwakTokens.Gold
             )
         }
@@ -390,14 +379,14 @@ private fun ExportCard(
             .clip(RoundedCornerShape(14.dp))
             .background(LuwakTokens.Card)
             .goldCornerLines(14.dp)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             tr(title),
             color = LuwakTokens.Gold,
             fontWeight = FontWeight.Bold,
-            fontSize = 13.sp
+            fontSize = 12.sp
         )
         content()
     }
@@ -410,30 +399,114 @@ private fun DateField(
     label: String,
     modifier: Modifier = Modifier
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { onChange(it.filter { c -> c.isDigit() }.take(4)) },
-        // 0.1.84: label satu baris kecil — "Jam"/"Mnt"
-        // tidak lagi patah dua baris di kolom sempit.
-        label = {
-            Text(
-                tr(label),
-                fontSize = 11.sp,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        textStyle = TextStyle(fontSize = 14.sp),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number
-        ),
-        singleLine = true,
-        modifier = modifier.goldCornerLines(
-            LuwakTokens.FieldRadius
+    // 0.1.93: label emas kecil DI ATAS kolom — tidak lagi
+    // terpotong ("Ja…") di kolom sempit.
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        FieldLabel(label)
+        OutlinedTextField(
+            value = value,
+            onValueChange = {
+                onChange(it.filter { c -> c.isDigit() }.take(4))
+            },
+            textStyle = TextStyle(fontSize = 13.sp),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number
+            ),
+            singleLine = true,
+            colors = exportFieldColors(),
+            shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+            modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+/** Label emas kecil di atas kolom (0.1.93). */
+@Composable
+private fun FieldLabel(text: String) {
+    Text(
+        tr(text),
+        color = LuwakTokens.Gold,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis
     )
 }
+
+/** Keterangan satu baris abu-abu (0.1.93). */
+@Composable
+private fun Caption(text: String) {
+    Text(text, color = LuwakTokens.Muted, fontSize = 11.sp)
+}
+
+/**
+ * Kolom kata sandi ekspor + ikon mata (0.1.93,
+ * permintaan conk): ketuk mata lihat/sembunyikan isi,
+ * pola sama PasswordField editor.
+ */
+@Composable
+private fun PasswordExportField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    var visible by remember { mutableStateOf(false) }
+    FieldLabel(label)
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = TextStyle(fontSize = 13.sp),
+        visualTransformation = if (visible) {
+            VisualTransformation.None
+        } else {
+            PasswordVisualTransformation()
+        },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password
+        ),
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    imageVector = if (visible) {
+                        LuwakIcons.VisibilityOff
+                    } else {
+                        LuwakIcons.Visibility
+                    },
+                    contentDescription = if (visible) {
+                        "${tr("Sembunyikan")} ${tr(label)}"
+                    } else {
+                        "${tr("Lihat")} ${tr(label)}"
+                    },
+                    tint = LuwakTokens.Muted
+                )
+            }
+        },
+        colors = exportFieldColors(),
+        shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+/** Warna kolom ekspor: sama editor (0.1.93). */
+@Composable
+private fun exportFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = LuwakTokens.White,
+    unfocusedTextColor = LuwakTokens.White,
+    focusedContainerColor = LuwakTokens.InnerCard,
+    unfocusedContainerColor = LuwakTokens.InnerCard,
+    cursorColor = LuwakTokens.Cyan,
+    focusedBorderColor = LuwakTokens.Cyan,
+    unfocusedBorderColor = LuwakTokens.CardBorder,
+    focusedPlaceholderColor = LuwakTokens.Muted,
+    unfocusedPlaceholderColor = LuwakTokens.Muted,
+    focusedTrailingIconColor = LuwakTokens.Muted,
+    unfocusedTrailingIconColor = LuwakTokens.Muted
+)
 
 /** 0 = tanpa masa berlaku; null = isian tidak valid. */
 private fun parseExpiry(
