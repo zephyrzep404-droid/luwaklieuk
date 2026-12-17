@@ -2873,7 +2873,7 @@ private fun MethodChip(
 ) {
     Box(
         modifier = modifier
-            .height(if (columns >= 4) 38.dp else LuwakTokens.ChipHeight)
+            .height(LuwakTokens.ChipHeight)
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
             // 0.1.82: chip terpilih gradasi merah-cyan +
             // outline emas + teks putih (rata tombol primer).
@@ -3685,7 +3685,7 @@ private fun ChipGrid(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(LuwakTokens.ChipHeight)
+                            .height(if (columns >= 4) 38.dp else LuwakTokens.ChipHeight)
                             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                             // 0.1.82: chip terpilih gradasi
                             // merah-cyan + outline emas.
