@@ -1287,7 +1287,10 @@ class MainActivity : ComponentActivity() {
                             ToolsScreen(
                                 modifier = Modifier.weight(1f),
                                 initialAction = toolsAction,
-                                onActionConsumed = { toolsAction = null }
+                                onActionConsumed = { toolsAction = null },
+                                onShowAllUtilities = {
+                                    toolsTitle = "Utilitas"
+                                }
                             )
                         }
                         // Pengaturan Auto Ping (0.1.31) dari

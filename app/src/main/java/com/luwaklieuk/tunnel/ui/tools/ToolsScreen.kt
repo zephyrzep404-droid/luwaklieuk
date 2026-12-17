@@ -67,7 +67,8 @@ fun ToolsScreen(
     modifier: Modifier = Modifier,
     viewModel: ToolsViewModel = viewModel(),
     initialAction: ToolsAction? = null,
-    onActionConsumed: () -> Unit = {}
+    onActionConsumed: () -> Unit = {},
+    onShowAllUtilities: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
@@ -169,7 +170,12 @@ fun ToolsScreen(
                     ToolsAction.PER_APP_VPN -> Unit
                 }
             },
-            onShowAll = { focusedAction = null },
+            onShowAll = {
+                focusedAction = null
+                // Judul header ikut kembali ke Utilitas,
+                // bukan nama alat fokus sebelumnya.
+                onShowAllUtilities()
+            },
             modifier = modifier
         )
         return
