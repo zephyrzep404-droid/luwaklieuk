@@ -976,16 +976,6 @@ class MainActivity : ComponentActivity() {
                             onExportClick = {
                                 drawerAction { exportConfig() }
                             },
-                            // 0.1.84: chip 12 mode di drawer,
-                            // jalur editor yang sama persis
-                            // dengan chip Home lama.
-                            selectedMode =
-                                homeState.selectedMode,
-                            onModeSelected = { mode ->
-                                drawerAction {
-                                    openModeEditor(mode)
-                                }
-                            },
                             onPerAppVpnClick = {
                                 drawerAction {
                                     toolsAction =

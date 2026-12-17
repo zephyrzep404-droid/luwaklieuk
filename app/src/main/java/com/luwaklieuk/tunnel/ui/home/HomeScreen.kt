@@ -3,9 +3,12 @@ package com.luwaklieuk.tunnel.ui.home
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,10 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.LogKind
@@ -51,7 +57,7 @@ import com.luwaklieuk.tunnel.ui.home.components.HomeTab
 import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
-import com.luwaklieuk.tunnel.ui.home.components.SshLogTabs
+import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
 import com.luwaklieuk.tunnel.ui.home.components.StatsCard
 import com.luwaklieuk.tunnel.ui.home.components.StatusConnectRow
 import com.luwaklieuk.tunnel.ui.home.components.StatusDetailCard
@@ -112,6 +118,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     var homeTab by remember { mutableStateOf(HomeTab.SSH) }
+    // Panel 12 chip mode dari tombol kanan atas (0.1.86).
+    var modeExpanded by remember { mutableStateOf(false) }
     // Buka-tutup kolom Trafik/CONNECTED 0.1.54 (persisten).
     val homeContext = LocalContext.current
     var trafficExpanded by remember {
@@ -180,8 +188,27 @@ fun HomeScreen(
                 onMenuClick = onMenuClick,
                 onShareClick = onShareClick,
                 onCopySummaryClick = onCopySummaryClick,
-                onClearLogsClick = onClearLogs
+                onClearLogsClick = onClearLogs,
+                modeExpanded = modeExpanded,
+                onModeButtonClick = {
+                    modeExpanded = !modeExpanded
+                }
             )
+            if (modeExpanded) {
+                Spacer(Modifier.height(6.dp))
+                // 12 chip yang PERSIS sama (0.1.86 B1->C1);
+                // ketuk chip = editor mode itu jalur yang
+                // sama, terkunci saat CONNECTED lewat
+                // selectMode di MainActivity.
+                ModeChipsGrid(
+                    selectedMode = state.selectedMode,
+                    onModeSelected = { mode ->
+                        modeExpanded = false
+                        onModeSelected(mode)
+                    },
+                    showTitle = false
+                )
+            }
             // Notice hanya Snackbar (MainActivity) — teks
             // inline lama membuat pesan tampil dobel.
             Spacer(Modifier.height(6.dp))
@@ -230,8 +257,6 @@ fun HomeScreen(
                 onRefreshIp = onRefreshIp
             )
             Spacer(Modifier.height(8.dp))
-            SshLogTabs(selected = homeTab, onSelect = { homeTab = it })
-            Spacer(Modifier.height(8.dp))
 
             when (homeTab) {
                 HomeTab.SSH -> Column(
@@ -243,7 +268,12 @@ fun HomeScreen(
                     // 0.1.84: kolom promo konfig aktif di
                     // ruang bekas chip mode (chip pindah ke
                     // drawer Mode, persis sama).
-                    PromoMessageCard(config = state.config)
+                    KolomPromosiCard(
+                        tab = homeTab,
+                        onSelectTab = { homeTab = it }
+                    ) {
+                        PromoBody(config = state.config)
+                    }
                     // Mode terpilih beda dari config aktif
                     // (0.1.28): peringatan menetap di Home,
                     // bukan cuma notice sesaat. CONNECT memakai
@@ -259,8 +289,8 @@ fun HomeScreen(
                                 "beda dari konfig aktif " +
                                 "(${activeMode.label}). CONNECT tidak " +
                                 "jalan dengan mode lain di atas konfig " +
-                                "ini — buka menu Mode di drawer garis " +
-                                "tiga, ketuk chip " +
+                                "ini — buka tombol MODE TUNNELING " +
+                                "kanan atas, ketuk chip " +
                                 "${state.selectedMode.label} untuk buat " +
                                 "konfig mode itu di editor, atau ketuk " +
                                 "chip ${activeMode.label} untuk " +
@@ -298,15 +328,21 @@ fun HomeScreen(
                     // log lama di sini sudah pindah ke tab LOG.
                     Spacer(Modifier.height(24.dp))
                 }
-                HomeTab.LOG -> LogTabContent(
-                    logs = state.logs,
-                    autoScrollEnabled = state.autoScrollEnabled,
-                    onCopyLogs = onCopyLogs,
-                    onClearLogs = onClearLogs,
-                    onExportLogs = onExportLogs,
-                    onToggleAutoScroll = onToggleAutoScroll,
+                HomeTab.LOG -> KolomPromosiCard(
+                    tab = homeTab,
+                    onSelectTab = { homeTab = it },
                     modifier = Modifier.weight(1f)
-                )
+                ) {
+                    LogTabContent(
+                        logs = state.logs,
+                        autoScrollEnabled = state.autoScrollEnabled,
+                        onCopyLogs = onCopyLogs,
+                        onClearLogs = onClearLogs,
+                        onExportLogs = onExportLogs,
+                        onToggleAutoScroll = onToggleAutoScroll,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
         }
@@ -415,20 +451,18 @@ private fun LogOverlayPanel(
 }
 
 /**
- * Kolom PESAN KONFIG Home 0.1.84 (permintaan conk, mock
- * disetujui): ruang bekas 12 chip mode (pindah ke drawer
- * Mode) diisi teks promo HTML berwarna dari konfig aktif,
- * render tersanitasi yang sama persis dengan pratinjau
- * Ekspor (renderPromoHtml — script tidak pernah jalan).
- * Jujur saat kosong: belum ada konfig / konfig tanpa promo
- * disebut apa adanya, tidak dikarang. Promo panjang gulir
- * di dalam kolom ini saja. Konfig kedaluwarsa ditandai
- * merah (CONNECT memang ditolak jujur).
+ * KOLOM PROMOSI 0.1.86 (A1, mock disetujui conk): tab
+ * PROMO, tab LOG, dan judul PESAN KONFIG lama digabung
+ * jadi satu kartu ini — kiri judul emas KOLOM PROMOSI,
+ * kanan tombol kecil PROMO | LOG. Isi bawah berganti
+ * sesuai tab; log tidak hilang.
  */
 @Composable
-private fun PromoMessageCard(
-    config: TunnelConfig?,
-    modifier: Modifier = Modifier
+private fun KolomPromosiCard(
+    tab: HomeTab,
+    onSelectTab: (HomeTab) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         modifier = modifier
@@ -446,65 +480,115 @@ private fun PromoMessageCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                tr("PESAN KONFIG"),
+                tr("KOLOM PROMOSI"),
                 color = LuwakTokens.Gold,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false
             )
-            if (config != null) {
-                Text(
-                    config.fileName,
-                    color = LuwakTokens.White,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(
+                        1.dp, LuwakTokens.CardBorder,
+                        RoundedCornerShape(999.dp)
+                    )
+            ) {
+                listOf(
+                    HomeTab.SSH to "PROMO",
+                    HomeTab.LOG to "LOG"
+                ).forEach { (itemTab, label) ->
+                    val selected = tab == itemTab
+                    Text(
+                        label,
+                        color = if (selected) {
+                            LuwakTokens.Cyan
+                        } else {
+                            LuwakTokens.White
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .background(
+                                if (selected) {
+                                    LuwakTokens.InnerCard
+                                } else {
+                                    Color.Transparent
+                                }
+                            )
+                            .clickable { onSelectTab(itemTab) }
+                            .padding(
+                                horizontal = 14.dp,
+                                vertical = 7.dp
+                            )
+                    )
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
-        when {
-            config == null -> Text(
-                tr(
-                    "Belum ada konfig aktif — impor atau buat " +
-                        "konfig dulu, pesan promonya tampil di sini."
+        content()
+    }
+}
+
+/**
+ * Isi tab PROMO 0.1.86: bawaan permanen tulisan besar
+ * "Luwaklieuk" (pengganti teks kosong lama); banner
+ * HTML berwarna dari konfig aktif otomatis menggantikannya
+ * (render tersanitasi yang sama dengan pratinjau Ekspor,
+ * script tidak pernah jalan, gulir di kolom ini saja).
+ * Konfig kedaluwarsa: peringatan merah menggantikan
+ * banner supaya tidak menyesatkan.
+ */
+@Composable
+private fun PromoBody(config: TunnelConfig?) {
+    val expired = config != null &&
+        config.expiresAtEpochMs > 0L &&
+        config.expiresAtEpochMs < System.currentTimeMillis()
+    when {
+        expired -> Text(
+            tr(
+                "Konfig kedaluwarsa — CONNECT ditolak, " +
+                    "hubungi pembuat konfig."
+            ),
+            color = LuwakTokens.Danger,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 28.dp)
+        )
+        config == null || config.promoHtml.isBlank() -> Text(
+            "Luwaklieuk",
+            style = TextStyle(
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        LuwakTokens.Gold,
+                        LuwakTokens.White,
+                        LuwakTokens.Cyan
+                    )
                 ),
-                color = LuwakTokens.White,
-                fontSize = 13.sp
-            )
-            config.promoHtml.isBlank() -> Text(
-                tr(
-                    "Konfig aktif tidak punya teks promo. " +
-                        "Pembuat konfig bisa mengisinya di " +
-                        "Ekspor Konfig."
-                ),
-                color = LuwakTokens.White,
-                fontSize = 13.sp
-            )
-            else -> Text(
-                renderPromoHtml(config.promoHtml),
-                color = LuwakTokens.White,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 180.dp)
-                    .verticalScroll(rememberScrollState())
-            )
-        }
-        if (config != null && config.expiresAtEpochMs > 0L &&
-            config.expiresAtEpochMs < System.currentTimeMillis()
-        ) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                tr(
-                    "Konfig kedaluwarsa — CONNECT ditolak, " +
-                        "hubungi pembuat konfig."
-                ),
-                color = LuwakTokens.Danger,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+                fontSize = 36.sp,
+                fontWeight = FontWeight.ExtraBold
+            ),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 28.dp)
+        )
+        else -> Text(
+            renderPromoHtml(config.promoHtml),
+            color = LuwakTokens.White,
+            fontSize = 14.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 180.dp)
+                .verticalScroll(rememberScrollState())
+        )
     }
 }

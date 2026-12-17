@@ -213,9 +213,25 @@ fun StatusDetailCard(
         // terpilih, bukan "edit" sesuatu yang belum ada.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // 0.1.86 (D1, mock disetujui conk): nama
+            // konfig aktif pindah ke kiri bawah kartu
+            // ini, sejajar Refresh IP + pensil; nama
+            // panjang ellipsis satu baris.
+            Text(
+                text = state.config?.fileName ?: "",
+                color = LuwakTokens.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = androidx.compose.ui.text.style
+                    .TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
+            )
             Text(
                 text = if (state.ipRefreshing) {
                     tr("↻ Mengecek…")
