@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import android.content.Context
 import android.net.ConnectivityManager
@@ -35,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -368,10 +371,15 @@ private fun HomeWatermark() {
 }
 
 /**
- * LogOverlayPanel — panel log mini opt-in di tab SSH (toggle
- * di drawer PENGATURAN), BUKAN overlay sistem: kartu biasa
- * di dalam scroll Home, tanpa izin SYSTEM_ALERT_WINDOW.
- * Menampilkan 5 baris log TERAKHIR dengan timestamp.
+ * LogOverlayPanel — panel log mini di bawah Banner
+ * Promosi (toggle tampil di drawer PENGATURAN), BUKAN
+ * overlay sistem: kartu biasa di dalam scroll Home,
+ * tanpa izin SYSTEM_ALERT_WINDOW.
+ * 0.1.105 (mock disetujui conk): jumlah baris tampil
+ * bisa dipilih 5/10/15/20 (tersimpan, scroll di dalam
+ * panel), dan switch Auto Ping kanan bawah adalah
+ * saklar utama — OFF menghentikan ping sungguhan di
+ * service, bukan sekadar mengubah mode.
  */
 @Composable
 private fun LogOverlayPanel(
@@ -381,7 +389,23 @@ private fun LogOverlayPanel(
     onExportLogs: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val lastLogs = logs.takeLast(5)
+    val context = LocalContext.current
+    var count by remember {
+        mutableStateOf(
+            AppSettingsStore.readLogPanelMiniCount(context)
+        )
+    }
+    var countOpen by remember { mutableStateOf(false) }
+    var autoPingOn by remember {
+        mutableStateOf(
+            AppSettingsStore.readAutoPingMasterEnabled(context)
+        )
+    }
+    val lastLogs = logs.takeLast(count)
+    val logScroll = rememberScrollState()
+    LaunchedEffect(lastLogs.size, count) {
+        logScroll.scrollTo(logScroll.maxValue)
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -403,13 +427,84 @@ private fun LogOverlayPanel(
                 softWrap = false
             )
             Text(
-                text = tr("5 TERAKHIR"),
+                text = "$count " + tr("TERAKHIR") + " \u25be",
                 color = LuwakTokens.White,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(
+                        1.dp, LuwakTokens.Cyan,
+                        RoundedCornerShape(999.dp)
+                    )
+                    .clickable { countOpen = !countOpen }
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
             )
+        }
+        if (countOpen) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = tr("Jumlah tampil:"),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                listOf(5, 10, 15, 20).forEach { option ->
+                    val selected = option == count
+                    Text(
+                        text = option.toString(),
+                        color = if (selected) {
+                            LuwakTokens.Gold
+                        } else {
+                            LuwakTokens.White
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (selected) {
+                                    LuwakTokens.CardGradientPinkToCyan
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            LuwakTokens.InnerCard,
+                                            LuwakTokens.InnerCard
+                                        )
+                                    )
+                                },
+                                RoundedCornerShape(999.dp)
+                            )
+                            .border(
+                                1.dp,
+                                if (selected) {
+                                    LuwakTokens.Gold
+                                } else {
+                                    LuwakTokens.CardBorder
+                                },
+                                RoundedCornerShape(999.dp)
+                            )
+                            .clickable {
+                                count = option
+                                countOpen = false
+                                AppSettingsStore
+                                    .saveLogPanelMiniCount(
+                                        context, option
+                                    )
+                            }
+                            .padding(
+                                horizontal = 12.dp, vertical = 3.dp
+                            )
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         if (lastLogs.isEmpty()) {
@@ -419,25 +514,37 @@ private fun LogOverlayPanel(
                 fontSize = 12.sp
             )
         } else {
-            lastLogs.forEach { line ->
-                val color = when (line.kind) {
-                    LogKind.NORMAL -> LuwakTokens.White
-                    LogKind.CYAN -> LuwakTokens.Cyan
-                    LogKind.PINK -> LuwakTokens.Pink
-                    LogKind.GREEN -> LuwakTokens.Green
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 190.dp)
+                    .verticalScroll(logScroll)
+            ) {
+                lastLogs.forEach { line ->
+                    val color = when (line.kind) {
+                        LogKind.NORMAL -> LuwakTokens.White
+                        LogKind.CYAN -> LuwakTokens.Cyan
+                        LogKind.PINK -> LuwakTokens.Pink
+                        LogKind.GREEN -> LuwakTokens.Green
+                    }
+                    Text(
+                        line.displayText,
+                        color = color,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
-                Text(
-                    line.displayText,
-                    color = color,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace
-                )
             }
         }
         // Aksi log tetap ada (0.1.89 tab LOG dihapus):
         // salin/hapus/ekspor dari panel mini ini.
+        // 0.1.105: switch Auto Ping kanan bawah sebaris.
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             listOf(
                 tr("Salin") to onCopyLogs,
                 tr("Hapus") to onClearLogs,
@@ -448,11 +555,54 @@ private fun LogOverlayPanel(
                     color = LuwakTokens.Cyan,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
                         .clickable { action() }
                         .padding(vertical = 4.dp)
                 )
             }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "Auto Ping",
+                color = LuwakTokens.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+            Switch(
+                checked = autoPingOn,
+                onCheckedChange = { enabled ->
+                    autoPingOn = enabled
+                    AppSettingsStore.saveAutoPingMasterEnabled(
+                        context, enabled
+                    )
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = LuwakTokens.Cyan,
+                    checkedTrackColor = LuwakTokens.InnerCard,
+                    checkedBorderColor = LuwakTokens.Cyan,
+                    uncheckedThumbColor = LuwakTokens.Muted,
+                    uncheckedTrackColor = LuwakTokens.InnerCard,
+                    uncheckedBorderColor = LuwakTokens.CardBorder
+                ),
+                modifier = Modifier.graphicsLayer(
+                    scaleX = 0.82f, scaleY = 0.82f
+                )
+            )
+            Text(
+                text = if (autoPingOn) "ON" else "OFF",
+                color = if (autoPingOn) {
+                    LuwakTokens.Cyan
+                } else {
+                    LuwakTokens.Muted
+                },
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

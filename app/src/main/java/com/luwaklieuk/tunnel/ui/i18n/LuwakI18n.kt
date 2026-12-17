@@ -226,7 +226,8 @@ object LuwakI18n {
         "Agresif" to "Aggressive",
         // --- Home ---
         "PANEL LOG MINI" to "MINI LOG PANEL",
-        "5 TERAKHIR" to "LAST 5",
+        "TERAKHIR" to "LAST",
+        "Jumlah tampil:" to "Show count:",
         "Trafik" to "Traffic",
         "↓ Download (emas) · ↑ Upload (merah)" to "↓ Download (gold) · ↑ Upload (red)",
         "MENGHUBUNGKAN..." to "CONNECTING...",

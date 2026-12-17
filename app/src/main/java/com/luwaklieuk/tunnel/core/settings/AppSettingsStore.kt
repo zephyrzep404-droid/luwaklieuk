@@ -93,6 +93,13 @@ object AppSettingsStore {
     // Kunci bahasa UI 0.1.51 (SYSTEM/INDONESIA/ENGLISH).
     private const val KEY_APP_LANGUAGE = "app_language"
 
+    // Kunci panel log mini 0.1.105: jumlah baris tampil
+    // (5/10/15/20) + saklar utama Auto Ping di panel.
+    private const val KEY_LOG_PANEL_MINI_COUNT =
+        "log_panel_mini_count"
+    private const val KEY_AUTO_PING_MASTER_ENABLED =
+        "auto_ping_master_enabled"
+
     // Kunci buka-tutup kolom Home 0.1.54 (Trafik/CONNECTED).
     private const val KEY_HOME_TRAFFIC_EXPANDED =
         "home_traffic_expanded"
@@ -307,6 +314,45 @@ object AppSettingsStore {
     fun saveHomeBannerExpanded(context: Context, expanded: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_HOME_BANNER_EXPANDED, expanded)
+            .apply()
+    }
+
+    /** Jumlah baris Panel Log Mini tampil (0.1.105,
+     * pilihan 5/10/15/20, default 5 seperti sebelumnya). */
+    fun readLogPanelMiniCount(context: Context): Int =
+        runCatching {
+            val stored = context.getSharedPreferences(
+                PREFS_NAME, Context.MODE_PRIVATE
+            ).safeInt(KEY_LOG_PANEL_MINI_COUNT, 5)
+            if (stored in setOf(5, 10, 15, 20)) stored else 5
+        }.getOrDefault(5)
+
+    fun saveLogPanelMiniCount(context: Context, count: Int) {
+        val safe = if (count in setOf(5, 10, 15, 20)) count else 5
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_LOG_PANEL_MINI_COUNT, safe)
+            .apply()
+    }
+
+    /** Saklar utama Auto Ping di Panel Log Mini (0.1.105,
+     * default ON). OFF = ping otomatis berhenti sungguhan:
+     * service mengecek ini SEBELUM timpaan toggle
+     * Keep-alive/Sambung ulang Keamanan & Koneksi, jadi
+     * tidak ada ping yang tetap jalan diam-diam. */
+    fun readAutoPingMasterEnabled(context: Context): Boolean =
+        runCatching {
+            context.getSharedPreferences(
+                PREFS_NAME, Context.MODE_PRIVATE
+            ).safeBoolean(KEY_AUTO_PING_MASTER_ENABLED, true)
+        }.getOrDefault(true)
+
+    fun saveAutoPingMasterEnabled(
+        context: Context,
+        enabled: Boolean
+    ) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_PING_MASTER_ENABLED, enabled)
             .apply()
     }
 

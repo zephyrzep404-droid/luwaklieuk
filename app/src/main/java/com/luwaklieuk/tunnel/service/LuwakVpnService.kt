@@ -3252,6 +3252,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }
                 val settings =
                     AppSettingsStore.readAutoPingSettings(this)
+                // 0.1.105: saklar utama OFF menghentikan
+                // ping laporan ini juga (bukan cuma
+                // supervisor Auto Ping); cek IP di atas
+                // tetap jalan.
+                if (!AppSettingsStore
+                        .readAutoPingMasterEnabled(this)
+                ) {
+                    // Lewati ping siklus ini; tidur di
+                    // bawah tetap mengikuti interval.
+                } else {
                 val outcome = AutoPingEngine.ping(
                     settings = settings,
                     socksPort = if (config.mode != TunnelMode.OPEN_VPN) {
@@ -3338,6 +3348,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             }
                         )
                     )
+                }
                 }
             }
             // Tidur mengikuti interval Auto Ping pilihan
@@ -3429,6 +3440,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     private fun effectiveAutoPingSettings(
         settings: AutoPingSettings
     ): AutoPingSettings {
+        // 0.1.105 saklar utama Panel Log Mini dicek
+        // PERTAMA: OFF = mode Nonaktif sungguhan, timpaan
+        // toggle Keamanan di bawah tidak boleh
+        // menghidupkan ping lagi diam-diam.
+        if (!AppSettingsStore.readAutoPingMasterEnabled(this)) {
+            return if (settings.mode == AutoPingMode.OFF) {
+                settings
+            } else {
+                settings.copy(mode = AutoPingMode.OFF)
+            }
+        }
         val connection =
             AppSettingsStore.readConnectionSettings(this)
         val mode = when {
@@ -3436,8 +3458,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 (settings.mode == AutoPingMode.OFF ||
                     settings.mode == AutoPingMode.KEEP_ALIVE) ->
                 AutoPingMode.AGGRESSIVE
-            connection.keepAlive &&
-                settings.mode == AutoPingMode.OFF ->
+            // Saklar utama ON tapi mode Pengaturan
+            // Nonaktif: mock 0.1.105 memakai Keep-alive.
+            settings.mode == AutoPingMode.OFF ->
                 AutoPingMode.KEEP_ALIVE
             else -> settings.mode
         }
