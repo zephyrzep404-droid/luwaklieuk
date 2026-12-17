@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -146,19 +148,13 @@ fun ConfigScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        tr(
-                            "Tempel satu atau banyak baris sekaligus: " +
-                                "vmess://, vless://, trojan://, ss://, " +
-                                "ssh://, hysteria2://, " +
-                                "akun UDP host:1-65535@username:password, " +
-                                "subscription Base64, JSON terbuka, atau " +
-                                "JSON Xray mentah. Semua yang terbaca " +
-                                "masuk Daftar Server, yang pertama jadi " +
-                                "aktif. File native tersegel tidak " +
-                                "terbaca isinya — minta ekspor terbuka " +
-                                "JSON/URI atau isi manual."
-                        ),
-                        color = LuwakTokens.White,
+                        tr("Link, akun, atau JSON — satu atau banyak baris. Yang terbaca masuk daftar, yang pertama jadi aktif."),
+                        color = LuwakTokens.Muted,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        tr("⚠ File tersegel tidak terbaca — minta ekspor terbuka JSON/URI, atau isi manual."),
+                        color = LuwakTokens.Danger,
                         fontSize = 12.sp
                     )
                     OutlinedTextField(
@@ -226,11 +222,12 @@ fun ConfigScreen(
         return
     }
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp)
+        modifier = modifier.fillMaxSize().padding(12.dp)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 0.1.72 halaman Konfig gabungan (mock disetujui
+        // 0.1.94 batch 2 ringkas: tombol pendek sebaris,
+        // garis emas hanya di kartu daftar server. (mock disetujui
         // conk): tombol Tempel Link/Akun, Impor, Ekspor
         // di ATAS, daftar server + Ping Semua di bawah.
         // Judul "Konfig" ada di header MainActivity.
@@ -247,12 +244,11 @@ fun ConfigScreen(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(40.dp)
                 .background(
                     LuwakTokens.ConnectGradient,
                     RoundedCornerShape(LuwakTokens.ButtonRadius)
                 )
-                .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
                 tr("Tempel Link / Akun / JSON"),
@@ -263,56 +259,35 @@ fun ConfigScreen(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(
                 onClick = onImportClick,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Pink),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LuwakTokens.White
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .goldCornerLines(LuwakTokens.ButtonRadius)
-            ) {
-                Text(tr("Impor Konfig"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-            }
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) { Text(tr("Impor"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onExportClick,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = LuwakTokens.White
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .goldCornerLines(LuwakTokens.ButtonRadius)
-            ) {
-                Text(tr("Ekspor Konfig"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-            }
-        }
-        OutlinedButton(
-            onClick = { setEditorTarget(EditorTarget.New) },
-            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            border = BorderStroke(1.dp, LuwakTokens.Gold),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = LuwakTokens.White
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .goldCornerLines(LuwakTokens.ButtonRadius)
-        ) {
-            Text(tr("Buat Manual"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) { Text(tr("Ekspor"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = { setEditorTarget(EditorTarget.New) },
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                modifier = Modifier.weight(1.2f).height(40.dp)
+            ) { Text(tr("Buat Manual"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
         // 0.1.46: satu baris saja (mock disetujui user).
         Text(
             tr(".lwk • JSON terbuka • link URI • .ovpn"),
-            color = LuwakTokens.White,
-            fontSize = 12.sp
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
         )
         // Banner hasil aksi terakhir (impor/manual/edit):
         // berhasil = border cyan + jalan jelas ke Home untuk
@@ -346,14 +321,14 @@ fun ConfigScreen(
                         }
                     )
                     .goldCornerLines(LuwakTokens.ChipRadius)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(verticalAlignment = Alignment.Top) {
                     Text(
                         state.lastMessage,
                         color = LuwakTokens.White,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = { viewModel.clearMessage() }) {
@@ -375,12 +350,11 @@ fun ConfigScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(40.dp)
                             .background(
                                 LuwakTokens.ConnectGradient,
                                 RoundedCornerShape(LuwakTokens.ButtonRadius)
                             )
-                            .goldCornerLines(LuwakTokens.ButtonRadius)
                     ) {
                         Text(tr("Ke Home — CONNECT"), fontWeight = FontWeight.Bold)
                     }
@@ -394,71 +368,71 @@ fun ConfigScreen(
         if (state.servers.isEmpty()) {
             Text(
                 tr("Belum ada konfig — impor file atau buat manual di atas."),
-                color = LuwakTokens.White,
-                fontSize = 13.sp
-            )
-        } else {
-            Text(
-                "${tr("Daftar Server")} (${state.servers.size})",
-                color = LuwakTokens.Gold,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            state.servers.forEach { server ->
-                ServerRow(
-                    server = server,
-                    isActive = server.id == state.activeConfigId,
-                    isFastest = server.id == state.fastestServerId,
-                    onSelect = { viewModel.selectConfig(server.id) },
-                    onEdit = { setEditorTarget(EditorTarget.Edit(server)) },
-                    onToggleFavorite = { viewModel.toggleFavorite(server.id) },
-                    onDelete = { pendingDelete = server }
-                )
-            }
-            // Auto Ping: ping host semua server, tandai tercepat.
-            // JUJUR: ping ICMP ke host, bukan kecepatan tunnel.
-            Button(
-                onClick = { viewModel.autoPing() },
-                enabled = !state.autoPingRunning,
-                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                // 0.1.82: gradasi merah-cyan kayak CONNECT +
-                // outline emas + teks putih; saat ping jalan
-                // (disabled) latar InnerCard gelap, bukan
-                // gradasi terang, supaya jujur terlihat mati.
-                border = BorderStroke(1.dp, LuwakTokens.Gold),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = LuwakTokens.White,
-                    disabledContainerColor = Color.Transparent,
-                    disabledContentColor = LuwakTokens.White
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp)
-                    .then(
-                        if (state.autoPingRunning) {
-                            Modifier.background(
-                                LuwakTokens.InnerCard,
-                                RoundedCornerShape(LuwakTokens.ButtonRadius)
-                            )
-                        } else {
-                            Modifier.background(
-                                LuwakTokens.ConnectGradient,
-                                RoundedCornerShape(LuwakTokens.ButtonRadius)
-                            )
-                        }
-                    )
-                    .goldCornerLines(LuwakTokens.ButtonRadius)
-            ) {
-                Text(if (state.autoPingRunning) tr("Ping semua server berjalan...") else tr("Ping Semua Server"))
-            }
-            Text(
-                tr("Ping host (ICMP) ke tiap server — bukan kecepatan tunnel."),
-                color = LuwakTokens.White,
+                color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
-            // Tawaran memakai yang tercepat — hanya kalau tercepat
-            // belum jadi config aktif. Tidak pindah diam-diam.
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "${tr("Daftar Server")} (${state.servers.size})",
+                    color = LuwakTokens.Gold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { viewModel.autoPing() },
+                    enabled = !state.autoPingRunning,
+                    shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                    border = BorderStroke(1.dp, LuwakTokens.Gold),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = LuwakTokens.White,
+                        disabledContainerColor = Color.Transparent,
+                        disabledContentColor = LuwakTokens.White
+                    ),
+                    modifier = Modifier.height(36.dp).then(
+                        if (state.autoPingRunning) {
+                            Modifier.background(LuwakTokens.InnerCard, RoundedCornerShape(LuwakTokens.ButtonRadius))
+                        } else {
+                            Modifier.background(LuwakTokens.ConnectGradient, RoundedCornerShape(LuwakTokens.ButtonRadius))
+                        }
+                    )
+                ) {
+                    Text(
+                        if (state.autoPingRunning) tr("Ping berjalan...") else tr("Ping Semua"),
+                        fontSize = 12.sp, maxLines = 1, softWrap = false
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .background(LuwakTokens.InnerCard)
+                    .goldCornerLines(LuwakTokens.ChipRadius)
+                    .padding(vertical = 2.dp)
+            ) {
+                state.servers.forEachIndexed { index, server ->
+                    if (index > 0) HorizontalDivider(color = LuwakTokens.Muted.copy(alpha = 0.18f))
+                    ServerRow(
+                        server = server,
+                        isActive = server.id == state.activeConfigId,
+                        isFastest = server.id == state.fastestServerId,
+                        onSelect = { viewModel.selectConfig(server.id) },
+                        onEdit = { setEditorTarget(EditorTarget.Edit(server)) },
+                        onToggleFavorite = { viewModel.toggleFavorite(server.id) },
+                        onDelete = { pendingDelete = server }
+                    )
+                }
+            }
+            Text(
+                tr("Ketuk baris = jadikan aktif. Ping Semua = ping host tiap server, bukan kecepatan tunnel."),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
+            )
             val fastest = state.servers.firstOrNull { it.id == state.fastestServerId }
             if (fastest != null && fastest.id != state.activeConfigId) {
                 Button(
@@ -468,12 +442,9 @@ fun ConfigScreen(
                         containerColor = LuwakTokens.Pink,
                         contentColor = LuwakTokens.OnPink
                     ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .goldCornerLines(LuwakTokens.ButtonRadius)
+                    modifier = Modifier.fillMaxWidth().height(40.dp)
                 ) {
-                    Text("${tr("Pakai yang tercepat")}: ${fastest.config.name} (${fastest.lastPingMs}ms)")
+                    Text("${tr("Pakai yang tercepat")}: ${fastest.config.name} (${fastest.lastPingMs}ms)", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -511,7 +482,7 @@ private fun ServerRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
             .background(
-                if (isActive) LuwakTokens.InnerCardTintCyan else LuwakTokens.InnerCard
+                if (isActive) LuwakTokens.InnerCardTintCyan else Color.Transparent
             )
             // 0.1.65: garis emas sudut seperti kartu Home;
             // border cyan penuh hanya untuk server AKTIF
@@ -527,9 +498,8 @@ private fun ServerRow(
                     Modifier
                 }
             )
-            .goldCornerLines(LuwakTokens.ChipRadius)
             .clickable(onClick = onSelect)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -545,7 +515,7 @@ private fun ServerRow(
                     // 0.1.76 A1: nama konfig emas di latar
                     // kartu gelap (kontras ~8,95:1).
                     color = LuwakTokens.Gold,
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -594,31 +564,34 @@ private fun ServerRow(
                             append(" · ping timeout")
                     }
                 },
-                color = LuwakTokens.White,
-                fontSize = 13.sp,
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        IconButton(onClick = onEdit) {
+        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
             Icon(
                 imageVector = LuwakIcons.Edit,
                 contentDescription = "${tr("Edit konfig")} ${config.name}",
-                tint = LuwakTokens.Cyan
+                tint = LuwakTokens.Cyan,
+                modifier = Modifier.size(18.dp)
             )
         }
-        IconButton(onClick = onToggleFavorite) {
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
             Icon(
                 imageVector = if (server.favorite) LuwakIcons.Star else LuwakIcons.StarBorder,
                 contentDescription = if (server.favorite) tr("Hapus dari favorit") else tr("Jadikan favorit"),
-                tint = if (server.favorite) LuwakTokens.Cyan else LuwakTokens.Muted
+                tint = if (server.favorite) LuwakTokens.Cyan else LuwakTokens.Muted,
+                modifier = Modifier.size(18.dp)
             )
         }
-        IconButton(onClick = onDelete) {
+        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
             Icon(
                 imageVector = LuwakIcons.Delete,
                 contentDescription = "${tr("Hapus konfig")} ${config.name}",
-                tint = LuwakTokens.Danger
+                tint = LuwakTokens.Danger,
+                modifier = Modifier.size(18.dp)
             )
         }
     }

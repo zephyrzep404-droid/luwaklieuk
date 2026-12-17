@@ -32,6 +32,11 @@ object LuwakI18n {
 
     private val EN: Map<String, String> = mapOf(
         "Daftar Server" to "Server List",
+        "Ping Semua" to "Ping All",
+        "Ping berjalan..." to "Pinging...",
+        "Link, akun, atau JSON — satu atau banyak baris. Yang terbaca masuk daftar, yang pertama jadi aktif." to "Link, account, or JSON — one or many lines. Readable ones join the list, the first becomes active.",
+        "⚠ File tersegel tidak terbaca — minta ekspor terbuka JSON/URI, atau isi manual." to "⚠ Sealed files cannot be read — ask for an open JSON/URI export, or enter it manually.",
+        "Ketuk baris = jadikan aktif. Ping Semua = ping host tiap server, bukan kecepatan tunnel." to "Tap a row to make it active. Ping All pings each server host, not tunnel speed.",
         "Buat Konfig Baru" to "New Config",
         "Tempel Link/Akun" to "Paste Link/Account",
         "Impor Konfig" to "Import Config",
