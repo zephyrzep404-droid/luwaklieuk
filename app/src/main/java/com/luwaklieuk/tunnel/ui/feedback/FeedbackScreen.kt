@@ -247,7 +247,7 @@ fun FeedbackScreen(
                         Text(
                             tr(entry.label),
                             color = LuwakTokens.White,
-                            fontSize = 13.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
@@ -286,7 +286,7 @@ fun FeedbackScreen(
                                 )
                                 .clickable { category = entry }
                                 .padding(
-                                    horizontal = 8.dp,
+                                    horizontal = 2.dp,
                                     vertical = 10.dp
                                 )
                         )

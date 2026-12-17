@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -387,11 +388,13 @@ fun AutoPingSettingsScreen(
                     noticeIsError = false
                 },
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    tr("Kembalikan Bawaan"),
+                    tr("Bawaan"),
                     color = LuwakTokens.White,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false
@@ -425,6 +428,7 @@ fun AutoPingSettingsScreen(
                     contentColor = LuwakTokens.White
                 ),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f)
                     .background(
                         LuwakTokens.ConnectGradient,
@@ -432,7 +436,8 @@ fun AutoPingSettingsScreen(
                     )
             ) {
                 Text(
-                    tr("Simpan Auto Ping"),
+                    tr("Simpan"),
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false
@@ -482,7 +487,7 @@ private fun MethodChip(
     Text(
         label,
         color = LuwakTokens.White,
-        fontSize = 11.sp,
+        fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,
@@ -509,7 +514,7 @@ private fun MethodChip(
                 }
             )
             .clickable(onClick = onClick)
-            .padding(vertical = 7.dp),
+            .padding(horizontal = 2.dp, vertical = 7.dp),
         textAlign = TextAlign.Center
     )
 }

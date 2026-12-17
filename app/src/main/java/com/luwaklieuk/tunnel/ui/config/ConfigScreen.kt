@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -263,6 +264,7 @@ fun ConfigScreen(
         ) {
             OutlinedButton(
                 onClick = onImportClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Pink),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
@@ -270,6 +272,7 @@ fun ConfigScreen(
             ) { Text(tr("Impor"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onExportClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
@@ -277,11 +280,12 @@ fun ConfigScreen(
             ) { Text(tr("Ekspor"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = { setEditorTarget(EditorTarget.New) },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1.2f).height(40.dp)
-            ) { Text(tr("Buat Manual"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) { Text(tr("Manual"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
         // 0.1.46: satu baris saja (mock disetujui user).
         Text(
@@ -394,6 +398,7 @@ fun ConfigScreen(
                         disabledContainerColor = Color.Transparent,
                         disabledContentColor = LuwakTokens.White
                     ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     modifier = Modifier.height(36.dp).then(
                         if (state.autoPingRunning) {
                             Modifier.background(LuwakTokens.InnerCard, RoundedCornerShape(LuwakTokens.ButtonRadius))
@@ -566,11 +571,10 @@ private fun ServerRow(
                 },
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2
             )
         }
-        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
             Icon(
                 imageVector = LuwakIcons.Edit,
                 contentDescription = "${tr("Edit konfig")} ${config.name}",
@@ -578,7 +582,7 @@ private fun ServerRow(
                 modifier = Modifier.size(18.dp)
             )
         }
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(32.dp)) {
             Icon(
                 imageVector = if (server.favorite) LuwakIcons.Star else LuwakIcons.StarBorder,
                 contentDescription = if (server.favorite) tr("Hapus dari favorit") else tr("Jadikan favorit"),
@@ -586,7 +590,7 @@ private fun ServerRow(
                 modifier = Modifier.size(18.dp)
             )
         }
-        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
             Icon(
                 imageVector = LuwakIcons.Delete,
                 contentDescription = "${tr("Hapus konfig")} ${config.name}",

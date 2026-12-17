@@ -1685,6 +1685,7 @@ fun ConfigEditorForm(
                 )
                 Caption("Cipher enkripsi; harus sama persis dengan server.")
                 ChipGrid(
+                    columns = 2,
                     labels = SS_METHOD_CHIPS,
                     selectedIndex = SS_METHOD_CHIPS.indexOfFirst {
                         it.equals(draft.v2rayMethod.trim(), ignoreCase = true)
@@ -2445,13 +2446,18 @@ fun ConfigEditorForm(
                 if (testing) {
                     tr("Tes berjalan…")
                 } else {
-                    tr("Tes Koneksi (validasi + ping host)")
+                    tr("Tes Koneksi")
                 },
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false
             )
         }
+        Text(
+            tr("Validasi isian + ping host server."),
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
+        )
         if (testResult.isNotBlank()) {
             Text(
                 testResult,
@@ -2896,7 +2902,7 @@ private fun MethodChip(
         Text(
             label,
             color = LuwakTokens.White,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
             softWrap = false,
@@ -3716,7 +3722,7 @@ private fun ChipGrid(
                             // 1 baris; label data tidak berubah.
                             label.replace(" + ", " "),
                             color = LuwakTokens.White,
-                            fontSize = if (columns >= 4) 10.sp else 11.sp,
+                            fontSize = if (columns >= 4) 9.sp else 10.sp,
                             fontWeight = if (selected) FontWeight.Bold
                             else FontWeight.Normal,
                             maxLines = 1,
