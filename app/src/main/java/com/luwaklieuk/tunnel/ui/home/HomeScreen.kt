@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -52,8 +51,6 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
-import com.luwaklieuk.tunnel.ui.home.components.HomeTab
-import com.luwaklieuk.tunnel.ui.home.components.LogTabContent
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
@@ -116,7 +113,6 @@ fun HomeScreen(
     onNetworkChanged: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var homeTab by remember { mutableStateOf(HomeTab.SSH) }
     // Panel 12 chip mode dari tombol kanan atas (0.1.86).
     var modeExpanded by remember { mutableStateOf(false) }
     // Buka-tutup kolom Trafik/CONNECTED 0.1.54 (persisten).
@@ -129,6 +125,12 @@ fun HomeScreen(
     var statusExpanded by remember {
         mutableStateOf(
             AppSettingsStore.readHomeStatusExpanded(homeContext)
+        )
+    }
+    // Banner Promosi bisa dilipat (0.1.89, persisten).
+    var bannerExpanded by remember {
+        mutableStateOf(
+            AppSettingsStore.readHomeBannerExpanded(homeContext)
         )
     }
     // IP otomatis (0.1.68): Home tampil = cek IP sekarang
@@ -257,91 +259,74 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(8.dp))
 
-            when (homeTab) {
-                HomeTab.SSH -> Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
+            ) {
+                // 0.1.89: Banner Promosi tanpa tab
+                // PROMO|LOG; judul tengah atas dibungkus
+                // kolom, bisa dilipat kayak Trafik.
+                BannerPromosiCard(
+                    expanded = bannerExpanded,
+                    onToggleExpanded = {
+                        bannerExpanded = !bannerExpanded
+                        AppSettingsStore.saveHomeBannerExpanded(
+                            homeContext, bannerExpanded
+                        )
+                    }
                 ) {
-                    // 0.1.84: kolom promo konfig aktif di
-                    // ruang bekas chip mode (chip pindah ke
-                    // drawer Mode, persis sama).
-                    BannerPromosiCard(
-                        tab = homeTab,
-                        onSelectTab = { homeTab = it }
-                    ) {
-                        PromoBody(config = state.config)
-                    }
-                    // Mode terpilih beda dari config aktif
-                    // (0.1.28): peringatan menetap di Home,
-                    // bukan cuma notice sesaat. CONNECT memakai
-                    // mode config aktif dan ditolak selama mode
-                    // terpilih beda — chip mode sekarang di
-                    // drawer Mode (0.1.84).
-                    val activeMode = state.config?.mode
-                    if (activeMode != null &&
-                        state.selectedMode != activeMode
-                    ) {
-                        Text(
-                            "Mode terpilih ${state.selectedMode.label} " +
-                                "beda dari konfig aktif " +
-                                "(${activeMode.label}). CONNECT tidak " +
-                                "jalan dengan mode lain di atas konfig " +
-                                "ini — buka tombol MODE TUNNELING " +
-                                "kanan atas, ketuk chip " +
-                                "${state.selectedMode.label} untuk buat " +
-                                "konfig mode itu di editor, atau ketuk " +
-                                "chip ${activeMode.label} untuk " +
-                                "edit/memakai konfig aktif.",
-                            color = LuwakTokens.Danger,
-                            fontSize = 12.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    LuwakTokens.CardTintPink,
-                                    RoundedCornerShape(LuwakTokens.CardRadius)
-                                )
-                                .goldCornerLines()
-                                .padding(LuwakTokens.CardPadding)
-                        )
-                    }
-                    if (state.selectedMode == TunnelMode.V2RAY) {
-                        V2RayOptions(
-                            state = state,
-                            onSelectV2RayProtocol = onSelectV2RayProtocol,
-                            onSelectV2RayTransport = onSelectV2RayTransport,
-                            onToggleTls = onToggleTls,
-                            onToggleReality = onToggleReality
-                        )
-                    }
-                    // Panel log mini opt-in (toggle drawer
-                    // PENGATURAN): kartu di dalam Home, BUKAN
-                    // overlay sistem, tanpa izin khusus. Di
-                    // paling bawah supaya tidak menggeser urutan
-                    // utama tab SSH saat dinyalakan.
-                    if (state.logOverlayEnabled) {
-                        LogOverlayPanel(logs = state.logs)
-                    }
-                    // Bawah lega/kosong sesuai mockup — panel
-                    // log lama di sini sudah pindah ke tab LOG.
-                    Spacer(Modifier.height(24.dp))
+                    PromoBody(config = state.config)
                 }
-                HomeTab.LOG -> BannerPromosiCard(
-                    tab = homeTab,
-                    onSelectTab = { homeTab = it },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    LogTabContent(
+                // Log mini default ON (0.1.89) tepat di
+                // bawah banner; toggle drawer PENGATURAN
+                // menampilkan/menyembunyikannya.
+                if (state.logOverlayEnabled) {
+                    LogOverlayPanel(
                         logs = state.logs,
-                        autoScrollEnabled = state.autoScrollEnabled,
                         onCopyLogs = onCopyLogs,
                         onClearLogs = onClearLogs,
-                        onExportLogs = onExportLogs,
-                        onToggleAutoScroll = onToggleAutoScroll,
-                        modifier = Modifier.weight(1f)
+                        onExportLogs = onExportLogs
                     )
                 }
+                val activeMode = state.config?.mode
+                if (activeMode != null &&
+                    state.selectedMode != activeMode
+                ) {
+                    Text(
+                        "Mode terpilih ${state.selectedMode.label} " +
+                            "beda dari konfig aktif " +
+                            "(${activeMode.label}). CONNECT tidak " +
+                            "jalan dengan mode lain di atas konfig " +
+                            "ini \u2014 buka tombol MODE kanan atas, " +
+                            "ketuk mode " +
+                            "${state.selectedMode.label} untuk buat " +
+                            "konfig mode itu di editor, atau ketuk " +
+                            "mode ${activeMode.label} untuk " +
+                            "edit/memakai konfig aktif.",
+                        color = LuwakTokens.Danger,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                LuwakTokens.CardTintPink,
+                                RoundedCornerShape(LuwakTokens.CardRadius)
+                            )
+                            .goldCornerLines()
+                            .padding(LuwakTokens.CardPadding)
+                    )
+                }
+                if (state.selectedMode == TunnelMode.V2RAY) {
+                    V2RayOptions(
+                        state = state,
+                        onSelectV2RayProtocol = onSelectV2RayProtocol,
+                        onSelectV2RayTransport = onSelectV2RayTransport,
+                        onToggleTls = onToggleTls,
+                        onToggleReality = onToggleReality
+                    )
+                }
+                Spacer(Modifier.height(24.dp))
             }
         }
         }
@@ -391,6 +376,9 @@ private fun HomeWatermark() {
 @Composable
 private fun LogOverlayPanel(
     logs: List<LogLine>,
+    onCopyLogs: () -> Unit = {},
+    onClearLogs: () -> Unit = {},
+    onExportLogs: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val lastLogs = logs.takeLast(5)
@@ -446,9 +434,28 @@ private fun LogOverlayPanel(
                 )
             }
         }
+        // Aksi log tetap ada (0.1.89 tab LOG dihapus):
+        // salin/hapus/ekspor dari panel mini ini.
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(
+                tr("Salin") to onCopyLogs,
+                tr("Hapus") to onClearLogs,
+                tr("Ekspor") to onExportLogs
+            ).forEach { (label, action) ->
+                Text(
+                    label,
+                    color = LuwakTokens.Cyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clickable { action() }
+                        .padding(vertical = 4.dp)
+                )
+            }
+        }
     }
 }
-
 /**
  * BANNER PROMOSI 0.1.86 (A1, mock disetujui conk): tab
  * PROMO, tab LOG, dan judul PESAN KONFIG lama digabung
@@ -458,8 +465,8 @@ private fun LogOverlayPanel(
  */
 @Composable
 private fun BannerPromosiCard(
-    tab: HomeTab,
-    onSelectTab: (HomeTab) -> Unit,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -473,67 +480,46 @@ private fun BannerPromosiCard(
             .goldCornerLines()
             .padding(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        // Judul tengah atas dibungkus kolom pil garis
+        // emas (0.1.89); panah lipat kanan kayak Trafik.
+        Box(modifier = Modifier.fillMaxWidth()) {
             Text(
                 tr("BANNER PROMOSI"),
                 color = LuwakTokens.Gold,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                softWrap = false
-            )
-            Row(
+                softWrap = false,
                 modifier = Modifier
+                    .align(Alignment.Center)
                     .clip(RoundedCornerShape(999.dp))
                     .border(
-                        1.dp, LuwakTokens.CardBorder,
+                        1.dp, LuwakTokens.Gold,
                         RoundedCornerShape(999.dp)
                     )
-            ) {
-                listOf(
-                    HomeTab.SSH to "PROMO",
-                    HomeTab.LOG to "LOG"
-                ).forEach { (itemTab, label) ->
-                    val selected = tab == itemTab
-                    Text(
-                        label,
-                        color = if (selected) {
-                            LuwakTokens.Cyan
-                        } else {
-                            LuwakTokens.White
-                        },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .background(
-                                if (selected) {
-                                    LuwakTokens.InnerCard
-                                } else {
-                                    Color.Transparent
-                                }
-                            )
-                            .clickable { onSelectTab(itemTab) }
-                            .padding(
-                                horizontal = 14.dp,
-                                vertical = 7.dp
-                            )
-                    )
-                }
-            }
+                    .clickable { onToggleExpanded() }
+                    .padding(horizontal = 14.dp, vertical = 5.dp)
+            )
+            Text(
+                text = if (expanded) "\u2303" else "\u2304",
+                color = LuwakTokens.Cyan,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .clickable { onToggleExpanded() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            )
         }
-        Spacer(Modifier.height(6.dp))
-        content()
+        if (expanded) {
+            Spacer(Modifier.height(6.dp))
+            content()
+        }
     }
 }
 
 /**
- * Isi tab PROMO 0.1.86: bawaan permanen tulisan besar
+ * Isi Banner Promosi 0.1.86: bawaan permanen tulisan besar
  * "Luwaklieuk" (pengganti teks kosong lama); banner
  * HTML berwarna dari konfig aktif otomatis menggantikannya
  * (render tersanitasi yang sama dengan pratinjau Ekspor,

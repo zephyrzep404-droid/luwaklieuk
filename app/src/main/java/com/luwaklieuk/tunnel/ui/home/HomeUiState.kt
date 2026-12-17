@@ -34,7 +34,7 @@ data class HomeUiState(
     val logs: List<LogLine> = emptyList(),
     val autoScrollEnabled: Boolean = true,
     val customDnsEnabled: Boolean = false,
-    val logOverlayEnabled: Boolean = false,
+    val logOverlayEnabled: Boolean = true,
     /** Statistik traffic live dari LuwakVpnService; null =
      * tidak terhubung / statistik tidak tersedia -> UI "—". */
     val stats: TunnelStats? = null,

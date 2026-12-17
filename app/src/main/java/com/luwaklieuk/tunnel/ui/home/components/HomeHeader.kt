@@ -6,7 +6,6 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -35,7 +32,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.R
@@ -107,7 +103,7 @@ fun HomeHeader(
                     "LUWAKLIEUK",
                     style = TextStyle(
                         color = LuwakTokens.Gold,
-                        fontSize = 17.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.sp
                     ),
@@ -116,40 +112,43 @@ fun HomeHeader(
                 )
                 Text(
                     "V P N   T U N N E L I N G",
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     color = LuwakTokens.Cyan,
                     maxLines = 1,
                     softWrap = false
                 )
             }
-            Column(
+            // 0.1.89 (mock revisi disetujui conk): tombol
+            // MODE polos kanan atas — grid titik kecil
+            // cyan + teks MODE putih + panah emas, TANPA
+            // bungkus kolom/gradien/garis. Mode terpilih
+            // tetap tertulis di kartu status.
+            Row(
                 modifier = Modifier
-                    .width(102.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(LuwakTokens.ConnectGradient)
-                    .border(
-                        1.dp, LuwakTokens.Gold,
-                        RoundedCornerShape(14.dp)
-                    )
                     .clickable(onClick = onModeButtonClick)
-                    .padding(horizontal = 8.dp, vertical = 7.dp)
+                    .padding(horizontal = 6.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                Icon(
+                    LuwakIcons.Apps,
+                    contentDescription = tr("Pilih mode tunneling"),
+                    tint = LuwakTokens.Cyan,
+                    modifier = Modifier.size(18.dp)
+                )
                 Text(
-                    tr("MODE TUNNELING") +
-                        if (modeExpanded) " \u25b4" else " \u25be",
-                    color = LuwakTokens.Gold,
-                    fontSize = 8.sp,
+                    tr("MODE"),
+                    color = LuwakTokens.White,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     softWrap = false
                 )
                 Text(
-                    state.selectedMode.label,
-                    color = LuwakTokens.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    if (modeExpanded) "\u25b4" else "\u25be",
+                    color = LuwakTokens.Gold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             if (SHOW_HEADER_ACTIONS) {

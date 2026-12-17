@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,12 +20,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +59,11 @@ fun ModeChipsGrid(
     modifier: Modifier = Modifier,
     showTitle: Boolean = true
 ) {
+    // 0.1.89 (mock revisi disetujui conk): panel PILIH
+    // MODE TUNNELING — 12 mode yang sama, tiap mode ada
+    // keterangan kegunaan singkatnya. Ketuk mode tetap
+    // membuka editor mode itu (jalur sama), terkunci
+    // saat CONNECTED lewat selectMode di MainActivity.
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -72,18 +74,16 @@ fun ModeChipsGrid(
             .goldCornerLines()
             .padding(12.dp)
     ) {
-        if (showTitle) {
-            Text(
-                "MODE TUNNELING",
-                color = LuwakTokens.Gold,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false
-            )
-            Spacer(Modifier.height(6.dp))
-        }
-        val modeRows = TunnelMode.entries.chunked(4)
+        Text(
+            tr("PILIH MODE TUNNELING"),
+            color = LuwakTokens.Gold,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+        Spacer(Modifier.height(6.dp))
+        val modeRows = TunnelMode.entries.chunked(2)
         modeRows.forEachIndexed { rowIndex, rowModes ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,15 +92,14 @@ fun ModeChipsGrid(
                 rowModes.forEach { mode ->
                     ModeChip(
                         label = mode.chipLabel(),
+                        description = tr(mode.modeUse()),
                         engineReady = mode.engineReady,
                         selected = mode == selectedMode,
                         onClick = { onModeSelected(mode) },
                         modifier = Modifier.weight(1f)
                     )
                 }
-                // Baris terakhir selalu 4 (12 mode), tapi jaga
-                // lebar chip tetap sama kalau jumlah berubah.
-                repeat(4 - rowModes.size) {
+                repeat(2 - rowModes.size) {
                     Spacer(Modifier.weight(1f))
                 }
             }
@@ -111,21 +110,34 @@ fun ModeChipsGrid(
     }
 }
 
+/** Kegunaan singkat tiap mode (0.1.89), jujur soal
+ * mode kerangka yang mesinnya belum tersedia. */
+private fun TunnelMode.modeUse(): String = when (this) {
+    TunnelMode.SSH_DIRECT -> "SSH langsung ke server"
+    TunnelMode.SSH_WEBSOCKET -> "SSH lewat WebSocket"
+    TunnelMode.SSH_SSL_TLS -> "SSH + TLS, SNI bug host"
+    TunnelMode.SSH_PAYLOAD -> "SSH + payload HTTP"
+    TunnelMode.V2RAY -> "VMess/VLESS/Trojan dll"
+    TunnelMode.UDP_CUSTOM -> "Mesin belum tersedia"
+    TunnelMode.SLOW_DNS -> "SSH lewat DNS lambat"
+    TunnelMode.OPEN_VPN -> "Profil .ovpn"
+    TunnelMode.PSIPHON -> "Mesin belum tersedia"
+    TunnelMode.SHADOWSOCKS -> "Proxy Shadowsocks"
+    TunnelMode.WIREGUARD -> "VPN WireGuard cepat"
+    TunnelMode.HYSTERIA2 -> "UDP cepat Hysteria2"
+}
+
 @Composable
 private fun ModeChip(
     label: String,
+    description: String,
     engineReady: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Chip terpilih gradasi merah-cyan ConnectGradient +
-    // teks putih + outline emas (0.1.82 rata tombol
-    // primer); tidak terpilih slate InnerCard + teks putih.
-    // Tinggi seragam ChipHeight, radius ChipRadius.
-    Box(
+    Column(
         modifier = modifier
-            .height(LuwakTokens.ChipHeight)
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
             .then(
                 if (selected) {
@@ -136,7 +148,6 @@ private fun ModeChip(
             )
             .then(
                 if (selected) {
-                    // 0.1.82: outline emas rata tombol primer.
                     Modifier.border(
                         2.dp,
                         LuwakTokens.Gold,
@@ -151,22 +162,24 @@ private fun ModeChip(
                 }
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 1.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Text(
-            if (engineReady) label else "$label •",
+            if (engineReady) label else "$label \u2022",
             color = LuwakTokens.White,
-            // 10sp + label disingkat (chipLabel): 4 chip
-            // sebaris di layar 360dp = chip ±71dp; label
-            // terpanjang "Shadowsocks"/"SSH TLS/SNI" utuh
-            // muat tanpa ellipsis.
-            fontSize = 10.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            description,
+            color = LuwakTokens.White,
+            fontSize = 9.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

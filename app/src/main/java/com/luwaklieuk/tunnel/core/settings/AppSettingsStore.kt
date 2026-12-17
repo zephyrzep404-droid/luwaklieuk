@@ -56,7 +56,7 @@ data class ConnectionSettings(
 object AppSettingsStore {
     const val PREFS_NAME = "luwaklieuk_prefs"
     const val KEY_CUSTOM_DNS_ENABLED = "custom_dns_enabled"
-    const val KEY_LOG_PANEL_MINI_ENABLED = "log_panel_mini_enabled"
+    const val KEY_LOG_PANEL_MINI_ENABLED = "log_panel_mini_enabled_v2"
 
     // Kunci ping otomatis 0.1.30 (toggle + interval) —
     // hanya dibaca sekali untuk migrasi ke Auto Ping
@@ -98,6 +98,8 @@ object AppSettingsStore {
         "home_traffic_expanded"
     private const val KEY_HOME_STATUS_EXPANDED =
         "home_status_expanded"
+    private const val KEY_HOME_BANNER_EXPANDED =
+        "home_banner_expanded"
 
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
@@ -111,10 +113,12 @@ object AppSettingsStore {
             .apply()
     }
 
-    /** Toggle Panel Log Mini tersimpan (default OFF). */
+    /** Toggle Panel Log Mini tersimpan (0.1.89 default ON,
+     * kunci v2 supaya nilai OFF lama tidak menimpa default
+     * baru; toggle drawer tetap bisa mematikan). */
     fun readLogPanelMiniEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .safeBoolean(KEY_LOG_PANEL_MINI_ENABLED, false)
+            .safeBoolean(KEY_LOG_PANEL_MINI_ENABLED, true)
 
     fun saveLogPanelMiniEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -290,6 +294,19 @@ object AppSettingsStore {
     fun saveHomeStatusExpanded(context: Context, expanded: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_HOME_STATUS_EXPANDED, expanded)
+            .apply()
+    }
+
+    /** Kolom Banner Promosi Home terbuka (default true, 0.1.89). */
+    fun readHomeBannerExpanded(context: Context): Boolean =
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .safeBoolean(KEY_HOME_BANNER_EXPANDED, true)
+        }.getOrDefault(true)
+
+    fun saveHomeBannerExpanded(context: Context, expanded: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HOME_BANNER_EXPANDED, expanded)
             .apply()
     }
 

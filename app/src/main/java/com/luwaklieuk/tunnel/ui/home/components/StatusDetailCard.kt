@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlinx.coroutines.delay
@@ -183,16 +184,23 @@ fun StatusDetailCard(
         if (expiresAt > 0L) {
             val remainingMs = expiresAt - nowMs
             val expiryText = if (remainingMs <= 0L) {
-                "⚠ Masa berlaku konfig sudah habis"
+                tr("⚠ Sudah kedaluwarsa")
             } else {
                 val days = remainingMs / 86_400_000L
                 val hours = (remainingMs % 86_400_000L) / 3_600_000L
+                val english = LuwakI18n.isEnglish
                 val format = SimpleDateFormat(
-                    "dd MMM yyyy HH:mm", Locale("in", "ID")
+                    "dd MMM yyyy HH:mm",
+                    if (english) Locale.ENGLISH else Locale("in", "ID")
                 )
                 format.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
-                "⚠ Sisa masa berlaku: ${days} hari ${hours} jam" +
-                    " (s/d ${format.format(Date(expiresAt))} WIB)"
+                val whenText = format.format(Date(expiresAt))
+                if (english) {
+                    "⚠ Expires $whenText WIB · ${days}d ${hours}h left"
+                } else {
+                    "⚠ Kedaluwarsa $whenText WIB · sisa " +
+                        "${days} hari ${hours} jam"
+                }
             }
             Text(
                 text = expiryText,
