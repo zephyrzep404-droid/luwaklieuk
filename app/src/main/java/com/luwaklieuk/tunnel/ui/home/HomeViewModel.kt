@@ -12,6 +12,7 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigValidator
 import com.luwaklieuk.tunnel.core.config.InsecureGate
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.jalurTerpilih
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
@@ -255,7 +256,8 @@ class HomeViewModel : ViewModel() {
                 methodText = config.methodText,
                 sshModeText = config.sshMode.label,
                 expiresAtEpochMs = config.expiresAtEpochMs,
-                promoHtml = config.promoHtml
+                promoHtml = config.promoHtml,
+                jalur = config.jalurTerpilih()
             )
             _uiState.update { state ->
                 state.copy(

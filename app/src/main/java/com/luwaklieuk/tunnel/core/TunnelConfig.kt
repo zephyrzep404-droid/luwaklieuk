@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.core
 
 import com.luwaklieuk.tunnel.BuildConfig
+import com.luwaklieuk.tunnel.core.config.JalurTerpilih
 
 /**
  * Ringkasan config yang ditampilkan di Home.
@@ -44,7 +45,10 @@ data class TunnelConfig(
     val expiresAtEpochMs: Long = 0L,
     // Teks promo HTML konfig aktif (0.1.84 kolom PESAN
     // KONFIG Home; disalin setActiveConfig dari LuwakConfig).
-    val promoHtml: String = ""
+    val promoHtml: String = "",
+    // Ringkasan Jalur Terpilih 0.1.109 dari LuwakConfig
+    // aktif (mode + lapisan aktif nyata + TCP/UDP).
+    val jalur: JalurTerpilih? = null
 ) {
     val currentTunnelModeText: String
         get() = "Current Tunnel Mode: ${mode.engineName} • Port: $serverPort"

@@ -63,7 +63,6 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.JalurTerpilihRow
-import com.luwaklieuk.tunnel.core.config.jalurTerpilih
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
@@ -306,11 +305,9 @@ fun HomeScreen(
             // satu baris mode + lapisan aktif nyata +
             // lencana TCP/UDP, di bawah kartu status dan
             // di atas Banner Promosi.
-            state.config?.let { activeConfig ->
+            state.config?.jalur?.let { jalur ->
                 Spacer(Modifier.height(6.dp))
-                JalurTerpilihRow(
-                    jalur = activeConfig.jalurTerpilih()
-                )
+                JalurTerpilihRow(jalur = jalur)
             }
             Spacer(Modifier.height(8.dp))
 
