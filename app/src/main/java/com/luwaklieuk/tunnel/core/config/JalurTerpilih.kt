@@ -1,0 +1,174 @@
+package com.luwaklieuk.tunnel.core.config
+
+import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.SshMode
+import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.V2RayProtocol
+
+/**
+ * Ringkasan "Jalur Terpilih" satu baris (0.1.109, mock
+ * disetujui conk): mode + lapisan yang BENAR-BENAR akan
+ * jalan + lencana TCP/UDP, ditampilkan di Home (bawah
+ * kartu status) dan editor (bawah kotak keterangan mode,
+ * berubah langsung saat chip diketuk).
+ *
+ * Aturan jujur: lapisan tersimpan-saja TIDAK ditulis
+ * sebagai aktif — mis. transport/TLS V2Ray untuk
+ * sub-protokol non-stream (SS/WG/SOCKS5/HTTP) tidak
+ * disebut, metode gabungan non-SSH tidak disebut.
+ * UDP Custom & Psiphon tetap "mesin belum tersedia".
+ */
+data class JalurTerpilih(
+    val modeText: String,
+    val layersText: String,
+    val protocolBadge: String,
+    val engineReady: Boolean
+)
+
+fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
+    TunnelMode.SSH_DIRECT,
+    TunnelMode.SSH_WEBSOCKET,
+    TunnelMode.SSH_SSL_TLS,
+    TunnelMode.SSH_PAYLOAD -> {
+        val layers = listOfNotNull(
+            if (sshMode == SshMode.HCR) "HCR" else null,
+            if (proxyHost.isNotBlank()) {
+                "Proxy " + proxyScheme.ifBlank { "http" }
+                    .uppercase()
+            } else {
+                null
+            },
+            if (useSlowDns) "SlowDNS" else null,
+            if (useTls) "TLS/SNI" else null,
+            if (usePayload) "Payload" else null,
+            if (useEnhanced) "Enhanced" else null
+        )
+        JalurTerpilih(
+            modeText = mode.label,
+            layersText = layers.joinToString(" + "),
+            protocolBadge = if (useSlowDns &&
+                effectiveSlowDnsType == SlowDnsType.UDP
+            ) {
+                "UDP"
+            } else {
+                "TCP"
+            },
+            engineReady = true
+        )
+    }
+    TunnelMode.V2RAY -> {
+        if (rawV2rayJson.isNotBlank()) {
+            JalurTerpilih(
+                modeText = "V2Ray",
+                layersText = "Raw JSON",
+                protocolBadge = "TCP/UDP",
+                engineReady = true
+            )
+        } else {
+            val stream = v2rayProtocol in setOf(
+                V2RayProtocol.VMESS,
+                V2RayProtocol.VLESS,
+                V2RayProtocol.TROJAN
+            )
+            val layers = if (stream) {
+                listOfNotNull(
+                    if (v2rayReality) {
+                        "REALITY"
+                    } else if (v2rayTls || useTls) {
+                        "TLS"
+                    } else {
+                        null
+                    }
+                )
+            } else {
+                emptyList()
+            }
+            JalurTerpilih(
+                modeText = if (stream) {
+                    "V2Ray · ${v2rayProtocol.label} · " +
+                        v2rayTransport.label
+                } else {
+                    "V2Ray · ${v2rayProtocol.label}"
+                },
+                layersText = layers.joinToString(" + "),
+                protocolBadge = if (
+                    v2rayProtocol == V2RayProtocol.WIREGUARD
+                ) {
+                    "UDP"
+                } else {
+                    "TCP"
+                },
+                engineReady = true
+            )
+        }
+    }
+    TunnelMode.SLOW_DNS -> JalurTerpilih(
+        modeText = mode.label,
+        layersText = "DNSTT + SSH · " +
+            effectiveSlowDnsType.label,
+        protocolBadge = if (
+            effectiveSlowDnsType == SlowDnsType.UDP
+        ) {
+            "UDP"
+        } else {
+            "TCP"
+        },
+        engineReady = true
+    )
+    TunnelMode.OPEN_VPN -> {
+        val proto = rawOvpnConfig.lineSequence()
+            .map { it.trim().lowercase() }
+            .firstOrNull { it.startsWith("proto ") }
+            ?.removePrefix("proto ")?.trim()
+        JalurTerpilih(
+            modeText = mode.label,
+            layersText = "Profil .ovpn",
+            protocolBadge = if (proto?.startsWith("tcp") == true) {
+                "TCP"
+            } else {
+                "UDP"
+            },
+            engineReady = true
+        )
+    }
+    TunnelMode.SHADOWSOCKS -> JalurTerpilih(
+        modeText = mode.label,
+        layersText = if (ssPlugin.isNotBlank()) {
+            "plugin belum didukung"
+        } else {
+            v2rayMethod
+        },
+        protocolBadge = "TCP",
+        engineReady = ssPlugin.isBlank()
+    )
+    TunnelMode.WIREGUARD -> JalurTerpilih(
+        modeText = mode.label,
+        layersText = "",
+        protocolBadge = "UDP",
+        engineReady = true
+    )
+    TunnelMode.HYSTERIA2 -> JalurTerpilih(
+        modeText = mode.label,
+        layersText = if (hysteriaObfsType.isNotBlank()) {
+            "Obfs " + hysteriaObfsType.replaceFirstChar {
+                it.uppercase()
+            }
+        } else {
+            ""
+        },
+        protocolBadge = "UDP",
+        engineReady = true
+    )
+    TunnelMode.UDP_CUSTOM -> JalurTerpilih(
+        modeText = mode.label,
+        layersText = "mesin belum tersedia",
+        protocolBadge = "UDP",
+        engineReady = false
+    )
+    TunnelMode.PSIPHON -> JalurTerpilih(
+        modeText = mode.label,
+        layersText = "mesin belum tersedia",
+        protocolBadge = "TCP",
+        engineReady = false
+    )
+}

@@ -76,6 +76,8 @@ import com.luwaklieuk.tunnel.core.net.Ping
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
+import com.luwaklieuk.tunnel.ui.home.components.JalurTerpilihRow
+import com.luwaklieuk.tunnel.core.config.jalurTerpilih
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlinx.coroutines.Dispatchers
@@ -1449,6 +1451,14 @@ fun ConfigEditorForm(
             }
         )
         ModeDescriptionCard(mode = draft.mode)
+        // Jalur Terpilih 0.1.109: berubah langsung saat
+        // chip mode/lapisan diketuk; hanya lapisan yang
+        // benar-benar akan jalan yang ditulis.
+        JalurTerpilihRow(
+            jalur = remember(draft, initial) {
+                draftToConfig(draft, initial).jalurTerpilih()
+            }
+        )
         // Metode gabungan warisan (0.1.81): pindah mode
         // tidak mematikan metode lama (fitur gabungan
         // disengaja), tapi keterangan "tanpa payload/TLS"

@@ -62,6 +62,8 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
+import com.luwaklieuk.tunnel.ui.home.components.JalurTerpilihRow
+import com.luwaklieuk.tunnel.core.config.jalurTerpilih
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
@@ -300,6 +302,16 @@ fun HomeScreen(
                 },
                 onRefreshIp = onRefreshIp
             )
+            // Jalur Terpilih 0.1.109 (mock disetujui conk):
+            // satu baris mode + lapisan aktif nyata +
+            // lencana TCP/UDP, di bawah kartu status dan
+            // di atas Banner Promosi.
+            state.config?.let { activeConfig ->
+                Spacer(Modifier.height(6.dp))
+                JalurTerpilihRow(
+                    jalur = activeConfig.jalurTerpilih()
+                )
+            }
             Spacer(Modifier.height(8.dp))
 
             Column(

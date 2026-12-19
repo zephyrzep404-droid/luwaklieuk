@@ -32,8 +32,8 @@ android {
         // 0.1.46 diet aman: teks aplikasi Indonesia hardcoded;
         // resource library cukup en+in, locale lain dibuang.
         resConfigs("en", "in")
-        versionCode = 109
-        versionName = "0.1.108"
+        versionCode = 110
+        versionName = "0.1.109"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -129,6 +129,26 @@ android {
         }
     }
 
+    // Split APK per ABI 0.1.109 (diet unduhan publik/Sfile,
+    // disetujui conk): assemble menghasilkan APK arm64-v8a
+    // + armeabi-v7a terpisah (unduhan jauh lebih kecil dari
+    // universal) PLUS universal tetap dibuat. Salah pilih
+    // ABI ditolak installer secara jujur, fungsi tidak
+    // berubah. CATATAN workflow: artifact upload saat ini
+    // hanya mengambil app-debug.apk/app-release.apk, jadi
+    // task copyUniversal* di bawah menyalin universal ke
+    // nama lama supaya CI tetap hijau; file split baru
+    // ikut ter-upload sesudah path workflow diubah manual
+    // jadi wildcard *.apk (API tidak punya izin workflow).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -208,6 +228,43 @@ android {
     }
 
     ndkVersion = "27.2.12479018"
+}
+
+// Salin APK universal hasil split ke nama lama yang
+// diambil workflow (app-debug.apk / app-release.apk) dan
+// cetak ukuran tiap split ke log CI sebagai bukti split
+// benar-benar dihasilkan, walau artifact upload belum
+// mengambil file split-nya (perlu edit workflow manual).
+for (variant in listOf("debug", "release")) {
+    val copyTask = tasks.register("copyUniversal${variant.replaceFirstChar { it.uppercase() }}Apk") {
+        description = "Copies universal $variant APK to legacy workflow name, prints split sizes"
+        doLast {
+            val outDir = File(
+                layout.buildDirectory.get().asFile,
+                "outputs/apk/$variant"
+            )
+            val universal = File(outDir, "app-universal-$variant.apk")
+            if (!universal.exists()) {
+                throw GradleException(
+                    "APK universal tidak ditemukan: " +
+                        universal.absolutePath + " isi folder: " +
+                        (outDir.list()?.joinToString(", ") ?: "-")
+                )
+            }
+            universal.copyTo(
+                File(outDir, "app-$variant.apk"), overwrite = true
+            )
+            outDir.listFiles()
+                ?.filter { it.name.endsWith(".apk") }
+                ?.sortedBy { it.name }
+                ?.forEach {
+                    println("APK $variant ${it.name}: ${it.length()} bytes")
+                }
+        }
+    }
+    tasks.matching {
+        it.name == "assemble${variant.replaceFirstChar { c -> c.uppercase() }}"
+    }.configureEach { finalizedBy(copyTask) }
 }
 
 val decodeLogoResources by tasks.registering {
