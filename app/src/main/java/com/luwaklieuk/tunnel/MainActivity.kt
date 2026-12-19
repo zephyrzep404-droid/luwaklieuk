@@ -14,6 +14,8 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
 import android.provider.OpenableColumns
 import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
@@ -1509,6 +1511,26 @@ class MainActivity : ComponentActivity() {
                 }
                 }
                 }
+            }
+        }
+        // 0.2.7: penolakan Force Dark per-view sesudah
+        // setContent. Atribut tema terbukti ada di APK
+        // v0.2.5/v0.2.6 dan decorView sudah ditolak,
+        // tapi panel putih di HP conk tetap dibalik
+        // gelap; dugaan tersisa OEM hanya menghormati
+        // penolakan pada view Compose-nya sendiri.
+        if (Build.VERSION.SDK_INT >= 29) {
+            disableForceDarkRecursive(window.decorView)
+        }
+    }
+
+    private fun disableForceDarkRecursive(view: View) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            view.isForceDarkAllowed = false
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                disableForceDarkRecursive(view.getChildAt(i))
             }
         }
     }

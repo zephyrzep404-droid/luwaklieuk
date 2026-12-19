@@ -95,7 +95,7 @@ fun ModeSidePanel(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // Panel ringkas 54% lebar layar nempel kanan
         // (0.2.2, mock batch v021 disetujui conk).
-        val panelWidth = maxWidth * 0.54f
+        val panelWidth = maxWidth * 0.62f
         val density = LocalDensity.current
         val panelWidthPx = with(density) { panelWidth.toPx() }
         val panelOffset = remember { Animatable(panelWidthPx) }
@@ -329,10 +329,20 @@ fun ModeSidePanel(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset {
-                    IntOffset(panelOffset.value.roundToInt(), 0)
+                    IntOffset(
+                        panelOffset.value.roundToInt(),
+                        64.dp.roundToPx()
+                    )
                 }
                 .width(panelWidth)
                 .heightIn(max = 640.dp)
+                .graphicsLayer {
+                    shadowElevation = 18.dp.toPx()
+                    shape = RoundedCornerShape(
+                        bottomStart = 18.dp
+                    )
+                    clip = false
+                }
                 .clip(
                     RoundedCornerShape(
                         bottomStart = 18.dp
@@ -341,17 +351,18 @@ fun ModeSidePanel(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.78f),
-                            Color(0xFFFDF6E3).copy(alpha = 0.66f)
+                            Color(0xFFFDF8E8).copy(alpha = 0.985f),
+                            Color(0xFFFAF0D6).copy(alpha = 0.97f)
                         )
                     )
                 )
                 .drawBehind {
                     drawLine(
-                        color = Color(0xFFB91C1C),
-                        start = Offset(1.5.dp.toPx(), 0f),
-                        end = Offset(1.5.dp.toPx(), size.height),
-                        strokeWidth = 3.dp.toPx()
+                        color = Color(0xFFD9A521)
+                            .copy(alpha = 0.35f),
+                        start = Offset(0.5.dp.toPx(), 0f),
+                        end = Offset(0.5.dp.toPx(), size.height),
+                        strokeWidth = 1.dp.toPx()
                     )
                     drawLine(
                         color = Color(0xFFD9A521)
@@ -367,20 +378,10 @@ fun ModeSidePanel(
                     top = 14.dp, bottom = 12.dp
                 )
         ) {
-            // Pegangan kecil di atas seperti mock.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .width(44.dp)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Color(0xFF8A6100).copy(alpha = 0.55f))
-            )
-            Spacer(Modifier.height(10.dp))
             Text(
                 tr("PILIH MODE"),
-                color = Color(0xFF92600A),
-                fontSize = 12.sp,
+                color = Color(0xFF8A5A08),
+                fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 2.sp,
                 maxLines = 1,
@@ -391,13 +392,14 @@ fun ModeSidePanel(
             Spacer(Modifier.height(3.dp))
             Text(
                 tr(
-                    "Geser panel ini ke kanan buat menutup. " +
-                        "Ketuk mode buat editor mode itu. " +
-                        "Terkunci saat CONNECTED."
+                    "Ketuk mode buat editornya · geser kanan " +
+                        "buat menutup · terkunci saat CONNECTED"
                 ),
                 color = Color(0xFF5B6B7A),
-                fontSize = 9.sp,
-                lineHeight = 13.sp
+                fontSize = 9.5.sp,
+                lineHeight = 13.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
             // 0.2.4: TANPA weight, weight(1f) membuat
@@ -413,21 +415,64 @@ fun ModeSidePanel(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
             ) {
-                for (mode in TunnelMode.entries) {
+                val groups = listOf(
+                    "SSH" to listOf(
+                        TunnelMode.SSH_DIRECT,
+                        TunnelMode.SSH_WEBSOCKET,
+                        TunnelMode.SSH_SSL_TLS,
+                        TunnelMode.SSH_PAYLOAD
+                    ),
+                    "LAINNYA" to listOf(
+                        TunnelMode.V2RAY,
+                        TunnelMode.UDP_CUSTOM,
+                        TunnelMode.SLOW_DNS,
+                        TunnelMode.OPEN_VPN,
+                        TunnelMode.PSIPHON,
+                        TunnelMode.SHADOWSOCKS,
+                        TunnelMode.WIREGUARD,
+                        TunnelMode.HYSTERIA2
+                    )
+                )
+                for ((groupLabel, groupModes) in groups) {
+                    Text(
+                        tr(groupLabel),
+                        color = Color(0xFFA41623),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 2.sp,
+                        modifier = Modifier.padding(
+                            start = 4.dp, top = 8.dp,
+                            bottom = 3.dp
+                        )
+                    )
+                for (mode in groupModes) {
                     val selected = mode == selectedMode
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 40.dp)
+                            .then(
+                                if (
+                                    mode == TunnelMode.UDP_CUSTOM ||
+                                    mode == TunnelMode.PSIPHON
+                                ) {
+                                    Modifier.graphicsLayer {
+                                        alpha = 0.45f
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .then(
                                 if (selected) {
                                     Modifier
                                         .background(
-                                            Color.White
-                                                .copy(alpha = 0.45f)
+                                            Color(0xFFF2C14E)
+                                                .copy(alpha = 0.16f)
                                         )
                                         .border(
                                             2.dp,
-                                            Color(0xFFB8860B)
+                                            Color(0xFFD9A521)
                                         )
                                 } else {
                                     Modifier.border(
@@ -448,8 +493,8 @@ fun ModeSidePanel(
                                 }
                             }
                             .padding(
-                                horizontal = 7.dp,
-                                vertical = 5.dp
+                                horizontal = 6.dp,
+                                vertical = 4.dp
                             ),
                         verticalAlignment =
                             Alignment.CenterVertically
@@ -517,8 +562,8 @@ fun ModeSidePanel(
                         if (selected) {
                             Text(
                                 tr("AKTIF"),
-                                color = Color(0xFF92600A),
-                                fontSize = 7.5.sp,
+                                color = Color(0xFF8A5A08),
+                                fontSize = 8.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 softWrap = false,
@@ -540,6 +585,7 @@ fun ModeSidePanel(
                         color = Color(0xFFB8860B)
                             .copy(alpha = 0.18f)
                     )
+                }
                 }
             }
         }
