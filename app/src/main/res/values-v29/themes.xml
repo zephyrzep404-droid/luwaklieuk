@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 0.2.4: Force Dark Android dimatikan. Tema
-         aplikasi sudah gelap sendiri; panel MODE
-         putih transparan di HP mode gelap dibalik
-         paksa jadi gelap + teks gelap jadi putih
-         (screenshot conk v0.2.2), tidak sama mock. -->
     <style name="Theme.Luwaklieuk" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_background</item>
         <item name="android:colorBackground">@android:color/black</item>
-        <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>
