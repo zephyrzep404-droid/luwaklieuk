@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlinx.coroutines.delay
@@ -117,7 +121,7 @@ fun ModeSidePanel(
             }
         }
         val tabAlpha by animateFloatAsState(
-            targetValue = if (awake || expanded) 1f else 0.35f,
+            targetValue = if (awake || expanded) 1f else 0.32f,
             label = "tabModeAlpha"
         )
         fun settle() {
@@ -168,44 +172,101 @@ fun ModeSidePanel(
                     }
             )
         }
-        // Tab MODE kecil tipis di kanan atas (tanda
-        // hijau mock koreksi), nempel tepi kanan,
-        // sisi kiri membulat tipis.
-        val tabShape = RoundedCornerShape(
-            topStart = 8.dp, bottomStart = 8.dp,
-            topEnd = 0.dp, bottomEnd = 0.dp
+        // Logo MODE melayang 0.2.1 (mock koreksi v0.2.0):
+        // logo lingkaran + pil teks MODE di bawahnya,
+        // posisi awal bekas pil Status OK agak ke atas.
+        // Ketuk = panel terbuka; seret = pindah bebas ke
+        // area mana saja di Home (dibatasi tepi layar,
+        // posisi tersimpan); idle +-3 detik logo+teks
+        // memudar transparan, disentuh jelas lagi.
+        // Ketuk vs seret dibedakan detector: ketuk tidak
+        // melewati ambang seret, seret mengonsumsi gerak
+        // sehingga klik tidak ikut jalan (tidak dobel).
+        val floatContext = LocalContext.current
+        val floatWidthPx = with(density) { 54.dp.toPx() }
+        val floatHeightPx = with(density) { 64.dp.toPx() }
+        val containerWidthPx = with(density) { maxWidth.toPx() }
+        val containerHeightPx = with(density) { maxHeight.toPx() }
+        var floatX by remember { mutableFloatStateOf(-1f) }
+        var floatY by remember { mutableFloatStateOf(-1f) }
+        LaunchedEffect(containerWidthPx, containerHeightPx) {
+            if (floatX < 0f && containerWidthPx > 0f) {
+                val saved = AppSettingsStore
+                    .readModeFloatPos(floatContext)
+                if (saved != null) {
+                    floatX = saved.first / 1000f *
+                        containerWidthPx
+                    floatY = saved.second / 1000f *
+                        containerHeightPx
+                } else {
+                    floatX = containerWidthPx - floatWidthPx -
+                        with(density) { 10.dp.toPx() }
+                    floatY = with(density) { 54.dp.toPx() }
+                }
+            }
+        }
+        val shownX = floatX.coerceIn(
+            0f,
+            (containerWidthPx - floatWidthPx).coerceAtLeast(0f)
         )
-        Column(
+        val shownY = floatY.coerceIn(
+            0f,
+            (containerHeightPx - floatHeightPx)
+                .coerceAtLeast(0f)
+        )
+        Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 64.dp)
-                .width(16.dp)
-                .graphicsLayer { alpha = tabAlpha }
-                .clip(tabShape)
-                .background(
-                    if (awake || expanded) {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFFB91C1C),
-                                Color(0xFF0E7490)
+                .align(Alignment.TopStart)
+                .offset {
+                    IntOffset(
+                        shownX.roundToInt(),
+                        shownY.roundToInt()
+                    )
+                }
+                .width(54.dp)
+                .height(64.dp)
+                .graphicsLayer {
+                    alpha = if (floatX < 0f) 0f else tabAlpha
+                }
+                .pointerInput(
+                    containerWidthPx, containerHeightPx
+                ) {
+                    detectDragGestures(
+                        onDragStart = { awake = true },
+                        onDragEnd = {
+                            awake = true
+                            if (containerWidthPx > 0f &&
+                                containerHeightPx > 0f
+                            ) {
+                                AppSettingsStore.saveModeFloatPos(
+                                    floatContext,
+                                    (floatX / containerWidthPx *
+                                        1000f).roundToInt(),
+                                    (floatY / containerHeightPx *
+                                        1000f).roundToInt()
+                                )
+                            }
+                        },
+                        onDragCancel = { awake = true }
+                    ) { change, dragAmount ->
+                        change.consume()
+                        awake = true
+                        floatX = (floatX + dragAmount.x)
+                            .coerceIn(
+                                0f,
+                                (containerWidthPx -
+                                    floatWidthPx)
+                                    .coerceAtLeast(0f)
                             )
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.14f),
-                                Color.White.copy(alpha = 0.14f)
+                        floatY = (floatY + dragAmount.y)
+                            .coerceIn(
+                                0f,
+                                (containerHeightPx -
+                                    floatHeightPx)
+                                    .coerceAtLeast(0f)
                             )
-                        )
-                    },
-                    tabShape
-                )
-                .border(
-                    1.dp,
-                    LuwakTokens.Gold.copy(alpha = 0.55f),
-                    tabShape
-                )
-                .then(dragModifier)
+                    }
+                }
                 .clickable {
                     awake = true
                     onExpandedChange(!expanded)
@@ -213,27 +274,45 @@ fun ModeSidePanel(
                 .semantics {
                     contentDescription =
                         tr("Pilih mode tunneling")
-                }
-                .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                },
+            contentAlignment = Alignment.TopCenter
         ) {
-            for (letter in "MODE") {
-                Text(
-                    letter.toString(),
-                    color = LuwakTokens.White,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+            Image(
+                painter = painterResource(R.drawable.luwak_logo),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black, CircleShape)
+                    .border(2.dp, LuwakTokens.Gold, CircleShape)
+            )
             Text(
-                "◂",
-                color = LuwakTokens.Gold,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Bold,
+                text = "MODE",
+                color = LuwakTokens.White,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.6.sp,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFFB91C1C),
+                                Color(0xFF0E7490)
+                            )
+                        ),
+                        RoundedCornerShape(99.dp)
+                    )
+                    .border(
+                        1.dp,
+                        LuwakTokens.Gold,
+                        RoundedCornerShape(99.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 1.dp)
             )
         }
         // Panel MODE putih transparan persis mock:

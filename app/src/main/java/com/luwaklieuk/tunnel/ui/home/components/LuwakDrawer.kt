@@ -7,15 +7,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -112,24 +116,94 @@ fun LuwakDrawerContent(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 10.dp)
     ) {
-        // Header drawer: logo + nama + subjudul + tim + versi.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-
+        // Header drawer 0.2.1 (mock koreksi v0.2.0):
+        // logo diperbesar pindah ke KANAN, teks kiri
+        // bertingkat rapi + garis pemisah gradien +
+        // versi sebagai pil kecil berbingkai emas.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 4.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    tr("LUWAKLIEUK"),
+                    fontSize = 21.sp,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = LuwakTokens.Gold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    tr("VPN TUNNELING"),
+                    fontSize = 10.sp,
+                    letterSpacing = 5.sp,
+                    color = LuwakTokens.Cyan,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    LuwakTokens.Gold,
+                                    LuwakTokens.Cyan
+                                        .copy(alpha = 0.35f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Spacer(Modifier.height(7.dp))
+                Text(
+                    tr("2026 © aconk&bhod team"),
+                    fontSize = 11.5.sp,
+                    color = LuwakTokens.White,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(
+                        "v${BuildConfig.VERSION_NAME} " +
+                            "(${BuildConfig.VERSION_CODE})"
+                    ),
+                    fontSize = 10.sp,
+                    color = LuwakTokens.Muted,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .border(
+                            1.dp,
+                            LuwakTokens.Gold.copy(alpha = 0.4f),
+                            RoundedCornerShape(99.dp)
+                        )
+                        .padding(
+                            horizontal = 9.dp, vertical = 2.dp
+                        )
+                )
+            }
+            Spacer(Modifier.width(12.dp))
             Image(
                 painter = painterResource(R.drawable.luwak_logo),
                 contentDescription = "Logo Luwaklieuk",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-                    .border(1.dp, LuwakTokens.AccentGradient, RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .size(76.dp)
+                    .clip(CircleShape)
+                    .border(
+                        2.5.dp,
+                        LuwakTokens.Gold,
+                        CircleShape
+                    )
             )
-            Column(modifier = Modifier.padding(start = 10.dp)) {
-                Text(tr("LUWAKLIEUK"), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold, maxLines = 1, softWrap = false)
-                Text(tr("VPN Tunneling"), fontSize = 10.sp, color = LuwakTokens.Cyan, maxLines = 1, softWrap = false)
-                Text(tr("2026 © aconk&bhod team"), fontSize = 9.5.sp, color = LuwakTokens.White)
-                Text(tr("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), fontSize = 9.5.sp, color = LuwakTokens.Muted)
-            }
         }
         Spacer(Modifier.height(6.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)

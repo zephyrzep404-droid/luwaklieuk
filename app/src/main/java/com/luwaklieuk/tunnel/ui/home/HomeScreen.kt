@@ -282,7 +282,7 @@ fun HomeScreen(
                             "beda dari konfig aktif " +
                             "(${activeMode.label}). CONNECT tidak " +
                             "jalan dengan mode lain di atas konfig " +
-                            "ini \u2014 buka tab MODE tepi kanan, " +
+                            "ini \u2014 ketuk logo MODE melayang, " +
                             "ketuk mode " +
                             "${state.selectedMode.label} untuk buat " +
                             "konfig mode itu di editor, atau ketuk " +

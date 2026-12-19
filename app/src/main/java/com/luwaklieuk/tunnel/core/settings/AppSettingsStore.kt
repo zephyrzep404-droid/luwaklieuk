@@ -110,6 +110,31 @@ object AppSettingsStore {
     private const val KEY_HOME_LOG_EXPANDED =
         "home_log_expanded"
 
+    // Posisi logo MODE melayang 0.2.1: permil (0-1000)
+    // dari lebar/tinggi Home, -1 = belum pernah digeser
+    // (posisi awal kanan atas bekas pil Status OK).
+    private const val KEY_MODE_FLOAT_X = "mode_float_x_permille"
+    private const val KEY_MODE_FLOAT_Y = "mode_float_y_permille"
+
+    /** Posisi logo MODE melayang tersimpan (permil),
+     * null bila belum pernah digeser user. */
+    fun readModeFloatPos(context: Context): Pair<Int, Int>? {
+        val prefs = context.getSharedPreferences(
+            PREFS_NAME, Context.MODE_PRIVATE
+        )
+        val x = prefs.safeInt(KEY_MODE_FLOAT_X, -1)
+        val y = prefs.safeInt(KEY_MODE_FLOAT_Y, -1)
+        return if (x in 0..1000 && y in 0..1000) x to y else null
+    }
+
+    fun saveModeFloatPos(context: Context, xPermille: Int, yPermille: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_MODE_FLOAT_X, xPermille.coerceIn(0, 1000))
+            .putInt(KEY_MODE_FLOAT_Y, yPermille.coerceIn(0, 1000))
+            .apply()
+    }
+
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

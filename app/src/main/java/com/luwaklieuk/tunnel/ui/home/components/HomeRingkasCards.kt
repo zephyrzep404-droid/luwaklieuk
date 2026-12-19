@@ -87,6 +87,9 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
                 .background(dotColor)
                 .border(1.dp, Color.White, CircleShape)
         )
+        // 0.2.1 (mock koreksi v0.2.0): pil "Status OK"
+        // dihilangkan atas minta conk; status cukup
+        // titik warna + teks CONNECTED/DISCONNECTED.
         Text(
             text = state.statusText,
             color = LuwakTokens.White,
@@ -97,54 +100,6 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        if (state.isConnected) {
-            // Mock perbaikan 0.1.112: "Status OK" penuh
-            // hijau + teks emas saat internet terbukti;
-            // keadaan lain tetap pil garis jujur.
-            val verified =
-                state.internetProof == InternetProof.VERIFIED
-            val label = when (state.internetProof) {
-                InternetProof.VERIFIED -> tr("Status OK")
-                InternetProof.CHECKING -> tr("Status tes…")
-                InternetProof.UNPROVEN ->
-                    tr("Status belum terbukti")
-            }
-            Text(
-                text = label,
-                color = if (verified) {
-                    LuwakTokens.Gold
-                } else {
-                    LuwakTokens.Gold
-                },
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Black,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .then(
-                        if (verified) {
-                            Modifier.background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        LuwakTokens.Green
-                                            .copy(alpha = 0.85f),
-                                        LuwakTokens.Green
-                                    )
-                                ),
-                                RoundedCornerShape(999.dp)
-                            )
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .border(
-                        1.dp, LuwakTokens.GoldSolid,
-                        RoundedCornerShape(999.dp)
-                    )
-                    .padding(horizontal = 9.dp, vertical = 3.dp)
-            )
-        }
     }
 }
 
@@ -213,6 +168,9 @@ fun JalurConfigCard(
     var nowMs by remember {
         mutableLongStateOf(System.currentTimeMillis())
     }
+    var certDetailOpen by remember {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
     LaunchedEffect(state.isConnected) {
         while (state.isConnected) {
             nowMs = System.currentTimeMillis()
@@ -258,30 +216,57 @@ fun JalurConfigCard(
                 state.localIpStale, state.localIpCheckedAtMs
             )
     }
+    // Masa aktif SELALU tampil (0.2.1, koreksi conk):
+    // dulu baris ini hilang diam-diam kalau konfig tidak
+    // membawa expiry absolut .lwk, dan sisa hari relatif
+    // (expiredInDays) dari impor lain tidak pernah dibaca.
     val expiresAt = state.config?.expiresAtEpochMs ?: 0L
-    val expiryText: String? = if (expiresAt > 0L) {
-        val remainingMs = expiresAt - nowMs
-        if (remainingMs <= 0L) {
-            tr("⚠ Sudah kedaluwarsa")
-        } else {
-            val days = remainingMs / 86_400_000L
-            val hours = (remainingMs % 86_400_000L) / 3_600_000L
-            val english = LuwakI18n.isEnglish
-            val format = SimpleDateFormat(
-                "dd MMM yyyy HH:mm",
-                if (english) Locale.ENGLISH else Locale("in", "ID")
-            )
-            format.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
-            val whenText = format.format(Date(expiresAt))
-            if (english) {
-                "⚠ Expires $whenText WIB · ${days}d ${hours}h left"
+    val expiredInDays = state.config?.expiredInDays
+    val expiryIsWarning: Boolean
+    val expiryText: String = when {
+        expiresAt > 0L -> {
+            expiryIsWarning = true
+            val remainingMs = expiresAt - nowMs
+            if (remainingMs <= 0L) {
+                tr("⚠ Sudah kedaluwarsa")
             } else {
-                "⚠ Kedaluwarsa $whenText WIB · sisa " +
-                    "${days} hari ${hours} jam"
+                val days = remainingMs / 86_400_000L
+                val hours =
+                    (remainingMs % 86_400_000L) / 3_600_000L
+                val english = LuwakI18n.isEnglish
+                val format = SimpleDateFormat(
+                    "dd MMM yyyy HH:mm",
+                    if (english) {
+                        Locale.ENGLISH
+                    } else {
+                        Locale("in", "ID")
+                    }
+                )
+                format.timeZone =
+                    TimeZone.getTimeZone("Asia/Jakarta")
+                val whenText = format.format(Date(expiresAt))
+                if (english) {
+                    "⚠ Expires $whenText WIB · " +
+                        "${days}d ${hours}h left"
+                } else {
+                    "⚠ Kedaluwarsa $whenText WIB · sisa " +
+                        "${days} hari ${hours} jam"
+                }
             }
         }
-    } else {
-        null
+        expiredInDays != null -> {
+            expiryIsWarning = true
+            if (expiredInDays <= 0) {
+                tr("⚠ Masa aktif sudah habis")
+            } else {
+                "⚠ " + tr("Masa aktif: sisa") +
+                    " $expiredInDays " + tr("hari")
+            }
+        }
+        else -> {
+            expiryIsWarning = false
+            tr("Masa aktif: tidak diatur di konfig ini")
+        }
     }
     Column(
         modifier = modifier
@@ -371,22 +356,27 @@ fun JalurConfigCard(
         }
         if (expanded) {
             if (jalur != null && jalur.certText.isNotBlank()) {
+                // Sertifikat pilihan 1 conk (0.2.1): ringkas
+                // satu baris ikon perisai di Home, status
+                // jujur tetap kelihatan; ketuk "detail"
+                // membuka keterangan penuh, peringatan saat
+                // CONNECT dan keterangan editor tetap.
+                val certShort = when {
+                    jalur.certText.contains("verifikasi OFF") ->
+                        "Sertifikat: verifikasi OFF " +
+                            "(allowInsecure)"
+                    jalur.certText.contains(
+                        "hostname terverifikasi"
+                    ) && !jalur.certText.contains("TIDAK") ->
+                        "Sertifikat: CA sistem · " +
+                            "hostname terverifikasi"
+                    else ->
+                        "Sertifikat: CA sistem · " +
+                            "hostname belum terverifikasi"
+                }
                 Spacer(Modifier.height(4.dp))
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            LuwakTokens.InnerCard,
-                            RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            1.dp,
-                            LuwakTokens.Gold.copy(alpha = 0.45f),
-                            RoundedCornerShape(8.dp)
-                        )
-                        .padding(
-                            horizontal = 7.dp, vertical = 4.dp
-                        ),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement =
                         Arrangement.spacedBy(6.dp)
@@ -395,14 +385,52 @@ fun JalurConfigCard(
                         imageVector = LuwakIcons.Security,
                         contentDescription = null,
                         tint = LuwakTokens.Gold,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                     Text(
-                        text = tr(jalur.certText),
+                        text = tr(certShort),
                         color = LuwakTokens.White,
                         fontSize = 10.sp,
-                        softWrap = true,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = tr("detail"),
+                        color = LuwakTokens.Cyan,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clickable {
+                                certDetailOpen = !certDetailOpen
+                            }
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
+                }
+                if (certDetailOpen) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = tr(jalur.certText),
+                        color = LuwakTokens.Muted,
+                        fontSize = 10.sp,
+                        softWrap = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                LuwakTokens.InnerCard,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .border(
+                                1.dp,
+                                LuwakTokens.Gold.copy(alpha = 0.45f),
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(
+                                horizontal = 7.dp, vertical = 4.dp
+                            )
                     )
                 }
             }
@@ -450,17 +478,24 @@ fun JalurConfigCard(
                         .padding(2.dp)
                 )
             }
-            expiryText?.let { text ->
-                Text(
-                    text = text,
-                    color = LuwakTokens.Danger,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            Text(
+                text = expiryText,
+                color = if (expiryIsWarning) {
+                    Color(0xFFFBBF24)
+                } else {
+                    LuwakTokens.Muted
+                },
+                fontSize = 10.sp,
+                fontWeight = if (expiryIsWarning) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Normal
+                },
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
             Text(
                 text = tunnelIpLine,
                 color = LuwakTokens.White,
