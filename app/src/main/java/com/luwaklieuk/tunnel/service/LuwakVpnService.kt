@@ -119,7 +119,14 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     companion object {
         const val ACTION_STOP = "com.luwaklieuk.tunnel.STOP"
-        private const val CHANNEL_ID = "luwaklieuk_tunnel"
+        // 0.1.116: channel senyap baru — channel lama
+        // tidak bisa diubah kesenyapannya sesudah dibuat
+        // di HP user, jadi id baru yang eksplisit senyap
+        // (tanpa suara/getar/lampu/badge) + channel lama
+        // dihapus sekali. Ikon mode senyap tidak lagi
+        // berkedip karena alert berulang.
+        private const val CHANNEL_ID = "luwaklieuk_tunnel_silent"
+        private const val OLD_CHANNEL_ID = "luwaklieuk_tunnel"
         private const val NOTIF_ID = 1
 
         fun intent(context: Context, config: LuwakConfig): Intent {
@@ -2783,6 +2790,49 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     @Volatile
     private var notificationBaseText: String = ""
 
+    // 0.1.116 anti-kedip ikon mode senyap: teks terakhir
+    // yang benar-benar diposting (dedupe update sama),
+    // waktu posting pertama sesi ini (tidak berubah
+    // selama reconnect, notifikasi yang sama), dan
+    // tanda channel senyap sudah dibuat.
+    @Volatile
+    private var lastPostedNotificationText: String? = null
+    @Volatile
+    private var notificationWhenMs: Long = 0L
+    @Volatile
+    private var silentChannelReady: Boolean = false
+
+    private fun ensureSilentChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            silentChannelReady
+        ) {
+            return
+        }
+        val manager = getSystemService(
+            Context.NOTIFICATION_SERVICE
+        ) as NotificationManager
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Luwaklieuk Tunnel",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            // Senyap eksplisit: tanpa suara, getar,
+            // lampu, dan badge.
+            setSound(null, null)
+            enableVibration(false)
+            enableLights(false)
+            setShowBadge(false)
+        }
+        manager.createNotificationChannel(channel)
+        // Channel lama dihapus supaya tidak ada dua
+        // channel tunnel di pengaturan HP.
+        try {
+            manager.deleteNotificationChannel(OLD_CHANNEL_ID)
+        } catch (_: Exception) {
+        }
+        silentChannelReady = true
+    }
+
     private fun connectedNotificationText(config: LuwakConfig): String =
         "Terhubung • ${config.mode.label}" +
             if (config.serverHost.isNotBlank()) {
@@ -2792,10 +2842,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             }
 
     private fun buildNotification(text: String): Notification {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Luwaklieuk Tunnel", NotificationManager.IMPORTANCE_LOW)
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
-        }
+        ensureSilentChannel()
         // Ketuk notifikasi membuka app (bukan notifikasi mati).
         val contentIntent = PendingIntent.getActivity(
             this,
@@ -2811,13 +2858,33 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        return builder
+        builder
             .setContentTitle("Luwaklieuk Tunnel")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(contentIntent)
             .setOngoing(true)
-            .build()
+            // 0.1.116 anti-kedip: alert hanya sekali,
+            // kategori service, tanpa jam tampil, dan
+            // waktu posting tetap selama sesi/reconnect
+            // supaya sistem memperlakukan ini sebagai
+            // notifikasi yang sama, bukan yang baru.
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setShowWhen(false)
+            .setWhen(
+                if (notificationWhenMs > 0L) {
+                    notificationWhenMs
+                } else {
+                    System.currentTimeMillis()
+                }
+            )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Senyap eksplisit di notifikasinya sendiri,
+            // bukan hanya channel-nya.
+            builder.setSilent(true)
+        }
+        return builder.build()
     }
 
     private fun startForegroundWithNotification(config: LuwakConfig) {
@@ -2828,6 +2895,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 ""
             }
         notificationBaseText = text
+        // Sesi baru: waktu posting mulai sekarang dan
+        // dedupe direset; reconnect di dalam service
+        // yang sama tidak lewat sini, jadi notifikasi
+        // + waktunya dipertahankan apa adanya.
+        notificationWhenMs = System.currentTimeMillis()
+        lastPostedNotificationText = text
         val notification = buildNotification(text)
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -2847,6 +2920,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      */
     private fun updateNotification(text: String) {
         notificationBaseText = text
+        // Dedupe: teks sama dengan yang sudah tampil
+        // tidak diposting ulang — posting ulang yang
+        // membuat ikon mode senyap berkedip.
+        if (text == lastPostedNotificationText) {
+            return
+        }
+        lastPostedNotificationText = text
+        if (notificationWhenMs == 0L) {
+            notificationWhenMs = System.currentTimeMillis()
+        }
         try {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE)
                 as NotificationManager
@@ -2858,6 +2941,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     private fun cancelTunnelNotification() {
+        // Sesi benar-benar berakhir (bukan reconnect:
+        // jalur reconnect mempertahankan notifikasi
+        // yang sama dan tidak lewat sini): reset
+        // dedupe + waktu supaya sesi berikut bersih.
+        lastPostedNotificationText = null
+        notificationWhenMs = 0L
         try {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE)
                 as NotificationManager
