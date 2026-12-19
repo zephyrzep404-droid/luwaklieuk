@@ -36,9 +36,10 @@ fun Modifier.goldCornerLines(
     val radius = cornerRadius.toPx().coerceAtMost(
         minOf(size.width, size.height) / 2f
     )
-    // Panjang garis dari sudut: sekitar 42% lebar kartu,
-    // dibatasi tinggi supaya tidak melewati sisi seberang.
-    val length = minOf(size.width * 0.42f, size.height * 0.9f)
+    // Panjang garis dari sudut: pendek 52dp seperti mock
+    // koreksi 0.1.115 (sudut emas saja, bukan garis
+    // keliling), dibatasi ukuran kartu.
+    val length = minOf(52.dp.toPx(), size.width * 0.42f, size.height * 0.9f)
         .coerceAtLeast(radius + 8.dp.toPx())
     val gold = LuwakTokens.Gold
     val fadeStops = arrayOf(

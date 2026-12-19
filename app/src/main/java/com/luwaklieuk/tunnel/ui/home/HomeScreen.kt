@@ -463,7 +463,9 @@ private fun LogOverlayPanel(
                         "untuk menyembunyikan"
                 )
             }
-            .background(LuwakTokens.CardTintPink, RoundedCornerShape(LuwakTokens.CardRadius))
+            // 0.1.115 mock koreksi nomor 1: transparan,
+            // sudut emas saja (border cyan hanya saat
+            // panel sedang ditarik).
             .then(
                 if (dragArmed) {
                     Modifier.border(
@@ -695,12 +697,10 @@ private fun BannerPromosiCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                LuwakTokens.CardGradientPinkToCyan,
-                RoundedCornerShape(LuwakTokens.CardRadius)
-            )
+            // 0.1.115 mock koreksi nomor 1: transparan,
+            // sudut emas saja.
             .goldCornerLines()
-            .padding(6.dp)
+            .padding(horizontal = 11.dp, vertical = 9.dp)
     ) {
         // Judul tengah atas dibungkus kolom pil garis
         // emas (0.1.89); panah lipat kanan kayak Trafik.

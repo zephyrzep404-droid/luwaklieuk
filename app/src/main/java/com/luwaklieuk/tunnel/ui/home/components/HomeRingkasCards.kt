@@ -160,10 +160,8 @@ fun DnsCloudflareRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                LuwakTokens.InnerCard,
-                RoundedCornerShape(LuwakTokens.ChipRadius)
-            )
+            // 0.1.115 mock koreksi: tanpa latar/garis
+            // keliling, sudut emas saja.
             .goldCornerLines(LuwakTokens.ChipRadius)
             .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -288,12 +286,10 @@ fun JalurConfigCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                LuwakTokens.Card,
-                RoundedCornerShape(12.dp)
-            )
+            // 0.1.115 mock koreksi nomor 1: kartu tanpa
+            // garis keliling/latar gelap, sudut emas saja.
             .goldCornerLines()
-            .padding(horizontal = 9.dp, vertical = 6.dp)
+            .padding(horizontal = 11.dp, vertical = 9.dp)
     ) {
         Row(
             modifier = Modifier
@@ -559,12 +555,10 @@ fun TrafficRingkasCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                LuwakTokens.InnerCard,
-                RoundedCornerShape(LuwakTokens.ChipRadius)
-            )
+            // 0.1.115 mock koreksi nomor 1: transparan,
+            // sudut emas saja.
             .goldCornerLines(LuwakTokens.ChipRadius)
-            .padding(horizontal = 9.dp, vertical = 4.dp)
+            .padding(horizontal = 11.dp, vertical = 9.dp)
     ) {
         Row(
             modifier = Modifier
