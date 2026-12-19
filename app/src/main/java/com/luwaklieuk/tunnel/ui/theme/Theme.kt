@@ -1,23 +1,49 @@
 package com.luwaklieuk.tunnel.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-val NavyBackground: Color get() = LuwakTokens.Background
-val CardBackground: Color get() = LuwakTokens.Card
-val CardBorder: Color get() = LuwakTokens.CardBorder
-val CyanAccent: Color get() = LuwakTokens.Cyan
-val PinkAccent: Color get() = LuwakTokens.Pink
-val TextMuted: Color get() = LuwakTokens.Muted
+// Nilai mengikuti LuwakTokens (mock: latar navy-hampir-
+// hitam, kartu navy, aksen cyan/pink). Konstanta lama
+// dipertahankan namanya; isinya disamakan dengan token.
+val NavyBackground = LuwakTokens.Background
+val CardBackground = LuwakTokens.Card
+val CardBorder = LuwakTokens.CardBorder
+val CyanAccent = LuwakTokens.Cyan
+val PinkAccent = LuwakTokens.Pink
+val TextMuted = LuwakTokens.Muted
 
+private val LuwakDarkColors = darkColorScheme(
+    primary = CyanAccent,
+    // Teks di atas tombol primer cyan WAJIB gelap — bawaan
+    // Material (ungu gelap) di atas cyan terang kurang
+    // kontras, sama seperti temuan chip 0.1.13.
+    onPrimary = LuwakTokens.OnCyan,
+    primaryContainer = LuwakTokens.InnerCardTintCyan,
+    onPrimaryContainer = LuwakTokens.White,
+    secondary = PinkAccent,
+    onSecondary = LuwakTokens.OnPink,
+    secondaryContainer = LuwakTokens.InnerCardTintPink,
+    onSecondaryContainer = LuwakTokens.White,
+    background = NavyBackground,
+    onBackground = Color.White,
+    surface = CardBackground,
+    onSurface = Color.White,
+    surfaceVariant = LuwakTokens.InnerCard,
+    onSurfaceVariant = LuwakTokens.White,
+    outline = LuwakTokens.CardBorder,
+    outlineVariant = LuwakTokens.CardBorder,
+    error = LuwakTokens.Danger,
+    onError = LuwakTokens.OnCyan
+)
+
+// Radius seragam gaya mock untuk komponen Material bawaan
+// (dialog, menu, field): chip/tombol 14, kartu 20.
 private val LuwakShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(LuwakTokens.FieldRadius),
@@ -28,40 +54,9 @@ private val LuwakShapes = Shapes(
 
 @Composable
 fun LuwaklieukTheme(content: @Composable () -> Unit) {
-    val systemDark = isSystemInDarkTheme()
-    val resolved = LuwakThemeState.resolve(systemDark)
-    // Terapkan palet token; MainActivity juga menerapkan
-    // sebelum setContent supaya frame pertama tidak berkedip.
-    LaunchedEffect(resolved) { LuwakTokens.applyTheme(resolved) }
-    val t = LuwakTokens
-    val colors = if (resolved == ResolvedTheme.DARK) {
-        darkColorScheme(
-            primary = t.Cyan, onPrimary = t.OnCyan,
-            primaryContainer = t.InnerCardTintCyan,
-            onPrimaryContainer = t.White,
-            secondary = t.Pink, onSecondary = t.OnPink,
-            secondaryContainer = t.InnerCardTintPink,
-            onSecondaryContainer = t.White,
-            background = t.Background, onBackground = t.White,
-            surface = t.Card, onSurface = t.White,
-            surfaceVariant = t.InnerCard, onSurfaceVariant = t.White,
-            outline = t.CardBorder, outlineVariant = t.CardBorder,
-            error = t.Danger, onError = t.OnCyan
-        )
-    } else {
-        lightColorScheme(
-            primary = t.Cyan, onPrimary = t.OnCyan,
-            primaryContainer = t.InnerCardTintCyan,
-            onPrimaryContainer = t.White,
-            secondary = t.Pink, onSecondary = t.OnPink,
-            secondaryContainer = t.InnerCardTintPink,
-            onSecondaryContainer = t.White,
-            background = t.Background, onBackground = t.White,
-            surface = t.Card, onSurface = t.White,
-            surfaceVariant = t.InnerCard, onSurfaceVariant = t.White,
-            outline = t.CardBorder, outlineVariant = t.CardBorder,
-            error = t.Danger, onError = Color.White
-        )
-    }
-    MaterialTheme(colorScheme = colors, shapes = LuwakShapes, content = content)
+    MaterialTheme(
+        colorScheme = LuwakDarkColors,
+        shapes = LuwakShapes,
+        content = content
+    )
 }

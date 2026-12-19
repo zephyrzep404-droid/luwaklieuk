@@ -275,4 +275,50 @@ class InsecureGateTest {
         assertTrue(reasons[0].contains("pilihan yang umum"))
         assertTrue(reasons[0].contains("tampil sekali"))
     }
+
+    @Test
+    fun v2rayTlsLewatUseTlsAllowInsecureDigerbang() {
+        // Antrean 3: TLS efektif v2rayTls ATAU useTls;
+        // dulu useTls saja lolos gerbang.
+        val c = config(
+            TunnelMode.V2RAY, allowInsecure = true,
+            useTls = true
+        ).copy(
+            v2rayProtocol = V2RayProtocol.VLESS,
+            v2rayTls = false, v2rayReality = false
+        )
+        assertTrue(InsecureGate.assess(c).isNotEmpty())
+    }
+
+    @Test
+    fun v2rayTlsSniBedaHostDigerbangSamaHostTidak() {
+        val beda = config(
+            TunnelMode.V2RAY, sni = "bug.example.net"
+        ).copy(
+            v2rayProtocol = V2RayProtocol.VLESS,
+            v2rayTls = true, v2rayReality = false
+        )
+        assertTrue(InsecureGate.assess(beda).isNotEmpty())
+        val sama = config(
+            TunnelMode.V2RAY, sni = "server.example.com"
+        ).copy(
+            v2rayProtocol = V2RayProtocol.VLESS,
+            v2rayTls = true, v2rayReality = false
+        )
+        assertTrue(InsecureGate.assess(sama).isEmpty())
+    }
+
+    @Test
+    fun rawCampuranSempitDanLebarTetapDigerbang() {
+        val raw = """
+            {"outbounds":[
+              {"protocol":"vless","tag":"proxy"},
+              {"protocol":"freedom","tag":"direct"}],
+             "routing":{"rules":[
+              {"type":"field","ip":["geoip:private","0.0.0.0/0"],
+               "outboundTag":"direct"}]}}
+        """.trimIndent()
+        val c = config(TunnelMode.V2RAY, raw = raw)
+        assertTrue(InsecureGate.assess(c).isNotEmpty())
+    }
 }

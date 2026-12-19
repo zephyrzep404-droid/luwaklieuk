@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.core.feedback
 
+import com.luwaklieuk.tunnel.core.LogSanitizer
+
 /**
  * Kritik & Saran (0.1.33): penyusun teks laporan + penyaring
  * log. Murni Kotlin tanpa Android supaya aturan privasinya
@@ -90,6 +92,12 @@ fun sanitizeFeedbackText(
     }
     result = BARE_USERINFO.replace(result, "$REDACTED@")
     result = UUID_PATTERN.replace(result, REDACTED)
+    // Antrean 3: sanitasi feedback dulu lebih lemah
+    // dari Copy/Export log — IP, hostname, email,
+    // link konfig, dan token panjang bisa lolos ke
+    // email. Jalankan LogSanitizer yang sama sebagai
+    // lapis terakhir.
+    result = LogSanitizer.sanitize(result)
     return result
 }
 

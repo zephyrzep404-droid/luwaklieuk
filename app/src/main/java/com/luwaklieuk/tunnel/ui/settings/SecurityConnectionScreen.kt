@@ -127,14 +127,21 @@ fun SecurityConnectionScreen(
                                 "tersimpan terenkripsi (Android " +
                                 "Keystore), password/UUID tidak polos."
                     } else {
-                        "Konfig terenkripsi: belum aktif di " +
-                            "perangkat ini, tersimpan lokal."
+                        "Konfig terenkripsi: OFF — Keystore " +
+                            "gagal di perangkat ini, daftar " +
+                            "server tersimpan TANPA enkripsi " +
+                            "(teks polos) di penyimpanan lokal " +
+                            "aplikasi. Password/UUID bisa " +
+                            "dibaca aplikasi lain yang punya " +
+                            "akses root/file. Konfig tidak " +
+                            "hilang, tapi jangan simpan akun " +
+                            "penting sebelum enkripsi aktif."
                     }
                 ),
                 color = if (ServerListStore.storageEncrypted) {
                     LuwakTokens.Green
                 } else {
-                    LuwakTokens.Muted
+                    LuwakTokens.Danger
                 },
                 fontSize = 11.sp
             )

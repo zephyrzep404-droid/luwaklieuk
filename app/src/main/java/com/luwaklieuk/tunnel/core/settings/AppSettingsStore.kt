@@ -92,7 +92,6 @@ object AppSettingsStore {
 
     // Kunci bahasa UI 0.1.51 (SYSTEM/INDONESIA/ENGLISH).
     private const val KEY_APP_LANGUAGE = "app_language"
-    private const val KEY_APP_THEME = "app_theme"
 
     // Kunci panel log mini 0.1.105: jumlah baris tampil
     // (5/10/15/20) + saklar utama Auto Ping di panel.
@@ -400,18 +399,6 @@ object AppSettingsStore {
     fun saveAppLanguage(context: Context, language: String) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY_APP_LANGUAGE, language).apply()
-    }
-
-    /** Tema UI tersimpan (default SYSTEM = ikut HP). */
-    fun readAppTheme(context: Context): String =
-        runCatching {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .safeString(KEY_APP_THEME, "SYSTEM") ?: "SYSTEM"
-        }.getOrDefault("SYSTEM")
-
-    fun saveAppTheme(context: Context, theme: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_APP_THEME, theme).apply()
     }
 
     fun saveConnectionSettings(

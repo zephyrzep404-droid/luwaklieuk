@@ -96,6 +96,31 @@ object InsecureGate {
                 "yang lo percaya. Dialog ini cukup tampil " +
                 "sekali untuk konfig ini."
         }
+        if (v2rayTlsSniMismatch(config)) {
+            reasons += "SNI pada konfig V2Ray ini memakai " +
+                "nama lain dari host server tujuan. Itu " +
+                "pilihan yang umum: SNI bisa diisi nama " +
+                "host server itu sendiri, bisa juga nama " +
+                "bug dari provider, tergantung mana yang " +
+                "bisa konek ke servernya. Jadi ini bukan " +
+                "berarti konfig-nya rusak atau pilihan " +
+                "SNI-nya salah.\n\n" +
+                "Akibatnya saja yang perlu diketahui: " +
+                "sertifikat TLS dicocokkan ke nama SNI itu, " +
+                "bukan ke host server tujuan, sehingga " +
+                "pihak lain yang punya sertifikat untuk " +
+                "nama SNI tersebut bisa menyadap atau " +
+                "mengalihkan koneksi ini di tengah jalan. " +
+                "Kalau SNI memakai nama host itu sendiri " +
+                "dan sertifikatnya valid, dialog ini tidak " +
+                "muncul.\n\n" +
+                "Memilih server dan SNI yang asal-usulnya " +
+                "tidak jelas tetap ada risikonya, dan itu " +
+                "keputusan pengguna konfig ini.\n\n" +
+                "Lanjutkan hanya kalau konfig ini dari " +
+                "sumber yang lo percaya. Dialog ini cukup " +
+                "tampil sekali untuk konfig ini."
+        }
         if (config.mode == TunnelMode.HYSTERIA2 &&
             config.hysteriaInsecure
         ) {
@@ -153,7 +178,8 @@ object InsecureGate {
                     V2RayProtocol.VMESS,
                     V2RayProtocol.VLESS,
                     V2RayProtocol.TROJAN
-                ) && config.v2rayTls && !config.v2rayReality
+                ) && (config.v2rayTls || config.useTls) &&
+                    !config.v2rayReality
             else -> false
         }
 
@@ -188,6 +214,34 @@ object InsecureGate {
         val verified = sni.equals(host, ignoreCase = true) &&
             !isIpLiteral(host)
         return !verified
+    }
+
+    /**
+     * Antrean 3: V2Ray TLS (bukan REALITY, allowInsecure
+     * OFF) dengan SNI beda host — sertifikat diverifikasi
+     * terhadap nama SNI, bukan host tujuan. Cermin
+     * V2RayConfigBuilder: TLS efektif v2rayTls ATAU
+     * useTls (jalur bypass lama), serverName = sni/host.
+     */
+    private fun v2rayTlsSniMismatch(
+        config: LuwakConfig
+    ): Boolean {
+        if (config.mode != TunnelMode.V2RAY ||
+            config.rawV2rayJson.isNotBlank() ||
+            config.allowInsecure || config.v2rayReality ||
+            !(config.v2rayTls || config.useTls) ||
+            config.v2rayProtocol !in setOf(
+                V2RayProtocol.VMESS,
+                V2RayProtocol.VLESS,
+                V2RayProtocol.TROJAN
+            )
+        ) {
+            return false
+        }
+        val host = config.serverHost.trim()
+        val sni = config.sni.trim().ifBlank { host }
+        return !(sni.equals(host, ignoreCase = true) &&
+            !isIpLiteral(host))
     }
 
     /** Host literal IP (v4 titik / v6 titik-dua), bukan domain. */
@@ -362,21 +416,21 @@ object InsecureGate {
             (sources != null && sources.length() > 0) ||
             rule.has("process") || rule.has("attrs")
         if (!hasMatcher) return true
-        if (ips != null && allBroad(ips) {
+        if (ips != null && anyBroad(ips) {
                 it == "0.0.0.0/0" || it == "::/0" ||
                     it.equals("geoip:all", ignoreCase = true)
             }
         ) {
             return true
         }
-        if (sources != null && allBroad(sources) {
+        if (sources != null && anyBroad(sources) {
                 it == "0.0.0.0/0" || it == "::/0"
             }
         ) {
             return true
         }
         if (domains != null &&
-            allBroad(domains) {
+            anyBroad(domains) {
                 val d = it.trim().lowercase()
                 d == "regexp:.*" || d == "regexp:.+" ||
                     d == "keyword:" || d == "domain:" ||
@@ -386,24 +440,30 @@ object InsecureGate {
         ) {
             return true
         }
-        if (port.replace(" ", "") in
-            setOf("0-65535", "1-65535") ||
-            sourcePort.replace(" ", "") in
-            setOf("0-65535", "1-65535")
+        if (port.replace(" ", "").split(",").any {
+                it in setOf("0-65535", "1-65535")
+            } ||
+            sourcePort.replace(" ", "").split(",").any {
+                it in setOf("0-65535", "1-65535")
+            }
         ) {
             return true
         }
         return false
     }
 
-    private fun allBroad(
+    // Antrean 3: campuran sempit+lebar tetap luas —
+    // satu entri lebar (0.0.0.0/0, geosite:all, dst)
+    // di antara entri sempit membuat rule direct
+    // mencakup semuanya. Dulu allBroad meloloskan
+    // campuran seperti [geoip:private, 0.0.0.0/0].
+    private fun anyBroad(
         array: JSONArray,
         isBroad: (String) -> Boolean
     ): Boolean {
-        if (array.length() == 0) return false
         for (i in 0 until array.length()) {
-            if (!isBroad(array.optString(i))) return false
+            if (isBroad(array.optString(i))) return true
         }
-        return true
+        return false
     }
 }
