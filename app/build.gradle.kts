@@ -34,6 +34,7 @@ android {
         resConfigs("en", "in")
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
+        // (coba build lagi: CI merah layanan cache)
         versionCode = 200
         versionName = "0.2.0"
 
