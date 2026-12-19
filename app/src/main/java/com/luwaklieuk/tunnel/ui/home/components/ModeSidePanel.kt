@@ -5,9 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -32,10 +31,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GenericShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -104,13 +103,6 @@ fun ModeSidePanel(
         targetValue = if (awake || expanded) 1f else 0.25f,
         label = "tabModeAlpha"
     )
-    val dragState = rememberDraggableState { delta ->
-        scope.launch {
-            panelOffset.snapTo(
-                (panelOffset.value + delta).coerceIn(0f, panelWidthPx)
-            )
-        }
-    }
     fun settle() {
         dragging = false
         val open = panelOffset.value < panelWidthPx / 2f
@@ -119,6 +111,24 @@ fun ModeSidePanel(
             panelOffset.animateTo(if (open) 0f else panelWidthPx)
         }
         if (!open) awake = true
+    }
+    val dragModifier = Modifier.pointerInput(panelWidthPx) {
+        detectHorizontalDragGestures(
+            onDragStart = {
+                dragging = true
+                awake = true
+            },
+            onDragEnd = { settle() },
+            onDragCancel = { settle() }
+        ) { change, dragAmount ->
+            change.consume()
+            scope.launch {
+                panelOffset.snapTo(
+                    (panelOffset.value + dragAmount)
+                        .coerceIn(0f, panelWidthPx)
+                )
+            }
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -140,13 +150,12 @@ fun ModeSidePanel(
             )
         }
         // Tab MODE kecil tipis nempel tepi kanan.
-        val tabShape = GenericShape { size, _ ->
-            moveTo(0f, 0f)
-            lineTo(size.width, size.height * 0.12f)
-            lineTo(size.width, size.height * 0.88f)
-            lineTo(0f, size.height)
-            close()
-        }
+        // Ujung luar tab dipangkas: sisi kanan lurus
+        // nempel tepi, sisi kiri membulat tipis.
+        val tabShape = RoundedCornerShape(
+            topStart = 8.dp, bottomStart = 8.dp,
+            topEnd = 0.dp, bottomEnd = 0.dp
+        )
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -178,15 +187,7 @@ fun ModeSidePanel(
                     LuwakTokens.Gold.copy(alpha = 0.7f),
                     tabShape
                 )
-                .draggable(
-                    state = dragState,
-                    orientation = Orientation.Horizontal,
-                    onDragStarted = {
-                        dragging = true
-                        awake = true
-                    },
-                    onDragStopped = { settle() }
-                )
+                .then(dragModifier)
                 .clickable {
                     awake = true
                     onExpandedChange(!expanded)
@@ -225,15 +226,7 @@ fun ModeSidePanel(
                 .width(panelWidth)
                 .fillMaxHeight()
                 .background(Color.White.copy(alpha = 0.86f))
-                .draggable(
-                    state = dragState,
-                    orientation = Orientation.Horizontal,
-                    onDragStarted = {
-                        dragging = true
-                        awake = true
-                    },
-                    onDragStopped = { settle() }
-                )
+                .then(dragModifier)
                 .padding(horizontal = 12.dp, vertical = 14.dp)
         ) {
             Text(
