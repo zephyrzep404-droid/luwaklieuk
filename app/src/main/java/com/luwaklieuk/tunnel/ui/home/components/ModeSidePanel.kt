@@ -349,25 +349,17 @@ fun ModeSidePanel(
                     )
                 )
                 .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF2B1018),
-                            Color(0xFF0B1220),
-                            Color(0xFF06222B)
-                        )
-                    )
+LuwakTokens.PanelGradient
                 )
                 .drawBehind {
                     drawLine(
-                        color = Color(0xFFD9A521)
-                            .copy(alpha = 0.35f),
+                        color = LuwakTokens.GoldSolid.copy(alpha = 0.35f),
                         start = Offset(0.5.dp.toPx(), 0f),
                         end = Offset(0.5.dp.toPx(), size.height),
                         strokeWidth = 1.dp.toPx()
                     )
                     drawLine(
-                        color = Color(0xFFD9A521)
-                            .copy(alpha = 0.55f),
+                        color = LuwakTokens.GoldSolid.copy(alpha = 0.55f),
                         start = Offset(0f, size.height - 1.dp.toPx()),
                         end = Offset(size.width, size.height - 1.dp.toPx()),
                         strokeWidth = 1.5.dp.toPx()
@@ -395,7 +387,7 @@ fun ModeSidePanel(
                 tr(
                     "Ketuk mode · geser kanan menutup"
                 ),
-                color = Color(0xFFB8C7D1),
+                color = LuwakTokens.Muted,
                 fontSize = 9.5.sp,
                 lineHeight = 13.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -436,7 +428,7 @@ fun ModeSidePanel(
                 for ((groupLabel, groupModes) in groups) {
                     Text(
                         tr(groupLabel),
-                        color = Color(0xFFFF6B6B),
+                        color = LuwakTokens.Danger,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 2.sp,
@@ -467,12 +459,11 @@ fun ModeSidePanel(
                                 if (selected) {
                                     Modifier
                                         .background(
-                                            Color(0xFFF2C14E)
-                                                .copy(alpha = 0.16f)
+                                            LuwakTokens.Gold.copy(alpha = 0.16f)
                                         )
                                         .border(
                                             2.dp,
-                                            Color(0xFFD9A521)
+                                            LuwakTokens.GoldSolid
                                         )
                                 } else {
                                     Modifier.border(
@@ -539,9 +530,9 @@ fun ModeSidePanel(
                                     mode == TunnelMode.UDP_CUSTOM ||
                                     mode == TunnelMode.PSIPHON
                                 ) {
-                                    Color.White.copy(alpha = 0.45f)
+                                    LuwakTokens.White.copy(alpha = 0.45f)
                                 } else {
-                                    Color.White
+                                    LuwakTokens.White
                                 },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -551,7 +542,7 @@ fun ModeSidePanel(
                             )
                             Text(
                                 tr(mode.panelUse()),
-                                color = Color(0xFF9FB6C4),
+                                color = LuwakTokens.Muted,
                                 fontSize = 9.sp,
                                 maxLines = 1,
                                 softWrap = false,
@@ -570,7 +561,7 @@ fun ModeSidePanel(
                                     .clip(RoundedCornerShape(99.dp))
                                     .border(
                                         1.dp,
-                                        Color(0xFFD9A521),
+                                        LuwakTokens.GoldSolid,
                                         RoundedCornerShape(99.dp)
                                     )
                                     .padding(
@@ -581,8 +572,7 @@ fun ModeSidePanel(
                         }
                     }
                     HorizontalDivider(
-                        color = Color(0xFFB8860B)
-                            .copy(alpha = 0.18f)
+                        color = LuwakTokens.GoldSolid.copy(alpha = 0.18f)
                     )
                 }
                 }
