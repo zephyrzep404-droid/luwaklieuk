@@ -377,6 +377,23 @@ class SlowDnsEngine : BaseTunnelEngine() {
         return EngineResult.Started
     }
 
+    /**
+     * Kematian SlowDNS sesudah CONNECTED, dua sumber:
+     * proses dnstt-client berhenti, atau sesi SSH internal
+     * di atasnya terputus (delegasi deathReason runner).
+     */
+    override fun deathReason(): String? {
+        val procState = state
+            ?: return "proses dnstt-client tidak ada lagi"
+        if (procState.exited) {
+            val detail = lastErrorLine()
+            return "dnstt-client berhenti " +
+                "(exit ${procState.exitCode ?: "?"})" +
+                (if (detail != null) ": $detail" else "")
+        }
+        return sshEngine.deathReason()
+    }
+
     override fun stop() {
         generation.incrementAndGet()
         try { sshEngine.stop() } catch (_: Exception) { }

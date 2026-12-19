@@ -28,6 +28,15 @@ interface TunForwarder {
      * rx = tunnel -> perangkat (download); lihat TunnelStats.
      */
     fun stats(): LongArray? = null
+
+    /**
+     * Forwarder benar-benar masih meneruskan paket.
+     * Dipakai pengawas kematian engine sesudah CONNECTED:
+     * hev mati diam-diam tidak boleh meninggalkan status
+     * CONNECTED kosong. Default true (NoOp tidak pernah
+     * mencapai CONNECTED, start-nya gagal jujur).
+     */
+    fun isRunning(): Boolean = true
 }
 
 /**

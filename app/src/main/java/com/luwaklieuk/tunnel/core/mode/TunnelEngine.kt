@@ -43,6 +43,20 @@ interface TunnelEngine {
 
     fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult
     fun stop()
+
+    /**
+     * Pengawas kematian engine sesudah CONNECTED (antrean 1
+     * audit v0.2.2): null = engine hidup / tidak diketahui;
+     * selain itu alasan engine ini sudah mati (proses client
+     * berhenti, core berhenti, sesi SSH terputus). Hanya
+     * sinyal definitif yang boleh dikembalikan — bukan probe
+     * trafik/ping gagal (itu wilayah Auto Ping). Service
+     * memolling ini tiap 2 detik selama CONNECTED dengan
+     * guard generasi, jadi stop manual/reconnect disengaja
+     * tidak terbaca sebagai kematian. Default null: OpenVPN
+     * (callback sesinya sendiri) dan skeleton tidak berubah.
+     */
+    fun deathReason(): String? = null
 }
 
 sealed interface EngineResult {

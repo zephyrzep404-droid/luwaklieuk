@@ -435,6 +435,32 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     /** Counter trafik SOCKS lokal untuk log diagnostik. */
     fun socksCountersText(): String? = socksProxy?.countersText()
 
+    /**
+     * Kematian sesi SSH sesudah CONNECTED: hanya sinyal
+     * definitif — JSch isConnected=false pada sesi yang
+     * mencapai Started (socket EOF/error atau keep-alive
+     * 30dtk x3 habis; sekali false tidak kembali true),
+     * atau SOCKS lokal berhenti menerima. Read-only, tidak
+     * menyuntik trafik dan tidak mengetatkan keep-alive,
+     * jadi jalur SSH TLS/SNI terbukti tidak disentuh.
+     * stopRequested = stop disengaja, bukan kematian.
+     * Sisi jujur: putus half-open baru ketahuan sesudah
+     * keep-alive habis (s.d. ~90 detik).
+     */
+    override fun deathReason(): String? {
+        if (stopRequested) return null
+        val s = session ?: return "sesi SSH tidak ada lagi"
+        if (!s.isConnected) {
+            return "sesi SSH terputus (JSch isConnected=false)"
+        }
+        val proxy = socksProxy
+            ?: return "SOCKS lokal SSH tidak ada lagi"
+        if (!proxy.isAccepting()) {
+            return "SOCKS lokal SSH berhenti menerima koneksi"
+        }
+        return null
+    }
+
     final override fun stop() {
         stopRequested = true
         try { socksProxy?.stop() } catch (_: Exception) { }

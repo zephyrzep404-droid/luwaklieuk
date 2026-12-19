@@ -916,6 +916,12 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         wsUseFraming = base?.wsUseFraming ?: true,
         socksPort = base?.socksPort ?: 1080,
         expiredInDays = base?.expiredInDays,
+        // Expiry absolut + promo tidak diedit form:
+        // dipertahankan, edit manual tidak boleh diam-diam
+        // menghapus masa berlaku .lwk (antrean 1 audit
+        // v0.2.2).
+        expiresAtEpochMs = base?.expiresAtEpochMs ?: 0L,
+        promoHtml = base?.promoHtml ?: "",
         // Mode Hysteria2 standalone selalu berprotokol
         // HYSTERIA2 (bukan sisa pilihan chip V2Ray).
         v2rayProtocol = if (draft.mode == TunnelMode.HYSTERIA2) {

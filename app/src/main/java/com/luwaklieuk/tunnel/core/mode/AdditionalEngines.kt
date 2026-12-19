@@ -5,6 +5,7 @@ import android.os.Build
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -34,10 +35,15 @@ import java.net.Socket
  *  3. Jalankan `libhysteria.so client -c <config>
  *     --disable-update-check`, stdout/stderr diteruskan ke
  *     log (auth/obfs password di-redact bila muncul).
- *  4. Started HANYA bila proses hidup DAN SOCKS
- *     127.0.0.1:{socksPort} menerima koneksi TCP. Proses mati
- *     atau timeout ~15 detik -> Failed dengan baris error
- *     terakhir dari proses.
+ *  4. Started HANYA bila proses hidup, SOCKS
+ *     127.0.0.1:{socksPort} menerima koneksi TCP, DAN probe
+ *     trafik lewat SOCKS lokal itu lolos (HTTP, cadangan
+ *     DNS UDP — pola probe Xray; antrean 1 audit v0.2.2).
+ *     SOCKS menerima + baris "connected to server" saja
+ *     tidak cukup: akun salah/server mati harus Failed
+ *     jujur, bukan CONNECTED. Proses mati atau timeout
+ *     ~15 detik menunggu SOCKS -> Failed dengan baris
+ *     error terakhir dari proses.
  *
  * Loop TUN: socket QUIC proses anak TIDAK bisa di-protect()
  * dari Kotlin (protect hanya untuk socket milik proses ini).
@@ -193,15 +199,70 @@ class Hysteria2Engine : BaseTunnelEngine() {
                 if (!procState.exited) {
                     val ms = System.currentTimeMillis() - t0
                     val handshakeNote = if (serverConnectedSeen) {
-                        "handshake QUIC + auth ke server berhasil"
+                        "baris \"connected to server\" terlihat"
                     } else {
-                        "baris \"connected to server\" belum terlihat di log client — " +
-                            "buktikan lewat trafik/statistik"
+                        "baris \"connected to server\" belum terlihat"
                     }
                     onLog(
                         LogLine(
-                            "Hysteria2 siap • SOCKS 127.0.0.1:${config.socksPort} " +
-                                "• start ${ms}ms • $handshakeNote",
+                            "Hysteria2 SOCKS siap • 127.0.0.1:${config.socksPort} " +
+                                "• start ${ms}ms • $handshakeNote — status " +
+                                "tetap CONNECTING, memprobe trafik lewat " +
+                                "SOCKS lokal sebelum CONNECTED penuh",
+                            LogKind.CYAN
+                        )
+                    )
+                    val probeFailure = probeHysteria(
+                        config, procState, onLog
+                    )
+                    // Dibatalkan user saat probe berjalan:
+                    // stop() sudah men-null-kan state (atau
+                    // sesi baru menggantikannya) — jangan klaim
+                    // Started, jangan bersihkan file sesi lain.
+                    if (state !== procState || procState.exited) {
+                        val reason = if (procState.exited &&
+                            state === procState
+                        ) {
+                            val detail = lastErrorLine()
+                            "Hysteria2 client berhenti saat probe " +
+                                "(exit ${procState.exitCode ?: "?"})" +
+                                (if (detail != null) ": $detail" else "")
+                        } else {
+                            "Hysteria2 dibatalkan saat probe " +
+                                "berjalan — client dihentikan"
+                        }
+                        if (state === procState) {
+                            cleanupAfterFailure(procState)
+                        }
+                        onLog(
+                            LogLine(
+                                "Connection failed: $reason",
+                                LogKind.PINK
+                            )
+                        )
+                        return EngineResult.Failed(reason)
+                    }
+                    if (probeFailure != null) {
+                        val detail = lastErrorLine()
+                        val reason = probeFailure +
+                            (if (detail != null) {
+                                " — terakhir dari client: $detail"
+                            } else {
+                                ""
+                            })
+                        cleanupAfterFailure(procState)
+                        onLog(
+                            LogLine(
+                                "Connection failed: $reason",
+                                LogKind.PINK
+                            )
+                        )
+                        return EngineResult.Failed(reason)
+                    }
+                    onLog(
+                        LogLine(
+                            "Hysteria2 siap • probe trafik lolos — " +
+                                "CONNECTED penuh",
                             LogKind.CYAN
                         )
                     )
@@ -222,6 +283,148 @@ class Hysteria2Engine : BaseTunnelEngine() {
             (if (detail != null) " — terakhir: $detail" else "")
         onLog(LogLine("Connection failed: $reason", LogKind.PINK))
         return EngineResult.Failed(reason)
+    }
+
+    /**
+     * Probe trafik nyata lewat SOCKS lokal sesi (antrean 1
+     * audit v0.2.2, pola probe Xray): HTTP GET dua host cek
+     * konektivitas membuktikan handshake QUIC + auth +
+     * egress TCP; gagal -> DNS UDP cadangan (konfig yang
+     * memblokir port 80 tapi UDP-nya jalan tidak langsung
+     * divonis mati; YAML disableUDP=false). Return null =
+     * lolos; selain itu alasan gagal jujur.
+     *
+     * Anti false-negative khas Hysteria2: SOCKS bisa
+     * menerima sebelum handshake QUIC selesai, CONNECT
+     * pertama bisa gagal cepat padahal akun benar. Jadi
+     * bila attempt HTTP pertama gagal CEPAT (<10 detik)
+     * dan proses masih hidup milik sesi ini, tunggu 2
+     * detik lalu retry HTTP sekali sebelum DNS. Bila
+     * attempt pertama sudah makan >=10 detik (timeout),
+     * langsung DNS — tidak menambah ronde HTTP lambat.
+     * Timeout per socket 8 detik di ConnectivityTest.
+     */
+    private fun probeHysteria(
+        config: LuwakConfig,
+        procState: ProcState,
+        onLog: (LogLine) -> Unit
+    ): String? {
+        fun httpAttempt(): Pair<Boolean, String> = try {
+            ConnectivityTest.httpViaSocks(
+                config.socksPort,
+                config.localSocksUser,
+                config.localSocksPass
+            )
+        } catch (e: Exception) {
+            false to "HTTP gagal: " +
+                (e.message ?: e.javaClass.simpleName)
+        }
+        val t0 = System.currentTimeMillis()
+        var http = httpAttempt()
+        if (http.first) {
+            onLog(
+                LogLine(
+                    "Hysteria2 probe OK • trafik lolos lewat " +
+                        "tunnel (${http.second})",
+                    LogKind.CYAN
+                )
+            )
+            return null
+        }
+        val elapsedMs = System.currentTimeMillis() - t0
+        if (elapsedMs < 10_000 && !procState.exited &&
+            state === procState
+        ) {
+            onLog(
+                LogLine(
+                    "Hysteria2 probe HTTP belum lolos " +
+                        "(${http.second}) — handshake mungkin " +
+                        "belum selesai, coba lagi sekali sesudah " +
+                        "2 detik, status tetap CONNECTING",
+                    LogKind.NORMAL
+                )
+            )
+            try {
+                Thread.sleep(2_000)
+            } catch (_: InterruptedException) {
+            }
+            if (!procState.exited && state === procState) {
+                http = httpAttempt()
+                if (http.first) {
+                    onLog(
+                        LogLine(
+                            "Hysteria2 probe OK • trafik lolos " +
+                                "lewat tunnel (${http.second})",
+                            LogKind.CYAN
+                        )
+                    )
+                    return null
+                }
+            }
+        }
+        onLog(
+            LogLine(
+                "Hysteria2 probe HTTP belum lolos (${http.second}) " +
+                    "— mencoba probe DNS UDP, status tetap " +
+                    "CONNECTING",
+                LogKind.NORMAL
+            )
+        )
+        val dnsServer = config.dnsServer.trim()
+            .takeIf { isIpv4Literal(it) } ?: "1.1.1.1"
+        val dns = try {
+            ConnectivityTest.dnsViaSocksUdp(
+                config.socksPort,
+                dnsServer,
+                config.localSocksUser,
+                config.localSocksPass
+            )
+        } catch (e: Exception) {
+            false to "DNS gagal: " +
+                (e.message ?: e.javaClass.simpleName)
+        }
+        if (dns.first) {
+            onLog(
+                LogLine(
+                    "Hysteria2 probe OK lewat DNS UDP " +
+                        "(${dns.second}); probe HTTP tadi gagal — " +
+                        "TCP/port 80 mungkin diblokir " +
+                        "konfig/server, CONNECTED penuh dengan " +
+                        "catatan itu",
+                    LogKind.CYAN
+                )
+            )
+            return null
+        }
+        return "Hysteria2 probe gagal — server belum " +
+            "terbukti menerima auth/trafik (${http.second}; " +
+            "${dns.second}). Periksa auth, obfs, host, port, " +
+            "SNI/TLS konfig dan UDP jaringan; atau " +
+            "konfig/server memang memblokir host probe " +
+            "port 80 dan DNS UDP."
+    }
+
+    private fun isIpv4Literal(value: String): Boolean {
+        val parts = value.split('.')
+        return parts.size == 4 &&
+            parts.all { part ->
+                part.toIntOrNull()?.let { it in 0..255 } == true
+            }
+    }
+
+    /**
+     * Proses client mati sesudah CONNECTED. state null =
+     * sudah stop()/dibersihkan; service menyaringnya
+     * dengan guard generasi + status CONNECTED.
+     */
+    override fun deathReason(): String? {
+        val procState = state
+            ?: return "proses Hysteria2 client tidak ada lagi"
+        if (!procState.exited) return null
+        val detail = lastErrorLine()
+        return "Hysteria2 client berhenti " +
+            "(exit ${procState.exitCode ?: "?"})" +
+            (if (detail != null) ": $detail" else "")
     }
 
     override fun stop() {
@@ -252,8 +455,13 @@ class Hysteria2Engine : BaseTunnelEngine() {
         if (!procState.exited) {
             destroyForciblyCompat(procState.proc)
         }
-        if (state === procState) state = null
-        cleanupFiles()
+        // Hanya bersihkan YAML bila sesi ini masih pemilik
+        // state: kegagalan sesi lama yang selesai belakangan
+        // tidak boleh menghapus config sesi baru.
+        if (state === procState) {
+            state = null
+            cleanupFiles()
+        }
     }
 
     /** destroyForcibly() baru API 26; di API 24/25 destroy() lagi. */

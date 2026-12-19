@@ -221,6 +221,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 // lewat service. Sekarang dibawa apa adanya.
                 putExtra("rawV2rayJson", config.rawV2rayJson)
                 putExtra("sourceFileName", config.sourceFileName)
+                // Masa berlaku absolut (antrean 1 audit
+                // v0.2.2): dulu TIDAK dibawa Intent, jadi
+                // config rekonstruksi di service selalu
+                // expiresAtEpochMs=0 dan kelima cek expiry
+                // service (CONNECT, reconnect, Auto Ping,
+                // polling statistik) tidak pernah true.
+                // expiredInDays relatif sengaja tidak dibawa:
+                // itu sisa hari snapshot saat impor, jangkar
+                // waktunya tidak diketahui, tidak ditegakkan
+                // sebagai expiry pembuat.
+                putExtra("expiresAtEpochMs", config.expiresAtEpochMs)
             }
         }
 
@@ -351,6 +362,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 udpGwHost = intent.getStringExtra("udpGwHost") ?: "",
                 udpGwPort = intent.getIntExtra("udpGwPort", 0),
                 rawV2rayJson = intent.getStringExtra("rawV2rayJson") ?: "",
+                expiresAtEpochMs =
+                    intent.getLongExtra("expiresAtEpochMs", 0L),
                 sourceFormat = ConfigFormat.LUWAK,
                 sourceFileName = intent.getStringExtra("sourceFileName") ?: "config.lwk"
             )
@@ -1195,6 +1208,20 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 )
             }
             is EngineResult.Started -> {
+                // Expiry lewat saat CONNECTING (handshake
+                // lama): jangan sempat CONNECTED lalu diputus
+                // polling — gagalkan jujur di sini.
+                if (config.isExpired) {
+                    failConnect(
+                        generation,
+                        startId,
+                        config.mode,
+                        "Connection failed: konfig sudah lewat " +
+                            "masa berlaku saat menghubungkan — " +
+                            "hubungi pembuat konfig"
+                    )
+                    return
+                }
                 if (!isCurrent(generation)) {
                     // Dibatalkan saat engine menghubungkan:
                     // hentikan engine yang baru jalan, jangan
@@ -1272,7 +1299,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 if (mine) {
                     markConnected(config)
                     setState(ConnectionState.CONNECTED)
-                    startStatsPolling { fwd.stats() }
+                    startStatsPolling(
+                        generation, startId, config, fwd
+                    ) { fwd.stats() }
                     TunnelLogBus.emit(LogLine("Tunnel naik • ${effectiveConfig.mode.engineName} — tes koneksi internal berjalan", LogKind.CYAN))
                     updateNotification(connectedNotificationText(effectiveConfig))
                     runConnectivityTestAsync(generation, effectiveConfig, fwd)
@@ -1318,6 +1347,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             line -> TunnelLogBus.emit(line)
         }) {
             is EngineResult.Started -> {
+                if (config.isExpired) {
+                    failConnect(
+                        generation,
+                        startId,
+                        config.mode,
+                        "Connection failed: konfig sudah lewat " +
+                            "masa berlaku saat menghubungkan — " +
+                            "hubungi pembuat konfig"
+                    )
+                    return
+                }
                 val mine = synchronized(stateLock) {
                     if (running && connectGeneration.get() == generation) {
                         setState(
@@ -1333,7 +1373,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     setState(ConnectionState.CONNECTED)
                     val engine = TunnelEngineManager
                         .engineFor(TunnelMode.OPEN_VPN) as? OpenVpnEngine
-                    startStatsPolling { engine?.stats() }
+                    startStatsPolling(
+                        generation, startId, config, null
+                    ) { engine?.stats() }
                     TunnelLogBus.emit(
                         LogLine(
                             "Tunnel naik • OpenVPN — tes " +
@@ -1409,6 +1451,23 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     override fun onOpenVpnReconnected() {
+        // Reconnect internal core saat status CONNECTING
+        // tidak tertangkap polling statistik (syaratnya
+        // CONNECTED): expiry yang lewat selama reconnect
+        // tidak boleh ditandai CONNECTED lagi.
+        if (currentMode == TunnelMode.OPEN_VPN &&
+            sessionConfig?.isExpired == true
+        ) {
+            failConnect(
+                currentGeneration,
+                currentStartId,
+                TunnelMode.OPEN_VPN,
+                "Connection failed: konfig sudah lewat masa " +
+                    "berlaku — reconnect ditolak, hubungi " +
+                    "pembuat konfig"
+            )
+            return
+        }
         synchronized(stateLock) {
             if (running && currentMode == TunnelMode.OPEN_VPN &&
                 TunnelLogBus.connectionState.value ==
@@ -3960,6 +4019,22 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         allowedApps: List<String>,
         aggressive: Boolean
     ): Int? {
+        // Expiry lewat di tengah jeda restart: berhenti
+        // final di sini, jangan bakar percobaan Agresif
+        // menyambung ulang konfig kedaluwarsa.
+        if (config.isExpired) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Konfig sudah lewat masa berlaku — " +
+                        "sambung ulang Auto Ping ditolak, " +
+                        "hubungi pembuat konfig",
+                    LogKind.PINK
+                )
+            )
+            stopTunnel()
+            stopSelf(startId)
+            return null
+        }
         val generation = synchronized(stateLock) {
             if (running || !autoPingAlive(token)) {
                 return null
@@ -4042,7 +4117,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * (NoOp / native belum jalan) -> kirim null, UI tampil "—".
      * tx = upload, rx = download (lihat TunnelStats).
      */
-    private fun startStatsPolling(statsSupplier: () -> LongArray?) {
+    private fun startStatsPolling(
+        connectGen: Int,
+        startId: Int,
+        config: LuwakConfig,
+        forwarder: TunForwarder?,
+        statsSupplier: () -> LongArray?
+    ) {
         val generation = statsGeneration.incrementAndGet()
         lastStatsTotals = null
         Thread {
@@ -4051,6 +4132,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             var prevAtMs = 0L
             val startedAtMs = System.currentTimeMillis()
             var zeroRxWarned = false
+            var tick = 0
+            var deathStreak = 0
             while (statsGeneration.get() == generation) {
                 // Masa berlaku lewat di tengah sesi
                 // (keamanan A): polling 1 detik ini jalan
@@ -4072,6 +4155,62 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     stopTunnel()
                     stopSelf(expiryStartId)
                     break
+                }
+                // Pengawas kematian engine (antrean 1 audit
+                // v0.2.2): tiap 2 tick (2 detik) selama
+                // CONNECTED, tanya sinyal definitif engine +
+                // forwarder. 2x berturut-turut ada alasan ->
+                // status turun jujur lewat failConnect (kill
+                // switch + sambung ulang sesuai pengaturan,
+                // sama seperti sesi OpenVPN berakhir).
+                // Guard: generasi sesi ini masih yang
+                // berjalan, status CONNECTED, bukan stop
+                // user — disconnect manual/Auto Ping restart
+                // menaikkan generasi + menurunkan status
+                // SEBELUM engine dihentikan, jadi teardown
+                // disengaja tidak terbaca kematian. OpenVPN
+                // dikecualikan: callback sesinya sendiri
+                // lebih cepat dan sudah menangani ini.
+                tick++
+                if (tick % 2 == 0 &&
+                    config.mode != TunnelMode.OPEN_VPN &&
+                    isCurrent(connectGen) &&
+                    !autoPingUserStop.get() &&
+                    TunnelLogBus.connectionState.value ==
+                    ConnectionState.CONNECTED
+                ) {
+                    val death = TunnelEngineManager.deathReason(
+                        config.mode, config.useSlowDns
+                    ) ?: if (forwarder != null &&
+                        !forwarder.isRunning()
+                    ) {
+                        "tun2socks (hev) berhenti"
+                    } else {
+                        null
+                    }
+                    if (death == null) {
+                        deathStreak = 0
+                    } else {
+                        deathStreak++
+                        if (deathStreak >= 2) {
+                            TunnelLogBus.emit(
+                                LogLine(
+                                    "Engine mati sesudah " +
+                                        "CONNECTED: $death — " +
+                                        "status diturunkan jujur",
+                                    LogKind.PINK
+                                )
+                            )
+                            failConnect(
+                                connectGen,
+                                startId,
+                                config.mode,
+                                "Status: Idle • Engine mati " +
+                                    "sesudah CONNECTED: $death"
+                            )
+                            break
+                        }
+                    }
                 }
                 val raw = try { statsSupplier() } catch (_: Exception) { null }
                 if (raw != null && raw.size >= 4) {

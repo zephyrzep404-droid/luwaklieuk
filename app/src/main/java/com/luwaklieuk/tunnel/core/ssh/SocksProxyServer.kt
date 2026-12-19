@@ -132,6 +132,17 @@ class SocksProxyServer(
         val clientPort: Int
     )
 
+    /**
+     * SOCKS lokal benar-benar masih menerima koneksi:
+     * accept thread hidup + server socket belum tertutup.
+     * Accept error membuat thread break permanen (running
+     * tetap true), jadi running saja tidak cukup jujur.
+     */
+    fun isAccepting(): Boolean =
+        running.get() &&
+            serverSocket?.isClosed == false &&
+            acceptThread?.isAlive == true
+
     fun countersText(): String =
         "SOCKS TCP ↑${tcpUpBytes.get()}B ↓${tcpDownBytes.get()}B • " +
             "DNS UDP ok ${dnsOkCount.get()} gagal ${dnsFailCount.get()} • " +

@@ -76,6 +76,15 @@ class HevTunForwarder(private val context: Context) : TunForwarder {
         } catch (_: Exception) { }
     }
 
+    override fun isRunning(): Boolean {
+        if (!started) return false
+        return try {
+            TProxyService.TProxyIsRunning()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     override fun stats(): LongArray? {
         return try {
             // hev mati diam-diam = statistik null (UI tampil

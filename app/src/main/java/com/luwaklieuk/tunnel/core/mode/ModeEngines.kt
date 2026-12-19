@@ -195,6 +195,22 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
     }
 
     /**
+     * Core Xray mati sesudah CONNECTED: controller hilang
+     * atau isRunning=false. Server upstream mati TIDAK
+     * tertangkap di sini (core tetap hidup) — itu tugas
+     * Auto Ping, bukan watcher ini.
+     */
+    override fun deathReason(): String? {
+        val c = controller
+            ?: return "$modeName core tidak ada lagi"
+        return if (c.isRunning) {
+            null
+        } else {
+            "$modeName core berhenti (isRunning=false)"
+        }
+    }
+
+    /**
      * Hentikan [expected] hanya bila ia masih controller
      * sesi ini. Probe/start sesi lama yang selesai belakangan
      * tidak boleh menghentikan core sesi baru yang sudah

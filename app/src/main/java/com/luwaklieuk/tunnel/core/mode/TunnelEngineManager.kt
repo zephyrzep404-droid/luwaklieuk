@@ -58,6 +58,25 @@ object TunnelEngineManager {
         return engine.start(config, onLog)
     }
 
+    /**
+     * Alasan engine sesi ini mati sesudah CONNECTED, atau
+     * null bila hidup. Redirect SlowDNS sama seperti
+     * start(): SSH + metode SlowDNS jalan di SlowDnsEngine,
+     * jadi yang ditanya engine itu, bukan engine SSH mode.
+     */
+    fun deathReason(mode: TunnelMode, useSlowDns: Boolean): String? {
+        val engine = if (useSlowDns && mode in SSH_MODES) {
+            engineFor(TunnelMode.SLOW_DNS)
+        } else {
+            engineFor(mode)
+        }
+        return try {
+            engine.deathReason()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun stop(mode: TunnelMode) {
         engineFor(mode).stop()
         // SSH + metode SlowDNS jalan di SlowDnsEngine (lihat
