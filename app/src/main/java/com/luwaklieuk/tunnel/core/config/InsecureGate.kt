@@ -49,14 +49,13 @@ object InsecureGate {
                 "tidak diverifikasi, koneksi bisa disadap di " +
                 "tengah jalan (MITM)."
         } else if (sshTlsHostnameUnverified(config)) {
-            // 0.2.4 teks dipadatkan 3 kalimat atas
-            // minta conk; gerbangnya sama, tidak
-            // dilemahkan.
-            reasons += "SNI beda dari host server. " +
-                "Sertifikat nama apa pun diterima, jadi " +
-                "koneksi bisa disadap di tengah jalan. " +
-                "Setujui hanya kalau memang begitu " +
-                "konfig-nya."
+            reasons += "Hostname TLS tidak diverifikasi: SNI " +
+                "beda dari host server (atau host berupa IP), " +
+                "jadi sertifikat valid untuk nama apa pun " +
+                "diterima \u2014 koneksi bisa disadap di tengah " +
+                "jalan (MITM) oleh server bersertifikat lain. " +
+                "Ini pola bug-host yang umum; setujui hanya " +
+                "kalau memang begitu konfig-nya."
         }
         if (config.mode == TunnelMode.HYSTERIA2 &&
             config.hysteriaInsecure
