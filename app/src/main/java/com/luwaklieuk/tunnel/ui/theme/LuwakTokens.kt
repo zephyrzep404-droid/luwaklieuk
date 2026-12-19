@@ -166,7 +166,7 @@ object LuwakTokens {
 
 /** Pilihan tema tersimpan + penyelesaian SYSTEM. */
 object LuwakThemeState {
-    var choice by mutableStateOf(AppThemeChoice.SYSTEM)
+    var choice by mutableStateOf(AppThemeChoice.DARK)
 
     fun resolve(systemDark: Boolean): ResolvedTheme = when (choice) {
         AppThemeChoice.SYSTEM ->

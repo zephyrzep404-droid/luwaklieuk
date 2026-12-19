@@ -304,7 +304,7 @@ object AppSettingsStore {
         runCatching {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .safeString(KEY_APP_LANGUAGE, "SYSTEM") ?: "SYSTEM"
-        }.getOrDefault("SYSTEM")
+        }.getOrDefault("DARK")
 
     /** Kolom Trafik Home terbuka (default true, 0.1.54). */
     fun readHomeTrafficExpanded(context: Context): Boolean =
@@ -402,11 +402,11 @@ object AppSettingsStore {
             .edit().putString(KEY_APP_LANGUAGE, language).apply()
     }
 
-    /** Tema UI tersimpan (default SYSTEM = ikut HP). */
+    /** Tema UI tersimpan (default DARK = Gelap bawaan utama, 0.2.15). */
     fun readAppTheme(context: Context): String =
         runCatching {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .safeString(KEY_APP_THEME, "SYSTEM") ?: "SYSTEM"
+                .safeString(KEY_APP_THEME, "DARK") ?: "DARK"
         }.getOrDefault("SYSTEM")
 
     fun saveAppTheme(context: Context, theme: String) {

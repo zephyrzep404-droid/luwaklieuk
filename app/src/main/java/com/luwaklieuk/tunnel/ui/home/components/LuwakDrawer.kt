@@ -326,7 +326,12 @@ fun LuwakDrawerContent(
                 AppThemeChoice.DARK -> "Gelap"
                 AppThemeChoice.LIGHT_CREAM -> "Terang Krem"
                 AppThemeChoice.LIGHT_CYAN -> "Terang Cyan"
-            }
+            },
+            // Keterangan jujur 0.2.15: tema terang pilihan
+            // tambahan; di HP mode gelap agresif permukaan
+            // terang bisa dibalik tampil gelap (terbukti di
+            // HP conk). Gelap bawaan utama, konsisten.
+            subtitle = "Gelap bawaan utama. Tema terang bisa tampil gelap di HP mode gelap agresif."
         )
         DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(

@@ -213,7 +213,7 @@ class MainActivity : ComponentActivity() {
         LuwakI18n.language = runCatching { AppLanguage.valueOf(AppSettingsStore.readAppLanguage(this)) }.getOrDefault(AppLanguage.SYSTEM)
         // Tema 0.2.14: muat pilihan + terapkan palet sebelum
         // setContent supaya frame pertama langsung tema benar.
-        LuwakThemeState.choice = runCatching { AppThemeChoice.valueOf(AppSettingsStore.readAppTheme(this)) }.getOrDefault(AppThemeChoice.SYSTEM)
+        LuwakThemeState.choice = runCatching { AppThemeChoice.valueOf(AppSettingsStore.readAppTheme(this)) }.getOrDefault(AppThemeChoice.DARK)
         val systemNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         LuwakTokens.applyTheme(LuwakThemeState.resolve(systemNight))
         // Aplikasi dibuka dari ketukan file config: antrekan
