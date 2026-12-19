@@ -118,6 +118,24 @@ class HomeViewModel : ViewModel() {
     /** Retry terbatas cek IP provider (0.1.108). */
     private var localIpRetryJob: Job? = null
 
+    /** Balapan cek IP yang sedang jalan (0.1.110):
+     * dibatalkan nyata (disconnect socket) saat cek baru /
+     * CONNECT / jaringan berganti — single-flight. */
+    private var localIpFetcher: PublicIpInfo.Fetcher? = null
+
+    /** State machine jaringan (0.1.110): jaringan default
+     * saat ini + status validated-nya. Fetch hanya pada
+     * transisi ke VALIDATED (atau fallback probe diblokir),
+     * bukan tiap perubahan kapabilitas. */
+    private var currentNetwork: Network? = null
+    private var currentNetworkValidated = false
+    private var networkKnown = false
+
+    /** Retry yang dijeda selama offline (0.1.110): hitungan
+     * tidak terbakar saat mode pesawat ON; lanjut saat
+     * jaringan validated kembali. -1 = tidak ada. */
+    private var pausedRetryAttempt = -1
+
     fun setActiveConfig(config: LuwakConfig?) {
         activeConfig = config
         if (config != null) {
@@ -352,6 +370,8 @@ class HomeViewModel : ViewModel() {
                     // dibangun; IP config dicek service
                     // sesudah CONNECTED.
                     localIpGeneration++
+                    localIpFetcher?.cancel()
+                    localIpFetcher = null
                     localIpJob?.cancel()
                     localIpJob = null
                     localIpRetryJob?.cancel()
@@ -1006,7 +1026,10 @@ class HomeViewModel : ViewModel() {
         const val DISCONNECT_TIMEOUT_MS = 10_000L
 
         /** Jeda trailing debounce ganti jaringan. */
-        const val NETWORK_DEBOUNCE_MS = 1_800L
+        const val NETWORK_DEBOUNCE_MS = 800L
+
+        /** Fallback probe VALIDATED diblokir. */
+        const val UNVALIDATED_FALLBACK_MS = 6_000L
 
         /** Retry terbatas sesudah cek IP gagal
          * (detik ke-3/8/20/45 dari kegagalan). */
@@ -1033,35 +1056,118 @@ class HomeViewModel : ViewModel() {
      */
     fun onNetworkChanged(
         network: Network?,
-        validated: Boolean
+        validated: Boolean,
+        captive: Boolean,
+        internet: Boolean
     ) {
-        // 0.1.108: simpan jaringan VALIDATED untuk ikatan
-        // koneksi; jaringan hilang mengosongkannya.
-        if (validated && network != null &&
-            _uiState.value.connectionState ==
-            ConnectionState.DISCONNECTED
-        ) {
-            // Saat CONNECTED jaringan default adalah VPN
-            // sendiri — jangan simpan, IP provider harus
-            // lewat jaringan fisik sesudah disconnect.
-            validatedNetwork = network
-        } else if (network == null) {
+        networkKnown = true
+        if (network == null) {
+            // Offline (mode pesawat): ikatan dibuang, retry
+            // dijeda (tidak terbakar), IP terakhir tetap
+            // tampil ditandai basi.
+            currentNetwork = null
+            currentNetworkValidated = false
             validatedNetwork = null
+            networkChangeJob?.cancel()
+            localIpRetryJob?.cancel()
+            localIpRetryJob = null
+            localIpFetcher?.cancel()
+            if (_uiState.value.connectionState ==
+                ConnectionState.DISCONNECTED
+            ) {
+                _uiState.update {
+                    it.copy(
+                        localIp = it.localIp?.takeIf { ip ->
+                            ip.isNotEmpty()
+                        } ?: "",
+                        localIpStale = !it.localIp
+                            .isNullOrEmpty(),
+                        localIpError =
+                            "tidak ada jaringan — menunggu…",
+                        ipRefreshing = false
+                    )
+                }
+            }
+            return
         }
-        // Trailing debounce: callback beruntun saat
-        // Wi-Fi/data/mode pesawat berubah ditunda dari
-        // kejadian TERAKHIR (1,8 dtk), pemicu lama
-        // dibatalkan — cek tidak lagi jalan sebelum
-        // internet provider baru siap, dan pemicu yang
-        // benar tidak dibuang seperti debounce lama.
-        networkChangeJob?.cancel()
-        networkChangeJob = viewModelScope.launch {
-            delay(NETWORK_DEBOUNCE_MS)
-            // Paksa: jaringan bawah VPN bisa berubah tanpa
-            // activeNetwork (VPN) ikut berubah, jadi
-            // deteksi service saja tidak cukup.
-            refreshIp(manual = false, force = true)
+        val isNewNetwork = network != currentNetwork
+        if (isNewNetwork) {
+            // Jaringan baru: ikatan lama BAU dibuang dulu,
+            // hanya diisi callback validated jaringan ini.
+            currentNetwork = network
+            currentNetworkValidated = false
+            validatedNetwork = null
+            localIpFetcher?.cancel()
+            localIpGeneration++
         }
+        if (captive) {
+            _uiState.update {
+                it.copy(
+                    localIpError =
+                        "jaringan butuh login (captive)",
+                    ipRefreshing = false
+                )
+            }
+            return
+        }
+        if (validated && !currentNetworkValidated) {
+            // Transisi ke VALIDATED: satu-satunya pemicu
+            // fetch dari callback jaringan.
+            currentNetworkValidated = true
+            if (_uiState.value.connectionState ==
+                ConnectionState.DISCONNECTED
+            ) {
+                validatedNetwork = network
+            }
+            val resumeAttempt =
+                if (pausedRetryAttempt >= 0) {
+                    pausedRetryAttempt
+                } else {
+                    0
+                }
+            pausedRetryAttempt = -1
+            networkChangeJob?.cancel()
+            networkChangeJob = viewModelScope.launch {
+                delay(NETWORK_DEBOUNCE_MS)
+                if (_uiState.value.connectionState ==
+                    ConnectionState.CONNECTED
+                ) {
+                    refreshIp(manual = false, force = true)
+                } else {
+                    refreshLocalIp(
+                        manual = false, notify = false,
+                        force = true,
+                        retryAttempt = resumeAttempt
+                    )
+                }
+            }
+        } else if (internet && !validated &&
+            !currentNetworkValidated
+        ) {
+            // Ada INTERNET tapi tak kunjung VALIDATED
+            // (probe Android diblokir provider): fallback
+            // sesudah 6 dtk, dicatat jujur di log.
+            if (networkChangeJob?.isActive != true) {
+                networkChangeJob = viewModelScope.launch {
+                    delay(UNVALIDATED_FALLBACK_MS)
+                    if (!currentNetworkValidated &&
+                        currentNetwork == network
+                    ) {
+                        appendLog(
+                            LogLine(
+                                "Cek IP: jaringan belum " +
+                                    "tervalidasi Android — " +
+                                    "tetap mencoba",
+                                LogKind.PINK
+                            )
+                        )
+                        refreshIp(manual = false, force = true)
+                    }
+                }
+            }
+        }
+        // Perubahan kapabilitas lain (bandwidth sinyal dll)
+        // sengaja diabaikan: tidak me-reset apa pun.
     }
 
     /** Tombol refresh IP manual di kartu trafik/status. */
@@ -1161,13 +1267,21 @@ class HomeViewModel : ViewModel() {
         ) {
             return
         }
+        // Offline diketahui: jangan bakar retry/fetch.
+        if (networkKnown && currentNetwork == null &&
+            !manual
+        ) {
+            pausedRetryAttempt = retryAttempt
+            return
+        }
         val now = System.currentTimeMillis()
-        if (!manual && !force && localIpJob?.isActive == true) return
-        // Hasil sudah ada (berhasil/gagal) + bukan pemicu
-        // paksa/manual/retry: jangan cek lagi (mis. Home
-        // tampil ulang sesudah balik dari halaman lain).
+        // Single-flight (0.1.110): cek otomatis tidak
+        // menumpuk di atas cek yang sedang jalan; manual
+        // membatalkan yang lama secara nyata.
+        if (!manual && localIpJob?.isActive == true) return
         if (!manual && !force && retryAttempt == 0 &&
-            _uiState.value.localIp != null
+            _uiState.value.localIp != null &&
+            !_uiState.value.localIpStale
         ) {
             return
         }
@@ -1178,21 +1292,22 @@ class HomeViewModel : ViewModel() {
         }
         lastLocalIpCheckAtMs = now
         val generation = ++localIpGeneration
+        localIpFetcher?.cancel()
         localIpJob?.cancel()
         if (retryAttempt == 0) {
-            // Pemicu baru (manual/force/awal) membatalkan
-            // retry lama; retry yang sedang jalan adalah
-            // job ini sendiri, jangan bunuh diri.
             localIpRetryJob?.cancel()
             localIpRetryJob = null
+            pausedRetryAttempt = -1
         }
         _uiState.update {
             it.copy(
-                // Nilai lama dibuang selama cek berjalan
-                // (mengecek…) supaya IP basi tidak tampil
-                // seolah masih berlaku.
-                localIp = null,
-                localProvider = null,
+                // IP terakhir TIDAK dikosongkan (0.1.110):
+                // tampil ditandai "terakhir HH:mm" selama
+                // cek ulang; belum pernah ada = mengecek.
+                localIp = it.localIp?.takeIf { ip ->
+                    ip.isNotEmpty()
+                },
+                localIpStale = !it.localIp.isNullOrEmpty(),
                 localIpError = null,
                 ipRefreshing = true,
                 notice = if (notify && retryAttempt == 0) {
@@ -1203,10 +1318,14 @@ class HomeViewModel : ViewModel() {
             )
         }
         val network = validatedNetwork
+        val fetcher = PublicIpInfo.Fetcher()
+        localIpFetcher = fetcher
         localIpJob = viewModelScope.launch {
+            val diagnostics = mutableListOf<String>()
             val result = withContext(Dispatchers.IO) {
-                PublicIpInfo.fetch(
-                    proxy = null, network = network
+                fetcher.fetch(
+                    proxy = null, network = network,
+                    onDiagnostic = { diagnostics.add(it) }
                 )
             }
             if (generation != localIpGeneration ||
@@ -1219,11 +1338,15 @@ class HomeViewModel : ViewModel() {
                 is PublicIpInfo.Result.Ok -> {
                     localIpRetryJob?.cancel()
                     localIpRetryJob = null
+                    pausedRetryAttempt = -1
                     _uiState.update {
                         it.copy(
                             localIp = result.info.ip,
                             localProvider = result.info.provider,
                             localIpError = null,
+                            localIpCheckedAtMs =
+                                System.currentTimeMillis(),
+                            localIpStale = false,
                             ipRefreshing = false,
                             notice = if (notify) {
                                 "IP provider: ${result.info.ip}"
@@ -1234,15 +1357,29 @@ class HomeViewModel : ViewModel() {
                     }
                 }
                 is PublicIpInfo.Result.Failed -> {
+                    // Diagnostik per endpoint ke log,
+                    // tersanitasi (tanpa IP).
+                    if (diagnostics.isNotEmpty()) {
+                        appendLog(
+                            LogLine(
+                                "Cek IP gagal: " +
+                                    diagnostics.joinToString(
+                                        "; "
+                                    ),
+                                LogKind.PINK
+                            )
+                        )
+                    }
                     val retryDelayMs =
                         IP_RETRY_DELAYS_MS.getOrNull(retryAttempt)
                     if (retryDelayMs != null) {
-                        // Masih ada retry: tampil jujur sedang
-                        // mencoba lagi, bukan gagal final.
                         _uiState.update {
                             it.copy(
-                                localIp = "",
-                                localProvider = "",
+                                localIp = it.localIp?.takeIf { ip ->
+                                    ip.isNotEmpty()
+                                } ?: "",
+                                localIpStale = !it.localIp
+                                    .isNullOrEmpty(),
                                 localIpError =
                                     "jaringan belum stabil — " +
                                         "mencoba lagi…",
@@ -1260,6 +1397,15 @@ class HomeViewModel : ViewModel() {
                                 ) {
                                     return@launch
                                 }
+                                // Jeda offline: retry lanjut
+                                // saat validated kembali.
+                                if (networkKnown &&
+                                    currentNetwork == null
+                                ) {
+                                    pausedRetryAttempt =
+                                        retryAttempt + 1
+                                    return@launch
+                                }
                                 refreshLocalIp(
                                     manual = false,
                                     notify = notify,
@@ -1271,8 +1417,11 @@ class HomeViewModel : ViewModel() {
                     } else {
                         _uiState.update {
                             it.copy(
-                                localIp = "",
-                                localProvider = "",
+                                localIp = it.localIp?.takeIf { ip ->
+                                    ip.isNotEmpty()
+                                } ?: "",
+                                localIpStale = !it.localIp
+                                    .isNullOrEmpty(),
                                 localIpError =
                                     "semua layanan " +
                                         "tidak terjangkau",

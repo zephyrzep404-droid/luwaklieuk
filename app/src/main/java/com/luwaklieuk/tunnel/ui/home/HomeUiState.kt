@@ -52,6 +52,11 @@ data class HomeUiState(
     val localProvider: String? = null,
     /** Alasan cek IP provider terakhir gagal (0.1.68). */
     val localIpError: String? = null,
+    /** Jam IP provider terakhir terbukti (0.1.110):
+     * selama cek ulang, IP terakhir tetap tampil ditandai
+     * "terakhir HH:mm" — bukan dikosongkan. */
+    val localIpCheckedAtMs: Long? = null,
+    val localIpStale: Boolean = false,
     /** Cek IP (provider/tunnel) sedang berjalan — tombol
      * refresh menampilkan "mengecek…" dan tidak dobel. */
     val ipRefreshing: Boolean = false,

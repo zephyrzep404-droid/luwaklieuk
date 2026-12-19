@@ -4,37 +4,39 @@ import android.net.Network
 import org.json.JSONObject
 import java.net.ConnectException
 import java.net.InetAddress
+import java.net.Proxy
 import java.net.SocketException
 import java.net.SocketTimeoutException
-import java.net.UnknownHostException
-import java.net.Proxy
 import java.net.URL
+import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLException
 
 /**
- * Cek IP publik + provider lewat HTTPS (0.1.68) — SATU jalur
- * untuk Home sebelum connect (langsung), kartu status lewat
- * tunnel (SOCKS lokal / TUN OpenVPN), dan Tools Cek IP.
+ * Cek IP publik + provider lewat HTTPS — SATU jalur untuk
+ * Home sebelum connect, kartu status lewat tunnel, Tools.
  *
- * Kenapa disatukan: jalur lama tersebar tiga tempat dan
- * semuanya hanya menerima IPv4 (regex \d+\.\d+\.\d+\.\d+),
- * jadi jaringan yang menjawab IPv6 selalu tampil
- * "gagal dicek" padahal ceknya berhasil. Sekarang IPv4 DAN
- * IPv6 diterima (divalidasi sebagai literal, tanpa DNS).
+ * 0.1.110 (Cek IP akurat): endpoint dibalap PARALEL, bukan
+ * berurutan. Cara lama: 5 endpoint berurutan x timeout 4 dtk
+ * dalam budget 15 dtk — dua endpoint menggantung (rute IPv6
+ * rusak/DNS lambat) menghabiskan budget dan cadangan IPv4 di
+ * urutan terakhir tidak pernah tercapai. Sekarang semua
+ * jalan bersamaan (termasuk api4 + Cloudflare trace sejak
+ * awal), sukses pertama menang, sisanya di-disconnect.
+ * Pemenang tanpa provider (ipify/trace) diberi tenggang
+ * singkat menunggu endpoint provider; lewat itu IP tampil
+ * apa adanya, provider "" jujur — IP tidak ditahan layanan
+ * provider yang diblokir.
  *
- * Urutan layanan (semua HTTPS, cleartext tidak diaktifkan):
- * ipwho.is -> ipinfo.io -> ipapi.co (IP + provider), lalu
- * api.ipify.org (IP saja, provider "" jujur). Satu layanan
- * gagal/kena rate-limit (mis. ipapi.co 429 di IP CGNAT
- * bersama) tidak langsung membuat hasil "gagal dicek".
- * [fetch] mencoba seluruh rantai dua putaran dengan jeda
- * singkat; gagal semua mengembalikan [Result.Failed] berisi
- * alasan manusiawi (0.1.108) — tidak ada IP karangan.
- * Cadangan terakhir api4.ipify.org (IPv4 khusus).
- *
- * Panggil dari thread IO/background: blocking, timeout
- * per layanan [TIMEOUT_MS].
+ * Diagnostik per endpoint (nama layanan + kelas gagal:
+ * DNS/TLS reset/timeout/HTTP) dilaporkan lewat callback,
+ * TANPA IP — supaya log bisa membedakan DNS diblokir vs
+ * HTTP 429 vs TLS di-reset. Tidak ada IP karangan.
  */
 object PublicIpInfo {
 
@@ -42,158 +44,235 @@ object PublicIpInfo {
 
     sealed interface Result {
         data class Ok(val info: Info) : Result
-        data class Failed(val reason: String) : Result
+        data class Failed(
+            val reason: String,
+            val diagnostics: List<String> = emptyList()
+        ) : Result
     }
 
-    private const val TIMEOUT_MS = 4_000
-    private const val RETRY_PAUSE_MS = 700L
+    private const val TIMEOUT_MS = 2_500
 
-    /** Batas total satu fetch: endpoint yang menggantung
-     * tidak boleh menahan Home/loop ping service puluhan
-     * detik; lewat batas ini hasil gagal jujur + jadwal
-     * retry pemanggil yang menindaklanjuti. */
-    private const val TOTAL_BUDGET_MS = 15_000L
+    /** Tenggang menunggu provider sesudah IP-only menang. */
+    private const val PROVIDER_GRACE_MS = 1_200L
+
+    /** Batas total satu balapan. */
+    private const val TOTAL_BUDGET_MS = 6_000L
 
     private class Endpoint(
+        val name: String,
         val url: String,
-        val parse: (JSONObject) -> Info?
+        val parse: (String) -> Info?
     )
 
-    private val jsonEndpoints = listOf(
-        Endpoint("https://ipwho.is/") { json ->
-            if (!json.optBoolean("success", true)) {
-                null
-            } else {
-                val conn = json.optJSONObject("connection")
-                val provider = conn?.optString("isp")
-                    ?.ifBlank { conn.optString("org") }
-                    ?: ""
-                infoOrNull(json.optString("ip"), provider)
+    private fun jsonInfo(
+        body: String,
+        pick: (JSONObject) -> Info?
+    ): Info? = try {
+        pick(JSONObject(body))
+    } catch (_: Exception) {
+        null
+    }
+
+    private val endpoints = listOf(
+        Endpoint("ipwho.is", "https://ipwho.is/") { body ->
+            jsonInfo(body) { json ->
+                if (!json.optBoolean("success", true)) {
+                    null
+                } else {
+                    val conn = json.optJSONObject("connection")
+                    val provider = conn?.optString("isp")
+                        ?.ifBlank { conn.optString("org") }
+                        ?: ""
+                    infoOrNull(json.optString("ip"), provider)
+                }
             }
         },
-        Endpoint("https://ipinfo.io/json") { json ->
-            infoOrNull(
-                json.optString("ip"),
-                json.optString("org")
-            )
-        },
-        Endpoint("https://ipapi.co/json/") { json ->
-            if (json.optBoolean("error", false)) {
-                null
-            } else {
+        Endpoint("ipinfo.io", "https://ipinfo.io/json") { body ->
+            jsonInfo(body) { json ->
                 infoOrNull(
                     json.optString("ip"),
                     json.optString("org")
                 )
             }
+        },
+        Endpoint("ipapi.co", "https://ipapi.co/json/") { body ->
+            jsonInfo(body) { json ->
+                if (json.optBoolean("error", false)) {
+                    null
+                } else {
+                    infoOrNull(
+                        json.optString("ip"),
+                        json.optString("org")
+                    )
+                }
+            }
+        },
+        // Cloudflare trace: IP saja, anycast 1.1.1.1,
+        // jalur beda dari empat domain lain — jarang
+        // diblokir provider.
+        Endpoint(
+            "cloudflare-trace",
+            "https://1.1.1.1/cdn-cgi/trace"
+        ) { body ->
+            val ip = body.lineSequence()
+                .firstOrNull { it.startsWith("ip=") }
+                ?.removePrefix("ip=")?.trim().orEmpty()
+            infoOrNull(ip, "")
+        },
+        Endpoint("api.ipify.org", "https://api.ipify.org") { body ->
+            infoOrNull(body.trim(), "")
+        },
+        // IPv4 khusus sejak awal balapan (0.1.110): rute
+        // IPv6 provider rusak tidak lagi menenggelamkannya.
+        Endpoint("api4.ipify.org", "https://api4.ipify.org") { body ->
+            infoOrNull(body.trim(), "")
         }
     )
 
     /**
-     * Ambil IP publik. [proxy] null = langsung (sebelum
-     * connect / TUN OpenVPN); terisi = lewat SOCKS lokal
-     * tunnel. Dua putaran penuh sebelum menyerah.
+     * Satu balapan yang bisa dibatalkan NYATA: [cancel]
+     * men-disconnect semua socket yang sedang jalan, bukan
+     * sekadar membatalkan coroutine (fetch blocking di
+     * thread IO tidak berhenti oleh cancel job — itu sebab
+     * fetch lama menumpuk saat mode pesawat berkali-kali).
+     * Satu Fetcher = satu cek; pemanggil menyimpan instance
+     * ini untuk membatalkan cek sebelumnya (single-flight).
      */
-    fun fetch(proxy: Proxy?, network: Network? = null): Result {
-        var lastReason = "tidak ada respons"
-        val deadlineMs =
-            System.currentTimeMillis() + TOTAL_BUDGET_MS
-        repeat(2) { attempt ->
-            if (attempt > 0) {
+    class Fetcher {
+        private val cancelled = AtomicBoolean(false)
+        private val connections =
+            ConcurrentLinkedQueue<HttpsURLConnection>()
+
+        fun cancel() {
+            cancelled.set(true)
+            connections.forEach {
                 try {
-                    Thread.sleep(RETRY_PAUSE_MS)
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
+                    it.disconnect()
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        fun fetch(
+            proxy: Proxy?,
+            network: Network? = null,
+            onDiagnostic: (String) -> Unit = {}
+        ): Result {
+            val winner = AtomicReference<Info?>(null)
+            val providerWinner = AtomicReference<Info?>(null)
+            val diagnostics = ConcurrentLinkedQueue<String>()
+            val done = CountDownLatch(endpoints.size)
+            val firstSuccess = CountDownLatch(1)
+            endpoints.forEach { endpoint ->
+                Thread({
+                    try {
+                        if (cancelled.get()) return@Thread
+                        when (val r = fetchOne(
+                            endpoint, proxy, network
+                        )) {
+                            is Result.Ok -> {
+                                if (r.info.provider.isNotBlank()) {
+                                    providerWinner
+                                        .compareAndSet(null, r.info)
+                                }
+                                if (winner.compareAndSet(
+                                        null, r.info
+                                    )
+                                ) {
+                                    firstSuccess.countDown()
+                                }
+                            }
+                            is Result.Failed -> {
+                                diagnostics.add(
+                                    "${endpoint.name}: ${r.reason}"
+                                )
+                            }
+                        }
+                    } finally {
+                        done.countDown()
+                    }
+                }, "luwak-ip-${endpoint.name}").apply {
+                    isDaemon = true
+                    start()
+                }
+            }
+            // Tunggu sukses pertama / semua gagal / budget.
+            firstSuccess.await(
+                TOTAL_BUDGET_MS, TimeUnit.MILLISECONDS
+            )
+            val first = winner.get()
+            if (first != null && first.provider.isBlank()) {
+                // IP sudah dapat; provider pengayaan
+                // terpisah — tenggang singkat saja.
+                val deadline = System.currentTimeMillis() +
+                    PROVIDER_GRACE_MS
+                while (providerWinner.get() == null &&
+                    done.count > 0 &&
+                    System.currentTimeMillis() < deadline &&
+                    !cancelled.get()
+                ) {
+                    Thread.sleep(50L)
+                }
+            }
+            val best = providerWinner.get() ?: winner.get()
+            // Batalkan sisa balapan sungguhan.
+            cancel()
+            diagnostics.forEach(onDiagnostic)
+            return if (best != null) {
+                Result.Ok(best)
+            } else if (cancelled.get() &&
+                diagnostics.isEmpty()
+            ) {
+                Result.Failed("cek dibatalkan")
+            } else {
+                Result.Failed(
+                    reason = diagnostics.lastOrNull()
+                        ?.substringAfter(": ")
+                        ?: "layanan tidak terjangkau",
+                    diagnostics = diagnostics.toList()
+                )
+            }
+        }
+
+        private fun fetchOne(
+            endpoint: Endpoint,
+            proxy: Proxy?,
+            network: Network?
+        ): Result {
+            var connection: HttpsURLConnection? = null
+            return try {
+                connection = open(endpoint.url, proxy, network)
+                connections.add(connection)
+                if (cancelled.get()) {
                     return Result.Failed("cek dibatalkan")
                 }
-            }
-            for (endpoint in jsonEndpoints) {
-                if (System.currentTimeMillis() >= deadlineMs) {
-                    return Result.Failed(lastReason)
+                val code = connection.responseCode
+                if (code != HttpsURLConnection.HTTP_OK) {
+                    return Result.Failed("HTTP $code")
                 }
-                when (val result = fetchJson(endpoint, proxy, network)) {
-                    is Result.Ok -> return result
-                    is Result.Failed -> lastReason = result.reason
+                val body = connection.inputStream
+                    .bufferedReader().use { it.readText() }
+                val info = endpoint.parse(body)
+                if (info != null) {
+                    Result.Ok(info)
+                } else {
+                    Result.Failed("respons tidak valid")
                 }
+            } catch (e: Exception) {
+                Result.Failed(reasonOf(e))
+            } finally {
+                connection?.let { connections.remove(it) }
+                connection?.disconnect()
             }
-            if (System.currentTimeMillis() >= deadlineMs) {
-                return Result.Failed(lastReason)
-            }
-            when (val result = fetchIpOnly(
-                "https://api.ipify.org", proxy, network
-            )) {
-                is Result.Ok -> return result
-                is Result.Failed -> lastReason = result.reason
-            }
-            // Cadangan IPv4 khusus (0.1.108): rute IPv6
-            // provider baru bisa rusak padahal IPv4 sehat.
-            if (System.currentTimeMillis() >= deadlineMs) {
-                return Result.Failed(lastReason)
-            }
-            when (val result = fetchIpOnly(
-                "https://api4.ipify.org", proxy, network
-            )) {
-                is Result.Ok -> return result
-                is Result.Failed -> lastReason = result.reason
-            }
-        }
-        return Result.Failed(lastReason)
-    }
-
-    private fun fetchJson(
-        endpoint: Endpoint,
-        proxy: Proxy?,
-        network: Network?
-    ): Result {
-        var connection: HttpsURLConnection? = null
-        return try {
-            connection = open(endpoint.url, proxy, network)
-            val code = connection.responseCode
-            if (code != HttpsURLConnection.HTTP_OK) {
-                return Result.Failed("HTTP $code")
-            }
-            val body = connection.inputStream
-                .bufferedReader().use { it.readText() }
-            val info = endpoint.parse(JSONObject(body))
-            if (info != null) {
-                Result.Ok(info)
-            } else {
-                Result.Failed("respons tidak valid")
-            }
-        } catch (e: Exception) {
-            Result.Failed(reasonOf(e))
-        } finally {
-            connection?.disconnect()
         }
     }
 
-    /** Cadangan terakhir: IP saja tanpa provider. */
-    private fun fetchIpOnly(
-        urlText: String,
+    /** Jalur lama untuk pemanggil tanpa kebutuhan batal. */
+    fun fetch(
         proxy: Proxy?,
-        network: Network?
-    ): Result {
-        var connection: HttpsURLConnection? = null
-        return try {
-            connection = open(urlText, proxy, network)
-            val code = connection.responseCode
-            if (code != HttpsURLConnection.HTTP_OK) {
-                return Result.Failed("HTTP $code")
-            }
-            val ip = connection.inputStream
-                .bufferedReader().use { it.readText() }.trim()
-            val info = infoOrNull(ip, "")
-            if (info != null) {
-                Result.Ok(info)
-            } else {
-                Result.Failed("respons tidak valid")
-            }
-        } catch (e: Exception) {
-            Result.Failed(reasonOf(e))
-        } finally {
-            connection?.disconnect()
-        }
-    }
+        network: Network? = null,
+        onDiagnostic: (String) -> Unit = {}
+    ): Result = Fetcher().fetch(proxy, network, onDiagnostic)
 
     private fun open(
         urlText: String,
@@ -201,12 +280,9 @@ object PublicIpInfo {
         network: Network?
     ): HttpsURLConnection {
         val url = URL(urlText)
-        // DISCONNECTED + jaringan validated diketahui:
-        // ikat koneksi ke Network itu (0.1.108) supaya
-        // tidak nyangkut rute provider lama saat ganti
-        // kartu/mode pesawat. Lewat tunnel (proxy SOCKS)
-        // TIDAK diikat jaringan fisik — IP yang tampil
-        // harus IP tunnel.
+        // DISCONNECTED + jaringan validated: ikat ke Network
+        // itu. Lewat tunnel (proxy SOCKS) TIDAK diikat
+        // jaringan fisik — IP tampil harus IP tunnel.
         val connection = (when {
             proxy != null -> url.openConnection(proxy)
             network != null -> network.openConnection(url)
@@ -217,9 +293,8 @@ object PublicIpInfo {
         connection.requestMethod = "GET"
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", "Luwaklieuk")
-        // Koneksi segar tiap cek (0.1.108): socket pooled
-        // dari jaringan/provider sebelumnya tidak dipakai
-        // ulang sesudah ganti jaringan.
+        // Koneksi segar tiap cek: socket pooled provider
+        // sebelumnya tidak dipakai ulang.
         connection.setRequestProperty("Connection", "close")
         connection.setRequestProperty(
             "Accept", "application/json, text/plain"
@@ -227,15 +302,14 @@ object PublicIpInfo {
         return connection
     }
 
-    /** Alasan manusiawi (0.1.108): pesan exception mentah
-     * seperti "SSL handshake aborted: ssl=0x..." tidak
-     * ditampilkan ke user; kelas kegagalannya saja. */
+    /** Kelas kegagalan untuk diagnostik + UI; pesan
+     * exception mentah (ssl=0x...) tidak ditampilkan. */
     private fun reasonOf(e: Exception): String = when (e) {
-        is UnknownHostException,
-        is SSLException,
-        is ConnectException,
-        is SocketException -> "jaringan belum stabil"
-        is SocketTimeoutException -> "layanan tidak menjawab"
+        is UnknownHostException -> "DNS gagal"
+        is SSLException -> "TLS di-reset"
+        is ConnectException, is SocketException ->
+            "jaringan belum stabil"
+        is SocketTimeoutException -> "timeout"
         else -> "layanan tidak terjangkau"
     }
 
@@ -248,11 +322,7 @@ object PublicIpInfo {
         return Info(ip, rawProvider.trim().take(80))
     }
 
-    /**
-     * Literal IPv4 (oktet 0-255) atau IPv6. IPv6 dicek
-     * karakternya dulu supaya InetAddress.getByName tidak
-     * pernah melakukan lookup DNS untuk hostname.
-     */
+    /** Literal IPv4 (oktet 0-255) atau IPv6, tanpa DNS. */
     fun isIpLiteral(value: String): Boolean {
         val ip = value.trim()
         if (ip.isEmpty()) return false
@@ -275,5 +345,13 @@ object PublicIpInfo {
             part.isNotEmpty() && part.all { it.isDigit() } &&
                 (part.toIntOrNull() ?: -1) in 0..255
         }
+    }
+
+    /** Parse body Cloudflare trace (untuk unit test). */
+    fun parseCloudflareTrace(body: String): Info? {
+        val ip = body.lineSequence()
+            .firstOrNull { it.startsWith("ip=") }
+            ?.removePrefix("ip=")?.trim().orEmpty()
+        return infoOrNull(ip, "")
     }
 }

@@ -3459,7 +3459,24 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         } else {
             null
         }
-        return PublicIpInfo.fetch(proxy)
+        // Diagnostik per endpoint (0.1.110) ke log,
+        // tersanitasi tanpa IP.
+        val diagnostics = mutableListOf<String>()
+        val result = PublicIpInfo.fetch(
+            proxy, onDiagnostic = { diagnostics.add(it) }
+        )
+        if (result is PublicIpInfo.Result.Failed &&
+            diagnostics.isNotEmpty()
+        ) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Cek IP tunnel gagal: " +
+                        diagnostics.joinToString("; "),
+                    LogKind.PINK
+                )
+            )
+        }
+        return result
     }
 
     private fun mbps(bytesPerSec: Long): String =

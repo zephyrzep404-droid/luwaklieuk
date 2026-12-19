@@ -93,7 +93,19 @@ fun StatusDetailCard(
         state.localIp.isEmpty() ->
             "IP: gagal dicek" + (state.localIpError?.let { " ($it)" } ?: "")
         else -> "IP: ${state.localIp}" +
-            providerSuffix(state.localProvider)
+            providerSuffix(state.localProvider) +
+            if (state.localIpStale) {
+                val jam = state.localIpCheckedAtMs?.let {
+                    SimpleDateFormat("HH:mm", Locale.US)
+                        .apply {
+                            timeZone =
+                                TimeZone.getTimeZone("Asia/Jakarta")
+                        }.format(Date(it))
+                }
+                " (terakhir ${jam ?: "—"}, mengecek…)"
+            } else {
+                ""
+            }
     }
     val pingLine = when {
         !state.isConnected -> "Ping: —"

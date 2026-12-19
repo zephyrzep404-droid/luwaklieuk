@@ -122,7 +122,8 @@ fun HomeScreen(
     onToggleReality: () -> Unit,
     onRefreshIp: () -> Unit = {},
     onHomeVisible: () -> Unit = {},
-    onNetworkChanged: (Network?, Boolean) -> Unit = { _, _ -> },
+    onNetworkChanged: (Network?, Boolean, Boolean, Boolean) -> Unit =
+        { _, _, _, _ -> },
     onHideLogPanel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -155,51 +156,50 @@ fun HomeScreen(
         val connectivity = homeContext.getSystemService(
             Context.CONNECTIVITY_SERVICE
         ) as? ConnectivityManager
-        fun isValidated(network: Network): Boolean {
-            val caps = try {
-                connectivity?.getNetworkCapabilities(network)
-            } catch (_: Exception) {
-                null
-            } ?: return false
-            return caps.hasCapability(
-                NetworkCapabilities.NET_CAPABILITY_INTERNET
-            ) && caps.hasCapability(
-                NetworkCapabilities.NET_CAPABILITY_VALIDATED
+        fun report(
+            network: Network?,
+            caps: NetworkCapabilities?
+        ) {
+            // 0.1.110: laporkan apa adanya (validated /
+            // captive / internet); state machine di
+            // ViewModel yang memutuskan kapan fetch —
+            // callback kapabilitas beruntun (bandwidth
+            // sinyal berubah) tidak lagi me-reset debounce.
+            onNetworkChanged(
+                network,
+                caps?.hasCapability(
+                    NetworkCapabilities.NET_CAPABILITY_VALIDATED
+                ) == true,
+                caps?.hasCapability(
+                    NetworkCapabilities
+                        .NET_CAPABILITY_CAPTIVE_PORTAL
+                ) == true,
+                caps?.hasCapability(
+                    NetworkCapabilities.NET_CAPABILITY_INTERNET
+                ) == true
             )
         }
         val callback = object :
             ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                // 0.1.108: available saja belum tentu
-                // internet siap (mode pesawat baru mati /
-                // ganti provider) — kirim status validated
-                // apa adanya, ViewModel yang menunggu.
-                onNetworkChanged(
-                    network, isValidated(network)
-                )
+                val caps = try {
+                    connectivity
+                        ?.getNetworkCapabilities(network)
+                } catch (_: Exception) {
+                    null
+                }
+                report(network, caps)
             }
 
             override fun onCapabilitiesChanged(
                 network: Network,
                 networkCapabilities: NetworkCapabilities
             ) {
-                // Hanya transisi menjadi VALIDATED yang
-                // memicu; perubahan kapabilitas lain
-                // diabaikan supaya tidak spam (0.1.108).
-                if (networkCapabilities.hasCapability(
-                        NetworkCapabilities
-                            .NET_CAPABILITY_INTERNET
-                    ) && networkCapabilities.hasCapability(
-                        NetworkCapabilities
-                            .NET_CAPABILITY_VALIDATED
-                    )
-                ) {
-                    onNetworkChanged(network, true)
-                }
+                report(network, networkCapabilities)
             }
 
             override fun onLost(network: Network) {
-                onNetworkChanged(null, false)
+                report(null, null)
             }
         }
         try {
