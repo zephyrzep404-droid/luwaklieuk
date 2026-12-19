@@ -36,16 +36,20 @@ fun Modifier.goldCornerLines(
     val radius = cornerRadius.toPx().coerceAtMost(
         minOf(size.width, size.height) / 2f
     )
-    // Panjang garis dari sudut: 78dp (0.2.1, tambahan
-    // conk: semua garis sudut emas diperpanjang +-1,5x
-    // dari 52dp, ujung tetap memudar gradien, bukan
-    // garis keliling), dibatasi ukuran kartu.
-    val length = minOf(78.dp.toPx(), size.width * 0.55f, size.height * 0.95f)
+    // Panjang garis dari sudut (0.2.2, tanda garis
+    // panjang conk): lengan horizontal memanjang
+    // +-84% lebar kartu, lengan vertikal tetap
+    // 78dp; ujung memudar gradien, bukan bingkai
+    // keliling, dibatasi ukuran kartu.
+    val lengthX = (size.width * 0.84f)
         .coerceAtLeast(radius + 8.dp.toPx())
+    val lengthY = minOf(78.dp.toPx(), size.height * 0.95f)
+        .coerceAtLeast(radius + 8.dp.toPx())
+    val length = lengthX
     val gold = LuwakTokens.Gold
     val fadeStops = arrayOf(
         0f to gold,
-        0.55f to gold.copy(alpha = 0.85f),
+        0.72f to gold.copy(alpha = 0.85f),
         1f to Color.Transparent
     )
 
@@ -53,7 +57,7 @@ fun Modifier.goldCornerLines(
     // lalu turun sisi kiri memudar di ujung bawah garis.
     val arcRadius = radius - inset
     val topLeft = Path().apply {
-        moveTo(length, inset)
+        moveTo(lengthX, inset)
         lineTo(radius, inset)
         arcTo(
             rect = Rect(
@@ -66,7 +70,7 @@ fun Modifier.goldCornerLines(
             sweepAngleDegrees = -90f,
             forceMoveTo = false
         )
-        lineTo(inset, length)
+        lineTo(inset, lengthY)
     }
     drawPath(
         path = topLeft,
@@ -81,7 +85,7 @@ fun Modifier.goldCornerLines(
     // Ujung kanan bawah: kebalikannya, emas penuh di sudut
     // kanan bawah, memudar ke ujung garis di bawah dan kanan.
     val bottomRight = Path().apply {
-        moveTo(size.width - length, size.height - inset)
+        moveTo(size.width - lengthX, size.height - inset)
         lineTo(size.width - radius, size.height - inset)
         arcTo(
             rect = Rect(
@@ -94,7 +98,7 @@ fun Modifier.goldCornerLines(
             sweepAngleDegrees = -90f,
             forceMoveTo = false
         )
-        lineTo(size.width - inset, size.height - length)
+        lineTo(size.width - inset, size.height - lengthY)
     }
     drawPath(
         path = bottomRight,

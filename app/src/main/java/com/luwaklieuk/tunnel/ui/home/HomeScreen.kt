@@ -60,7 +60,6 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
-import com.luwaklieuk.tunnel.ui.home.components.DnsCloudflareRow
 import com.luwaklieuk.tunnel.ui.home.components.CollapseChevron
 import com.luwaklieuk.tunnel.ui.home.components.HomeStatusLine
 import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
@@ -216,11 +215,10 @@ fun HomeScreen(
                 },
                 onRefreshIp = onRefreshIp
             )
-            Spacer(Modifier.height(4.dp))
-            DnsCloudflareRow(
-                enabled = state.customDnsEnabled,
-                onToggle = onToggleCustomDns
-            )
+            // 0.2.2: baris DNS Cloudflare dihilangkan
+            // dari Home atas minta conk (toggle tetap
+            // ada dan berfungsi di drawer garis tiga,
+            // nilai tersimpan tidak berubah).
             Spacer(Modifier.height(4.dp))
             TrafficRingkasCard(
                 state = state,
