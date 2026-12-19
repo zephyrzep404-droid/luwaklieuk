@@ -753,9 +753,10 @@ private fun RateColumn(
 }
 
 /**
- * Ikon panah tutup-buka nomor 1 pilihan conk
- * (0.2.4): panah emas lebih besar dalam lingkaran
- * tipis emas, berputar halus saat kartu
+ * Ikon panah tutup-buka pilihan conk (0.2.5,
+ * foto acuan nomor 2): segitiga emas polos
+ * kecil tanpa lingkaran tanpa pil, di tepi
+ * kanan kartu, berputar saat kartu
  * ditutup/dibuka. Area sentuh mengikuti baris
  * judul kartu yang bisa diketuk.
  */
@@ -768,24 +769,19 @@ fun CollapseChevron(
         targetValue = if (expanded) 180f else 0f,
         label = "collapseChevronRotation"
     )
-    Box(
+    Text(
+        text = "\u25BC",
+        color = LuwakTokens.Gold,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Black,
+        maxLines = 1,
+        softWrap = false,
         modifier = modifier
-            .size(30.dp)
-            .border(1.dp, LuwakTokens.Gold, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "\u2304",
-            color = LuwakTokens.Gold,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Black,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.graphicsLayer(
+            .padding(start = 10.dp, end = 2.dp)
+            .graphicsLayer(
                 rotationZ = rotation
             )
-        )
-    }
+    )
 }
 
 private fun formatRingkasBytes(bytes: Long): String {

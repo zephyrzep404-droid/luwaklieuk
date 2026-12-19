@@ -332,7 +332,7 @@ fun ModeSidePanel(
                     IntOffset(panelOffset.value.roundToInt(), 0)
                 }
                 .width(panelWidth)
-                .heightIn(max = maxHeight - 18.dp)
+                .heightIn(max = 640.dp)
                 .clip(
                     RoundedCornerShape(
                         bottomStart = 18.dp
@@ -407,7 +407,7 @@ fun ModeSidePanel(
             // hanya kalau layar pendek.
             Column(
                 modifier = Modifier
-                    .heightIn(max = 640.dp)
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
             ) {
                 for (mode in TunnelMode.entries) {
@@ -446,7 +446,7 @@ fun ModeSidePanel(
                             }
                             .padding(
                                 horizontal = 7.dp,
-                                vertical = 5.dp
+                                vertical = 4.dp
                             ),
                         verticalAlignment =
                             Alignment.CenterVertically

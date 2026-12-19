@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 0.2.5: Force Dark dimatikan di level tema
+     (Android 10+). Kode MainActivity saja belum
+     cukup di HP conk, panel putih tetap dibalik
+     gelap. Ini hanya menolak pewarnaan ulang
+     untuk Luwaklieuk sendiri, mode gelap HP
+     tidak diubah. -->
 <resources>
-    <!-- 0.2.4 bisect run 169-172 merah Gradle:
-         tema v29 dikosongkan, tema dasar yang
-         berlaku, Force Dark dimatikan lewat kode
-         MainActivity. -->
+    <style name="Theme.Luwaklieuk" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
 </resources>
