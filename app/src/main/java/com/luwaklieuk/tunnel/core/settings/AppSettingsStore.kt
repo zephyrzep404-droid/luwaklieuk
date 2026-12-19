@@ -107,6 +107,8 @@ object AppSettingsStore {
         "home_status_expanded"
     private const val KEY_HOME_BANNER_EXPANDED =
         "home_banner_expanded"
+    private const val KEY_HOME_LOG_EXPANDED =
+        "home_log_expanded"
 
     /** Toggle DNS Cloudflare 1.1.1.1 tersimpan (default OFF). */
     fun readCustomDnsEnabled(context: Context): Boolean =
@@ -314,6 +316,19 @@ object AppSettingsStore {
     fun saveHomeBannerExpanded(context: Context, expanded: Boolean) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_HOME_BANNER_EXPANDED, expanded)
+            .apply()
+    }
+
+    /** Panel Log Mini Home terbuka (default true, 0.1.111). */
+    fun readHomeLogExpanded(context: Context): Boolean =
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .safeBoolean(KEY_HOME_LOG_EXPANDED, true)
+        }.getOrDefault(true)
+
+    fun saveHomeLogExpanded(context: Context, expanded: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HOME_LOG_EXPANDED, expanded)
             .apply()
     }
 

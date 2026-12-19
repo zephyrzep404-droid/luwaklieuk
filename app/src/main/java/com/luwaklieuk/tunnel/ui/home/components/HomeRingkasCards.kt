@@ -1,0 +1,674 @@
+package com.luwaklieuk.tunnel.ui.home.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.InternetProof
+import com.luwaklieuk.tunnel.ui.home.HomeUiState
+import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
+import com.luwaklieuk.tunnel.ui.i18n.tr
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Home ringkas 0.1.111 (mock v3 revisi 2 disetujui conk):
+ * status satu baris + tombol CONNECT/DISCONNECT lebar,
+ * kartu Jalur Terpilih (konfig aktif menyatu sebagai baris
+ * memanjang, bukan kartu sendiri), kartu Trafik (grafik +
+ * download/upload teks kecil + ping/durasi/sesi). Semua
+ * kartu bisa ditutup-buka dari judulnya. Nilai nyata saja;
+ * yang belum ada tampil "—"/"mengecek…"/"gagal dicek".
+ */
+
+@Composable
+fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
+    val dotColor = when (state.connectionState) {
+        ConnectionState.CONNECTED ->
+            if (state.internetProof == InternetProof.VERIFIED) {
+                LuwakTokens.Green
+            } else {
+                LuwakTokens.Gold
+            }
+        ConnectionState.CONNECTING,
+        ConnectionState.DISCONNECTING -> LuwakTokens.Gold
+        ConnectionState.DISCONNECTED -> LuwakTokens.Danger
+    }
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(11.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+                .border(1.dp, Color.White, CircleShape)
+        )
+        Text(
+            text = state.statusText,
+            color = LuwakTokens.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (state.isConnected) {
+            val (label, color) = when (state.internetProof) {
+                InternetProof.VERIFIED ->
+                    tr("internet OK") to LuwakTokens.Green
+                InternetProof.CHECKING ->
+                    tr("tes internet…") to LuwakTokens.Gold
+                InternetProof.UNPROVEN ->
+                    tr("internet belum terbukti") to LuwakTokens.Gold
+            }
+            Text(
+                text = label,
+                color = color,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .border(1.dp, color, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+
+/** Baris DNS Cloudflare terlihat di Home (0.1.111);
+ * default tetap OFF, terkunci saat CONNECTED oleh
+ * HomeViewModel.toggleCustomDns. */
+@Composable
+fun DnsCloudflareRow(
+    enabled: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                LuwakTokens.InnerCard,
+                RoundedCornerShape(LuwakTokens.ChipRadius)
+            )
+            .goldCornerLines(LuwakTokens.ChipRadius)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = tr("DNS Cloudflare 1.1.1.1"),
+            color = LuwakTokens.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = if (enabled) "ON" else "OFF",
+            color = if (enabled) LuwakTokens.Cyan else LuwakTokens.Muted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
+        Switch(
+            checked = enabled,
+            onCheckedChange = { onToggle() },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = LuwakTokens.Cyan,
+                checkedTrackColor = LuwakTokens.InnerCard,
+                checkedBorderColor = LuwakTokens.Cyan,
+                uncheckedThumbColor = LuwakTokens.Muted,
+                uncheckedTrackColor = LuwakTokens.InnerCard,
+                uncheckedBorderColor = LuwakTokens.CardBorder
+            ),
+            modifier = Modifier.graphicsLayer(
+                scaleX = 0.82f, scaleY = 0.82f
+            )
+        )
+    }
+}
+
+@Composable
+fun JalurConfigCard(
+    state: HomeUiState,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onEditClick: () -> Unit,
+    onRefreshIp: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var nowMs by remember {
+        mutableLongStateOf(System.currentTimeMillis())
+    }
+    LaunchedEffect(state.isConnected) {
+        while (state.isConnected) {
+            nowMs = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+    val jalur = state.config?.jalur
+    fun providerSuffix(provider: String?): String =
+        provider?.takeIf { it.isNotBlank() }
+            ?.let { " · $it" } ?: ""
+    val ipLine = when {
+        state.isConnected && state.tunnelIp == null ->
+            "IP: mengecek…"
+        state.isConnected && state.tunnelIp?.isEmpty() == true ->
+            "IP: gagal dicek" +
+                (state.tunnelIpError?.let { " ($it)" } ?: "")
+        state.isConnected -> "IP: ${state.tunnelIp}" +
+            providerSuffix(state.tunnelProvider)
+        state.localIp == null -> "IP: mengecek…"
+        state.localIp.isEmpty() ->
+            "IP: gagal dicek" +
+                (state.localIpError?.let { " ($it)" } ?: "")
+        else -> "IP: ${state.localIp}" +
+            providerSuffix(state.localProvider) +
+            if (state.localIpStale) {
+                val jam = state.localIpCheckedAtMs?.let {
+                    SimpleDateFormat("HH:mm", Locale.US)
+                        .apply {
+                            timeZone =
+                                TimeZone.getTimeZone("Asia/Jakarta")
+                        }.format(Date(it))
+                }
+                " (terakhir ${jam ?: "—"}, mengecek…)"
+            } else {
+                ""
+            }
+    }
+    val expiresAt = state.config?.expiresAtEpochMs ?: 0L
+    val expiryText: String? = if (expiresAt > 0L) {
+        val remainingMs = expiresAt - nowMs
+        if (remainingMs <= 0L) {
+            tr("⚠ Sudah kedaluwarsa")
+        } else {
+            val days = remainingMs / 86_400_000L
+            val hours = (remainingMs % 86_400_000L) / 3_600_000L
+            val english = LuwakI18n.isEnglish
+            val format = SimpleDateFormat(
+                "dd MMM yyyy HH:mm",
+                if (english) Locale.ENGLISH else Locale("in", "ID")
+            )
+            format.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+            val whenText = format.format(Date(expiresAt))
+            if (english) {
+                "⚠ Expires $whenText WIB · ${days}d ${hours}h left"
+            } else {
+                "⚠ Kedaluwarsa $whenText WIB · sisa " +
+                    "${days} hari ${hours} jam"
+            }
+        }
+    } else {
+        null
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                LuwakTokens.Card,
+                RoundedCornerShape(12.dp)
+            )
+            .goldCornerLines()
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleExpanded() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    tr("JALUR TERPILIH"),
+                    color = LuwakTokens.Gold,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = if (jalur == null) {
+                        tr("Belum ada konfig aktif")
+                    } else {
+                        jalur.modeText +
+                            if (jalur.layersText.isBlank()) {
+                                ""
+                            } else {
+                                " › " + tr(jalur.layersText)
+                            }
+                    },
+                    color = if (jalur?.engineReady == false) {
+                        LuwakTokens.Danger
+                    } else {
+                        LuwakTokens.White
+                    },
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (jalur != null) {
+                Text(
+                    jalur.protocolBadge,
+                    color = LuwakTokens.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .background(
+                            Brush.horizontalGradient(
+                                if (jalur.protocolBadge == "UDP") {
+                                    listOf(
+                                        LuwakTokens.Cyan
+                                            .copy(alpha = 0.55f),
+                                        LuwakTokens.Pink
+                                            .copy(alpha = 0.75f)
+                                    )
+                                } else {
+                                    listOf(
+                                        LuwakTokens.Pink
+                                            .copy(alpha = 0.75f),
+                                        LuwakTokens.Cyan
+                                            .copy(alpha = 0.55f)
+                                    )
+                                }
+                            ),
+                            RoundedCornerShape(99.dp)
+                        )
+                        .border(
+                            1.dp,
+                            LuwakTokens.GoldSolid,
+                            RoundedCornerShape(99.dp)
+                        )
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                )
+            }
+            Text(
+                text = if (expanded) "⌃" else "⌄",
+                color = LuwakTokens.Cyan,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        if (expanded) {
+            if (jalur != null && jalur.certText.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = tr(jalur.certText),
+                    color = LuwakTokens.Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        LuwakTokens.Gold.copy(alpha = 0.25f)
+                    )
+            )
+            Spacer(Modifier.height(6.dp))
+            // Konfig aktif menyatu: baris memanjang
+            // kiri-kanan, bukan kartu sendiri (mock v3-2).
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = state.config?.fileName
+                        ?.takeIf { it.isNotBlank() }
+                        ?: tr("Belum ada konfig aktif"),
+                    color = LuwakTokens.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
+                Icon(
+                    imageVector = LuwakIcons.Edit,
+                    contentDescription = if (state.config != null) {
+                        tr("Edit konfig aktif")
+                    } else {
+                        "Buat konfig baru ${state.selectedMode.label}"
+                    },
+                    tint = LuwakTokens.Cyan,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clickable { onEditClick() }
+                        .padding(2.dp)
+                )
+            }
+            expiryText?.let { text ->
+                Text(
+                    text = text,
+                    color = LuwakTokens.Danger,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = ipLine,
+                    color = LuwakTokens.White,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
+                Text(
+                    text = if (state.ipRefreshing) {
+                        tr("↻ Mengecek…")
+                    } else {
+                        tr("↻ Refresh IP")
+                    },
+                    color = LuwakTokens.Cyan,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clickable {
+                            if (!state.ipRefreshing) onRefreshIp()
+                        }
+                        .padding(vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TrafficRingkasCard(
+    state: HomeUiState,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val downHistory = RingkasTrafficHistory.down
+    val upHistory = RingkasTrafficHistory.up
+    val stats = state.stats
+    LaunchedEffect(stats, state.isConnected) {
+        if (!state.isConnected) {
+            downHistory.clear()
+            upHistory.clear()
+        } else if (stats != null) {
+            downHistory.add(stats.downloadBytesPerSec)
+            upHistory.add(stats.uploadBytesPerSec)
+            while (downHistory.size > 60) downHistory.removeAt(0)
+            while (upHistory.size > 60) upHistory.removeAt(0)
+        }
+    }
+    var nowMs by remember {
+        mutableLongStateOf(System.currentTimeMillis())
+    }
+    LaunchedEffect(state.isConnected) {
+        while (state.isConnected) {
+            nowMs = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+    val pingText = when {
+        !state.isConnected -> "Ping —"
+        state.lastPingMs == null -> "Ping —"
+        state.lastPingMs < 0L -> "Ping gagal"
+        else -> "Ping ${state.lastPingMs} ms"
+    }
+    val durationText = if (state.isConnected &&
+        state.sessionStartedAtMs != null
+    ) {
+        val seconds = ((nowMs - state.sessionStartedAtMs) / 1000L)
+            .coerceAtLeast(0L)
+        "Durasi %02d:%02d:%02d".format(
+            seconds / 3600, (seconds % 3600) / 60, seconds % 60
+        )
+    } else {
+        "Durasi —"
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                LuwakTokens.InnerCard,
+                RoundedCornerShape(LuwakTokens.ChipRadius)
+            )
+            .goldCornerLines(LuwakTokens.ChipRadius)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleExpanded() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = tr("TRAFIK"),
+                color = LuwakTokens.Gold,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = "$pingText · $durationText",
+                color = LuwakTokens.Muted,
+                fontSize = 10.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (expanded) "⌃" else "⌄",
+                color = LuwakTokens.Cyan,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        if (expanded) {
+            Spacer(Modifier.height(4.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .background(
+                        LuwakTokens.LogBackground,
+                        RoundedCornerShape(10.dp)
+                    )
+            ) {
+                val maxValue = maxOf(
+                    downHistory.maxOrNull() ?: 0L,
+                    upHistory.maxOrNull() ?: 0L,
+                    1L
+                ).toFloat()
+                fun drawLine(
+                    values: List<Long>,
+                    color: Color
+                ) {
+                    if (values.size < 2) return
+                    val stepX = size.width / 59f
+                    val path = Path()
+                    values.forEachIndexed { index, value ->
+                        val x = size.width -
+                            (values.size - 1 - index) * stepX
+                        val y = size.height -
+                            (value.toFloat() / maxValue) *
+                            (size.height - 8f) - 4f
+                        if (index == 0) {
+                            path.moveTo(x, y)
+                        } else {
+                            path.lineTo(x, y)
+                        }
+                    }
+                    drawPath(path, color, style = Stroke(width = 3f))
+                }
+                drawLine(downHistory, LuwakTokens.Cyan)
+                drawLine(upHistory, LuwakTokens.Pink)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                RateColumn(
+                    label = "↓ DOWNLOAD",
+                    value = stats?.let {
+                        "${formatRingkasBytes(it.downloadBytesPerSec)}/s"
+                    } ?: "—",
+                    session = stats?.let {
+                        "Sesi ↓ " +
+                            formatRingkasBytes(it.totalDownloadBytes)
+                    } ?: "Sesi ↓ —",
+                    accent = LuwakTokens.Cyan,
+                    modifier = Modifier.weight(1f)
+                )
+                RateColumn(
+                    label = "↑ UPLOAD",
+                    value = stats?.let {
+                        "${formatRingkasBytes(it.uploadBytesPerSec)}/s"
+                    } ?: "—",
+                    session = stats?.let {
+                        "Sesi ↑ " +
+                            formatRingkasBytes(it.totalUploadBytes)
+                    } ?: "Sesi ↑ —",
+                    accent = LuwakTokens.Pink,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RateColumn(
+    label: String,
+    value: String,
+    session: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .background(
+                LuwakTokens.Card,
+                RoundedCornerShape(10.dp)
+            )
+            .border(
+                1.dp,
+                LuwakTokens.CardBorder.copy(alpha = 0.5f),
+                RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        // Teks download/upload kecil (mock v3 revisi 2).
+        Text(
+            text = label,
+            color = accent,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false
+        )
+        Text(
+            text = value,
+            color = accent,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = session,
+            color = LuwakTokens.Muted,
+            fontSize = 9.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+private fun formatRingkasBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
+    val mb = kb / 1024.0
+    if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
+    return String.format(Locale.US, "%.2f GB", mb / 1024.0)
+}
+
+private object RingkasTrafficHistory {
+    val down = mutableStateListOf<Long>()
+    val up = mutableStateListOf<Long>()
+}

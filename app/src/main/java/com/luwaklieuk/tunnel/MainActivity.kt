@@ -1114,6 +1114,8 @@ class MainActivity : ComponentActivity() {
                             onToggleReality = homeViewModel::toggleReality,
                             onHideLogPanel =
                                 homeViewModel::toggleLogOverlay,
+                            onToggleCustomDns =
+                                homeViewModel::toggleCustomDns,
                             modifier = modifier
                         )
                         // Config + Tools dibungkus header kembali

@@ -2701,6 +2701,51 @@ private fun MethodSection(
         }
     }
     Caption("Payload=request HTTP awal; Enhanced=lepas banner SSH; TLS/SNI=bungkus TLS; SlowDNS=lewat DNS.")
+    // Preset stunnel 0.1.111: SSH dibungkus TLS polos
+    // (tanpa payload/proxy/SlowDNS/Enhanced) — kabel yang
+    // sama dengan TLS/SNI kita, satu ketuk menyetelnya.
+    if (draft.mode in setOf(
+            TunnelMode.SSH_DIRECT,
+            TunnelMode.SSH_WEBSOCKET,
+            TunnelMode.SSH_SSL_TLS,
+            TunnelMode.SSH_PAYLOAD
+        )
+    ) {
+        val stunnelActive = draft.mode ==
+            TunnelMode.SSH_SSL_TLS && draft.useTls &&
+            !draft.usePayload && !draft.useEnhanced &&
+            !draft.useSlowDns && draft.proxyHost.isBlank() &&
+            draft.sshMode == SshMode.STANDARD
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MethodChip(
+                "Preset TLS polos (stunnel)",
+                stunnelActive,
+                Modifier.weight(1f)
+            ) {
+                if (it) {
+                    onDraftChange(
+                        draft.copy(
+                            mode = TunnelMode.SSH_SSL_TLS,
+                            useTls = true,
+                            usePayload = false,
+                            psiphonUsePayload = false,
+                            useEnhanced = false,
+                            payloadEnhanced = false,
+                            useSlowDns = false,
+                            psiphonUseSlowDns = false,
+                            proxyHost = "",
+                            proxyPort = "",
+                            sshMode = SshMode.STANDARD
+                        )
+                    )
+                }
+            }
+        }
+        Caption(
+            "Preset stunnel = mode SSH SSL/TLS + TLS/SNI saja; " +
+                "Payload/Enhanced/SlowDNS/Proxy dimatikan."
+        )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MethodChip("Payload", draft.usePayload, Modifier.weight(1f)) {
             onDraftChange(
@@ -2814,6 +2859,22 @@ private fun MethodSection(
                 fontSize = 12.sp
             )
         }
+        Text(
+            if (draft.allowInsecure) {
+                "Status sertifikat: verifikasi OFF " +
+                    "(allowInsecure ON)."
+            } else {
+                "Status sertifikat: rantai CA sistem " +
+                    "diverifikasi; hostname terhadap SNI OFF " +
+                    "(SNI sering bug-host)."
+            },
+            color = if (draft.allowInsecure) {
+                LuwakTokens.Danger
+            } else {
+                LuwakTokens.White
+            },
+            fontSize = 12.sp
+        )
         ToggleRow(
             label = "allowInsecure — lewati verifikasi sertifikat (tidak aman)",
             checked = draft.allowInsecure,

@@ -22,7 +22,10 @@ data class JalurTerpilih(
     val modeText: String,
     val layersText: String,
     val protocolBadge: String,
-    val engineReady: Boolean
+    val engineReady: Boolean,
+    // Status verifikasi sertifikat TLS (0.1.111), kosong
+    // bila jalur ini tidak memakai TLS SSH.
+    val certText: String = ""
 )
 
 fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
@@ -39,7 +42,22 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
                 null
             },
             if (useSlowDns) "SlowDNS" else null,
-            if (useTls) "TLS/SNI" else null,
+            // Preset stunnel (0.1.111): SSH dibungkus TLS
+            // polos tanpa payload/proxy/SlowDNS/Enhanced —
+            // kabelnya TLS/SNI yang sama, labelnya jujur.
+            if (useTls) {
+                if (mode == TunnelMode.SSH_SSL_TLS &&
+                    !usePayload && !useEnhanced &&
+                    !useSlowDns && proxyHost.isBlank() &&
+                    sshMode == SshMode.STANDARD
+                ) {
+                    "TLS/SNI (stunnel)"
+                } else {
+                    "TLS/SNI"
+                }
+            } else {
+                null
+            },
             if (usePayload) "Payload" else null,
             if (useEnhanced) "Enhanced" else null
         )
@@ -53,7 +71,17 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
             } else {
                 "TCP"
             },
-            engineReady = true
+            engineReady = true,
+            certText = if (useTls) {
+                if (allowInsecure) {
+                    "Sertifikat: verifikasi OFF (allowInsecure)"
+                } else {
+                    "Sertifikat: rantai CA sistem, " +
+                        "hostname vs SNI OFF"
+                }
+            } else {
+                ""
+            }
         )
     }
     TunnelMode.V2RAY -> {

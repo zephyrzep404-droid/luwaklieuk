@@ -62,14 +62,14 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
-import com.luwaklieuk.tunnel.ui.home.components.JalurTerpilihRow
+import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
+import com.luwaklieuk.tunnel.ui.home.components.DnsCloudflareRow
+import com.luwaklieuk.tunnel.ui.home.components.HomeStatusLine
+import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
+import com.luwaklieuk.tunnel.ui.home.components.TrafficRingkasCard
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
-import com.luwaklieuk.tunnel.ui.home.components.StatsCard
-import com.luwaklieuk.tunnel.ui.home.components.StatusConnectRow
-import com.luwaklieuk.tunnel.ui.home.components.StatusDetailCard
-import com.luwaklieuk.tunnel.ui.home.components.TrafficChartCard
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.ui.i18n.tr
@@ -125,6 +125,7 @@ fun HomeScreen(
     onNetworkChanged: (Network?, Boolean, Boolean, Boolean) -> Unit =
         { _, _, _, _ -> },
     onHideLogPanel: () -> Unit = {},
+    onToggleCustomDns: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Panel 12 chip mode dari tombol kanan atas (0.1.86).
@@ -145,6 +146,12 @@ fun HomeScreen(
     var bannerExpanded by remember {
         mutableStateOf(
             AppSettingsStore.readHomeBannerExpanded(homeContext)
+        )
+    }
+    // Panel Log Mini bisa dilipat (0.1.111, persisten).
+    var logExpanded by remember {
+        mutableStateOf(
+            AppSettingsStore.readHomeLogExpanded(homeContext)
         )
     }
     // IP otomatis (0.1.68): Home tampil = cek IP sekarang
@@ -257,35 +264,21 @@ fun HomeScreen(
             // Notice hanya Snackbar (MainActivity) — teks
             // inline lama membuat pesan tampil dobel.
             Spacer(Modifier.height(6.dp))
-            // Baris atas 0.1.40: DISCONNECTED kiri, CONNECT
-            // kanan, sejajar sama besar; statistik kecil
-            // ramping tepat di bawah tombol.
-            StatusConnectRow(
-                state = state,
-                onToggleConnection = onToggleConnection
+            // Home ringkas 0.1.111 (mock v3 revisi 2):
+            // status satu baris, tombol lebar, kartu
+            // Jalur Terpilih + konfig menyatu, DNS
+            // Cloudflare terlihat, kartu Trafik.
+            HomeStatusLine(state = state)
+            Spacer(Modifier.height(6.dp))
+            ConnectButton(
+                buttonText = state.connectButtonText,
+                isConnected = state.isConnected,
+                connectionState = state.connectionState,
+                onClick = onToggleConnection,
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(6.dp))
-            StatsCard(
-                stats = state.stats,
-                isConnected = state.isConnected
-            )
-            Spacer(Modifier.height(6.dp))
-            // Grafik trafik 0.1.52: gelombang emas/merah,
-            // IP + provider otomatis.
-            TrafficChartCard(
-                state = state,
-                expanded = trafficExpanded,
-                onToggleExpanded = {
-                    trafficExpanded = !trafficExpanded
-                    AppSettingsStore.saveHomeTrafficExpanded(
-                        homeContext, trafficExpanded
-                    )
-                }
-            )
-            Spacer(Modifier.height(6.dp))
-            // Kartu status lengkap 0.1.49: IP tunnel, ping,
-            // durasi, trafik sesi, sisa masa berlaku.
-            StatusDetailCard(
+            JalurConfigCard(
                 state = state,
                 expanded = statusExpanded,
                 onToggleExpanded = {
@@ -301,14 +294,22 @@ fun HomeScreen(
                 },
                 onRefreshIp = onRefreshIp
             )
-            // Jalur Terpilih 0.1.109 (mock disetujui conk):
-            // satu baris mode + lapisan aktif nyata +
-            // lencana TCP/UDP, di bawah kartu status dan
-            // di atas Banner Promosi.
-            state.config?.jalur?.let { jalur ->
-                Spacer(Modifier.height(6.dp))
-                JalurTerpilihRow(jalur = jalur)
-            }
+            Spacer(Modifier.height(6.dp))
+            DnsCloudflareRow(
+                enabled = state.customDnsEnabled,
+                onToggle = onToggleCustomDns
+            )
+            Spacer(Modifier.height(6.dp))
+            TrafficRingkasCard(
+                state = state,
+                expanded = trafficExpanded,
+                onToggleExpanded = {
+                    trafficExpanded = !trafficExpanded
+                    AppSettingsStore.saveHomeTrafficExpanded(
+                        homeContext, trafficExpanded
+                    )
+                }
+            )
             Spacer(Modifier.height(8.dp))
 
             Column(
@@ -336,6 +337,13 @@ fun HomeScreen(
                 // menampilkan/menyembunyikannya.
                 if (state.logOverlayEnabled) {
                     LogOverlayPanel(
+                        expanded = logExpanded,
+                        onToggleExpanded = {
+                            logExpanded = !logExpanded
+                            AppSettingsStore.saveHomeLogExpanded(
+                                homeContext, logExpanded
+                            )
+                        },
                         logs = state.logs,
                         onCopyLogs = onCopyLogs,
                         onClearLogs = onClearLogs,
@@ -444,6 +452,8 @@ private fun HomeWatermark() {
  */
 @Composable
 private fun LogOverlayPanel(
+    expanded: Boolean = true,
+    onToggleExpanded: () -> Unit = {},
     logs: List<LogLine>,
     onCopyLogs: () -> Unit = {},
     onClearLogs: () -> Unit = {},
@@ -537,7 +547,9 @@ private fun LogOverlayPanel(
             .padding(LuwakTokens.CardPadding)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleExpanded() },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -565,7 +577,15 @@ private fun LogOverlayPanel(
                     .clickable { countOpen = !countOpen }
                     .padding(horizontal = 9.dp, vertical = 3.dp)
             )
+            Text(
+                text = if (expanded) "\u2303" else "\u2304",
+                color = LuwakTokens.Cyan,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 6.dp)
+            )
         }
+        if (expanded) {
         if (countOpen) {
             Spacer(Modifier.height(8.dp))
             Row(
@@ -726,6 +746,7 @@ private fun LogOverlayPanel(
                 maxLines = 1,
                 softWrap = false
             )
+        }
         }
     }
 }

@@ -27,7 +27,9 @@ class JalurTerpilihTest {
         useTls = useTls,
         v2rayProtocol = v2rayProtocol,
         v2rayTransport = v2rayTransport,
-        v2rayTls = v2rayTls
+        v2rayTls = v2rayTls,
+        sourceFormat = ConfigFormat.LUWAK,
+        sourceFileName = "dummy.lwk"
     )
 
     @Test
@@ -38,6 +40,19 @@ class JalurTerpilihTest {
         ).jalurTerpilih()
         assertEquals("TLS/SNI + Payload", jalur.layersText)
         assertEquals("TCP", jalur.protocolBadge)
+    }
+
+    @Test
+    fun sshTlsPolosPresetStunnelDanStatusSertifikat() {
+        val jalur = config(
+            TunnelMode.SSH_SSL_TLS, useTls = true
+        ).jalurTerpilih()
+        assertEquals("TLS/SNI (stunnel)", jalur.layersText)
+        assertEquals(
+            "Sertifikat: rantai CA sistem, " +
+                "hostname vs SNI OFF",
+            jalur.certText
+        )
     }
 
     @Test
