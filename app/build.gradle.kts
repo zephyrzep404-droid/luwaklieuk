@@ -43,12 +43,12 @@ android {
         // dari ~155MB menjadi ~90MB. Kalau nanti perlu emulator
         // x86, hapus filter ini (dan terima APK yang jauh lebih
         // besar).
-        ndk {
-            // Kotlin DSL: abiFilters itu properti MutableSet<String>,
-            // bukan fungsi — bentuk pemanggilan abiFilters(...) gagal
-            // compile (run #15). Bentuk yang benar:
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
-        }
+        // 0.1.109: ndk abiFilters DIHAPUS karena bentrok
+        // dengan splits.abi di bawah (AGP menolak keduanya
+        // bersamaan, run #144 merah). Pembatasan ARM saja
+        // sekarang lewat splits include + packaging
+        // jniLibs excludes x86/x86_64 di bawah, supaya
+        // universal tetap ARM saja.
     }
 
     // Fixed debug keystore (Base64 text in app/debug.keystore.b64,
@@ -179,6 +179,12 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // ARM saja (pengganti ndk abiFilters, lihat
+            // catatan di defaultConfig): buang .so x86/
+            // x86_64 dari AAR supaya universal tidak
+            // membengkak. Split per ABI di atas yang
+            // menentukan isi tiap APK split.
+            excludes += listOf("lib/x86/**", "lib/x86_64/**")
             // Jangan strip biner Hysteria: byte yang dipaketkan
             // harus persis byte rilis resmi yang di-pin SHA256.
             // libdnstt.so sudah di-strip ldflags -s -w saat
