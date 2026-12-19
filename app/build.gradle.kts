@@ -242,7 +242,7 @@ android {
 // benar-benar dihasilkan, walau artifact upload belum
 // mengambil file split-nya (perlu edit workflow manual).
 for (variant in listOf("debug", "release")) {
-    val copyTask = tasks.register("copyUniversal${variant.replaceFirstChar { it.uppercase() }}Apk") {
+    val copyTask = tasks.register("copyUniversal${variant.replaceFirstChar { it.uppercaseChar() }}Apk") {
         description = "Copies universal $variant APK to legacy workflow name, prints split sizes"
         doLast {
             val outDir = File(
@@ -269,7 +269,7 @@ for (variant in listOf("debug", "release")) {
         }
     }
     tasks.matching {
-        it.name == "assemble${variant.replaceFirstChar { c -> c.uppercase() }}"
+        it.name == "assemble${variant.replaceFirstChar { c -> c.uppercaseChar() }}"
     }.configureEach { finalizedBy(copyTask) }
 }
 
