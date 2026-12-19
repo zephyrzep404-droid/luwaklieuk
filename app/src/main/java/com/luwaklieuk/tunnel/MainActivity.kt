@@ -1096,7 +1096,6 @@ class MainActivity : ComponentActivity() {
                             onMenuClick = ::openDrawer,
                             onRefreshIp = homeViewModel::refreshIpManually,
                             onHomeVisible = homeViewModel::onHomeVisible,
-                            onNetworkChanged = homeViewModel::onNetworkChanged,
                             // Pensil kartu status -> editor
                             // mode konfig aktif (jalur chip
                             // mode yang sama; chip-nya sendiri

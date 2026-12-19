@@ -46,6 +46,15 @@ data class HomeUiState(
     val tunnelProvider: String? = null,
     /** Alasan cek IP tunnel terakhir gagal (0.1.68). */
     val tunnelIpError: String? = null,
+    /** Jam IP tunnel terakhir terbukti + tanda basi
+     * (0.1.112): ganti jaringan fisik saat CONNECTED
+     * menandai IP lama basi selama cek ulang, tidak
+     * dikosongkan dan tidak tampil seolah masih baru. */
+    val tunnelIpCheckedAtMs: Long? = null,
+    val tunnelIpStale: Boolean = false,
+    /** Cek IP provider kartu aktif sedang berjalan
+     * (0.1.112, terpisah dari cek IP tunnel). */
+    val providerIpRefreshing: Boolean = false,
     /** IP + provider jaringan sendiri sebelum connect
      * (0.1.54, cek nyata tanpa tunnel; "" = gagal). */
     val localIp: String? = null,

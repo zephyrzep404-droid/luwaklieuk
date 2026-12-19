@@ -26,11 +26,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import android.content.Context
-import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,6 +61,7 @@ import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
 import com.luwaklieuk.tunnel.ui.home.components.DnsCloudflareRow
+import com.luwaklieuk.tunnel.ui.home.components.CollapseChevron
 import com.luwaklieuk.tunnel.ui.home.components.HomeStatusLine
 import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficRingkasCard
@@ -122,8 +120,6 @@ fun HomeScreen(
     onToggleReality: () -> Unit,
     onRefreshIp: () -> Unit = {},
     onHomeVisible: () -> Unit = {},
-    onNetworkChanged: (Network?, Boolean, Boolean, Boolean) -> Unit =
-        { _, _, _, _ -> },
     onHideLogPanel: () -> Unit = {},
     onToggleCustomDns: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -159,69 +155,10 @@ fun HomeScreen(
     // jaringan berubah (Wi-Fi/data/mode pesawat) = cek
     // ulang, IP lama tidak ditampilkan seolah berlaku.
     LaunchedEffect(Unit) { onHomeVisible() }
-    DisposableEffect(homeContext) {
-        val connectivity = homeContext.getSystemService(
-            Context.CONNECTIVITY_SERVICE
-        ) as? ConnectivityManager
-        fun report(
-            network: Network?,
-            caps: NetworkCapabilities?
-        ) {
-            // 0.1.110: laporkan apa adanya (validated /
-            // captive / internet); state machine di
-            // ViewModel yang memutuskan kapan fetch —
-            // callback kapabilitas beruntun (bandwidth
-            // sinyal berubah) tidak lagi me-reset debounce.
-            onNetworkChanged(
-                network,
-                caps?.hasCapability(
-                    NetworkCapabilities.NET_CAPABILITY_VALIDATED
-                ) == true,
-                caps?.hasCapability(
-                    NetworkCapabilities
-                        .NET_CAPABILITY_CAPTIVE_PORTAL
-                ) == true,
-                caps?.hasCapability(
-                    NetworkCapabilities.NET_CAPABILITY_INTERNET
-                ) == true
-            )
-        }
-        val callback = object :
-            ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                val caps = try {
-                    connectivity
-                        ?.getNetworkCapabilities(network)
-                } catch (_: Exception) {
-                    null
-                }
-                report(network, caps)
-            }
-
-            override fun onCapabilitiesChanged(
-                network: Network,
-                networkCapabilities: NetworkCapabilities
-            ) {
-                report(network, networkCapabilities)
-            }
-
-            override fun onLost(network: Network) {
-                report(null, null)
-            }
-        }
-        try {
-            connectivity?.registerDefaultNetworkCallback(callback)
-        } catch (_: Exception) {
-            // Tanpa callback, cek berkala + refresh manual
-            // tetap jalan — bukan alasan Home gagal tampil.
-        }
-        onDispose {
-            try {
-                connectivity?.unregisterNetworkCallback(callback)
-            } catch (_: Exception) {
-            }
-        }
-    }
+    // 0.1.112: pemantauan jaringan fisik (NOT_VPN)
+    // pindah ke HomeViewModel — callback jaringan
+    // default di sini memantau VPN itu sendiri saat
+    // CONNECTED, ganti kartu tidak pernah terdeteksi.
         // Watermark logo 0.1.56 (mock disetujui user): emblem
         // luwak emas besar samar di belakang menu awal, merah
         // kiri cyan kanan seperti logo. Aset logo yang sudah
@@ -577,11 +514,8 @@ private fun LogOverlayPanel(
                     .clickable { countOpen = !countOpen }
                     .padding(horizontal = 9.dp, vertical = 3.dp)
             )
-            Text(
-                text = if (expanded) "\u2303" else "\u2304",
-                color = LuwakTokens.Cyan,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+            CollapseChevron(
+                expanded = expanded,
                 modifier = Modifier.padding(start = 6.dp)
             )
         }
@@ -794,15 +728,11 @@ private fun BannerPromosiCard(
                     .clickable { onToggleExpanded() }
                     .padding(horizontal = 6.dp, vertical = 1.dp)
             )
-            Text(
-                text = if (expanded) "\u2303" else "\u2304",
-                color = LuwakTokens.Cyan,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
+            CollapseChevron(
+                expanded = expanded,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .clickable { onToggleExpanded() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
             )
         }
         if (expanded) {

@@ -1,7 +1,12 @@
 package com.luwaklieuk.tunnel.ui.home
 
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Network
-import androidx.lifecycle.ViewModel
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
@@ -52,7 +57,8 @@ import kotlinx.coroutines.withContext
  * LuwakVpnService. Log + status koneksi kembali lewat
  * TunnelLogBus dan dikumpulkan di init.
  */
-class HomeViewModel : ViewModel() {
+class HomeViewModel(application: Application) :
+    AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(HomeUiState(logs = initialLogs(null)))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -135,6 +141,23 @@ class HomeViewModel : ViewModel() {
      * tidak terbakar saat mode pesawat ON; lanjut saat
      * jaringan validated kembali. -1 = tidak ada. */
     private var pausedRetryAttempt = -1
+
+    /** Jaringan fisik yang dikenal (0.1.112): callback
+     * NOT_VPN di ViewModel, bukan jaringan default di
+     * HomeScreen. Selama VPN aktif jaringan default
+     * adalah VPN itu sendiri, jadi ganti kartu/provider
+     * di bawahnya tidak pernah memicu cek ulang (audit
+     * v0.1.111). Peta: jaringan -> (validated, captive,
+     * internet). Callback hidup selama ViewModel, juga
+     * saat user ganti kartu lewat Pengaturan Android. */
+    private val physicalNetworks =
+        mutableMapOf<Network, Triple<Boolean, Boolean, Boolean>>()
+    private var physicalCallback:
+        ConnectivityManager.NetworkCallback? = null
+
+    /** Jaringan fisik saat IP provider terakhir dicek;
+     * balik ke Home dengan jaringan berbeda = cek ulang. */
+    private var lastCheckedPhysicalNetwork: Network? = null
 
     fun setActiveConfig(config: LuwakConfig?) {
         activeConfig = config
@@ -366,20 +389,16 @@ class HomeViewModel : ViewModel() {
                 if (state == ConnectionState.CONNECTING &&
                     previous != ConnectionState.CONNECTING
                 ) {
-                    // Cek IP provider berhenti selama tunnel
-                    // dibangun; IP config dicek service
-                    // sesudah CONNECTED.
-                    localIpGeneration++
-                    localIpFetcher?.cancel()
-                    localIpFetcher = null
-                    localIpJob?.cancel()
-                    localIpJob = null
-                    localIpRetryJob?.cancel()
-                    localIpRetryJob = null
-                    networkChangeJob?.cancel()
-                    networkChangeJob = null
+                    // 0.1.112: cek IP provider TIDAK berhenti
+                    // saat CONNECT — baris IP provider tetap
+                    // akurat di samping IP tunnel. Fetch-nya
+                    // terikat jaringan fisik (NOT_VPN),
+                    // melewati VPN.
                     _uiState.update {
-                        it.copy(ipRefreshing = false)
+                        it.copy(
+                            tunnelIpStale =
+                                !it.tunnelIp.isNullOrEmpty()
+                        )
                     }
                 }
                 previous = state
@@ -420,7 +439,20 @@ class HomeViewModel : ViewModel() {
         }
         viewModelScope.launch {
             TunnelLogBus.tunnelIp.collect { value ->
-                _uiState.update { it.copy(tunnelIp = value) }
+                _uiState.update {
+                    it.copy(
+                        tunnelIp = value,
+                        tunnelIpCheckedAtMs = if (
+                            !value.isNullOrEmpty()
+                        ) {
+                            System.currentTimeMillis()
+                        } else {
+                            it.tunnelIpCheckedAtMs
+                        },
+                        tunnelIpStale = value.isNullOrEmpty() &&
+                            !it.tunnelIp.isNullOrEmpty()
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -439,7 +471,131 @@ class HomeViewModel : ViewModel() {
         // DIHAPUS, terasa spam). Cek ulang hanya saat
         // connect/disconnect, jaringan berganti, atau
         // tombol refresh manual ditekan user.
+        startPhysicalNetworkWatch()
         refreshLocalIp(manual = false)
+    }
+
+    /**
+     * Pantau jaringan FISIK (0.1.112): NetworkRequest
+     * INTERNET + NOT_VPN. Ganti kartu/provider/Wi-Fi-data/
+     * mode pesawat terlihat walau VPN aktif dan walau
+     * Home tidak tampil. Jaringan aktif dipilih yang
+     * VALIDATED; hilang semua = offline jujur.
+     */
+    private fun startPhysicalNetworkWatch() {
+        val connectivity = getApplication<Application>()
+            .getSystemService(Context.CONNECTIVITY_SERVICE)
+            as? ConnectivityManager ?: return
+        fun flags(
+            caps: NetworkCapabilities?
+        ): Triple<Boolean, Boolean, Boolean> = Triple(
+            caps?.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_VALIDATED
+            ) == true,
+            caps?.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL
+            ) == true,
+            caps?.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_INTERNET
+            ) == true
+        )
+        fun reportActive() {
+            val entries = synchronized(physicalNetworks) {
+                physicalNetworks.entries.toList()
+            }
+            // Wi-Fi/Ethernet validated didahulukan dari
+            // seluler validated: itu jalur yang benar-benar
+            // dipakai HP, IP provider harus mengikutinya.
+            fun wired(network: Network): Boolean {
+                val caps = try {
+                    connectivity.getNetworkCapabilities(network)
+                } catch (_: Exception) {
+                    null
+                }
+                return caps?.hasTransport(
+                    NetworkCapabilities.TRANSPORT_WIFI
+                ) == true || caps?.hasTransport(
+                    NetworkCapabilities.TRANSPORT_ETHERNET
+                ) == true
+            }
+            val active = entries.firstOrNull {
+                it.value.first && wired(it.key)
+            } ?: entries.firstOrNull { it.value.first }
+                ?: entries.firstOrNull()
+            if (active == null) {
+                onNetworkChanged(null, false, false, false)
+            } else {
+                onNetworkChanged(
+                    active.key, active.value.first,
+                    active.value.second, active.value.third
+                )
+            }
+        }
+        val callback = object :
+            ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                val caps = try {
+                    connectivity.getNetworkCapabilities(network)
+                } catch (_: Exception) {
+                    null
+                }
+                synchronized(physicalNetworks) {
+                    physicalNetworks[network] = flags(caps)
+                }
+                reportActive()
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                networkCapabilities: NetworkCapabilities
+            ) {
+                synchronized(physicalNetworks) {
+                    physicalNetworks[network] =
+                        flags(networkCapabilities)
+                }
+                reportActive()
+            }
+
+            override fun onLost(network: Network) {
+                synchronized(physicalNetworks) {
+                    physicalNetworks.remove(network)
+                }
+                reportActive()
+            }
+        }
+        physicalCallback = callback
+        try {
+            connectivity.registerNetworkCallback(
+                NetworkRequest.Builder()
+                    .addCapability(
+                        NetworkCapabilities.NET_CAPABILITY_INTERNET
+                    )
+                    .addCapability(
+                        NetworkCapabilities.NET_CAPABILITY_NOT_VPN
+                    )
+                    .build(),
+                callback
+            )
+        } catch (_: Exception) {
+            // Tanpa callback, refresh manual + balik ke
+            // Home tetap mengecek — bukan alasan crash.
+            physicalCallback = null
+        }
+    }
+
+    override fun onCleared() {
+        physicalCallback?.let { callback ->
+            try {
+                (getApplication<Application>()
+                    .getSystemService(
+                        Context.CONNECTIVITY_SERVICE
+                    ) as? ConnectivityManager)
+                    ?.unregisterNetworkCallback(callback)
+            } catch (_: Exception) {
+            }
+        }
+        physicalCallback = null
+        super.onCleared()
     }
 
     // Pengaturan Log 0.1.50: disinkronkan MainActivity dari
@@ -1045,7 +1201,18 @@ class HomeViewModel : ViewModel() {
      * connect/disconnect/ganti jaringan/refresh manual.
      */
     fun onHomeVisible() {
-        refreshIp(manual = false)
+        // Balik ke Home sesudah ganti kartu di Pengaturan:
+        // jaringan fisik beda dari cek terakhir / IP basi
+        // = cek ulang paksa, jangan puas IP lama ada.
+        val changed = currentNetwork != null &&
+            currentNetwork != lastCheckedPhysicalNetwork
+        if (changed || _uiState.value.localIpStale ||
+            _uiState.value.tunnelIpStale
+        ) {
+            refreshIp(manual = false, force = true)
+        } else {
+            refreshIp(manual = false)
+        }
     }
 
     /**
@@ -1072,21 +1239,23 @@ class HomeViewModel : ViewModel() {
             localIpRetryJob?.cancel()
             localIpRetryJob = null
             localIpFetcher?.cancel()
-            if (_uiState.value.connectionState ==
-                ConnectionState.DISCONNECTED
-            ) {
-                _uiState.update {
-                    it.copy(
-                        localIp = it.localIp?.takeIf { ip ->
-                            ip.isNotEmpty()
-                        } ?: "",
-                        localIpStale = !it.localIp
-                            .isNullOrEmpty(),
-                        localIpError =
-                            "tidak ada jaringan — menunggu…",
-                        ipRefreshing = false
-                    )
-                }
+            // 0.1.112: IP provider DAN IP tunnel lama
+            // ditandai basi juga saat CONNECTED — jaringan
+            // fisik hilang, keduanya belum terbukti lagi.
+            _uiState.update {
+                it.copy(
+                    localIp = it.localIp?.takeIf { ip ->
+                        ip.isNotEmpty()
+                    } ?: "",
+                    localIpStale = !it.localIp
+                        .isNullOrEmpty(),
+                    localIpError =
+                        "tidak ada jaringan — menunggu…",
+                    tunnelIpStale = !it.tunnelIp
+                        .isNullOrEmpty(),
+                    providerIpRefreshing = false,
+                    ipRefreshing = false
+                )
             }
             return
         }
@@ -1099,13 +1268,21 @@ class HomeViewModel : ViewModel() {
             validatedNetwork = null
             localIpFetcher?.cancel()
             localIpGeneration++
+            _uiState.update {
+                it.copy(
+                    localIpStale = !it.localIp
+                        .isNullOrEmpty(),
+                    tunnelIpStale = !it.tunnelIp
+                        .isNullOrEmpty()
+                )
+            }
         }
         if (captive) {
             _uiState.update {
                 it.copy(
                     localIpError =
                         "jaringan butuh login (captive)",
-                    ipRefreshing = false
+                    providerIpRefreshing = false
                 )
             }
             return
@@ -1114,11 +1291,9 @@ class HomeViewModel : ViewModel() {
             // Transisi ke VALIDATED: satu-satunya pemicu
             // fetch dari callback jaringan.
             currentNetworkValidated = true
-            if (_uiState.value.connectionState ==
-                ConnectionState.DISCONNECTED
-            ) {
-                validatedNetwork = network
-            }
+            // Ikatan jaringan fisik dipakai cek IP provider
+            // juga saat CONNECTED (melewati VPN).
+            validatedNetwork = network
             val resumeAttempt =
                 if (pausedRetryAttempt >= 0) {
                     pausedRetryAttempt
@@ -1132,6 +1307,14 @@ class HomeViewModel : ViewModel() {
                 if (_uiState.value.connectionState ==
                     ConnectionState.CONNECTED
                 ) {
+                    // Dua-duanya dicek ulang: IP provider
+                    // kartu baru + IP tunnel membuktikan
+                    // tunnel hidup lewat provider baru.
+                    refreshLocalIp(
+                        manual = false, notify = false,
+                        force = true,
+                        retryAttempt = resumeAttempt
+                    )
                     refreshIp(manual = false, force = true)
                 } else {
                     refreshLocalIp(
@@ -1190,15 +1373,24 @@ class HomeViewModel : ViewModel() {
                 }
                 _uiState.update {
                     it.copy(
-                        tunnelIp = null,
-                        tunnelProvider = null,
+                        // IP tunnel lama tetap tampil
+                        // ditandai basi selama cek ulang
+                        // (0.1.112), tidak dikosongkan.
+                        tunnelIpStale = !it.tunnelIp
+                            .isNullOrEmpty(),
                         tunnelIpError = null,
                         ipRefreshing = true,
                         notice = if (manual) {
-                            "Mengecek ulang IP konfig…"
+                            "Mengecek ulang IP…"
                         } else {
                             it.notice
                         }
+                    )
+                }
+                if (manual) {
+                    refreshLocalIp(
+                        manual = true, notify = false,
+                        force = true
                     )
                 }
                 TunnelLogBus.requestTunnelIpRefresh()
@@ -1234,7 +1426,10 @@ class HomeViewModel : ViewModel() {
         tunnelIpWatchJob = viewModelScope.launch {
             val deadline = System.currentTimeMillis() + 30_000L
             while (System.currentTimeMillis() < deadline) {
-                if (_uiState.value.tunnelIp != null ||
+                if ((!_uiState.value.tunnelIp
+                        .isNullOrEmpty() &&
+                        !_uiState.value.tunnelIpStale) ||
+                    _uiState.value.tunnelIp?.isEmpty() == true ||
                     !_uiState.value.isConnected
                 ) {
                     break
@@ -1262,11 +1457,9 @@ class HomeViewModel : ViewModel() {
         force: Boolean = false,
         retryAttempt: Int = 0
     ) {
-        if (_uiState.value.connectionState !=
-            ConnectionState.DISCONNECTED
-        ) {
-            return
-        }
+        // 0.1.112: jalan juga saat CONNECTED — fetch
+        // terikat jaringan fisik NOT_VPN, jadi hasilnya
+        // IP provider kartu aktif, bukan IP tunnel.
         // Offline diketahui: jangan bakar retry/fetch.
         if (networkKnown && currentNetwork == null &&
             !manual
@@ -1309,7 +1502,7 @@ class HomeViewModel : ViewModel() {
                 },
                 localIpStale = !it.localIp.isNullOrEmpty(),
                 localIpError = null,
-                ipRefreshing = true,
+                providerIpRefreshing = true,
                 notice = if (notify && retryAttempt == 0) {
                     "Mengecek ulang IP provider…"
                 } else {
@@ -1318,6 +1511,7 @@ class HomeViewModel : ViewModel() {
             )
         }
         val network = validatedNetwork
+        lastCheckedPhysicalNetwork = currentNetwork
         val fetcher = PublicIpInfo.Fetcher()
         localIpFetcher = fetcher
         localIpJob = viewModelScope.launch {
@@ -1328,10 +1522,7 @@ class HomeViewModel : ViewModel() {
                     onDiagnostic = { diagnostics.add(it) }
                 )
             }
-            if (generation != localIpGeneration ||
-                _uiState.value.connectionState !=
-                ConnectionState.DISCONNECTED
-            ) {
+            if (generation != localIpGeneration) {
                 return@launch
             }
             when (result) {
@@ -1347,7 +1538,7 @@ class HomeViewModel : ViewModel() {
                             localIpCheckedAtMs =
                                 System.currentTimeMillis(),
                             localIpStale = false,
-                            ipRefreshing = false,
+                            providerIpRefreshing = false,
                             notice = if (notify) {
                                 "IP provider: ${result.info.ip}"
                             } else {
@@ -1383,17 +1574,14 @@ class HomeViewModel : ViewModel() {
                                 localIpError =
                                     "jaringan belum stabil — " +
                                         "mencoba lagi…",
-                                ipRefreshing = true
+                                providerIpRefreshing = true
                             )
                         }
                         localIpRetryJob =
                             viewModelScope.launch {
                                 delay(retryDelayMs)
                                 if (generation !=
-                                    localIpGeneration ||
-                                    _uiState.value
-                                        .connectionState !=
-                                    ConnectionState.DISCONNECTED
+                                    localIpGeneration
                                 ) {
                                     return@launch
                                 }
@@ -1425,7 +1613,7 @@ class HomeViewModel : ViewModel() {
                                 localIpError =
                                     "semua layanan " +
                                         "tidak terjangkau",
-                                ipRefreshing = false,
+                                providerIpRefreshing = false,
                                 notice = if (notify) {
                                     "Cek IP provider gagal: " +
                                         "semua layanan tidak " +

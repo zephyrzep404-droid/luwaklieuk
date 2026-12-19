@@ -97,25 +97,51 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f)
         )
         if (state.isConnected) {
-            val (label, color) = when (state.internetProof) {
-                InternetProof.VERIFIED ->
-                    tr("internet OK") to LuwakTokens.Green
-                InternetProof.CHECKING ->
-                    tr("tes internet…") to LuwakTokens.Gold
+            // Mock perbaikan 0.1.112: "Status OK" penuh
+            // hijau + teks emas saat internet terbukti;
+            // keadaan lain tetap pil garis jujur.
+            val verified =
+                state.internetProof == InternetProof.VERIFIED
+            val label = when (state.internetProof) {
+                InternetProof.VERIFIED -> tr("Status OK")
+                InternetProof.CHECKING -> tr("Status tes…")
                 InternetProof.UNPROVEN ->
-                    tr("internet belum terbukti") to LuwakTokens.Gold
+                    tr("Status belum terbukti")
             }
             Text(
                 text = label,
-                color = color,
+                color = if (verified) {
+                    LuwakTokens.Gold
+                } else {
+                    LuwakTokens.Gold
+                },
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Black,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .border(1.dp, color, RoundedCornerShape(999.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .then(
+                        if (verified) {
+                            Modifier.background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        LuwakTokens.Green
+                                            .copy(alpha = 0.85f),
+                                        LuwakTokens.Green
+                                    )
+                                ),
+                                RoundedCornerShape(999.dp)
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .border(
+                        1.dp, LuwakTokens.GoldSolid,
+                        RoundedCornerShape(999.dp)
+                    )
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
             )
         }
     }
@@ -198,32 +224,40 @@ fun JalurConfigCard(
     fun providerSuffix(provider: String?): String =
         provider?.takeIf { it.isNotBlank() }
             ?.let { " · $it" } ?: ""
-    val ipLine = when {
-        state.isConnected && state.tunnelIp == null ->
-            "IP: mengecek…"
-        state.isConnected && state.tunnelIp?.isEmpty() == true ->
-            "IP: gagal dicek" +
+    fun staleSuffix(stale: Boolean, checkedAtMs: Long?): String {
+        if (!stale) return ""
+        val jam = checkedAtMs?.let {
+            SimpleDateFormat("HH:mm", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+            }.format(Date(it))
+        }
+        return " (terakhir ${jam ?: "—"}, mengecek…)"
+    }
+    // Dua baris IP (0.1.112): tunnel + provider kartu
+    // aktif, masing-masing akurat dari jalurnya sendiri.
+    val tunnelIpLine = when {
+        !state.isConnected ->
+            tr("IP tunnel: — (belum connect)")
+        state.tunnelIp == null -> tr("IP tunnel: mengecek…")
+        state.tunnelIp.isEmpty() ->
+            tr("IP tunnel: gagal dicek") +
                 (state.tunnelIpError?.let { " ($it)" } ?: "")
-        state.isConnected -> "IP: ${state.tunnelIp}" +
-            providerSuffix(state.tunnelProvider)
-        state.localIp == null -> "IP: mengecek…"
+        else -> "IP tunnel: ${state.tunnelIp}" +
+            providerSuffix(state.tunnelProvider) +
+            staleSuffix(
+                state.tunnelIpStale, state.tunnelIpCheckedAtMs
+            )
+    }
+    val providerIpLine = when {
+        state.localIp == null -> tr("IP provider: mengecek…")
         state.localIp.isEmpty() ->
-            "IP: gagal dicek" +
+            tr("IP provider: gagal dicek") +
                 (state.localIpError?.let { " ($it)" } ?: "")
-        else -> "IP: ${state.localIp}" +
+        else -> "IP provider: ${state.localIp}" +
             providerSuffix(state.localProvider) +
-            if (state.localIpStale) {
-                val jam = state.localIpCheckedAtMs?.let {
-                    SimpleDateFormat("HH:mm", Locale.US)
-                        .apply {
-                            timeZone =
-                                TimeZone.getTimeZone("Asia/Jakarta")
-                        }.format(Date(it))
-                }
-                " (terakhir ${jam ?: "—"}, mengecek…)"
-            } else {
-                ""
-            }
+            staleSuffix(
+                state.localIpStale, state.localIpCheckedAtMs
+            )
     }
     val expiresAt = state.config?.expiresAtEpochMs ?: 0L
     val expiryText: String? = if (expiresAt > 0L) {
@@ -294,8 +328,9 @@ fun JalurConfigCard(
                     },
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    // 0.1.112: membungkus penuh, tidak
+                    // kepotong titik-titik (mock perbaikan).
+                    softWrap = true
                 )
             }
             if (jalur != null) {
@@ -335,25 +370,44 @@ fun JalurConfigCard(
                         .padding(horizontal = 9.dp, vertical = 3.dp)
                 )
             }
-            Text(
-                text = if (expanded) "⌃" else "⌄",
-                color = LuwakTokens.Cyan,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
+            CollapseChevron(expanded = expanded)
         }
         if (expanded) {
             if (jalur != null && jalur.certText.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = tr(jalur.certText),
-                    color = LuwakTokens.Muted,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            LuwakTokens.InnerCard,
+                            RoundedCornerShape(8.dp)
+                        )
+                        .border(
+                            1.dp,
+                            LuwakTokens.Gold.copy(alpha = 0.45f),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .padding(
+                            horizontal = 7.dp, vertical = 4.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement =
+                        Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = LuwakIcons.Security,
+                        contentDescription = null,
+                        tint = LuwakTokens.Gold,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = tr(jalur.certText),
+                        color = LuwakTokens.White,
+                        fontSize = 10.sp,
+                        softWrap = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
             Spacer(Modifier.height(6.dp))
             Box(
@@ -410,23 +464,30 @@ fun JalurConfigCard(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            Text(
+                text = tunnelIpLine,
+                color = LuwakTokens.White,
+                fontSize = 10.sp,
+                softWrap = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = ipLine,
+                    text = providerIpLine,
                     color = LuwakTokens.White,
                     fontSize = 10.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = true,
                     modifier = Modifier
                         .weight(1f)
                         .padding(end = 8.dp)
                 )
+                val refreshing = state.ipRefreshing ||
+                    state.providerIpRefreshing
                 Text(
-                    text = if (state.ipRefreshing) {
+                    text = if (refreshing) {
                         tr("↻ Mengecek…")
                     } else {
                         tr("↻ Refresh IP")
@@ -438,7 +499,7 @@ fun JalurConfigCard(
                     softWrap = false,
                     modifier = Modifier
                         .clickable {
-                            if (!state.ipRefreshing) onRefreshIp()
+                            if (!refreshing) onRefreshIp()
                         }
                         .padding(vertical = 4.dp)
                 )
@@ -528,19 +589,14 @@ fun TrafficRingkasCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                text = if (expanded) "⌃" else "⌄",
-                color = LuwakTokens.Cyan,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
+            CollapseChevron(expanded = expanded)
         }
         if (expanded) {
             Spacer(Modifier.height(4.dp))
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(88.dp)
                     .background(
                         LuwakTokens.LogBackground,
                         RoundedCornerShape(10.dp)
@@ -617,44 +673,89 @@ private fun RateColumn(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
+    // Kotak rate ringkas (mock perbaikan 0.1.112):
+    // label + angka sebaris, padding tipis, teks kecil;
+    // ruangnya diberikan ke grafik Trafik yang membesar.
     Column(
         modifier = modifier
             .background(
                 LuwakTokens.Card,
-                RoundedCornerShape(10.dp)
+                RoundedCornerShape(8.dp)
             )
             .border(
                 1.dp,
                 LuwakTokens.CardBorder.copy(alpha = 0.5f),
-                RoundedCornerShape(10.dp)
+                RoundedCornerShape(8.dp)
             )
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(horizontal = 6.dp, vertical = 3.dp)
     ) {
-        // Teks download/upload kecil (mock v3 revisi 2).
-        Text(
-            text = label,
-            color = accent,
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Black,
-            maxLines = 1,
-            softWrap = false
-        )
-        Text(
-            text = value,
-            color = accent,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                text = label,
+                color = accent,
+                fontSize = 7.5.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = value,
+                color = accent,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Text(
             text = session,
             color = LuwakTokens.Muted,
-            fontSize = 9.sp,
+            fontSize = 8.5.sp,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Ikon panah tutup-buka (mock perbaikan 0.1.112):
+ * tombol lingkaran gradien merah–cyan garis emas,
+ * chevron emas berputar halus — bukan panah teks kecil.
+ */
+@Composable
+fun CollapseChevron(
+    expanded: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        LuwakTokens.Pink.copy(alpha = 0.75f),
+                        LuwakTokens.Cyan.copy(alpha = 0.55f)
+                    )
+                ),
+                CircleShape
+            )
+            .border(1.dp, LuwakTokens.GoldSolid, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "⌄",
+            color = LuwakTokens.Gold,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier.graphicsLayer(
+                rotationZ = if (expanded) 180f else 0f
+            )
         )
     }
 }
