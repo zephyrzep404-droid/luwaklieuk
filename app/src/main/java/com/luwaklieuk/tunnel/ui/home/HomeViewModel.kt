@@ -15,6 +15,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigValidator
+import com.luwaklieuk.tunnel.core.config.InsecureApprovalStore
 import com.luwaklieuk.tunnel.core.config.InsecureGate
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.jalurTerpilih
@@ -665,12 +666,29 @@ class HomeViewModel(application: Application) :
         }
     }
 
-    fun confirmInsecureConnect() {
+    /** Konfig efektif yang sedang menunggu persetujuan
+     *  dialog sertifikat (0.2.6): sidik jarinya yang
+     *  disimpan bila user mencentang jangan tanya lagi. */
+    private var pendingInsecureConfig: LuwakConfig? = null
+
+    fun confirmInsecureConnect(dontAskAgain: Boolean = false) {
+        // Persetujuan tampil-sekali hanya disimpan bila
+        // user mencentang DAN memilih Tetap CONNECT.
+        if (dontAskAgain) {
+            pendingInsecureConfig?.let { pending ->
+                InsecureApprovalStore.approve(
+                    getApplication<Application>(), pending
+                )
+            }
+        }
+        pendingInsecureConfig = null
         _uiState.update { it.copy(insecureConfirmPending = false) }
         toggleConnection(insecureConfirmed = true)
     }
 
     fun dismissInsecureConfirm() {
+        // Batal tidak menyimpan persetujuan apa pun.
+        pendingInsecureConfig = null
         _uiState.update { it.copy(insecureConfirmPending = false) }
         appendLog(
             LogLine(
@@ -812,8 +830,19 @@ class HomeViewModel(application: Application) :
         // merinci alasannya; persetujuan ditandai transien
         // supaya service (lapis terakhir) bisa membedakan.
         val insecureReasons = InsecureGate.assess(effective)
-        if (insecureReasons.isNotEmpty() && !insecureConfirmed) {
-            _uiState.update {
+        // Tampil-sekali (0.2.6): konfig yang sudah
+        // disetujui user dengan centang jangan tanya lagi
+        // langsung jalan tanpa dialog. Sidik jari field
+        // keamanan berubah (edit host/SNI/mode) = tanya
+        // lagi. Konfig baru tetap ditanya sekali.
+        val alreadyApproved = insecureReasons.isNotEmpty() &&
+            InsecureApprovalStore.isApproved(
+                getApplication<Application>(), effective
+            )
+        if (insecureReasons.isNotEmpty() && !insecureConfirmed &&
+            !alreadyApproved
+        ) {
+            pendingInsecureConfig = effective
                 it.copy(
                     insecureConfirmPending = true,
                     insecureReasons = insecureReasons
@@ -826,8 +855,9 @@ class HomeViewModel(application: Application) :
             }
             return
         }
-        val confirmedEffective =
-            effective.copy(insecureConfirmed = insecureConfirmed)
+        val confirmedEffective = effective.copy(
+            insecureConfirmed = insecureConfirmed || alreadyApproved
+        )
         // CONNECTING dicatat SEBELUM request di-emit: ketukan
         // kedua sesudah ini membaca CONNECTING dan menjadi
         // BATAL, bukan CONNECT kedua (anti dobel-ketuk).

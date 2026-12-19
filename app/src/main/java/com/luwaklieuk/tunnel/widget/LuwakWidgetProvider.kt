@@ -11,6 +11,7 @@ import android.os.Build
 import android.widget.RemoteViews
 import com.luwaklieuk.tunnel.MainActivity
 import com.luwaklieuk.tunnel.R
+import com.luwaklieuk.tunnel.core.config.InsecureApprovalStore
 import com.luwaklieuk.tunnel.core.config.InsecureGate
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
@@ -77,11 +78,24 @@ class LuwakWidgetProvider : AppWidgetProvider() {
         // bisa meminta persetujuan — fail-closed, buka app
         // supaya dialog peringatan tampil di Home. Ketukan
         // widget bukan persetujuan sadar soal MITM/direct.
-        if (InsecureGate.assess(config).isNotEmpty()) {
+        // Tampil-sekali (0.2.6): konfig yang sudah disetujui
+        // user di dialog Home boleh jalan dari widget;
+        // belum disetujui tetap fail-closed membuka app.
+        val insecureReasons = InsecureGate.assess(config)
+        val approved = insecureReasons.isNotEmpty() &&
+            InsecureApprovalStore.isApproved(context, config)
+        if (insecureReasons.isNotEmpty() && !approved) {
             openApp(context)
             return
         }
-        val intent = LuwakVpnService.intent(context, config)
+        val intent = LuwakVpnService.intent(
+            context,
+            if (approved) {
+                config.copy(insecureConfirmed = true)
+            } else {
+                config
+            }
+        )
         if (PerAppVpnStore.readEnabled(context)) {
             val packages = PerAppVpnStore.readSelectedPackages(context)
             if (packages.isNotEmpty()) {

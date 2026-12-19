@@ -26,7 +26,9 @@ class InsecureGateTest {
         allowInsecure = allowInsecure,
         useTls = useTls,
         hysteriaInsecure = hysteriaInsecure,
-        rawV2rayJson = raw
+        rawV2rayJson = raw,
+        sourceFormat = ConfigFormat.LUWAK,
+        sourceFileName = "dummy.lwk"
     )
 
     @Test
@@ -201,5 +203,51 @@ class InsecureGateTest {
             v2rayReality = true
         )
         assertTrue(InsecureGate.assess(cfg).isEmpty())
+    }
+
+    @Test
+    fun sidikJariPersetujuanBerubahSaatHostAtauSniDiedit() {
+        val base = config(
+            TunnelMode.SSH_SSL_TLS, useTls = true,
+            sni = "bug.example.net"
+        )
+        val same = config(
+            TunnelMode.SSH_SSL_TLS, useTls = true,
+            sni = "bug.example.net"
+        )
+        val otherSni = config(
+            TunnelMode.SSH_SSL_TLS, useTls = true,
+            sni = "lain.example.net"
+        )
+        val otherHost = config(
+            TunnelMode.SSH_SSL_TLS, useTls = true,
+            host = "server2.example.com",
+            sni = "bug.example.net"
+        )
+        assertEquals(
+            InsecureApprovalStore.fingerprint(base),
+            InsecureApprovalStore.fingerprint(same)
+        )
+        assertTrue(
+            InsecureApprovalStore.fingerprint(base) !=
+                InsecureApprovalStore.fingerprint(otherSni)
+        )
+        assertTrue(
+            InsecureApprovalStore.fingerprint(base) !=
+                InsecureApprovalStore.fingerprint(otherHost)
+        )
+    }
+
+    @Test
+    fun teksSniPanjangJelasPilihanPengguna() {
+        val reasons = InsecureGate.assess(
+            config(
+                TunnelMode.SSH_SSL_TLS, useTls = true,
+                sni = "bug.example.net"
+            )
+        )
+        assertEquals(1, reasons.size)
+        assertTrue(reasons[0].contains("pilihan yang umum"))
+        assertTrue(reasons[0].contains("tampil sekali"))
     }
 }

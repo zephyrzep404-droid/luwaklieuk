@@ -23,6 +23,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigValidator
+import com.luwaklieuk.tunnel.core.config.InsecureApprovalStore
 import com.luwaklieuk.tunnel.core.config.InsecureGate
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
@@ -662,8 +663,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // mana pun yang sampai service tanpa persetujuan
         // dialog Home ditolak jujur sebelum engine/TUN.
         val insecureReasons = InsecureGate.assess(config)
+        // Tampil-sekali (0.2.6): persetujuan tersimpan per
+        // konfig juga dihormati lapis terakhir ini; tanpa
+        // persetujuan dialog maupun tersimpan, tetap tolak.
+        val approvedStored = insecureReasons.isNotEmpty() &&
+            InsecureApprovalStore.isApproved(this, config)
         if (insecureReasons.isNotEmpty() &&
-            !config.insecureConfirmed
+            !config.insecureConfirmed && !approvedStored
         ) {
             insecureReasons.forEach { reason ->
                 TunnelLogBus.emit(

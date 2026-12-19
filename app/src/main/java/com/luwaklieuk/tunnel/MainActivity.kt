@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +37,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
@@ -670,23 +672,83 @@ class MainActivity : ComponentActivity() {
                 }
                 fun exportConfig() { screen = Screen.EXPORT }
                 if (homeState.insecureConfirmPending) {
+                    // Dialog sertifikat tampil-sekali (0.2.6,
+                    // mock disetujui conk): keterangan panjang
+                    // jelas, centang jangan tanya lagi untuk
+                    // konfig ini, Batal tidak menyimpan.
+                    var dontAskAgain by remember {
+                        mutableStateOf(false)
+                    }
                     AlertDialog(
                         onDismissRequest = {
                             homeViewModel.dismissInsecureConfirm()
                         },
                         title = {
-                            Text(tr("Sertifikat tidak diverifikasi"))
+                            Text(
+                                tr(
+                                    "Sertifikat server " +
+                                        "tidak terverifikasi"
+                                )
+                            )
                         },
                         text = {
-                            Text(
-                                homeState.insecureReasons
-                                    .joinToString("\n\n") +
-                                    "\n\nTetap CONNECT?"
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .heightIn(max = 420.dp)
+                                    .verticalScroll(
+                                        rememberScrollState()
+                                    )
+                            ) {
+                                Text(
+                                    homeState.insecureReasons
+                                        .joinToString("\n\n") +
+                                        "\n\nTetap CONNECT?"
+                                )
+                                Row(
+                                    verticalAlignment =
+                                        Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 12.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = dontAskAgain,
+                                        onCheckedChange = {
+                                            dontAskAgain = it
+                                        }
+                                    )
+                                    Column {
+                                        Text(
+                                            tr(
+                                                "Jangan tanya lagi " +
+                                                    "untuk konfig ini"
+                                            ),
+                                            fontWeight =
+                                                FontWeight.Bold
+                                        )
+                                        Text(
+                                            tr(
+                                                "Dialog ini tidak " +
+                                                    "muncul lagi untuk " +
+                                                    "konfig yang sama. " +
+                                                    "Konfig baru tetap " +
+                                                    "ditanya. Pilihan " +
+                                                    "ini bisa direset " +
+                                                    "di Keamanan & " +
+                                                    "Koneksi."
+                                            ),
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                            }
                         },
                         confirmButton = {
                             TextButton(onClick = {
-                                homeViewModel.confirmInsecureConnect()
+                                homeViewModel
+                                    .confirmInsecureConnect(
+                                        dontAskAgain
+                                    )
                             }) { Text(tr("Tetap CONNECT")) }
                         },
                         dismissButton = {

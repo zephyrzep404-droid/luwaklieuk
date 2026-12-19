@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.config.InsecureApprovalStore
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.history.ConnectionHistoryEntry
 import com.luwaklieuk.tunnel.core.history.ConnectionHistoryStore
@@ -66,6 +67,14 @@ fun SecurityConnectionScreen(
     }
     var pendingHostKeyReset by remember {
         mutableStateOf<SshHostKeyStore.Entry?>(null)
+    }
+    var approvedCount by remember {
+        mutableStateOf(
+            InsecureApprovalStore.approvedCount(context)
+        )
+    }
+    var pendingApprovalReset by remember {
+        mutableStateOf(false)
     }
 
     fun update(next: ConnectionSettings) {
@@ -129,6 +138,55 @@ fun SecurityConnectionScreen(
                 },
                 fontSize = 11.sp
             )
+        }
+
+        SecurityCard(title = "PERINGATAN SERTIFIKAT") {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        tr(
+                            "Konfig yang sudah disetujui " +
+                                "tanpa ditanya lagi"
+                        ),
+                        color = LuwakTokens.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        tr(
+                            "Dialog sertifikat tidak " +
+                                "ditampilkan untuk konfig " +
+                                "tersebut. Reset untuk " +
+                                "menampilkan peringatan lagi " +
+                                "pada CONNECT berikutnya."
+                        ) + if (approvedCount > 0) {
+                            " (" + approvedCount +
+                                " konfig disetujui)"
+                        } else {
+                            " (belum ada yang disetujui)"
+                        },
+                        color = LuwakTokens.Muted,
+                        fontSize = 11.sp
+                    )
+                }
+                TextButton(
+                    onClick = { pendingApprovalReset = true },
+                    enabled = approvedCount > 0
+                ) {
+                    Text(
+                        tr("Reset"),
+                        color = if (approvedCount > 0) {
+                            LuwakTokens.Cyan
+                        } else {
+                            LuwakTokens.Muted
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
 
         SecurityCard(title = "HOST KEY SSH") {
@@ -228,6 +286,40 @@ fun SecurityConnectionScreen(
                 fontSize = 11.sp
             )
         }
+    }
+
+    if (pendingApprovalReset) {
+        AlertDialog(
+            onDismissRequest = { pendingApprovalReset = false },
+            title = {
+                Text(tr("Reset persetujuan sertifikat?"))
+            },
+            text = {
+                Text(
+                    tr(
+                        "Semua konfig yang sudah disetujui " +
+                            "tanpa ditanya lagi akan ditanya " +
+                            "lagi pada CONNECT berikutnya. " +
+                            "Konfig dan koneksi yang sedang " +
+                            "jalan tidak diubah."
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    InsecureApprovalStore.resetAll(context)
+                    approvedCount = 0
+                    pendingApprovalReset = false
+                }) {
+                    Text("Reset", color = LuwakTokens.Danger)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingApprovalReset = false }
+                ) { Text(tr("Batal")) }
+            }
+        )
     }
 
     pendingHostKeyReset?.let { entry ->

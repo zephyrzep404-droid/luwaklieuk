@@ -45,31 +45,95 @@ object InsecureGate {
         if (rawV2ray) {
             reasons += rawRisks(config.rawV2rayJson)
         } else if (config.allowInsecure && allowInsecureEffective(config)) {
-            reasons += "allowInsecure ON: sertifikat TLS server " +
-                "tidak diverifikasi, koneksi bisa disadap di " +
-                "tengah jalan (MITM)."
+            // 0.2.6 teks panjang jelas tampil-sekali
+            // (keputusan conk): risiko jujur, pilihan
+            // pengguna, tidak menakut-nakuti berulang.
+            reasons += "Konfig ini menyuruh aplikasi menerima " +
+                "sertifikat TLS apa pun (allowInsecure ON). " +
+                "Itu pilihan yang ada di konfig-nya, bukan " +
+                "berarti konfig-nya rusak.\n\n" +
+                "Akibatnya saja yang perlu diketahui: " +
+                "aplikasi tidak mencocokkan sertifikat TLS " +
+                "ke server tujuan. Sertifikat nama apa pun " +
+                "akan diterima, sehingga bungkus TLS koneksi " +
+                "ini bisa disadap atau dialihkan di tengah " +
+                "jalan oleh pihak lain.\n\n" +
+                "Memilih server dan konfig yang asal-usulnya " +
+                "tidak jelas tetap ada risikonya, dan itu " +
+                "keputusan pengguna konfig ini.\n\n" +
+                "Lanjutkan hanya kalau konfig ini dari sumber " +
+                "yang lo percaya. Dialog ini cukup tampil " +
+                "sekali untuk konfig ini."
         } else if (sshTlsHostnameUnverified(config)) {
-            // 0.2.4 teks dipadatkan 3 kalimat atas
-            // minta conk; gerbangnya sama, tidak
-            // dilemahkan.
-            reasons += "SNI beda dari host server. " +
-                "Sertifikat nama apa pun diterima, jadi " +
-                "koneksi bisa disadap di tengah jalan. " +
-                "Setujui hanya kalau memang begitu " +
-                "konfig-nya."
+            // 0.2.6 teks panjang jelas persis mock yang
+            // disetujui conk: SNI adalah pilihan pengguna
+            // (nama host sendiri atau nama bug provider),
+            // bukan soal benar/salah; akibat keamanannya
+            // yang dijelaskan sekali.
+            reasons += "SNI pada konfig ini memakai nama " +
+                "lain dari host server tujuan. Itu pilihan " +
+                "yang umum: SNI bisa diisi nama host server " +
+                "itu sendiri, bisa juga nama bug dari " +
+                "provider, tergantung mana yang bisa konek " +
+                "ke servernya. Jadi ini bukan berarti " +
+                "konfig-nya rusak atau pilihan SNI-nya " +
+                "salah.\n\n" +
+                "Akibatnya saja yang perlu diketahui: karena " +
+                "nama SNI beda dari host, aplikasi tidak bisa " +
+                "mencocokkan sertifikat TLS ke server tujuan. " +
+                "Sertifikat nama apa pun akan diterima, " +
+                "sehingga bungkus TLS koneksi ini bisa disadap " +
+                "atau dialihkan di tengah jalan oleh pihak " +
+                "lain. Kalau SNI memakai nama host itu sendiri " +
+                "dan sertifikatnya valid, dialog ini tidak " +
+                "muncul.\n\n" +
+                "Di dalamnya, SSH tetap terenkripsi dan kunci " +
+                "host server tetap dicek aplikasi. Tapi memilih " +
+                "server dan SNI yang asal-usulnya tidak jelas " +
+                "tetap ada risikonya, dan itu keputusan " +
+                "pengguna konfig ini.\n\n" +
+                "Lanjutkan hanya kalau konfig ini dari sumber " +
+                "yang lo percaya. Dialog ini cukup tampil " +
+                "sekali untuk konfig ini."
         }
         if (config.mode == TunnelMode.HYSTERIA2 &&
             config.hysteriaInsecure
         ) {
             reasons += if (config.hysteriaPinSha256.isNotBlank()) {
-                "Hysteria2 insecure ON (pin SHA256 terisi): " +
-                    "verifikasi sertifikat TLS dilewati, pin " +
-                    "hash yang menjaga — pastikan pin itu dari " +
-                    "server yang benar."
+                "Konfig Hysteria2 ini melewati verifikasi " +
+                    "sertifikat TLS (insecure ON), tapi pin " +
+                    "SHA256-nya terisi. Itu pilihan yang ada " +
+                    "di konfig-nya, bukan berarti konfig-nya " +
+                    "rusak.\n\n" +
+                    "Akibatnya saja yang perlu diketahui: yang " +
+                    "menjaga koneksi ini pin hash sertifikatnya, " +
+                    "bukan nama servernya. Kalau pin itu bukan " +
+                    "dari server yang benar, koneksi bisa " +
+                    "dialihkan ke server lain.\n\n" +
+                    "Memilih server yang asal-usulnya tidak " +
+                    "jelas tetap ada risikonya, dan itu " +
+                    "keputusan pengguna konfig ini.\n\n" +
+                    "Lanjutkan hanya kalau konfig ini dari " +
+                    "sumber yang lo percaya. Dialog ini cukup " +
+                    "tampil sekali untuk konfig ini."
             } else {
-                "Hysteria2 insecure ON: sertifikat TLS server " +
-                    "tidak diverifikasi, koneksi bisa disadap " +
-                    "di tengah jalan (MITM)."
+                "Konfig Hysteria2 ini menyuruh aplikasi " +
+                    "menerima sertifikat TLS apa pun " +
+                    "(insecure ON). Itu pilihan yang ada di " +
+                    "konfig-nya, bukan berarti konfig-nya " +
+                    "rusak.\n\n" +
+                    "Akibatnya saja yang perlu diketahui: " +
+                    "aplikasi tidak mencocokkan sertifikat TLS " +
+                    "ke server tujuan. Sertifikat nama apa pun " +
+                    "akan diterima, sehingga koneksi ini bisa " +
+                    "disadap atau dialihkan di tengah jalan " +
+                    "oleh pihak lain.\n\n" +
+                    "Memilih server yang asal-usulnya tidak " +
+                    "jelas tetap ada risikonya, dan itu " +
+                    "keputusan pengguna konfig ini.\n\n" +
+                    "Lanjutkan hanya kalau konfig ini dari " +
+                    "sumber yang lo percaya. Dialog ini cukup " +
+                    "tampil sekali untuk konfig ini."
             }
         }
         return reasons
@@ -140,9 +204,20 @@ object InsecureGate {
                 freedomTags += tag
             }
             if (i == 0 && protocol == "freedom") {
-                reasons += "Raw JSON: outbound pertama adalah " +
-                    "freedom (direct) — trafik yang tidak kena " +
-                    "rule keluar langsung TANPA tunnel."
+                reasons += "Konfig JSON mentah ini outbound " +
+                    "pertamanya freedom (direct). Itu pilihan " +
+                    "yang ada di konfig-nya, bukan berarti " +
+                    "konfig-nya rusak.\n\n" +
+                    "Akibatnya saja yang perlu diketahui: " +
+                    "trafik yang tidak kena rule keluar langsung " +
+                    "TANPA tunnel, jadi sebagian koneksi tidak " +
+                    "lewat VPN sama sekali.\n\n" +
+                    "Memakai konfig yang asal-usulnya tidak " +
+                    "jelas tetap ada risikonya, dan itu " +
+                    "keputusan pengguna konfig ini.\n\n" +
+                    "Lanjutkan hanya kalau konfig ini dari " +
+                    "sumber yang lo percaya. Dialog ini cukup " +
+                    "tampil sekali untuk konfig ini."
             }
             val stream = outbound.optJSONObject("streamSettings")
             if (stream?.optString("security")
@@ -155,9 +230,22 @@ object InsecureGate {
             }
         }
         if (insecureOutbound) {
-            reasons += "Raw JSON allowInsecure ON: sertifikat " +
-                "TLS server tidak diverifikasi, koneksi bisa " +
-                "disadap di tengah jalan (MITM)."
+            reasons += "Konfig JSON mentah ini menyuruh " +
+                "aplikasi menerima sertifikat TLS apa pun " +
+                "(allowInsecure ON). Itu pilihan yang ada di " +
+                "konfig-nya, bukan berarti konfig-nya rusak.\n\n" +
+                "Akibatnya saja yang perlu diketahui: aplikasi " +
+                "tidak mencocokkan sertifikat TLS ke server " +
+                "tujuan. Sertifikat nama apa pun akan " +
+                "diterima, sehingga bungkus TLS koneksi ini " +
+                "bisa disadap atau dialihkan di tengah jalan " +
+                "oleh pihak lain.\n\n" +
+                "Memilih server dan konfig yang asal-usulnya " +
+                "tidak jelas tetap ada risikonya, dan itu " +
+                "keputusan pengguna konfig ini.\n\n" +
+                "Lanjutkan hanya kalau konfig ini dari sumber " +
+                "yang lo percaya. Dialog ini cukup tampil " +
+                "sekali untuk konfig ini."
         }
         if (freedomTags.isEmpty()) return reasons
         // Chaining ke freedom: outbound tunnel yang dial-nya
@@ -176,10 +264,21 @@ object InsecureGate {
             if (dialerProxy in freedomTags ||
                 proxyTag in freedomTags
             ) {
-                reasons += "Raw JSON: outbound tunnel " +
-                    "chaining (dialerProxy/proxySettings) ke " +
-                    "freedom (direct) — trafiknya keluar " +
-                    "langsung TANPA tunnel."
+                reasons += "Konfig JSON mentah ini outbound " +
+                    "tunnel-nya chaining (dialerProxy/" +
+                    "proxySettings) ke freedom (direct). Itu " +
+                    "pilihan yang ada di konfig-nya, bukan " +
+                    "berarti konfig-nya rusak.\n\n" +
+                    "Akibatnya saja yang perlu diketahui: " +
+                    "trafiknya keluar langsung TANPA tunnel, " +
+                    "jadi koneksi itu tidak lewat VPN sama " +
+                    "sekali walau tampilannya masuk tunnel.\n\n" +
+                    "Memakai konfig yang asal-usulnya tidak " +
+                    "jelas tetap ada risikonya, dan itu " +
+                    "keputusan pengguna konfig ini.\n\n" +
+                    "Lanjutkan hanya kalau konfig ini dari " +
+                    "sumber yang lo percaya. Dialog ini cukup " +
+                    "tampil sekali untuk konfig ini."
                 break
             }
         }
@@ -211,9 +310,20 @@ object InsecureGate {
                 rule.optString("outboundTag") in freedomTags ||
                     rule.optString("balancerTag") in freedomBalancers
             if (toFreedom && ruleIsBroad(rule)) {
-                reasons += "Raw JSON: rule routing direct yang " +
-                    "luas — sebagian/semua trafik bisa keluar " +
-                    "langsung TANPA tunnel."
+                reasons += "Konfig JSON mentah ini punya rule " +
+                    "routing direct yang luas. Itu pilihan yang " +
+                    "ada di konfig-nya, bukan berarti " +
+                    "konfig-nya rusak.\n\n" +
+                    "Akibatnya saja yang perlu diketahui: " +
+                    "sebagian atau semua trafik bisa keluar " +
+                    "langsung TANPA tunnel, jadi koneksi itu " +
+                    "tidak lewat VPN sama sekali.\n\n" +
+                    "Memakai konfig yang asal-usulnya tidak " +
+                    "jelas tetap ada risikonya, dan itu " +
+                    "keputusan pengguna konfig ini.\n\n" +
+                    "Lanjutkan hanya kalau konfig ini dari " +
+                    "sumber yang lo percaya. Dialog ini cukup " +
+                    "tampil sekali untuk konfig ini."
                 break
             }
         }
