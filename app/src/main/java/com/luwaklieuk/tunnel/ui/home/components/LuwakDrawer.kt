@@ -1,6 +1,9 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
+import com.luwaklieuk.tunnel.ui.theme.AppThemeChoice
+import com.luwaklieuk.tunnel.ui.theme.LuwakThemeState
+import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -299,6 +302,31 @@ fun LuwakDrawerContent(
                 // Label jujur 0.1.67: kamus English baru
                 // menu utama, sisanya Indonesia.
                 AppLanguage.ENGLISH -> "English (parsial)"
+            }
+        )
+        // Tema 0.2.11: ketuk ganti Sistem -> Gelap ->
+        // Terang Krem -> Terang Cyan, persisten, langsung
+        // berlaku ke Home/panel/drawer (token warna).
+        DrawerRow(
+            LuwakIcons.Tune,
+            "Tema",
+            {
+                val next = when (LuwakThemeState.choice) {
+                    AppThemeChoice.SYSTEM -> AppThemeChoice.DARK
+                    AppThemeChoice.DARK -> AppThemeChoice.LIGHT_CREAM
+                    AppThemeChoice.LIGHT_CREAM -> AppThemeChoice.LIGHT_CYAN
+                    AppThemeChoice.LIGHT_CYAN -> AppThemeChoice.SYSTEM
+                }
+                LuwakThemeState.choice = next
+                val night = (drawerContext.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                LuwakTokens.applyTheme(LuwakThemeState.resolve(night))
+                AppSettingsStore.saveAppTheme(drawerContext, next.name)
+            },
+            value = when (LuwakThemeState.choice) {
+                AppThemeChoice.SYSTEM -> "Sistem (ikut HP)"
+                AppThemeChoice.DARK -> "Gelap"
+                AppThemeChoice.LIGHT_CREAM -> "Terang Krem"
+                AppThemeChoice.LIGHT_CYAN -> "Terang Cyan"
             }
         )
         DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
