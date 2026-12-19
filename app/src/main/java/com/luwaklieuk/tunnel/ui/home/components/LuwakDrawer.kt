@@ -3,7 +3,6 @@ package com.luwaklieuk.tunnel.ui.home.components
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.AppThemeChoice
 import com.luwaklieuk.tunnel.ui.theme.LuwakThemeState
-import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
