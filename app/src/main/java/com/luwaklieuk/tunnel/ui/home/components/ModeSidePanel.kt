@@ -349,10 +349,11 @@ fun ModeSidePanel(
                     )
                 )
                 .background(
-                    Brush.verticalGradient(
+                    Brush.linearGradient(
                         listOf(
-                            Color(0xFFFDF8E8).copy(alpha = 0.985f),
-                            Color(0xFFFAF0D6).copy(alpha = 0.97f)
+                            Color(0xFF2B1018),
+                            Color(0xFF0B1220),
+                            Color(0xFF06222B)
                         )
                     )
                 )
@@ -375,12 +376,12 @@ fun ModeSidePanel(
                 .then(dragModifier)
                 .padding(
                     start = 10.dp, end = 10.dp,
-                    top = 14.dp, bottom = 12.dp
+                    top = 10.dp, bottom = 8.dp
                 )
         ) {
             Text(
                 tr("PILIH MODE"),
-                color = Color(0xFF8A5A08),
+                color = LuwakTokens.Gold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 2.sp,
@@ -392,16 +393,15 @@ fun ModeSidePanel(
             Spacer(Modifier.height(3.dp))
             Text(
                 tr(
-                    "Ketuk mode buat editornya · geser kanan " +
-                        "buat menutup · terkunci saat CONNECTED"
+                    "Ketuk mode · geser kanan menutup"
                 ),
-                color = Color(0xFF5B6B7A),
+                color = Color(0xFFB8C7D1),
                 fontSize = 9.5.sp,
                 lineHeight = 13.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             // 0.2.4: TANPA weight, weight(1f) membuat
             // kolom panel setinggi layar walau isi
             // pendek (screenshot conk kepotong di
@@ -436,13 +436,13 @@ fun ModeSidePanel(
                 for ((groupLabel, groupModes) in groups) {
                     Text(
                         tr(groupLabel),
-                        color = Color(0xFFA41623),
+                        color = Color(0xFFFF6B6B),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 2.sp,
                         modifier = Modifier.padding(
-                            start = 4.dp, top = 8.dp,
-                            bottom = 3.dp
+                            start = 4.dp, top = 6.dp,
+                            bottom = 2.dp
                         )
                     )
                 for (mode in groupModes) {
@@ -450,7 +450,7 @@ fun ModeSidePanel(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 35.dp)
                             .then(
                                 if (
                                     mode == TunnelMode.UDP_CUSTOM ||
@@ -494,7 +494,7 @@ fun ModeSidePanel(
                             }
                             .padding(
                                 horizontal = 6.dp,
-                                vertical = 4.dp
+                                vertical = 2.dp
                             ),
                         verticalAlignment =
                             Alignment.CenterVertically
@@ -503,7 +503,7 @@ fun ModeSidePanel(
                         // garis emas + logo, seperti mock.
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(22.dp)
                                 .clip(CircleShape)
                                 .background(
                                     Brush.linearGradient(
@@ -527,7 +527,7 @@ fun ModeSidePanel(
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(22.dp)
+                                    .size(18.dp)
                                     .clip(CircleShape)
                             )
                         }
@@ -539,10 +539,9 @@ fun ModeSidePanel(
                                     mode == TunnelMode.UDP_CUSTOM ||
                                     mode == TunnelMode.PSIPHON
                                 ) {
-                                    Color(0xFF16222E)
-                                        .copy(alpha = 0.45f)
+                                    Color.White.copy(alpha = 0.45f)
                                 } else {
-                                    Color(0xFF16222E)
+                                    Color.White
                                 },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -552,7 +551,7 @@ fun ModeSidePanel(
                             )
                             Text(
                                 tr(mode.panelUse()),
-                                color = Color(0xFF5B6B7A),
+                                color = Color(0xFF9FB6C4),
                                 fontSize = 9.sp,
                                 maxLines = 1,
                                 softWrap = false,
@@ -562,7 +561,7 @@ fun ModeSidePanel(
                         if (selected) {
                             Text(
                                 tr("AKTIF"),
-                                color = Color(0xFF8A5A08),
+                                color = LuwakTokens.Gold,
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
