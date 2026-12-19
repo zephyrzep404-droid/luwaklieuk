@@ -87,7 +87,7 @@ fun HomeHeader(
                 contentDescription = "Logo Luwaklieuk",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
                     .border(2.dp, LuwakTokens.AccentGradient, CircleShape)
             )
@@ -103,7 +103,7 @@ fun HomeHeader(
                     "LUWAKLIEUK",
                     style = TextStyle(
                         color = LuwakTokens.Gold,
-                        fontSize = 20.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.sp
                     ),
@@ -112,45 +112,15 @@ fun HomeHeader(
                 )
                 Text(
                     "V P N   T U N N E L I N G",
-                    fontSize = 12.sp,
+                    fontSize = 10.5.sp,
                     color = LuwakTokens.Cyan,
                     maxLines = 1,
                     softWrap = false
                 )
             }
-            // 0.1.89 (mock revisi disetujui conk): tombol
-            // MODE polos kanan atas — grid titik kecil
-            // cyan + teks MODE putih + panah emas, TANPA
-            // bungkus kolom/gradien/garis. Mode terpilih
-            // tetap tertulis di kartu status.
-            Row(
-                modifier = Modifier
-                    .clickable(onClick = onModeButtonClick)
-                    .padding(horizontal = 6.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    LuwakIcons.Apps,
-                    contentDescription = tr("Pilih mode tunneling"),
-                    tint = LuwakTokens.Cyan,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    tr("MODE"),
-                    color = LuwakTokens.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    if (modeExpanded) "\u25b4" else "\u25be",
-                    color = LuwakTokens.Gold,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            // 0.1.114: tombol MODE kanan atas pindah
+            // jadi tab kecil tepi kanan Home
+            // (ModeSidePanel), header lebih ringkas.
             if (SHOW_HEADER_ACTIONS) {
                 HeaderIconButton(LuwakIcons.Share, "Share", onShareClick)
                 Box {

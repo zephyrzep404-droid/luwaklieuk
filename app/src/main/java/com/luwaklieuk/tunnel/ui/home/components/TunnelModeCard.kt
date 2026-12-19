@@ -112,7 +112,7 @@ fun ModeChipsGrid(
 
 /** Kegunaan singkat tiap mode (0.1.89), jujur soal
  * mode kerangka yang mesinnya belum tersedia. */
-private fun TunnelMode.modeUse(): String = when (this) {
+fun TunnelMode.modeUse(): String = when (this) {
     TunnelMode.SSH_DIRECT -> "SSH langsung ke server"
     TunnelMode.SSH_WEBSOCKET -> "SSH lewat WebSocket"
     TunnelMode.SSH_SSL_TLS -> "SSH + TLS, SNI bug host"

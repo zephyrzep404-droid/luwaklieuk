@@ -110,7 +110,7 @@ fun LuwakDrawerContent(
             .fillMaxWidth(0.78f)
             .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 14.dp)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
     ) {
         // Header drawer: logo + nama + subjudul + tim + versi.
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -120,20 +120,20 @@ fun LuwakDrawerContent(
                 contentDescription = "Logo Luwaklieuk",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(36.dp)
                     .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                     .border(1.dp, LuwakTokens.AccentGradient, RoundedCornerShape(LuwakTokens.ChipRadius))
             )
             Column(modifier = Modifier.padding(start = 10.dp)) {
-                Text(tr("LUWAKLIEUK"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold, maxLines = 1, softWrap = false)
-                Text(tr("VPN Tunneling"), fontSize = 11.sp, color = LuwakTokens.Cyan, maxLines = 1, softWrap = false)
-                Text(tr("2026 © aconk&bhod team"), fontSize = 10.5.sp, color = LuwakTokens.White)
-                Text(tr("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), fontSize = 10.5.sp, color = LuwakTokens.Muted)
+                Text(tr("LUWAKLIEUK"), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold, maxLines = 1, softWrap = false)
+                Text(tr("VPN Tunneling"), fontSize = 10.sp, color = LuwakTokens.Cyan, maxLines = 1, softWrap = false)
+                Text(tr("2026 © aconk&bhod team"), fontSize = 9.5.sp, color = LuwakTokens.White)
+                Text(tr("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"), fontSize = 9.5.sp, color = LuwakTokens.Muted)
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
 
         DrawerSectionTitle("MENU")
         DrawerSectionCard {
@@ -173,7 +173,7 @@ fun LuwakDrawerContent(
         )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         DrawerSectionTitle("PENGATURAN")
         DrawerSectionCard {
         // Auto Ping 0.1.31: halaman Pengaturan sendiri
@@ -243,7 +243,7 @@ fun LuwakDrawerContent(
         )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         DrawerSectionTitle("UTILITAS")
         DrawerSectionCard {
         // Ping Semua Server (0.1.40): aksi sekali jalan di
@@ -285,7 +285,7 @@ fun LuwakDrawerContent(
 
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         DrawerSectionTitle("TENTANG")
         DrawerSectionCard {
         DrawerRow(
@@ -308,12 +308,12 @@ private fun DrawerSectionTitle(title: String) {
     Text(
         title,
         color = LuwakTokens.Gold,
-        fontSize = 11.sp,
+        fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false
     )
-    Spacer(Modifier.height(3.dp))
+    Spacer(Modifier.height(2.dp))
 }
 
 /**
@@ -331,7 +331,7 @@ private fun DrawerSectionCard(content: @Composable () -> Unit) {
             .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
             .background(LuwakTokens.InnerCard)
             .goldCornerLines(LuwakTokens.ButtonRadius)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
     ) {
         content()
     }
@@ -362,18 +362,18 @@ private fun DrawerRow(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 2.dp, vertical = 7.dp)
+                .padding(horizontal = 2.dp, vertical = 5.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 11.dp)
+                    .padding(start = 9.dp)
             ) {
                 Text(
                     tr(label),
                     color = LuwakTokens.White,
-                    fontSize = 13.5.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -381,7 +381,7 @@ private fun DrawerRow(
                     Text(
                         tr(subtitle),
                         color = LuwakTokens.Muted,
-                        fontSize = 10.5.sp,
+                        fontSize = 9.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -391,7 +391,7 @@ private fun DrawerRow(
                 Text(
                     tr(value),
                     color = LuwakTokens.Cyan,
-                    fontSize = 11.5.sp,
+                    fontSize = 10.5.sp,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(start = 8.dp)
@@ -424,7 +424,7 @@ private fun DrawerRow(
         if (divider) {
             HorizontalDivider(
                 color = LuwakTokens.CardBorder.copy(alpha = 0.18f),
-                modifier = Modifier.padding(start = 31.dp)
+                modifier = Modifier.padding(start = 27.dp)
             )
         }
     }
@@ -449,16 +449,16 @@ private fun DrawerToggleRow(
             .clickable(onClick = onToggle)
             .padding(horizontal = 2.dp, vertical = 2.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(18.dp))
         Text(
             tr(label),
             color = LuwakTokens.White,
-            fontSize = 13.5.sp,
+            fontSize = 12.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 11.dp)
+                .padding(start = 9.dp)
         )
         Switch(
             checked = checked,
@@ -475,7 +475,7 @@ private fun DrawerToggleRow(
     if (divider) {
         HorizontalDivider(
             color = LuwakTokens.CardBorder.copy(alpha = 0.18f),
-            modifier = Modifier.padding(start = 31.dp)
+            modifier = Modifier.padding(start = 27.dp)
         )
     }
     }

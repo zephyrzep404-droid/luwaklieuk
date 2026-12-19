@@ -67,7 +67,7 @@ import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficRingkasCard
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
-import com.luwaklieuk.tunnel.ui.home.components.ModeChipsGrid
+import com.luwaklieuk.tunnel.ui.home.components.ModeSidePanel
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.ui.i18n.tr
@@ -170,7 +170,7 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(LuwakTokens.ScreenPadding)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             HomeHeader(
                 state = state,
@@ -183,30 +183,15 @@ fun HomeScreen(
                     modeExpanded = !modeExpanded
                 }
             )
-            if (modeExpanded) {
-                Spacer(Modifier.height(6.dp))
-                // 12 chip yang PERSIS sama (0.1.86 B1->C1);
-                // ketuk chip = editor mode itu jalur yang
-                // sama, terkunci saat CONNECTED lewat
-                // selectMode di MainActivity.
-                ModeChipsGrid(
-                    selectedMode = state.selectedMode,
-                    onModeSelected = { mode ->
-                        modeExpanded = false
-                        onModeSelected(mode)
-                    },
-                    showTitle = false
-                )
-            }
             // Notice hanya Snackbar (MainActivity) — teks
             // inline lama membuat pesan tampil dobel.
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             // Home ringkas 0.1.111 (mock v3 revisi 2):
             // status satu baris, tombol lebar, kartu
             // Jalur Terpilih + konfig menyatu, DNS
             // Cloudflare terlihat, kartu Trafik.
             HomeStatusLine(state = state)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             ConnectButton(
                 buttonText = state.connectButtonText,
                 isConnected = state.isConnected,
@@ -214,7 +199,7 @@ fun HomeScreen(
                 onClick = onToggleConnection,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             JalurConfigCard(
                 state = state,
                 expanded = statusExpanded,
@@ -231,12 +216,12 @@ fun HomeScreen(
                 },
                 onRefreshIp = onRefreshIp
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             DnsCloudflareRow(
                 enabled = state.customDnsEnabled,
                 onToggle = onToggleCustomDns
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             TrafficRingkasCard(
                 state = state,
                 expanded = trafficExpanded,
@@ -297,7 +282,7 @@ fun HomeScreen(
                             "beda dari konfig aktif " +
                             "(${activeMode.label}). CONNECT tidak " +
                             "jalan dengan mode lain di atas konfig " +
-                            "ini \u2014 buka tombol MODE kanan atas, " +
+                            "ini \u2014 buka tab MODE tepi kanan, " +
                             "ketuk mode " +
                             "${state.selectedMode.label} untuk buat " +
                             "konfig mode itu di editor, atau ketuk " +
@@ -327,6 +312,15 @@ fun HomeScreen(
                 Spacer(Modifier.height(24.dp))
             }
         }
+        // 0.1.114: tab MODE tepi kanan + panel mode
+        // transparan geser kiri-kanan (mock conk).
+        ModeSidePanel(
+            selectedMode = state.selectedMode,
+            expanded = modeExpanded,
+            onExpandedChange = { modeExpanded = it },
+            onModeSelected = onModeSelected,
+            isConnected = state.isConnected
+        )
         }
 }
 
@@ -481,7 +475,7 @@ private fun LogOverlayPanel(
                 }
             )
             .goldCornerLines()
-            .padding(LuwakTokens.CardPadding)
+            .padding(10.dp)
     ) {
         Row(
             modifier = Modifier
@@ -616,7 +610,7 @@ private fun LogOverlayPanel(
         // Aksi log tetap ada (0.1.89 tab LOG dihapus):
         // salin/hapus/ekspor dari panel mini ini.
         // 0.1.105: switch Auto Ping kanan bawah sebaris.
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

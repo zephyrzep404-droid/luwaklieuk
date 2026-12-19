@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -292,7 +293,7 @@ fun JalurConfigCard(
                 RoundedCornerShape(12.dp)
             )
             .goldCornerLines()
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 9.dp, vertical = 6.dp)
     ) {
         Row(
             modifier = Modifier
@@ -563,7 +564,7 @@ fun TrafficRingkasCard(
                 RoundedCornerShape(LuwakTokens.ChipRadius)
             )
             .goldCornerLines(LuwakTokens.ChipRadius)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
     ) {
         Row(
             modifier = Modifier
@@ -723,41 +724,31 @@ private fun RateColumn(
 }
 
 /**
- * Ikon panah tutup-buka (mock perbaikan 0.1.112):
- * tombol lingkaran gradien merah–cyan garis emas,
- * chevron emas berputar halus — bukan panah teks kecil.
+ * Ikon panah tutup-buka (0.1.114, pilihan 5 conk):
+ * panah emasnya saja, TANPA lingkaran dan tanpa
+ * kolom/pil pengurung, berputar halus saat kartu
+ * ditutup/dibuka.
  */
 @Composable
 fun CollapseChevron(
     expanded: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "collapseChevronRotation"
+    )
+    Text(
+        text = "⌄",
+        color = LuwakTokens.Gold,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Black,
+        maxLines = 1,
+        softWrap = false,
         modifier = modifier
-            .size(22.dp)
-            .clip(CircleShape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        LuwakTokens.Pink.copy(alpha = 0.75f),
-                        LuwakTokens.Cyan.copy(alpha = 0.55f)
-                    )
-                ),
-                CircleShape
-            )
-            .border(1.dp, LuwakTokens.GoldSolid, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "⌄",
-            color = LuwakTokens.Gold,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Black,
-            modifier = Modifier.graphicsLayer(
-                rotationZ = if (expanded) 180f else 0f
-            )
-        )
-    }
+            .padding(horizontal = 4.dp)
+            .graphicsLayer(rotationZ = rotation)
+    )
 }
 
 private fun formatRingkasBytes(bytes: Long): String {
