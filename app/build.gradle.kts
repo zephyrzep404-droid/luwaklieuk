@@ -35,8 +35,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 212
-        versionName = "0.2.12"
+        versionCode = 213
+        versionName = "0.2.13"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -1077,8 +1077,8 @@ dependencies {
     // jadi implementasi aslinya ditarik khusus test.
     // testImplementation TIDAK masuk APK. android.util.Base64
     // diganti shadow test di src/test/java/android/util/.
-    // Jalankan: gradle testDebugUnitTest (workflow CI saat
-    // ini hanya assembleDebug — test belum jalan di CI).
+    // Jalankan: gradle testDebugUnitTest (workflow CI
+    // menjalankannya sebelum assembleDebug sejak 0.2.13).
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     // 0.1.46 diet aman: ui-tooling/ui-test-manifest dihapus —

@@ -14,7 +14,9 @@ class ExportFileNameTest {
         name = "Konfig Dummy",
         mode = TunnelMode.SSH_DIRECT,
         serverHost = "ssh.example.com",
-        serverPort = 22
+        serverPort = 22,
+        sourceFormat = ConfigFormat.LUWAK,
+        sourceFileName = "konfig-dummy.lwk"
     )
 
     @Test
