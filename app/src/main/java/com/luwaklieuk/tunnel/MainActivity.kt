@@ -196,6 +196,14 @@ class MainActivity : ComponentActivity() {
         // di rememberSaveable bisa crash sebelum splash.
         // Harga jujurnya: rotasi me-reset layar ke Home.
         super.onCreate(null)
+        // 0.2.4: Force Dark Android dimatikan. Tema
+        // aplikasi sudah gelap sendiri; panel MODE
+        // putih transparan di HP mode gelap dibalik
+        // paksa jadi gelap + teks gelap jadi putih
+        // (screenshot conk v0.2.2), tidak sama mock.
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.decorView.isForceDarkAllowed = false
+        }
         LuwakI18n.language = runCatching { AppLanguage.valueOf(AppSettingsStore.readAppLanguage(this)) }.getOrDefault(AppLanguage.SYSTEM)
         // Aplikasi dibuka dari ketukan file config: antrekan
         // URI-nya; komposisi memprosesnya begitu ViewModel siap.

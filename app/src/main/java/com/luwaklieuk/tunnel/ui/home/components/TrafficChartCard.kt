@@ -80,12 +80,7 @@ fun TrafficChartCard(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
-            Text(
-                text = if (expanded) "\u2303" else "\u2304",
-                color = LuwakTokens.Cyan,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
+            CollapseChevron(expanded = expanded)
         }
         if (expanded) {
             Spacer(Modifier.height(4.dp))
