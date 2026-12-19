@@ -400,14 +400,14 @@ fun ModeSidePanel(
                 lineHeight = 13.sp
             )
             Spacer(Modifier.height(8.dp))
-            // 0.2.4: TANPA weight — weight(1f) membuat
+            // 0.2.4: TANPA weight, weight(1f) membuat
             // kolom panel setinggi layar walau isi
             // pendek (screenshot conk kepotong di
-            // Psiphon). Sekarang tinggi mengikuti isi,
-            // scroll hanya kalau layar pendek.
+            // Psiphon). Tinggi mengikuti isi, scroll
+            // hanya kalau layar pendek.
             Column(
                 modifier = Modifier
-                    .heightIn(max = maxHeight - 150.dp)
+                    .heightIn(max = 640.dp)
                     .verticalScroll(rememberScrollState())
             ) {
                 for (mode in TunnelMode.entries) {
