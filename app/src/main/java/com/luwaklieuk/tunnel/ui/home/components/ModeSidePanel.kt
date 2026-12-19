@@ -405,9 +405,12 @@ fun ModeSidePanel(
             // pendek (screenshot conk kepotong di
             // Psiphon). Tinggi mengikuti isi, scroll
             // hanya kalau layar pendek.
+            // 0.2.5: tanpa weight sama sekali, tinggi
+            // kolom mengikuti isi (terpangkas sesudah
+            // Hysteria2); batas 640dp di kolom luar
+            // membuat scroll hanya di layar pendek.
             Column(
                 modifier = Modifier
-                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
             ) {
                 for (mode in TunnelMode.entries) {
@@ -446,7 +449,7 @@ fun ModeSidePanel(
                             }
                             .padding(
                                 horizontal = 7.dp,
-                                vertical = 4.dp
+                                vertical = 5.dp
                             ),
                         verticalAlignment =
                             Alignment.CenterVertically
@@ -487,7 +490,15 @@ fun ModeSidePanel(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 mode.panelLabel(),
-                                color = Color(0xFF16222E),
+                                color = if (
+                                    mode == TunnelMode.UDP_CUSTOM ||
+                                    mode == TunnelMode.PSIPHON
+                                ) {
+                                    Color(0xFF16222E)
+                                        .copy(alpha = 0.45f)
+                                } else {
+                                    Color(0xFF16222E)
+                                },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
