@@ -843,6 +843,7 @@ class HomeViewModel(application: Application) :
             !alreadyApproved
         ) {
             pendingInsecureConfig = effective
+            _uiState.update {
                 it.copy(
                     insecureConfirmPending = true,
                     insecureReasons = insecureReasons
