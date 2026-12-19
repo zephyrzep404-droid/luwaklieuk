@@ -79,7 +79,7 @@ fun ModeSidePanel(
     val panelWidth = 222.dp
     val density = LocalDensity.current
     val panelWidthPx = with(density) { panelWidth.toPx() }
-    val offset = remember { Animatable(panelWidthPx) }
+    val panelOffset = remember { Animatable(panelWidthPx) }
     var dragging by remember { mutableStateOf(false) }
     var awake by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
@@ -88,7 +88,7 @@ fun ModeSidePanel(
     // tab/scrim/baris mode), kecuali sedang ditarik.
     LaunchedEffect(expanded, panelWidthPx) {
         if (!dragging) {
-            offset.animateTo(if (expanded) 0f else panelWidthPx)
+            panelOffset.animateTo(if (expanded) 0f else panelWidthPx)
         }
     }
     // Auto-transparan: panel tertutup + tab tidak
@@ -105,31 +105,31 @@ fun ModeSidePanel(
     )
     val dragState = rememberDraggableState { delta ->
         scope.launch {
-            offset.snapTo(
-                (offset.value + delta).coerceIn(0f, panelWidthPx)
+            panelOffset.snapTo(
+                (panelOffset.value + delta).coerceIn(0f, panelWidthPx)
             )
         }
     }
     fun settle() {
         dragging = false
-        val open = offset.value < panelWidthPx / 2f
+        val open = panelOffset.value < panelWidthPx / 2f
         onExpandedChange(open)
         scope.launch {
-            offset.animateTo(if (open) 0f else panelWidthPx)
+            panelOffset.animateTo(if (open) 0f else panelWidthPx)
         }
         if (!open) awake = true
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Area gelap saat panel terbuka/tertarik.
-        if (offset.value < panelWidthPx - 1f) {
+        if (panelOffset.value < panelWidthPx - 1f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Color.Black.copy(
                             alpha = 0.35f *
-                                (1f - offset.value / panelWidthPx)
+                                (1f - panelOffset.value / panelWidthPx)
                         )
                     )
                     .clickable {
@@ -197,7 +197,7 @@ fun ModeSidePanel(
                 .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            "MODE".forEach { letter ->
+            for (letter in "MODE") {
                 Text(
                     letter.toString(),
                     color = LuwakTokens.White,
@@ -220,7 +220,7 @@ fun ModeSidePanel(
         Column(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .offset { IntOffset(panelOffset.value.roundToInt(), 0) }
                 .width(panelWidth)
                 .fillMaxHeight()
                 .background(Color.White.copy(alpha = 0.86f))
@@ -260,7 +260,7 @@ fun ModeSidePanel(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                TunnelMode.entries.forEach { mode ->
+                for (mode in TunnelMode.entries) {
                     val selected = mode == selectedMode
                     Column(
                         modifier = Modifier
