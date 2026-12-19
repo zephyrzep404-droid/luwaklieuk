@@ -54,7 +54,8 @@ import kotlin.math.roundToInt
 
 /**
  * Tab MODE tepi kanan + panel mode geser (0.1.114,
- * mock disetujui conk): tombol MODE kanan atas pindah
+ * mock disetujui conk, pilihan panah 5 + panel 4):
+ * tombol MODE kanan atas pindah
  * jadi tab kecil tipis nempel tepi kanan, ujung luar
  * dipangkas miring, transparan kaca. disentuh/diklik
  * tab muncul jelas gradien merah-cyan; sesudah panel
