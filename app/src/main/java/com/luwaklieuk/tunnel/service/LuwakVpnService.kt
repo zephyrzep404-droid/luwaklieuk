@@ -2798,7 +2798,18 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     private fun buildNotification(text: String): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Luwaklieuk Tunnel", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Luwaklieuk Tunnel",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                // Senyap eksplisit (0.2.0): tanpa suara,
+                // getar, lampu, dan badge.
+                setSound(null, null)
+                enableVibration(false)
+                enableLights(false)
+                setShowBadge(false)
+            }
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
         // Ketuk notifikasi membuka app (bukan notifikasi mati).
@@ -2823,6 +2834,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setShowWhen(false)
             .build()
     }
 
