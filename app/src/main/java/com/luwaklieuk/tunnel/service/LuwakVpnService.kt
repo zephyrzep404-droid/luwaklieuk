@@ -3161,12 +3161,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     ) {
         if (!autoPingSleep(token, 1)) return
         val loopStartedAtMs = System.currentTimeMillis()
-        // 0.1.72: IP+provider tunnel dicek SEKALI sesudah
-        // connect; cek ulang hanya bila jaringan berganti
-        // atau user menekan refresh manual. Retry berkala
-        // saat gagal (6/15/30 dtk) dihapus — gagal tampil
-        // jujur di kartu sampai refresh manual.
+        // IP+provider tunnel dicek sesudah connect;
+        // cek ulang bila jaringan berganti / refresh
+        // manual, plus retry terbatas 3/8/20/45 dtk
+        // saat gagal (0.1.108).
         var ipChecked = false
+        // Retry terbatas IP tunnel (0.1.108): gagal sesudah
+        // ganti jaringan fisik tidak menetap sampai refresh
+        // manual; jeda 3/8/20/45 dtk lalu berhenti jujur.
+        var ipRetryAttempt = 0
+        var ipRetryAtMs = 0L
         // 0.1.76 (audit 5): IP tunnel ditulis ke log
         // sesudah connect; nilai sama tidak diulang.
         var lastLoggedTunnelIp: String? = null
@@ -3202,10 +3206,14 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     TunnelLogBus.setTunnelProvider(null)
                     TunnelLogBus.setTunnelIpError(null)
                     ipChecked = false
+                    ipRetryAttempt = 0
+                    ipRetryAtMs = 0L
                 }
                 lastNetworkKey = networkKey
                 lastIpRefreshRequest = refreshRequest
-                if (!ipChecked) {
+                if (!ipChecked &&
+                    System.currentTimeMillis() >= ipRetryAtMs
+                ) {
                     ipChecked = true
                     when (val result =
                         fetchTunnelIpInfo(config)) {
@@ -3237,16 +3245,39 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                                 result.info.provider
                             )
                             TunnelLogBus.setTunnelIpError(null)
+                            ipRetryAttempt = 0
+                            ipRetryAtMs = 0L
                         }
                         is PublicIpInfo.Result.Failed -> {
-                            // Gagal: tampil jujur, TIDAK
-                            // di-retry berkala (0.1.72).
-                            // User bisa ketuk Refresh IP.
+                            // Gagal: retry terbatas
+                            // 3/8/20/45 dtk (0.1.108),
+                            // sesudah itu gagal jujur
+                            // sampai Refresh manual /
+                            // ganti jaringan.
+                            val delays = listOf(
+                                3_000L, 8_000L,
+                                20_000L, 45_000L
+                            )
+                            val delayMs =
+                                delays.getOrNull(ipRetryAttempt)
                             TunnelLogBus.setTunnelIp("")
                             TunnelLogBus.setTunnelProvider("")
-                            TunnelLogBus.setTunnelIpError(
-                                result.reason
-                            )
+                            if (delayMs != null) {
+                                ipRetryAttempt++
+                                ipRetryAtMs =
+                                    System.currentTimeMillis() +
+                                        delayMs
+                                ipChecked = false
+                                TunnelLogBus.setTunnelIpError(
+                                    "jaringan belum stabil — " +
+                                        "mencoba lagi…"
+                                )
+                            } else {
+                                TunnelLogBus.setTunnelIpError(
+                                    "semua layanan " +
+                                        "tidak terjangkau"
+                                )
+                            }
                         }
                     }
                 }
@@ -3369,6 +3400,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }
                 if (TunnelLogBus.tunnelIpRefreshRequest.value !=
                     lastIpRefreshRequest
+                ) {
+                    break
+                }
+                // Retry IP tunnel jatuh tempo: bangun
+                // sekarang, jangan tunggu interval ping.
+                if (connectedNow && !ipChecked && ipRetryAtMs > 0L &&
+                    System.currentTimeMillis() >= ipRetryAtMs
                 ) {
                     break
                 }

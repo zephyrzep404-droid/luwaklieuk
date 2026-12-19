@@ -1,10 +1,16 @@
 package com.luwaklieuk.tunnel.core.net
 
+import android.net.Network
 import org.json.JSONObject
+import java.net.ConnectException
 import java.net.InetAddress
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.Proxy
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLException
 
 /**
  * Cek IP publik + provider lewat HTTPS (0.1.68) — SATU jalur
@@ -24,7 +30,8 @@ import javax.net.ssl.HttpsURLConnection
  * bersama) tidak langsung membuat hasil "gagal dicek".
  * [fetch] mencoba seluruh rantai dua putaran dengan jeda
  * singkat; gagal semua mengembalikan [Result.Failed] berisi
- * alasan terakhir apa adanya — tidak ada IP karangan.
+ * alasan manusiawi (0.1.108) — tidak ada IP karangan.
+ * Cadangan terakhir api4.ipify.org (IPv4 khusus).
  *
  * Panggil dari thread IO/background: blocking, timeout
  * per layanan [TIMEOUT_MS].
@@ -87,7 +94,7 @@ object PublicIpInfo {
      * connect / TUN OpenVPN); terisi = lewat SOCKS lokal
      * tunnel. Dua putaran penuh sebelum menyerah.
      */
-    fun fetch(proxy: Proxy?): Result {
+    fun fetch(proxy: Proxy?, network: Network? = null): Result {
         var lastReason = "tidak ada respons"
         val deadlineMs =
             System.currentTimeMillis() + TOTAL_BUDGET_MS
@@ -104,7 +111,7 @@ object PublicIpInfo {
                 if (System.currentTimeMillis() >= deadlineMs) {
                     return Result.Failed(lastReason)
                 }
-                when (val result = fetchJson(endpoint, proxy)) {
+                when (val result = fetchJson(endpoint, proxy, network)) {
                     is Result.Ok -> return result
                     is Result.Failed -> lastReason = result.reason
                 }
@@ -112,7 +119,20 @@ object PublicIpInfo {
             if (System.currentTimeMillis() >= deadlineMs) {
                 return Result.Failed(lastReason)
             }
-            when (val result = fetchIpOnly(proxy)) {
+            when (val result = fetchIpOnly(
+                "https://api.ipify.org", proxy, network
+            )) {
+                is Result.Ok -> return result
+                is Result.Failed -> lastReason = result.reason
+            }
+            // Cadangan IPv4 khusus (0.1.108): rute IPv6
+            // provider baru bisa rusak padahal IPv4 sehat.
+            if (System.currentTimeMillis() >= deadlineMs) {
+                return Result.Failed(lastReason)
+            }
+            when (val result = fetchIpOnly(
+                "https://api4.ipify.org", proxy, network
+            )) {
                 is Result.Ok -> return result
                 is Result.Failed -> lastReason = result.reason
             }
@@ -122,11 +142,12 @@ object PublicIpInfo {
 
     private fun fetchJson(
         endpoint: Endpoint,
-        proxy: Proxy?
+        proxy: Proxy?,
+        network: Network?
     ): Result {
         var connection: HttpsURLConnection? = null
         return try {
-            connection = open(endpoint.url, proxy)
+            connection = open(endpoint.url, proxy, network)
             val code = connection.responseCode
             if (code != HttpsURLConnection.HTTP_OK) {
                 return Result.Failed("HTTP $code")
@@ -147,10 +168,14 @@ object PublicIpInfo {
     }
 
     /** Cadangan terakhir: IP saja tanpa provider. */
-    private fun fetchIpOnly(proxy: Proxy?): Result {
+    private fun fetchIpOnly(
+        urlText: String,
+        proxy: Proxy?,
+        network: Network?
+    ): Result {
         var connection: HttpsURLConnection? = null
         return try {
-            connection = open("https://api.ipify.org", proxy)
+            connection = open(urlText, proxy, network)
             val code = connection.responseCode
             if (code != HttpsURLConnection.HTTP_OK) {
                 return Result.Failed("HTTP $code")
@@ -172,28 +197,47 @@ object PublicIpInfo {
 
     private fun open(
         urlText: String,
-        proxy: Proxy?
+        proxy: Proxy?,
+        network: Network?
     ): HttpsURLConnection {
         val url = URL(urlText)
-        val connection = (if (proxy != null) {
-            url.openConnection(proxy)
-        } else {
-            url.openConnection()
+        // DISCONNECTED + jaringan validated diketahui:
+        // ikat koneksi ke Network itu (0.1.108) supaya
+        // tidak nyangkut rute provider lama saat ganti
+        // kartu/mode pesawat. Lewat tunnel (proxy SOCKS)
+        // TIDAK diikat jaringan fisik — IP yang tampil
+        // harus IP tunnel.
+        val connection = (when {
+            proxy != null -> url.openConnection(proxy)
+            network != null -> network.openConnection(url)
+            else -> url.openConnection()
         }) as HttpsURLConnection
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
         connection.requestMethod = "GET"
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", "Luwaklieuk")
+        // Koneksi segar tiap cek (0.1.108): socket pooled
+        // dari jaringan/provider sebelumnya tidak dipakai
+        // ulang sesudah ganti jaringan.
+        connection.setRequestProperty("Connection", "close")
         connection.setRequestProperty(
             "Accept", "application/json, text/plain"
         )
         return connection
     }
 
-    private fun reasonOf(e: Exception): String =
-        e.message?.takeIf { it.isNotBlank() }
-            ?: e.javaClass.simpleName
+    /** Alasan manusiawi (0.1.108): pesan exception mentah
+     * seperti "SSL handshake aborted: ssl=0x..." tidak
+     * ditampilkan ke user; kelas kegagalannya saja. */
+    private fun reasonOf(e: Exception): String = when (e) {
+        is UnknownHostException,
+        is SSLException,
+        is ConnectException,
+        is SocketException -> "jaringan belum stabil"
+        is SocketTimeoutException -> "layanan tidak menjawab"
+        else -> "layanan tidak terjangkau"
+    }
 
     private fun infoOrNull(
         rawIp: String,

@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -120,7 +121,7 @@ fun HomeScreen(
     onToggleReality: () -> Unit,
     onRefreshIp: () -> Unit = {},
     onHomeVisible: () -> Unit = {},
-    onNetworkChanged: () -> Unit = {},
+    onNetworkChanged: (Network?, Boolean) -> Unit = { _, _ -> },
     onHideLogPanel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -153,21 +154,52 @@ fun HomeScreen(
         val connectivity = homeContext.getSystemService(
             Context.CONNECTIVITY_SERVICE
         ) as? ConnectivityManager
+        fun isValidated(network: Network): Boolean {
+            val caps = try {
+                connectivity?.getNetworkCapabilities(network)
+            } catch (_: Exception) {
+                null
+            } ?: return false
+            return caps.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_INTERNET
+            ) && caps.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_VALIDATED
+            )
+        }
         val callback = object :
             ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                onNetworkChanged()
+                // 0.1.108: available saja belum tentu
+                // internet siap (mode pesawat baru mati /
+                // ganti provider) — kirim status validated
+                // apa adanya, ViewModel yang menunggu.
+                onNetworkChanged(
+                    network, isValidated(network)
+                )
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                networkCapabilities: NetworkCapabilities
+            ) {
+                // Hanya transisi menjadi VALIDATED yang
+                // memicu; perubahan kapabilitas lain
+                // diabaikan supaya tidak spam (0.1.108).
+                if (networkCapabilities.hasCapability(
+                        NetworkCapabilities
+                            .NET_CAPABILITY_INTERNET
+                    ) && networkCapabilities.hasCapability(
+                        NetworkCapabilities
+                            .NET_CAPABILITY_VALIDATED
+                    )
+                ) {
+                    onNetworkChanged(network, true)
+                }
             }
 
             override fun onLost(network: Network) {
-                onNetworkChanged()
+                onNetworkChanged(null, false)
             }
-            // 0.1.72: onCapabilitiesChanged SENGAJA tidak
-            // dipakai — callback itu beruntun berkali-kali
-            // dan membuat cek IP terasa spam/berkala. Cek
-            // IP hanya sekali saat jaringan default benar-
-            // benar berganti (onAvailable/onLost), saat
-            // buka/connect/disconnect, atau refresh manual.
         }
         try {
             connectivity?.registerDefaultNetworkCallback(callback)

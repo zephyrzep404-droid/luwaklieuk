@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home
 
+import android.net.Network
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.LogKind
@@ -102,6 +103,19 @@ class HomeViewModel : ViewModel() {
     private var localIpJob: Job? = null
     private var localIpGeneration = 0L
     private var lastLocalIpCheckAtMs = 0L
+
+    /** Jaringan default yang sudah VALIDATED (0.1.108):
+     * cek IP provider diikat ke jaringan ini supaya tidak
+     * nyangkut rute provider lama. Null = belum tahu /
+     * jaringan hilang; fetch tetap jalan tanpa ikatan. */
+    private var validatedNetwork: Network? = null
+
+    /** Trailing debounce perubahan jaringan (0.1.108):
+     * kejadian terakhir yang menang, bukan yang pertama. */
+    private var networkChangeJob: Job? = null
+
+    /** Retry terbatas cek IP provider (0.1.108). */
+    private var localIpRetryJob: Job? = null
 
     fun setActiveConfig(config: LuwakConfig?) {
         activeConfig = config
@@ -338,6 +352,10 @@ class HomeViewModel : ViewModel() {
                     localIpGeneration++
                     localIpJob?.cancel()
                     localIpJob = null
+                    localIpRetryJob?.cancel()
+                    localIpRetryJob = null
+                    networkChangeJob?.cancel()
+                    networkChangeJob = null
                     _uiState.update {
                         it.copy(ipRefreshing = false)
                     }
@@ -984,6 +1002,15 @@ class HomeViewModel : ViewModel() {
         /** Batas menunggu konfirmasi service berhenti; lihat
          * [disconnectWatchdog]. */
         const val DISCONNECT_TIMEOUT_MS = 10_000L
+
+        /** Jeda trailing debounce ganti jaringan. */
+        const val NETWORK_DEBOUNCE_MS = 1_800L
+
+        /** Retry terbatas sesudah cek IP gagal
+         * (detik ke-3/8/20/45 dari kegagalan). */
+        val IP_RETRY_DELAYS_MS = listOf(
+            3_000L, 8_000L, 20_000L, 45_000L
+        )
     }
 
     /**
@@ -1002,19 +1029,37 @@ class HomeViewModel : ViewModel() {
      * seolah masih berlaku — cek ulang jalur yang sedang
      * aktif. Debounce di refreshLocalIp/refreshTunnelIp.
      */
-    private var lastNetworkChangedAtMs = 0L
-
-    fun onNetworkChanged() {
-        // Callback jaringan bisa beruntun saat Wi-Fi/data
-        // pindah: satu cek per 3 detik cukup (0.1.72,
-        // tanpa jadwal berkala yang menindaklanjuti).
-        val now = System.currentTimeMillis()
-        if (now - lastNetworkChangedAtMs < 3_000L) return
-        lastNetworkChangedAtMs = now
-        // Paksa: jaringan bawah VPN bisa berubah tanpa
-        // activeNetwork (VPN) ikut berubah, jadi deteksi
-        // service saja tidak cukup.
-        refreshIp(manual = false, force = true)
+    fun onNetworkChanged(
+        network: Network?,
+        validated: Boolean
+    ) {
+        // 0.1.108: simpan jaringan VALIDATED untuk ikatan
+        // koneksi; jaringan hilang mengosongkannya.
+        if (validated && network != null &&
+            _uiState.value.connectionState ==
+            ConnectionState.DISCONNECTED
+        ) {
+            // Saat CONNECTED jaringan default adalah VPN
+            // sendiri — jangan simpan, IP provider harus
+            // lewat jaringan fisik sesudah disconnect.
+            validatedNetwork = network
+        } else if (network == null) {
+            validatedNetwork = null
+        }
+        // Trailing debounce: callback beruntun saat
+        // Wi-Fi/data/mode pesawat berubah ditunda dari
+        // kejadian TERAKHIR (1,8 dtk), pemicu lama
+        // dibatalkan — cek tidak lagi jalan sebelum
+        // internet provider baru siap, dan pemicu yang
+        // benar tidak dibuang seperti debounce lama.
+        networkChangeJob?.cancel()
+        networkChangeJob = viewModelScope.launch {
+            delay(NETWORK_DEBOUNCE_MS)
+            // Paksa: jaringan bawah VPN bisa berubah tanpa
+            // activeNetwork (VPN) ikut berubah, jadi
+            // deteksi service saja tidak cukup.
+            refreshIp(manual = false, force = true)
+        }
     }
 
     /** Tombol refresh IP manual di kartu trafik/status. */
@@ -1094,17 +1139,20 @@ class HomeViewModel : ViewModel() {
 
     /**
      * Cek IP + provider jaringan sendiri (tanpa tunnel),
-     * SEKALI per pemicu (0.1.72): buka aplikasi,
-     * disconnect, jaringan berganti ([force]), atau
-     * tombol refresh manual ([manual]). Tidak ada jadwal
-     * berkala dan tidak ada retry otomatis — gagal tampil
-     * jujur "gagal dicek" + alasan sampai user menekan
-     * refresh atau pemicu berikutnya.
+     * sekali per pemicu: buka aplikasi, disconnect,
+     * jaringan berganti ([force]), atau tombol refresh
+     * manual ([manual] = langsung, membatalkan retry yang
+     * menunggu). 0.1.108: gagal tidak lagi menetap —
+     * retry terbatas 3/8/20/45 dtk ([retryAttempt]),
+     * berhenti saat berhasil / status berubah / refresh
+     * manual / jaringan berubah lagi. Bukan cek berkala
+     * selamanya.
      */
     private fun refreshLocalIp(
         manual: Boolean,
         notify: Boolean = manual,
-        force: Boolean = false
+        force: Boolean = false,
+        retryAttempt: Int = 0
     ) {
         if (_uiState.value.connectionState !=
             ConnectionState.DISCONNECTED
@@ -1112,16 +1160,16 @@ class HomeViewModel : ViewModel() {
             return
         }
         val now = System.currentTimeMillis()
-        if (!manual && localIpJob?.isActive == true) return
+        if (!manual && !force && localIpJob?.isActive == true) return
         // Hasil sudah ada (berhasil/gagal) + bukan pemicu
-        // paksa/manual: jangan cek lagi (mis. Home tampil
-        // ulang sesudah balik dari halaman lain).
-        if (!manual && !force &&
+        // paksa/manual/retry: jangan cek lagi (mis. Home
+        // tampil ulang sesudah balik dari halaman lain).
+        if (!manual && !force && retryAttempt == 0 &&
             _uiState.value.localIp != null
         ) {
             return
         }
-        if (!manual && !force &&
+        if (!manual && !force && retryAttempt == 0 &&
             now - lastLocalIpCheckAtMs < 3_000L
         ) {
             return
@@ -1129,6 +1177,13 @@ class HomeViewModel : ViewModel() {
         lastLocalIpCheckAtMs = now
         val generation = ++localIpGeneration
         localIpJob?.cancel()
+        if (retryAttempt == 0) {
+            // Pemicu baru (manual/force/awal) membatalkan
+            // retry lama; retry yang sedang jalan adalah
+            // job ini sendiri, jangan bunuh diri.
+            localIpRetryJob?.cancel()
+            localIpRetryJob = null
+        }
         _uiState.update {
             it.copy(
                 // Nilai lama dibuang selama cek berjalan
@@ -1138,16 +1193,19 @@ class HomeViewModel : ViewModel() {
                 localProvider = null,
                 localIpError = null,
                 ipRefreshing = true,
-                notice = if (notify) {
+                notice = if (notify && retryAttempt == 0) {
                     "Mengecek ulang IP provider…"
                 } else {
                     it.notice
                 }
             )
         }
+        val network = validatedNetwork
         localIpJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                PublicIpInfo.fetch(proxy = null)
+                PublicIpInfo.fetch(
+                    proxy = null, network = network
+                )
             }
             if (generation != localIpGeneration ||
                 _uiState.value.connectionState !=
@@ -1157,6 +1215,8 @@ class HomeViewModel : ViewModel() {
             }
             when (result) {
                 is PublicIpInfo.Result.Ok -> {
+                    localIpRetryJob?.cancel()
+                    localIpRetryJob = null
                     _uiState.update {
                         it.copy(
                             localIp = result.info.ip,
@@ -1172,21 +1232,60 @@ class HomeViewModel : ViewModel() {
                     }
                 }
                 is PublicIpInfo.Result.Failed -> {
-                    _uiState.update {
-                        it.copy(
-                            localIp = "",
-                            localProvider = "",
-                            localIpError = result.reason,
-                            ipRefreshing = false,
-                            notice = if (notify) {
-                                "Cek IP provider gagal: " +
-                                    result.reason +
-                                    " — ketuk Refresh IP " +
-                                    "untuk coba lagi"
-                            } else {
-                                it.notice
+                    val retryDelayMs =
+                        IP_RETRY_DELAYS_MS.getOrNull(retryAttempt)
+                    if (retryDelayMs != null) {
+                        // Masih ada retry: tampil jujur sedang
+                        // mencoba lagi, bukan gagal final.
+                        _uiState.update {
+                            it.copy(
+                                localIp = "",
+                                localProvider = "",
+                                localIpError =
+                                    "jaringan belum stabil — " +
+                                        "mencoba lagi…",
+                                ipRefreshing = true
+                            )
+                        }
+                        localIpRetryJob =
+                            viewModelScope.launch {
+                                delay(retryDelayMs)
+                                if (generation !=
+                                    localIpGeneration ||
+                                    _uiState.value
+                                        .connectionState !=
+                                    ConnectionState.DISCONNECTED
+                                ) {
+                                    return@launch
+                                }
+                                refreshLocalIp(
+                                    manual = false,
+                                    notify = notify,
+                                    force = true,
+                                    retryAttempt =
+                                        retryAttempt + 1
+                                )
                             }
-                        )
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                localIp = "",
+                                localProvider = "",
+                                localIpError =
+                                    "semua layanan " +
+                                        "tidak terjangkau",
+                                ipRefreshing = false,
+                                notice = if (notify) {
+                                    "Cek IP provider gagal: " +
+                                        "semua layanan tidak " +
+                                        "terjangkau — ketuk " +
+                                        "Refresh IP untuk " +
+                                        "coba lagi"
+                                } else {
+                                    it.notice
+                                }
+                            )
+                        }
                     }
                 }
             }
