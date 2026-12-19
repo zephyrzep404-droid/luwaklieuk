@@ -189,7 +189,12 @@ fun StatusDetailCard(
                     .TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            CollapseChevron(expanded = expanded)
+            Text(
+                text = if (expanded) "\u2303" else "\u2304",
+                color = LuwakTokens.Cyan,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
         Spacer(Modifier.height(3.dp))
         expiryText?.let { text ->
