@@ -344,6 +344,49 @@ val libV2raySha256 =
 // .asFile langsung, harus .get().asFile).
 val libV2rayFile = File(layout.projectDirectory.asFile, "build/libs/libv2ray.aar")
 
+
+/**
+ * Unduh satu file dengan coba-ulang terbatas (0.2.0):
+ * CI merah beruntun run #158-161, langkah gradle gagal
+ * di tengah build saat layanan cache GitHub terganggu
+ * (anotasi cache 400 / services aren't available) dan
+ * build dingin harus mengunduh ulang semua biner/tarball
+ * terpin dari jaringan. Satu kegagalan jaringan sesaat
+ * tidak boleh membunuh seluruh build: coba maks 4 kali
+ * berjeda, verifikasi pin ukuran+SHA256 tetap di
+ * pemanggil sesudah unduhan selesai.
+ */
+fun downloadWithRetry(url: String, outFile: File) {
+    var lastError: Exception? = null
+    for (attempt in 1..4) {
+        try {
+            val connection = URL(url).openConnection()
+            connection.setRequestProperty(
+                "User-Agent", "LuwaklieukTunnelVPN"
+            )
+            connection.connectTimeout = 30_000
+            connection.readTimeout = 300_000
+            connection.getInputStream().use { input ->
+                outFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            return
+        } catch (e: Exception) {
+            lastError = e
+            outFile.delete()
+            if (attempt < 4) {
+                Thread.sleep(attempt * 10_000L)
+            }
+        }
+    }
+    throw GradleException(
+        "Unduh gagal 4 kali: $url (" +
+            (lastError?.message ?: lastError?.javaClass?.simpleName) +
+            ")"
+    )
+}
+
 val downloadLibV2ray by tasks.registering {
     description = "Downloads libv2ray.aar (Xray-core v26.12.11) for the V2Ray engine"
     outputs.file(libV2rayFile)
@@ -356,15 +399,7 @@ val downloadLibV2ray by tasks.registering {
     doLast {
         val outFile = libV2rayFile
         outFile.parentFile.mkdirs()
-        // URL di-import di atas — JANGAN tulis java.net.URL di sini:
-        // di Gradle Kotlin DSL `java` ter-shadow (pelajaran run #5).
-        val connection = URL(libV2rayUrl).openConnection()
-        connection.setRequestProperty("User-Agent", "LuwaklieukTunnelVPN")
-        connection.connectTimeout = 30_000
-        connection.readTimeout = 300_000
-        connection.getInputStream().use { input ->
-            outFile.outputStream().use { output -> input.copyTo(output) }
-        }
+        downloadWithRetry(libV2rayUrl, outFile)
         if (outFile.length() != libV2rayExpectedSize ||
             sha256Hex(outFile) != libV2raySha256
         ) {
@@ -430,13 +465,7 @@ fun downloadHysteriaAsset(
     // Unduh ke file sementara dulu; hanya file yang lolos pin
     // ukuran + SHA256 yang boleh jadi libhysteria.so.
     val tmpFile = File(outFile.parentFile, outFile.name + ".download")
-    val connection = URL("$hysteriaBaseUrl/$assetName").openConnection()
-    connection.setRequestProperty("User-Agent", "LuwaklieukTunnelVPN")
-    connection.connectTimeout = 30_000
-    connection.readTimeout = 300_000
-    connection.getInputStream().use { input ->
-        tmpFile.outputStream().use { output -> input.copyTo(output) }
-    }
+    downloadWithRetry("$hysteriaBaseUrl/$assetName", tmpFile)
     if (tmpFile.length() != expectedSize || sha256Hex(tmpFile) != expectedSha256) {
         val gotSize = tmpFile.length()
         val gotSha = if (tmpFile.exists()) sha256Hex(tmpFile) else "-"
@@ -633,13 +662,7 @@ val buildDnstt by tasks.registering {
             sha256Hex(goTarball) == goTarballSha256
         if (!tarballOk) {
             val tmpFile = File(dnsttWorkDir, "$goTarballName.download")
-            val connection = URL(goTarballUrl).openConnection()
-            connection.setRequestProperty("User-Agent", "LuwaklieukTunnelVPN")
-            connection.connectTimeout = 30_000
-            connection.readTimeout = 300_000
-            connection.getInputStream().use { input ->
-                tmpFile.outputStream().use { output -> input.copyTo(output) }
-            }
+            downloadWithRetry(goTarballUrl, tmpFile)
             if (tmpFile.length() != goTarballSize ||
                 sha256Hex(tmpFile) != goTarballSha256
             ) {
@@ -879,17 +902,7 @@ val buildOpenVpn3 by tasks.registering {
                 sha256Hex(tarballFile) == expectedSha256
             if (!tarballOk) {
                 val tmpFile = File(openVpnWorkDir, "$fileName.download")
-                val connection = URL(url).openConnection()
-                connection.setRequestProperty(
-                    "User-Agent", "LuwaklieukTunnelVPN"
-                )
-                connection.connectTimeout = 30_000
-                connection.readTimeout = 300_000
-                connection.getInputStream().use { input ->
-                    tmpFile.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
+                downloadWithRetry(url, tmpFile)
                 if (tmpFile.length() != expectedSize ||
                     sha256Hex(tmpFile) != expectedSha256
                 ) {
