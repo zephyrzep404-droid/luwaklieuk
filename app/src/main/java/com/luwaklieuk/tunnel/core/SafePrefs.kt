@@ -26,10 +26,6 @@ fun SharedPreferences.safeInt(key: String, default: Int): Int =
     runCatching { (all[key] as? Number)?.toInt() ?: default }
         .getOrDefault(default)
 
-fun SharedPreferences.safeLong(key: String, default: Long): Long =
-    runCatching { (all[key] as? Number)?.toLong() ?: default }
-        .getOrDefault(default)
-
 fun SharedPreferences.safeString(key: String, default: String?): String? =
     runCatching { all[key] as? String ?: default }.getOrDefault(default)
 

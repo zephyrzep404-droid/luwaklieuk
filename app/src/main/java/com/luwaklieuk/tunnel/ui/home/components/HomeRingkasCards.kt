@@ -103,59 +103,6 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
     }
 }
 
-/** Baris DNS Cloudflare terlihat di Home (0.1.111);
- * default tetap OFF, terkunci saat CONNECTED oleh
- * HomeViewModel.toggleCustomDns. */
-@Composable
-fun DnsCloudflareRow(
-    enabled: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            // 0.1.115 mock koreksi: tanpa latar/garis
-            // keliling, sudut emas saja.
-            .goldCornerLines(LuwakTokens.ChipRadius)
-            .padding(horizontal = 10.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = tr("DNS Cloudflare 1.1.1.1"),
-            color = LuwakTokens.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = if (enabled) "ON" else "OFF",
-            color = if (enabled) LuwakTokens.Cyan else LuwakTokens.Muted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            softWrap = false
-        )
-        Switch(
-            checked = enabled,
-            onCheckedChange = { onToggle() },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = LuwakTokens.Cyan,
-                checkedTrackColor = LuwakTokens.InnerCard,
-                checkedBorderColor = LuwakTokens.Cyan,
-                uncheckedThumbColor = LuwakTokens.Muted,
-                uncheckedTrackColor = LuwakTokens.InnerCard,
-                uncheckedBorderColor = LuwakTokens.CardBorder
-            ),
-            modifier = Modifier.graphicsLayer(
-                scaleX = 0.82f, scaleY = 0.82f
-            )
-        )
-    }
-}
-
 @Composable
 fun JalurConfigCard(
     state: HomeUiState,
