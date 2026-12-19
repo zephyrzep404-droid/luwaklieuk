@@ -22,52 +22,63 @@ dokumentasi. Mulai dari [CONTRIBUTING.md](CONTRIBUTING.md), buka Issue
 memakai template, atau langsung fork dan kirim PR satu fokus. Kritik dan
 saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
 
-> **Status: v0.1.68 (versionCode 69), debug-signed, belum
-> rilis.** 10 dari 12 mode punya engine nyata (SSH Direct/
-> Websocket/SSL-TLS/Payload, V2Ray, SlowDNS, OpenVPN,
-> Shadowsocks, WireGuard, Hysteria2); **UDP Custom dan
-> Psiphon masih skeleton** — config-nya bisa diimpor/
-> diedit/tersimpan, tapi CONNECT gagal dengan pesan jelas,
-> tidak pura-pura terhubung (alasan di bagian mode di
-> bawah). Yang dibagikan adalah APK **debug** yang
-> ditandatangani keystore debug tetap supaya bisa menimpa
-> versi debug sebelumnya — **belum ada build release
-> bertanda tangan rilis dan belum rilis Play Store**
-> (targetSdk masih 34; syarat Play Store saat ini lebih
-> tinggi, jadi itu pekerjaan tersendiri). Android 7
-> (API 24) sampai terbaru; APK hanya ARM (armeabi-v7a +
-> arm64-v8a — Helio P dan Snapdragon tercakup, emulator
-> x86 tidak). Bahasa UI utama Indonesia; pilihan English
-> ada tapi **parsial** (sebagian teks masih Indonesia,
-> dilabeli apa adanya di app).
+> **Status: v0.1.112 (versionCode 113) di kode; APK debug
+> arm64 v0.1.112 sudah dibangun GitHub Actions (run hijau)
+> dan dikirim untuk dites di HP pengembang.** 10 dari 12
+> mode punya engine nyata (SSH Direct/Websocket/SSL-TLS/
+> Payload, V2Ray, SlowDNS, OpenVPN, Shadowsocks,
+> WireGuard, Hysteria2); **UDP Custom dan Psiphon masih
+> skeleton** — config-nya bisa diimpor/diedit/tersimpan,
+> tapi CONNECT gagal dengan pesan jelas, tidak pura-pura
+> terhubung (alasan di bagian mode di bawah). CONNECT +
+> browsing nyata lewat tunnel **baru terbukti di HP
+> pengembang untuk SSH TLS/SNI**; engine lain jalur
+> kodenya tersambung dan lolos build CI, tapi belum
+> semuanya terverifikasi ke server asli di perangkat —
+> batas jujurnya per mode ada di bawah dan di
+> `BUILD_STATUS.md`.
 >
-> Sejak status lama di file ini (v0.1.29) yang sudah
-> mendarat antara lain: Payload Enhanced nyata + UDP
-> non-DNS lewat BadVPN UDPGW di server SSH (0.1.32, bukan
-> protokol UDP Custom), Auto Ping bermetode STUN/DNS/TCP/
-> HTTP lewat tunnel (0.1.31), Kritik & Saran via email
-> (0.1.33), logo emblem luwak emas berteks LUWAKLIEUK
-> melengkung di semua tempat (0.1.35-0.1.38), perbaikan
-> browsing lewat tunnel untuk tujuan IPv6 (0.1.42), LOG
-> berisi status + penjelasan sebab gagal lalu ping ms +
-> Mbps berkala (0.1.43-0.1.45), kill switch + sambung
-> ulang otomatis + konfig tersimpan terenkripsi Android
-> Keystore + riwayat koneksi + widget (0.1.47), ekspor
-> .lwk terkunci kata sandi dengan field Tampil/Private,
-> teks promo, dan masa berlaku (0.1.48), Pengaturan Log
-> (0.1.50), bahasa English parsial (0.1.51, dilabeli
-> parsial di 0.1.67), grafik trafik + IP/provider
-> otomatis (0.1.52-0.1.68), diet ukuran R8 shrink tanpa
-> rename (0.1.57; APK arm64 terukur sekitar 40,7 MB pada
-> 0.1.57-0.1.64 dan 40.189.124 B pada 0.1.67), dan batch
-> kejujuran label/log (0.1.66-0.1.68: kualifikasi TLS/
-> REALITY per sub-protokol V2Ray, proxy lokal berlabel
-> tersimpan-saja, cek IP tunnel via HTTPS). CONNECT +
-> browsing nyata lewat tunnel sudah terbukti di HP
-> pengembang untuk SSH TLS/SNI; mode lain belum semuanya
-> terverifikasi ke server asli di perangkat — batas
-> jujurnya per mode ada di bawah dan di `BUILD_STATUS.md`.
-> APK debug dibangun GitHub Actions.
+> **Debug vs release:** yang dites sehari-hari APK
+> **debug** bertanda tangan keystore debug tetap supaya
+> bisa menimpa versi debug sebelumnya — debug jangan
+> dibagikan luas (siapa pun bisa menandatangani APK
+> palsu sebagai update sah). Signing **release** sudah
+> terbukti jalan di CI (secret keystore milik pemilik
+> repo, job release hanya pada Run workflow manual),
+> tapi build release hasil perbaikan crash R8 belum
+> dibuka/dibuktikan di HP pengembang, jadi release
+> belum dinyatakan siap dibagikan ke publik. Pindah
+> debug <-> release wajib uninstall dulu (tanda tangan
+> beda, konfig ikut terhapus — ekspor/backup dulu).
+> Belum rilis Play Store (targetSdk masih 34; syarat
+> Play saat ini lebih tinggi, plus kewajiban lain —
+> pekerjaan tersendiri).
+>
+> Android 7 (API 24) sampai terbaru; APK hanya ARM
+> dengan split per ABI (arm64-v8a + armeabi-v7a +
+> universal, sejak 0.1.109; terukur 0.1.111: arm64
+> 40.326.771 B, armeabi-v7a 42.130.739 B, universal
+> 69.528.664 B; arm64 0.1.112 = 40.329.639 B). Bahasa UI
+> utama Indonesia; pilihan English ada tapi **parsial**
+> (sebagian teks masih Indonesia, dilabeli apa adanya
+> di app).
+>
+> Sejak status lama di file ini (v0.1.68) yang sudah
+> mendarat antara lain: gerbang insecure tunggal untuk
+> semua jalur CONNECT (Home/widget/service, 0.1.100),
+> Home ringkas + Jalur Terpilih + label sertifikat jujur
+> (0.1.109-0.1.112), IP tunnel + IP provider dua baris
+> yang dicek terpisah dan diperbarui saat jaringan fisik
+> berubah (0.1.110-0.1.112, bukti perangkat lanjutan
+> masih ditunggu), toggle DNS Cloudflare 1.1.1.1 terlihat
+> di Home (default OFF), preset TLS polos (stunnel) di
+> editor SSH, dan split APK per ABI. Batch keamanan A
+> sesudah 0.1.112 (gerbang hostname TLS SSH, pengerasan
+> gerbang raw JSON, sanitasi log Copy/Export, penegakan
+> masa berlaku di service/reconnect/sesi berjalan) sudah
+> di kode + unit test, tapi **belum dibangun CI dan
+> belum dites di HP** — jangan dianggap terbukti sampai
+> build hijau + tes perangkat.
 
 ## Mode tunneling (12)
 
@@ -201,8 +212,11 @@ diserahkan ke core. Batas jujur + yang belum terbukti:
 
 Traffic semua aplikasi lewat TUN → tun2socks native
 (hev-socks5-tunnel) → SOCKS engine. Detail: `docs/TUN2SOCKS.md`.
-Catatan jujur: jalur SOCKS SSH saat ini TCP saja (UDP belum
-terowongi); host key SSH belum diverifikasi.
+Catatan jujur: jalur SOCKS SSH dasarnya TCP; UDP non-DNS
+lewat SSH hanya bila server menyediakan BadVPN UDPGW.
+Host key SSH memakai TOFU: sidik jari pertama disimpan,
+yang berubah ditolak sebelum password dikirim (reset di
+Keamanan & Koneksi).
 
 ## Impor config
 
@@ -334,32 +348,63 @@ HomeScreen (stateless) -> komponen`. Detail:
 
 Jalur yang terbukti: **GitHub Actions**
 (`.github/workflows/build-apk.yml`, JDK 17, SDK 34,
-NDK 27.2.12479018, Gradle 8.7) — artifact `luwaklieuk-debug-apk`.
-Repo tidak membawa Gradle wrapper (file biner tidak bisa lewat
-push snapshot teks), jadi build lokal butuh Gradle 8.7 terpasang
-atau Android Studio (Sync + Run). Status build terakhir:
-`BUILD_STATUS.md`.
+NDK 27.2.12479018, Gradle 8.7). Push ke `main` hanya
+membangun **debug** (`assembleDebug`, artifact
+`luwaklieuk-debug-apk`, path `debug/*.apk` berisi split
+arm64/armeabi-v7a/universal); **Run workflow manual**
+(`workflow_dispatch`) juga membangun **release**
+(`assembleRelease`, artifact `luwaklieuk-release-apk`,
+path `release/*.apk`). Retensi artifact 14 hari. Repo
+tidak membawa Gradle wrapper (file biner tidak bisa
+lewat push snapshot teks), jadi build lokal butuh
+Gradle 8.7 terpasang atau Android Studio (Sync + Run).
+Status build terakhir: `BUILD_STATUS.md`.
 
 APK debug ditandatangani keystore debug tetap
 (`app/debug.keystore.b64`, kredensial debug standar
-android/android) supaya APK baru bisa menimpa yang lama.
-Hanya untuk debug — **belum ada signing rilis**; build
-type release belum dikonfigurasi tanda tangannya dan
-belum pernah dibagikan sebagai rilis.
+android/android) supaya APK baru bisa menimpa yang lama
+— hanya untuk tes, jangan dibagikan luas. Release
+ditandatangani keystore rilis rahasia pemilik repo
+lewat secret CI (`LUWAK_*`, panduan
+`docs/SIGNING_RILIS.md`); tanpa secret itu hasil release
+tidak bertanda tangan rilis dan jangan didistribusikan.
+Signing release sudah terbukti di CI, tetapi build
+release terbaru belum dibuktikan terbuka di HP
+pengembang (lihat status di atas).
 
-Unit test JVM ada di `app/src/test` (parser impor URI/
-JSON/.lwk + kripto ekspor terkunci): jalankan
-`gradle testDebugUnitTest`. Workflow CI saat ini hanya
-menjalankan `assembleDebug`, jadi test **belum otomatis
-jalan di CI** — menjalankannya masih manual/lokal sampai
-workflow diubah lewat web UI GitHub.
+Unit test JVM ada di `app/src/test` (68 test: parser
+impor URI/JSON/.lwk, kripto ekspor terkunci, gerbang
+insecure, sanitasi log, Jalur Terpilih, IP publik):
+jalankan `gradle testDebugUnitTest`. Workflow CI saat
+ini **belum menjalankan unit test/lint** — test masih
+manual/lokal sampai workflow ditambah langkah test.
 
 ## Keamanan
 
 Jangan commit config asli, password server, kunci SSH, atau file
 config berisi kredensial (file config sudah
-di `.gitignore`). Config impor tersimpan lokal dan tidak ikut
-cloud backup (`allowBackup=false`).
+di `.gitignore`). Config impor tersimpan lokal terenkripsi
+(Android Keystore) dan tidak ikut cloud backup
+(`allowBackup=false`).
+
+- **Gerbang insecure tunggal**: allowInsecure efektif,
+  Hysteria2 insecure, raw JSON allowInsecure/direct luas,
+  dan hostname TLS SSH yang tidak terverifikasi (SNI beda
+  host / host IP) semuanya wajib disetujui lewat dialog
+  sebelum CONNECT; widget dan service menolak tanpa
+  persetujuan itu. SNI sama dengan host domain
+  diverifikasi hostname-nya (HTTPS endpoint
+  identification).
+- **Masa berlaku konfig** ditegakkan di Home, widget,
+  service, semua jalur sambung ulang, dan sesi yang
+  sedang berjalan (diputus saat lewat masa berlaku).
+- **Log Copy/Export disanitasi**: host/IP/UUID/username/
+  password/token/link konfig disamarkan; log di layar
+  tidak diubah.
+- File native tersegel aplikasi lain **tidak dibobol** —
+  yang diimpor hanya bentuk terbuka (JSON/URI/tempel/
+  `.ovpn`/`.lwk`/manual); yang tersegel gagal dengan
+  pesan jujur.
 
 ## Lisensi
 

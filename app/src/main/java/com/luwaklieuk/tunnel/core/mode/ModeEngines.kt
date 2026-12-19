@@ -5,6 +5,7 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.UdpCustom
+import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
@@ -39,11 +40,18 @@ import libv2ray.CoreController
  * Kalau core belum ter-init / .so tidak termuat, start()
  * menangkap Throwable dan mengembalikan Failed yang jelas.
  *
- * JUJUR: "Started" artinya core jalan dan SOCKS siap — BUKAN
- * server sudah menerima kredensial. Xray tidak handshake saat
- * start; koneksi ke server terjadi per permintaan trafik.
- * Password/UUID/kunci salah bisa tampak Connected tanpa
- * trafik mengalir. Lihat batasan di docs/V2RAY_CORE.md.
+ * JUJUR (antrean 4): Xray tidak handshake saat start, jadi
+ * core jalan + SOCKS lokal siap BELUM berarti server
+ * menerima kredensial. Karena itu start() mem-PROBE trafik
+ * nyata lewat SOCKS lokal sesi (HTTP, cadangan DNS UDP)
+ * SEBELUM mengembalikan Started: selama probe status tetap
+ * CONNECTING (status antara), CONNECTED penuh hanya sesudah
+ * probe lolos. Probe gagal = Failed jujur + core dihentikan,
+ * bukan CONNECTED tanpa trafik. Batasan jujur: konfig yang
+ * routing-nya memblokir host probe / port 80 DAN UDP DNS
+ * akan gagal di sini walau trafik lain mungkin jalan —
+ * pesan gagalnya menyebut kemungkinan itu. Lihat
+ * docs/V2RAY_CORE.md.
  */
 abstract class XrayCoreEngine : BaseTunnelEngine() {
 
@@ -124,10 +132,12 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
             onLog(LogLine(modeLog(prepared), LogKind.CYAN))
         }
         val t0 = System.currentTimeMillis()
+        var startedController: CoreController? = null
         return try {
             onLog(LogLine("$modeName core: Xray ${V2RayCore.version()}", LogKind.NORMAL))
             val json = rawJson ?: V2RayConfigBuilder.build(prepared)
             val c = V2RayCore.newController(onLog)
+            startedController = c
             // Simpan dulu ke field SEBELUM startLoop — supaya kalau
             // startLoop melempar, jalur catch tetap bisa stopLoop().
             controller = c
@@ -135,22 +145,45 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
             if (!c.isRunning) {
                 val reason = "$modeName core tidak jalan setelah startLoop (tanpa pesan error)"
                 onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-                stopController()
+                stopController(c)
                 return EngineResult.Failed(reason)
             }
             val ms = System.currentTimeMillis() - t0
             // ms = waktu START core (lokal), bukan latensi jaringan.
             onLog(
                 LogLine(
-                    "$modeName outbound siap • SOCKS 127.0.0.1:${prepared.socksPort} " +
-                        "• start ${ms}ms — server belum tentu menerima " +
-                        "kredensial, buktikan lewat trafik/statistik",
+                    "$modeName core jalan • SOCKS 127.0.0.1:${prepared.socksPort} " +
+                        "• start ${ms}ms — status tetap CONNECTING, " +
+                        "memprobe server lewat SOCKS lokal sebelum " +
+                        "CONNECTED penuh",
                     LogKind.CYAN
                 )
             )
+            val probeFailure = probeOutbound(prepared, onLog)
+            // Dibatalkan user saat probe berjalan: stop()
+            // sudah menghentikan controller ini (atau sesi
+            // baru sudah menggantinya) — jangan klaim Started
+            // untuk sesi yang sudah batal/diganti.
+            if (controller !== c || !c.isRunning) {
+                val reason = "$modeName dibatalkan saat probe " +
+                    "berjalan — core dihentikan"
+                onLog(LogLine(reason, LogKind.PINK))
+                stopController(c)
+                return EngineResult.Failed(reason)
+            }
+            if (probeFailure != null) {
+                onLog(
+                    LogLine(
+                        "Connection failed: $probeFailure",
+                        LogKind.PINK
+                    )
+                )
+                stopController(c)
+                return EngineResult.Failed(probeFailure)
+            }
             EngineResult.Started
         } catch (e: Throwable) {
-            stopController()
+            stopController(startedController)
             val reason = e.message ?: "$modeName gagal: ${e.javaClass.simpleName}"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             EngineResult.Failed(reason)
@@ -158,15 +191,114 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
     }
 
     override fun stop() {
-        stopController()
+        stopController(controller)
     }
 
-    private fun stopController() {
+    /**
+     * Hentikan [expected] hanya bila ia masih controller
+     * sesi ini. Probe/start sesi lama yang selesai belakangan
+     * tidak boleh menghentikan core sesi baru yang sudah
+     * menggantikannya (engine ini singleton per mode).
+     */
+    private fun stopController(expected: CoreController?) {
+        if (expected == null) return
+        if (controller === expected) {
+            controller = null
+        }
         try {
-            controller?.stopLoop()
+            expected.stopLoop()
         } catch (_: Throwable) {
         }
-        controller = null
+    }
+
+    /**
+     * Probe trafik nyata lewat SOCKS lokal sesi (antrean 4):
+     * HTTP GET (dua host cek konektivitas, di dalam
+     * ConnectivityTest) membuktikan outbound TCP + kredensial
+     * diterima server; bila HTTP gagal, DNS UDP dicoba
+     * sebagai cadangan (konfig yang memblokir port 80 tapi
+     * UDP-nya jalan tidak langsung divonis mati). Return
+     * null = probe lolos; selain itu alasan gagal jujur
+     * untuk Failed. Blocking — start() memang dipanggil dari
+     * thread background service; tiap socket ber-timeout di
+     * ConnectivityTest, dan stop() user menghentikan core
+     * sehingga probe ikut gagal, bukan menggantung.
+     *
+     * Untuk JSON mentah probe membuktikan trafik lolos lewat
+     * core sesuai routing JSON itu (bisa saja direct), jadi
+     * log tidak mengklaim "kredensial server diterima" —
+     * hanya "trafik probe lolos lewat core".
+     */
+    private fun probeOutbound(
+        prepared: LuwakConfig,
+        onLog: (LogLine) -> Unit
+    ): String? {
+        val http = try {
+            ConnectivityTest.httpViaSocks(
+                prepared.socksPort,
+                prepared.localSocksUser,
+                prepared.localSocksPass
+            )
+        } catch (e: Exception) {
+            false to "HTTP gagal: " +
+                (e.message ?: e.javaClass.simpleName)
+        }
+        if (http.first) {
+            onLog(
+                LogLine(
+                    "$modeName probe OK • trafik lolos lewat core " +
+                        "(${http.second}) — CONNECTED penuh",
+                    LogKind.CYAN
+                )
+            )
+            return null
+        }
+        onLog(
+            LogLine(
+                "$modeName probe HTTP belum lolos (${http.second}) " +
+                    "— mencoba probe DNS UDP, status tetap CONNECTING",
+                LogKind.NORMAL
+            )
+        )
+        val dnsServer = prepared.dnsServer.trim()
+            .takeIf { isIpv4Literal(it) } ?: "1.1.1.1"
+        val dns = try {
+            ConnectivityTest.dnsViaSocksUdp(
+                prepared.socksPort,
+                dnsServer,
+                prepared.localSocksUser,
+                prepared.localSocksPass
+            )
+        } catch (e: Exception) {
+            false to "DNS gagal: " +
+                (e.message ?: e.javaClass.simpleName)
+        }
+        if (dns.first) {
+            onLog(
+                LogLine(
+                    "$modeName probe OK lewat DNS UDP " +
+                        "(${dns.second}); probe HTTP tadi gagal — " +
+                        "TCP/port 80 mungkin diblokir konfig/server, " +
+                        "CONNECTED penuh dengan catatan itu",
+                    LogKind.CYAN
+                )
+            )
+            return null
+        }
+        return "$modeName probe gagal — server belum terbukti " +
+            "menerima kredensial/trafik (${http.second}; " +
+            "${dns.second}). Periksa akun/UUID/password/kunci, " +
+            "host, port, transport, dan TLS/REALITY konfig; " +
+            "atau routing konfig memang memblokir host probe " +
+            "dan DNS UDP."
+    }
+
+    private fun isIpv4Literal(value: String): Boolean {
+        val parts = value.split('.')
+        return parts.size == 4 &&
+            parts.all { part ->
+                part.toIntOrNull()?.let { it in 0..255 } == true
+            }
     }
 }
 

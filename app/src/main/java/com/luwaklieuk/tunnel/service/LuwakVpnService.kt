@@ -612,6 +612,26 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             stopSelf()
             return Service.START_NOT_STICKY
         }
+        // Masa berlaku di service juga (keamanan A): Home
+        // dan widget sudah menolak konfig kedaluwarsa, tapi
+        // jalur lain yang sampai service (tile, intent lama)
+        // tidak boleh connect. Reconnect diperiksa lagi di
+        // connectInBackground + loop sambung ulang, dan
+        // sesi berjalan diputus polling statistik saat
+        // masa berlaku lewat di tengah koneksi.
+        if (config.isExpired) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Connection failed: konfig sudah lewat " +
+                        "masa berlaku — CONNECT ditolak, " +
+                        "hubungi pembuat konfig",
+                    LogKind.PINK
+                )
+            )
+            setState(ConnectionState.DISCONNECTED)
+            stopSelf()
+            return Service.START_NOT_STICKY
+        }
         // Validasi kredensial per mode di service juga
         // (0.1.28, pengaman jalur selain Home): config tidak
         // lengkap gagal presisi SEBELUM TUN/engine, status
@@ -838,6 +858,28 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             ) {
                 return
             }
+            if (config.isExpired) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Sambung ulang otomatis berhenti: " +
+                            "konfig sudah lewat masa berlaku — " +
+                            "hubungi pembuat konfig",
+                        LogKind.PINK
+                    )
+                )
+                if (killSwitchFd != null) {
+                    updateNotification(
+                        "Kill switch aktif — internet " +
+                            "diblokir, konfig kedaluwarsa"
+                    )
+                    setState(ConnectionState.DISCONNECTED)
+                } else {
+                    cancelTunnelNotification()
+                    setState(ConnectionState.DISCONNECTED)
+                    stopSelf(startId)
+                }
+                return
+            }
             TunnelLogBus.emit(
                 LogLine(
                     "Sambung ulang otomatis dalam 5 detik " +
@@ -970,6 +1012,19 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         fromAutoPingRestart: Boolean = false
     ) {
         if (!isCurrent(generation)) return
+        // Kedaluwarsa di tengah jeda reconnect (keamanan A):
+        // semua jalur sambung ulang (putus tak terduga,
+        // Auto Ping Reset/Agresif) masuk lewat sini, jadi
+        // satu pemeriksaan ini menutup semuanya.
+        if (config.isExpired) {
+            failConnect(
+                generation, startId, config.mode,
+                "Connection failed: konfig sudah lewat masa " +
+                    "berlaku — sambung ulang ditolak, hubungi " +
+                    "pembuat konfig"
+            )
+            return
+        }
         // 0.1.76 (audit 5): urutan log connect dibuat jelas
         // dan satu penanda berhasil — Connecting ->
         // Handshaking -> Sending payload (bila ada) -> Auth
@@ -3539,6 +3594,22 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         var exhaustedLogged = false
         var announcedMode: AutoPingMode? = null
         while (autoPingAlive(token) && isCurrent(generation)) {
+            // Masa berlaku lewat di tengah sesi (keamanan
+            // A): putus jujur, supervisor tidak menyambung
+            // ulang konfig kedaluwarsa.
+            if (config.isExpired) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Konfig sudah lewat masa berlaku — " +
+                            "tunnel diputus, hubungi pembuat " +
+                            "konfig",
+                        LogKind.PINK
+                    )
+                )
+                stopTunnel()
+                stopSelf(startId)
+                return
+            }
             val settings = effectiveAutoPingSettings(
                 AppSettingsStore.readAutoPingSettings(this)
             )
@@ -3966,6 +4037,27 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             val startedAtMs = System.currentTimeMillis()
             var zeroRxWarned = false
             while (statsGeneration.get() == generation) {
+                // Masa berlaku lewat di tengah sesi
+                // (keamanan A): polling 1 detik ini jalan
+                // selama CONNECTED walau Auto Ping OFF, jadi
+                // di sinilah sesi kedaluwarsa diputus.
+                if (sessionConfig?.isExpired == true &&
+                    TunnelLogBus.connectionState.value ==
+                    ConnectionState.CONNECTED
+                ) {
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Konfig sudah lewat masa berlaku " +
+                                "— tunnel diputus, hubungi " +
+                                "pembuat konfig",
+                            LogKind.PINK
+                        )
+                    )
+                    val expiryStartId = sessionStartId
+                    stopTunnel()
+                    stopSelf(expiryStartId)
+                    break
+                }
                 val raw = try { statsSupplier() } catch (_: Exception) { null }
                 if (raw != null && raw.size >= 4) {
                     val txBytes = raw[1]

@@ -73,11 +73,27 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
             },
             engineReady = true,
             certText = if (useTls) {
-                if (allowInsecure) {
-                    "Sertifikat: verifikasi OFF (allowInsecure)"
-                } else {
-                    "Sertifikat: rantai CA sistem, " +
-                        "hostname vs SNI OFF"
+                // Cermin wrapTls + InsecureGate (keamanan A):
+                // hostname terverifikasi hanya SNI == host
+                // domain; selain itu dialog gerbang saat
+                // CONNECT.
+                val host = serverHost.trim()
+                val sniEfektif = sni.trim().ifBlank { host }
+                when {
+                    allowInsecure ->
+                        "Sertifikat: verifikasi OFF " +
+                            "(allowInsecure)"
+                    sniEfektif.equals(host, ignoreCase = true) &&
+                        !host.contains(':') &&
+                        !host.matches(
+                            Regex("\\d{1,3}(\\.\\d{1,3}){3}")
+                        ) ->
+                        "Sertifikat: rantai CA sistem + " +
+                            "hostname terverifikasi"
+                    else ->
+                        "Sertifikat: rantai CA sistem, " +
+                            "hostname TIDAK terverifikasi " +
+                            "(peringatan saat CONNECT)"
                 }
             } else {
                 ""

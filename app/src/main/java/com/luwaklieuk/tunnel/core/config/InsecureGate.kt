@@ -21,6 +21,19 @@ import org.json.JSONObject
  * efektif di outbound mana pun, outbound default freedom,
  * dan rule/balancer direct yang luas. Split-tunnel sempit
  * (geoip:private, domain/port spesifik) tidak digerbang.
+ *
+ * Antrean keamanan A: (1) hostname TLS SSH — wrapTls
+ * memverifikasi hostname HANYA bila SNI efektif == host
+ * domain (endpoint identification HTTPS); SNI beda host
+ * (bug-host) atau host IP berarti sertifikat valid untuk
+ * nama APA PUN diterima, jadi digerbang di sini kecuali
+ * allowInsecure sudah digerbang lebih keras. (2) Raw JSON:
+ * rule direct yang matcher-nya hanya network/protocol/
+ * inboundTag/user dianggap luas (inboundTag bahkan
+ * dibuang RawV2rayJson.prepare, jadi rule-nya jadi tanpa
+ * matcher), security "TLS" huruf besar tetap terbaca,
+ * dan chaining dialerProxy/proxySettings ke freedom
+ * digerbang sebagai direct.
  */
 object InsecureGate {
 
@@ -35,6 +48,14 @@ object InsecureGate {
             reasons += "allowInsecure ON: sertifikat TLS server " +
                 "tidak diverifikasi, koneksi bisa disadap di " +
                 "tengah jalan (MITM)."
+        } else if (sshTlsHostnameUnverified(config)) {
+            reasons += "Hostname TLS tidak diverifikasi: SNI " +
+                "beda dari host server (atau host berupa IP), " +
+                "jadi sertifikat valid untuk nama apa pun " +
+                "diterima — koneksi bisa disadap di tengah " +
+                "jalan (MITM) oleh server bersertifikat lain. " +
+                "Ini pola bug-host yang umum; setujui hanya " +
+                "kalau memang begitu konfig-nya."
         }
         if (config.mode == TunnelMode.HYSTERIA2 &&
             config.hysteriaInsecure
@@ -67,6 +88,40 @@ object InsecureGate {
             else -> false
         }
 
+    /**
+     * True bila jalur TLS SSH (wrapTls) jalan TANPA
+     * verifikasi hostname: TLS efektif, allowInsecure OFF
+     * (kalau ON alasannya sudah lebih keras di atas), dan
+     * SNI efektif bukan host domain yang sama. Cermin
+     * persis kondisi endpoint identification di wrapTls —
+     * ubah satu, ubah dua-duanya.
+     */
+    private fun sshTlsHostnameUnverified(
+        config: LuwakConfig
+    ): Boolean {
+        if (config.allowInsecure || !config.useTls) return false
+        if (config.mode !in setOf(
+                TunnelMode.SSH_DIRECT,
+                TunnelMode.SSH_WEBSOCKET,
+                TunnelMode.SSH_SSL_TLS,
+                TunnelMode.SSH_PAYLOAD,
+                TunnelMode.SLOW_DNS
+            )
+        ) {
+            return false
+        }
+        val host = config.serverHost.trim()
+        val sni = config.sni.trim().ifBlank { host }
+        val verified = sni.equals(host, ignoreCase = true) &&
+            !isIpLiteral(host)
+        return !verified
+    }
+
+    /** Host literal IP (v4 titik / v6 titik-dua), bukan domain. */
+    private fun isIpLiteral(host: String): Boolean =
+        host.contains(':') ||
+            host.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))
+
     /** Risiko raw Xray JSON: allowInsecure efektif + direct luas. */
     fun rawRisks(raw: String): List<String> {
         val root = runCatching { JSONObject(raw) }.getOrNull()
@@ -89,7 +144,9 @@ object InsecureGate {
                     "rule keluar langsung TANPA tunnel."
             }
             val stream = outbound.optJSONObject("streamSettings")
-            if (stream?.optString("security") == "tls") {
+            if (stream?.optString("security")
+                    ?.equals("tls", ignoreCase = true) == true
+            ) {
                 val tls = stream.optJSONObject("tlsSettings")
                 if (tls?.optBoolean("allowInsecure", false) == true) {
                     insecureOutbound = true
@@ -102,6 +159,29 @@ object InsecureGate {
                 "disadap di tengah jalan (MITM)."
         }
         if (freedomTags.isEmpty()) return reasons
+        // Chaining ke freedom: outbound tunnel yang dial-nya
+        // lewat freedom (dialerProxy / proxySettings.tag)
+        // sebenarnya keluar direct TANPA tunnel, walau
+        // routing-nya terlihat masuk tunnel.
+        for (i in 0 until outbounds.length()) {
+            val outbound = outbounds.optJSONObject(i) ?: continue
+            val dialerProxy = outbound
+                .optJSONObject("streamSettings")
+                ?.optJSONObject("sockopt")
+                ?.optString("dialerProxy")?.trim().orEmpty()
+            val proxyTag = outbound
+                .optJSONObject("proxySettings")
+                ?.optString("tag")?.trim().orEmpty()
+            if (dialerProxy in freedomTags ||
+                proxyTag in freedomTags
+            ) {
+                reasons += "Raw JSON: outbound tunnel " +
+                    "chaining (dialerProxy/proxySettings) ke " +
+                    "freedom (direct) — trafiknya keluar " +
+                    "langsung TANPA tunnel."
+                break
+            }
+        }
         val routing = root.optJSONObject("routing") ?: return reasons
         // Balancer yang selector-nya mencakup tag freedom.
         val freedomBalancers = mutableSetOf<String>()
@@ -140,30 +220,58 @@ object InsecureGate {
     }
 
     /**
-     * Rule direct luas = tanpa matcher pembatas, atau matcher
-     * yang mencakup semuanya. Matcher sempit (geoip:private,
-     * CIDR privat, domain/port spesifik) = split-tunnel sah.
+     * Rule direct luas = tanpa matcher pembatas sungguhan,
+     * atau matcher yang mencakup semuanya. Matcher sempit
+     * (geoip:private, CIDR privat, domain/port spesifik) =
+     * split-tunnel sah.
      */
     private fun ruleIsBroad(rule: JSONObject): Boolean {
         val ips = rule.optJSONArray("ip")
         val domains = rule.optJSONArray("domain")
         val port = rule.optString("port")
+        val sourcePort = rule.optString("sourcePort")
+        val sources = rule.optJSONArray("source")
+        // Matcher yang BENAR-BENAR membatasi: ip/domain/
+        // port/sourcePort/source/process/attrs spesifik.
+        // network (tcp,udp = semua), protocol, inboundTag
+        // (dibuang RawV2rayJson.prepare — rule jadi tanpa
+        // matcher saat jalan), dan user TIDAK membatasi
+        // cukup: rule direct bermodal itu saja = luas.
         val hasMatcher = (ips != null && ips.length() > 0) ||
             (domains != null && domains.length() > 0) ||
-            port.isNotBlank() ||
-            rule.has("source") || rule.has("user") ||
-            rule.has("inboundTag") || rule.has("protocol") ||
-            rule.has("network")
+            port.isNotBlank() || sourcePort.isNotBlank() ||
+            (sources != null && sources.length() > 0) ||
+            rule.has("process") || rule.has("attrs")
         if (!hasMatcher) return true
-        if (ips != null && allBroad(ips) { it == "0.0.0.0/0" || it == "::/0" }) {
-            return true
-        }
-        if (domains != null &&
-            allBroad(domains) { it == "regexp:.*" || it.isBlank() }
+        if (ips != null && allBroad(ips) {
+                it == "0.0.0.0/0" || it == "::/0" ||
+                    it.equals("geoip:all", ignoreCase = true)
+            }
         ) {
             return true
         }
-        if (port.replace(" ", "") in setOf("0-65535", "1-65535")) {
+        if (sources != null && allBroad(sources) {
+                it == "0.0.0.0/0" || it == "::/0"
+            }
+        ) {
+            return true
+        }
+        if (domains != null &&
+            allBroad(domains) {
+                val d = it.trim().lowercase()
+                d == "regexp:.*" || d == "regexp:.+" ||
+                    d == "keyword:" || d == "domain:" ||
+                    d == "full:" || d == "geosite:all" ||
+                    d.isBlank()
+            }
+        ) {
+            return true
+        }
+        if (port.replace(" ", "") in
+            setOf("0-65535", "1-65535") ||
+            sourcePort.replace(" ", "") in
+            setOf("0-65535", "1-65535")
+        ) {
             return true
         }
         return false

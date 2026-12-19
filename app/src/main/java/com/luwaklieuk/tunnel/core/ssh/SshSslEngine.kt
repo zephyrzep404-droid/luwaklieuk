@@ -13,8 +13,9 @@ import java.net.Socket
  * Lapisan TLS-nya bersama metode gabungan (wrapTls di
  * CombinedSshSocketFactory.kt): SNI = config.sni / host,
  * trust manager sistem kecuali allowInsecure ON (verifikasi
- * dilewati + log peringatan), sniVersion memaksa versi TLS,
- * verifikasi hostname terhadap SNI OFF (SNI sering bug-host).
+ * dilewati + log peringatan), sniVersion memaksa versi TLS.
+ * Verifikasi hostname ON hanya bila SNI == host domain;
+ * SNI bug-host/host IP digerbang InsecureGate (lihat wrapTls).
  * Kombinasi metode lain (payload/SlowDNS/HCR) ditangani
  * CombinedSshSocketFactory lewat SshTunnelEngine.
  */

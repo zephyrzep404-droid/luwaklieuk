@@ -347,17 +347,17 @@ sudah teruji sebelum ada file asli yang dicoba.
   (Actions) hanya membuktikan kompilasi; runtime core, config
   JSON yang diterima Xray, dan koneksi ke server V2Ray asli
   belum teruji.
-- **"Started" bukan berarti server menerima kita.**
-  `startLoop()` sukses = core jalan + SOCKS siap. Xray tidak
-  handshake saat start — koneksi ke server terjadi per
-  permintaan trafik. Jadi UUID salah / password salah / server
-  mati TIDAK membuat engine mengembalikan Failed; status bisa
-  tampil "Connected" padahal trafik tidak mengalir (core
-  menulis error-nya ke callback `onEmitStatus` yang diteruskan
-  ke log). Ini batasan arsitektur libv2ray, bukan bug yang
-  disembunyikan. Perbaikan ke depan: cek `measureDelay()` /
-  `queryAllOutboundTrafficStats()` setelah start untuk
-  memastikan ada trafik (jatah fitur Statistik).
+- **Probe sebelum CONNECTED penuh (antrean 4).**
+  `startLoop()` sukses = core jalan + SOCKS siap, dan Xray
+  tidak handshake saat start — jadi engine mem-probe trafik
+  nyata lewat SOCKS lokal sesi (HTTP, cadangan DNS UDP)
+  sebelum mengembalikan Started. Selama probe status tetap
+  CONNECTING; probe gagal (UUID/password/kunci salah, server
+  mati, atau routing konfig memblokir host probe + DNS UDP)
+  = Failed jujur + core dihentikan, bukan "Connected" tanpa
+  trafik. Untuk JSON mentah probe membuktikan trafik lolos
+  lewat core sesuai routing JSON itu, bukan khusus
+  kredensial outbound utama.
 - **Hysteria2 tidak didukung** Xray-core — tapi mode
   Hysteria2 standalone sudah punya engine sendiri (0.1.11,
   biner resmi subprocess + SOCKS5 lokal + pengecualian route

@@ -52,9 +52,23 @@ object LockedExport {
     private const val MIN_ITERATIONS_V1 = 10_000
     private const val MAX_ITERATIONS = 2_000_000
 
-    fun isLocked(bytes: ByteArray): Boolean = runCatching {
-        JSONObject(bytes.decodeToString()).optInt(MARKER, 0) in 1..2
-    }.getOrDefault(false)
+    fun isLocked(bytes: ByteArray): Boolean =
+        version(bytes) != null
+
+    /**
+     * Versi format terkunci (1 atau 2), null bila bukan
+     * file terkunci. Pemanggil impor memakainya untuk
+     * memperingatkan format v1 lama: field Tampil v1 tidak
+     * terikat AAD kata sandi (lihat catatan format di atas),
+     * jadi nama/mode/host/masa berlaku/promo Tampil bisa
+     * diubah tanpa kata sandi dan hasil unlock v1 me-merge
+     * visible apa adanya. V2 tidak punya masalah itu.
+     */
+    fun version(bytes: ByteArray): Int? = runCatching {
+        JSONObject(bytes.decodeToString())
+            .optInt(MARKER, 0)
+            .takeIf { it in 1..2 }
+    }.getOrNull()
 
     /** Info terbaca tanpa kata sandi (untuk dialog impor). */
     fun visibleInfo(bytes: ByteArray): JSONObject? = runCatching {

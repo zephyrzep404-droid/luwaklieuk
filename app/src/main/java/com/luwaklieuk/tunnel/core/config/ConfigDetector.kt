@@ -44,6 +44,14 @@ import org.json.JSONObject
  */
 object ConfigDetector {
 
+    /**
+     * Batas ukuran impor (antrean 5): sama untuk file dan
+     * tempel teks, 2 MiB. Konfig sah jauh di bawah ini;
+     * lebih besar ditolak sebelum parsing supaya teks/file
+     * raksasa tidak menghabiskan RAM/CPU di jalur impor.
+     */
+    const val MAX_IMPORT_BYTES = 2 * 1024 * 1024
+
     private val importers: List<ConfigImporter> = listOf(
         LuwakImporter(),
         HttpCustomImporter(),
@@ -54,6 +62,15 @@ object ConfigDetector {
     )
 
     fun import(fileName: String, bytes: ByteArray): ImportResult {
+        if (bytes.size > MAX_IMPORT_BYTES) {
+            return ImportResult.Failure(
+                fileName,
+                "Konfig terlalu besar (${bytes.size} byte, " +
+                    "maksimum $MAX_IMPORT_BYTES byte / 2 MB) — " +
+                    "impor ditolak sebelum dibaca. Kecilkan " +
+                    "teks/file-nya atau impor per bagian."
+            )
+        }
         val text = bytes.decodeToString()
         val trimmed = text.trimStart()
 

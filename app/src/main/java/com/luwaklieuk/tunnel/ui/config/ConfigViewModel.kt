@@ -32,6 +32,12 @@ data class ConfigUiState(
     val lastMessage: String = "",
     /** Hasil impor terakhir: true berhasil, false gagal, null netral. */
     val lastImportOk: Boolean? = null,
+    /**
+     * True selama parse/unlock impor berjalan di background
+     * (antrean 5). Impor kedua ditolak jujur selama ini,
+     * bukan menimpa pending yang sedang diproses.
+     */
+    val importRunning: Boolean = false,
     /** True selama Auto Ping berjalan (tombol dinonaktifkan). */
     val autoPingRunning: Boolean = false,
     /**
@@ -108,33 +114,98 @@ class ConfigViewModel : ViewModel() {
             }
             return
         }
+        // Cap tempel (antrean 5): batas yang sama dengan
+        // file, 2 MiB. Byte UTF-8 selalu >= jumlah char,
+        // jadi teks yang char-nya saja sudah lewat batas
+        // ditolak sebelum di-encode; sisanya dicek persis
+        // di importBytes sesudah encode.
+        if (text.length > ConfigDetector.MAX_IMPORT_BYTES) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessage = "Tempel teks terlalu besar " +
+                        "(maksimum 2 MB) — impor ditolak sebelum " +
+                        "dibaca. Tempel per bagian yang lebih kecil."
+                )
+            }
+            return
+        }
         importBytes("tempel-teks.txt", text.encodeToByteArray())
     }
 
     private var pendingLockedBytes: ByteArray? = null
 
-    /** Buka file terkunci dengan kata sandi dari dialog. */
+    /** Versi format file terkunci yang menunggu (1/2). */
+    private var pendingLockedVersion: Int? = null
+
+    /**
+     * Token pending terkunci: naik tiap pending baru/batal,
+     * supaya unlock background yang selesai sesudah user
+     * membatalkan tidak tetap mengimpor diam-diam.
+     */
+    private var pendingLockedToken: Int = 0
+
+    /**
+     * Buka file terkunci dengan kata sandi dari dialog.
+     * PBKDF2 (600 ribu iterasi v2) + parse sesudahnya jalan
+     * di Dispatchers.IO (antrean 5), bukan thread UI yang
+     * dulu membekukan layar selama unlock.
+     */
     fun unlockPendingImport(password: String) {
+        if (_uiState.value.importRunning) return
         val bytes = pendingLockedBytes ?: return
         val name = _uiState.value.pendingLockedName ?: "config.lwk"
-        val unlocked = LockedExport.unlock(bytes, password)
-        if (unlocked == null) {
+        val version = pendingLockedVersion
+        val token = pendingLockedToken
+        viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    lastImportOk = false,
-                    lastMessage = "Kata sandi salah atau file " +
-                        "terkunci rusak — konfig tidak diimpor."
+                    importRunning = true,
+                    lastImportOk = null,
+                    lastMessage = "Membuka konfig terkunci…"
                 )
             }
-            return
+            try {
+                val unlocked = withContext(Dispatchers.IO) {
+                    LockedExport.unlock(bytes, password)
+                }
+                if (token != pendingLockedToken) {
+                    // Dibatalkan saat unlock berjalan.
+                    return@launch
+                }
+                if (unlocked == null) {
+                    _uiState.update {
+                        it.copy(
+                            lastImportOk = false,
+                            lastMessage = "Kata sandi salah atau file " +
+                                "terkunci rusak — konfig tidak diimpor." +
+                                if (version == 1) {
+                                    "\n" + LEGACY_V1_WARNING
+                                } else {
+                                    ""
+                                }
+                        )
+                    }
+                    return@launch
+                }
+                pendingLockedBytes = null
+                pendingLockedVersion = null
+                pendingLockedToken++
+                _uiState.update { it.copy(pendingLockedName = null) }
+                runImport(
+                    name, unlocked,
+                    if (version == 1) LEGACY_V1_WARNING else null
+                )
+            } finally {
+                _uiState.update { it.copy(importRunning = false) }
+            }
         }
-        pendingLockedBytes = null
-        _uiState.update { it.copy(pendingLockedName = null) }
-        importBytes(name, unlocked)
     }
 
     fun cancelPendingImport() {
         pendingLockedBytes = null
+        pendingLockedVersion = null
+        pendingLockedToken++
         _uiState.update {
             it.copy(
                 pendingLockedName = null,
@@ -151,13 +222,23 @@ class ConfigViewModel : ViewModel() {
         val extraConfigs: List<LuwakConfig>,
         val failedCount: Int,
         val note: String,
-        val existingId: String
+        val existingId: String,
+        /** Peta kunci dedup -> id entri lama, dihitung di IO. */
+        val existingByKey: Map<String, String>
     )
 
     private var pendingDuplicate: PendingDuplicateImport? = null
 
-    /** Keputusan dialog dedup: true = tambah entri baru,
-     * false = perbarui entri lama (pindah ke atas). */
+    /**
+     * Keputusan dialog dedup: true = tambah entri baru,
+     * false = perbarui entri lama (pindah ke atas).
+     * Keputusan yang sama berlaku untuk konfig tambahan
+     * (extra) dari sumber yang sama (antrean 5): Tambah
+     * Baru berarti extra yang duplikat entri lama juga
+     * ditambah baru, bukan diam-diam menimpa; duplikat
+     * persis di dalam impor yang sama tetap dilewati dan
+     * dihitung di banner.
+     */
     fun resolveDuplicateImport(addAsNew: Boolean) {
         val pending = pendingDuplicate ?: return
         pendingDuplicate = null
@@ -165,7 +246,9 @@ class ConfigViewModel : ViewModel() {
         finishImport(
             pending.config, pending.extraConfigs,
             pending.failedCount, pending.note,
-            if (addAsNew) null else pending.existingId
+            if (addAsNew) null else pending.existingId,
+            updateExtraExisting = !addAsNew,
+            existingByKey = pending.existingByKey
         )
     }
 
@@ -182,68 +265,185 @@ class ConfigViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Pintu masuk impor file/tempel: cap ukuran + guard
+     * impor bersamaan, lalu parse di background. Parse
+     * importer (JSON/Base64/multi-URI sampai 2 MiB) dan
+     * hitung kunci dedup daftar TIDAK lagi di thread UI
+     * (antrean 5).
+     */
     private fun importBytes(fileName: String, bytes: ByteArray) {
-        if (LockedExport.isLocked(bytes)) {
-            pendingLockedBytes = bytes
+        if (_uiState.value.pendingLockedName != null ||
+            _uiState.value.pendingDuplicateName != null
+        ) {
             _uiState.update {
                 it.copy(
-                    pendingLockedName = fileName,
-                    lastImportOk = null,
-                    lastMessage = "File konfig terkunci — " +
-                        "masukkan kata sandi untuk membuka."
+                    lastImportOk = false,
+                    lastMessage = "Selesaikan dulu impor yang " +
+                        "menunggu kata sandi/keputusan duplikat — " +
+                        "konfig ini belum diimpor."
                 )
             }
             return
         }
-        when (val result = ConfigDetector.import(fileName, bytes)) {
-            is ImportResult.Success -> {
-                val config = result.config
-                val current = _uiState.value
-                // Dedup (0.1.95, permintaan conk): akun/
-                // server sama dengan entri lama TIDAK lagi
-                // diam-diam menimpa — tanya dulu lewat
-                // dialog: perbarui lama atau tambah baru.
-                // Nama/promo/kedaluwarsa tidak ikut kunci,
-                // jadi file beda promo pun kena dialog ini
-                // dan tidak hilang diam-diam.
-                val key = ServerListStore.dedupKey(config)
-                val existing = key?.let { k ->
-                    current.servers.firstOrNull {
-                        ServerListStore.dedupKey(it.config) == k
-                    }
-                }
-                if (existing != null) {
-                    pendingDuplicate = PendingDuplicateImport(
-                        config, result.extraConfigs,
-                        result.failedCount, result.note,
-                        existing.id
-                    )
-                    _uiState.update {
-                        it.copy(
-                            pendingDuplicateName = config.name,
-                            lastImportOk = null,
-                            lastMessage = "Konfig ini sama dengan " +
-                                "\"${existing.config.name}\" yang " +
-                                "sudah ada — pilih perbarui lama " +
-                                "atau tambah sebagai konfig baru."
-                        )
-                    }
-                } else {
-                    finishImport(
-                        config, result.extraConfigs,
-                        result.failedCount, result.note, null
-                    )
-                }
+        if (_uiState.value.importRunning) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessage = "Impor sebelumnya masih berjalan — " +
+                        "tunggu selesai dulu, konfig ini belum diimpor."
+                )
             }
-            is ImportResult.Failure -> {
+            return
+        }
+        if (bytes.size > ConfigDetector.MAX_IMPORT_BYTES) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessage = "Konfig terlalu besar " +
+                        "(maksimum 2 MB) — impor ditolak sebelum " +
+                        "dibaca. Kecilkan file/teks-nya atau impor " +
+                        "per bagian."
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            runImport(fileName, bytes, null)
+        }
+    }
+
+    /**
+     * Jalankan satu impor sampai selesai/pending. Dipanggil
+     * dari importBytes (launch baru) dan unlockPendingImport
+     * (sesudah unlock background, dalam launch yang sama).
+     * [legacyWarning] = peringatan format terkunci v1 yang
+     * wajib ikut tampil di banner hasil, bukan hilang
+     * tertimpa pesan berhasil.
+     */
+    private suspend fun runImport(
+        fileName: String,
+        bytes: ByteArray,
+        legacyWarning: String?
+    ) {
+        _uiState.update {
+            it.copy(
+                importRunning = true,
+                lastImportOk = null,
+                lastMessage = "Mengimpor konfig…"
+            )
+        }
+        try {
+            val lockedVersion = withContext(Dispatchers.IO) {
+                LockedExport.version(bytes)
+            }
+            if (lockedVersion != null) {
+                pendingLockedBytes = bytes
+                pendingLockedVersion = lockedVersion
+                pendingLockedToken++
                 _uiState.update {
                     it.copy(
-                        lastImportOk = false,
-                        lastMessage = "Gagal impor ${result.fileName}. " +
-                            shortFailureReason(result.reason)
+                        pendingLockedName = fileName,
+                        lastImportOk = null,
+                        lastMessage = "File konfig terkunci — " +
+                            "masukkan kata sandi untuk membuka." +
+                            if (lockedVersion == 1) {
+                                "\n" + LEGACY_V1_WARNING
+                            } else {
+                                ""
+                            }
                     )
                 }
+                return
             }
+            val serversSnapshot = _uiState.value.servers
+            // Parse + cari duplikat konfig utama di IO:
+            // kunci dedup meng-hash raw JSON/profil, daftar
+            // besar tidak boleh membekukan UI.
+            val parsed = withContext(Dispatchers.IO) {
+                val result = ConfigDetector.import(fileName, bytes)
+                val existingByKey = HashMap<String, String>()
+                for (server in serversSnapshot) {
+                    val key = ServerListStore.dedupKey(server.config)
+                    if (key != null && key !in existingByKey) {
+                        existingByKey[key] = server.id
+                    }
+                }
+                val existing = (result as? ImportResult.Success)
+                    ?.let { success ->
+                        ServerListStore.dedupKey(success.config)
+                            ?.let { key ->
+                                serversSnapshot.firstOrNull {
+                                    it.id == existingByKey[key]
+                                }
+                            }
+                    }
+                Triple(result, existing, existingByKey)
+            }
+            val (result, existingSnapshot, existingByKey) = parsed
+            when (result) {
+                is ImportResult.Success -> {
+                    val config = result.config
+                    val note = listOf(
+                        result.note, legacyWarning ?: ""
+                    ).filter { it.isNotBlank() }
+                        .joinToString("\n")
+                    // Dedup (0.1.95, permintaan conk): akun/
+                    // server sama dengan entri lama TIDAK lagi
+                    // diam-diam menimpa — tanya dulu lewat
+                    // dialog: perbarui lama atau tambah baru.
+                    // Nama/promo/kedaluwarsa tidak ikut kunci,
+                    // jadi file beda promo pun kena dialog ini
+                    // dan tidak hilang diam-diam. Entri lama
+                    // dicek ulang masih ada (daftar bisa
+                    // berubah selama parse background).
+                    val existing = existingSnapshot?.takeIf { snap ->
+                        _uiState.value.servers.any {
+                            it.id == snap.id
+                        }
+                    }
+                    if (existing != null) {
+                        pendingDuplicate = PendingDuplicateImport(
+                            config, result.extraConfigs,
+                            result.failedCount, note,
+                            existing.id, existingByKey
+                        )
+                        _uiState.update {
+                            it.copy(
+                                pendingDuplicateName = config.name,
+                                lastImportOk = null,
+                                lastMessage = "Konfig ini sama dengan " +
+                                    "\"${existing.config.name}\" yang " +
+                                    "sudah ada — pilih perbarui lama " +
+                                    "atau tambah sebagai konfig baru." +
+                                    if (legacyWarning != null) {
+                                        "\n" + legacyWarning
+                                    } else {
+                                        ""
+                                    }
+                            )
+                        }
+                    } else {
+                        finishImport(
+                            config, result.extraConfigs,
+                            result.failedCount, note, null,
+                            updateExtraExisting = true,
+                            existingByKey = existingByKey
+                        )
+                    }
+                }
+                is ImportResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            lastImportOk = false,
+                            lastMessage = "Gagal impor ${result.fileName}. " +
+                                shortFailureReason(result.reason)
+                        )
+                    }
+                }
+            }
+        } finally {
+            _uiState.update { it.copy(importRunning = false) }
         }
     }
 
@@ -253,19 +453,31 @@ class ConfigViewModel : ViewModel() {
      * perbarui addedAtMillis supaya pindah ke atas daftar;
      * null = entri baru. Banner eksplisit menyebut jumlah
      * daftar supaya tidak terasa file hilang.
+     *
+     * Konfig tambahan (extra, antrean 5): tidak lagi
+     * diam-diam menimpa. [updateExtraExisting] mengikuti
+     * keputusan dialog konfig utama (Perbarui Lama = extra
+     * duplikat memperbarui entri lama; Tambah Baru = extra
+     * duplikat ikut ditambah baru; tanpa dialog = extra
+     * duplikat memperbarui). Duplikat persis di DALAM impor
+     * yang sama (termasuk menyamai konfig utama) dilewati,
+     * bukan menimpa entri yang baru masuk. Semua dihitung
+     * dan disebut di banner: baru / memperbarui / dilewati.
      */
     private fun finishImport(
         config: LuwakConfig,
         extraConfigs: List<LuwakConfig>,
         failedCount: Int,
         note: String,
-        existingId: String?
+        existingId: String?,
+        updateExtraExisting: Boolean,
+        existingByKey: Map<String, String>
     ) {
         val current = _uiState.value
         val now = System.currentTimeMillis()
-        val (updated, activeId) = if (existingId != null &&
+        val mainUpdated = existingId != null &&
             current.servers.any { it.id == existingId }
-        ) {
+        val (updated, activeId) = if (mainUpdated) {
             val replaced = current.servers.map {
                 if (it.id == existingId) {
                     it.copy(
@@ -290,50 +502,71 @@ class ConfigViewModel : ViewModel() {
                 current.servers + entry
             ) to entry.id
         }
-        // Config tambahan dari file yang sama: dedup yang
-        // sama, diperbarui di tempat + pindah ke atas;
-        // yang aktif tetap config pertama.
+        // existingByKey (kunci -> id entri lama) dihitung di
+        // IO saat parse; kunci yang sudah masuk dari impor
+        // ini dicatat terpisah supaya duplikat dalam sumber
+        // yang sama dilewati, bukan saling menimpa.
+        val seenInImport = HashSet<String>()
+        ServerListStore.dedupKey(config)?.let { seenInImport.add(it) }
         var allServers = updated
+        var extraAdded = 0
+        var extraUpdated = 0
+        var extraSkipped = 0
         for (extra in extraConfigs) {
             val extraKey = ServerListStore.dedupKey(extra)
-            val extraExisting = extraKey?.let { k ->
-                allServers.firstOrNull {
-                    ServerListStore.dedupKey(it.config) == k
+            when {
+                extraKey != null && extraKey in seenInImport -> {
+                    extraSkipped++
                 }
-            }
-            allServers = if (extraExisting != null) {
-                allServers.map {
-                    if (it.id == extraExisting.id) {
-                        it.copy(
-                            config = extra,
-                            addedAtMillis = now,
-                            lastPingMs = null,
-                            lastPingAtMillis = null
-                        )
-                    } else {
-                        it
+                extraKey != null && updateExtraExisting &&
+                    existingByKey[extraKey]?.let { targetId ->
+                        allServers.any { it.id == targetId }
+                    } == true -> {
+                    val targetId = existingByKey.getValue(extraKey)
+                    allServers = allServers.map {
+                        if (it.id == targetId) {
+                            it.copy(
+                                config = extra,
+                                addedAtMillis = now,
+                                lastPingMs = null,
+                                lastPingAtMillis = null
+                            )
+                        } else {
+                            it
+                        }
+                    }
+                    extraUpdated++
+                    seenInImport.add(extraKey)
+                }
+                else -> {
+                    allServers = allServers + StoredServer(
+                        id = ServerListStore.newId(),
+                        config = extra,
+                        favorite = false,
+                        addedAtMillis = now
+                    )
+                    extraAdded++
+                    if (extraKey != null) {
+                        seenInImport.add(extraKey)
                     }
                 }
-            } else {
-                allServers + StoredServer(
-                    id = ServerListStore.newId(),
-                    config = extra,
-                    favorite = false,
-                    addedAtMillis = now
-                )
             }
         }
         val finalServers = ServerListStore.sortServers(allServers)
         ServerListStore.save(finalServers, activeId)
-        val totalImported = 1 + extraConfigs.size
-        val verb = if (existingId != null) {
+        val totalImported = 1 + extraAdded + extraUpdated
+        val verb = if (mainUpdated && extraAdded == 0) {
             "diperbarui — jumlah daftar tetap " +
                 "${finalServers.size}, tidak ditambah baru"
+        } else if (mainUpdated) {
+            "diperbarui (daftar sekarang ${finalServers.size})"
         } else {
             "ditambahkan sebagai konfig baru dan jadi " +
                 "aktif (daftar sekarang ${finalServers.size})"
         }
-        val headline = if (totalImported > 1 || failedCount > 0) {
+        val headline = if (totalImported > 1 || failedCount > 0 ||
+            extraSkipped > 0
+        ) {
             "Berhasil: $totalImported konfig diimpor" +
                 if (failedCount > 0) {
                     ", $failedCount gagal dibaca"
@@ -346,13 +579,37 @@ class ConfigViewModel : ViewModel() {
             "Berhasil: \"${config.name}\" " +
                 "(${config.mode.label}) $verb."
         }
+        val extraLine = if (extraConfigs.isEmpty()) {
+            ""
+        } else {
+            val parts = listOfNotNull(
+                if (extraAdded > 0) {
+                    "$extraAdded ditambahkan baru"
+                } else {
+                    null
+                },
+                if (extraUpdated > 0) {
+                    "$extraUpdated memperbarui entri lama"
+                } else {
+                    null
+                },
+                if (extraSkipped > 0) {
+                    "$extraSkipped duplikat dalam impor yang " +
+                        "sama dilewati"
+                } else {
+                    null
+                }
+            )
+            "\nKonfig tambahan dari sumber yang sama: " +
+                parts.joinToString(", ") + "."
+        }
         _uiState.update {
             it.copy(
                 servers = finalServers,
                 activeConfigId = activeId,
                 activeConfig = config,
                 lastImportOk = true,
-                lastMessage = headline +
+                lastMessage = headline + extraLine +
                     if (note.isNotBlank()) "\n$note" else ""
             )
         }
@@ -605,6 +862,22 @@ class ConfigViewModel : ViewModel() {
         }
     }
 
+    private companion object {
+        /**
+         * Peringatan format terkunci lama v1 (antrean 5):
+         * field Tampil v1 tidak terikat kata sandi, jadi
+         * bisa diubah tanpa kata sandi sebelum file sampai
+         * ke user. Ditampilkan saat file terdeteksi, saat
+         * kata sandi salah, dan ikut banner hasil impor.
+         */
+        const val LEGACY_V1_WARNING =
+            "⚠ Konfig terkunci format lama (v1): field yang " +
+                "tampil (nama/mode/host/masa berlaku/promo) " +
+                "tidak terikat kata sandi dan bisa diubah " +
+                "tanpa kata sandi. Periksa masa berlaku dan " +
+                "isi konfig sesudah impor; minta pembuatnya " +
+                "ekspor ulang dengan format baru bila ragu."
+    }
 }
 
 /**

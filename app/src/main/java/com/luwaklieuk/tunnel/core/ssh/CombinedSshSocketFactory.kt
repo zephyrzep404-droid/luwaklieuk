@@ -197,8 +197,17 @@ internal fun sendHttpConnect(
  * Bungkus socket jadi TLS. SNI = config.sni / host.
  * allowInsecure = trust manager terima-semua (verifikasi
  * sertifikat dilewati, log peringatan keras). Tanpa itu
- * trust manager sistem; verifikasi hostname terhadap SNI
- * tetap OFF (SNI sering bug-host — lihat SshSslEngine).
+ * trust manager sistem.
+ *
+ * Verifikasi hostname (antrean keamanan A): ON hanya
+ * bila SNI efektif == host domain yang sama (pola
+ * stunnel polos) — endpoint identification HTTPS
+ * memeriksa sertifikat memang untuk host itu. SNI beda
+ * host (bug-host) / host IP: hostname TIDAK diverifikasi
+ * (sertifikat valid nama apa pun diterima) dan kondisi
+ * itu digerbang dialog InsecureGate sebelum CONNECT —
+ * cermin persis sshTlsHostnameUnverified di sana, ubah
+ * satu ubah dua-duanya.
  * sniVersion "TLSv1.2"/"TLSv1.3" memaksa protokol itu.
  */
 internal fun wrapTls(
@@ -258,9 +267,16 @@ internal fun wrapTls(
             )
         }
     }
+    val verifyHostname = !config.allowInsecure &&
+        sni.equals(host, ignoreCase = true) &&
+        !host.contains(':') &&
+        !host.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))
     try {
         val params = ssl.sslParameters
         params.serverNames = listOf(SNIHostName(sni))
+        if (verifyHostname) {
+            params.endpointIdentificationAlgorithm = "HTTPS"
+        }
         ssl.sslParameters = params
     } catch (e: IllegalArgumentException) {
         onLog(
@@ -272,12 +288,18 @@ internal fun wrapTls(
     }
     onLog(
         LogLine(
-            if (config.allowInsecure) {
-                "Trust manager: allowInsecure (tanpa verifikasi) • " +
-                    "verifikasi hostname terhadap SNI: OFF"
-            } else {
-                "Trust manager sistem • verifikasi hostname " +
-                    "terhadap SNI: OFF"
+            when {
+                config.allowInsecure ->
+                    "Trust manager: allowInsecure (tanpa " +
+                        "verifikasi) • verifikasi hostname: OFF"
+                verifyHostname ->
+                    "Trust manager sistem • verifikasi " +
+                        "hostname terhadap host: ON (HTTPS)"
+                else ->
+                    "Trust manager sistem • verifikasi " +
+                        "hostname: OFF (SNI beda host / host " +
+                        "IP — sudah diperingatkan gerbang " +
+                        "keamanan sebelum CONNECT)"
             },
             LogKind.NORMAL
         )

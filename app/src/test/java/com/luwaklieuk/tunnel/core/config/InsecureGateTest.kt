@@ -14,12 +14,15 @@ class InsecureGateTest {
         allowInsecure: Boolean = false,
         useTls: Boolean = false,
         hysteriaInsecure: Boolean = false,
-        raw: String = ""
+        raw: String = "",
+        host: String = "server.example.com",
+        sni: String = ""
     ) = LuwakConfig(
         name = "Dummy",
         mode = mode,
-        serverHost = "server.example.com",
+        serverHost = host,
         serverPort = 443,
+        sni = sni,
         allowInsecure = allowInsecure,
         useTls = useTls,
         hysteriaInsecure = hysteriaInsecure,
@@ -97,6 +100,94 @@ class InsecureGateTest {
             InsecureGate.assess(
                 config(TunnelMode.V2RAY, raw = raw)
             ).isEmpty()
+        )
+    }
+
+    // Antrean keamanan A: hostname TLS SSH.
+    @Test
+    fun sshTlsSniBedaHostDigerbangSniSamaHostTidak() {
+        // Bug-host: hostname tidak terverifikasi.
+        assertEquals(
+            1,
+            InsecureGate.assess(
+                config(
+                    TunnelMode.SSH_SSL_TLS, useTls = true,
+                    sni = "bug.example.com"
+                )
+            ).size
+        )
+        // SNI kosong = host domain: wrapTls memverifikasi
+        // hostname (HTTPS), tidak perlu dialog.
+        assertTrue(
+            InsecureGate.assess(
+                config(TunnelMode.SSH_SSL_TLS, useTls = true)
+            ).isEmpty()
+        )
+        // SNI eksplisit sama dengan host: terverifikasi.
+        assertTrue(
+            InsecureGate.assess(
+                config(
+                    TunnelMode.SSH_SSL_TLS, useTls = true,
+                    sni = "server.example.com"
+                )
+            ).isEmpty()
+        )
+        // Host IP + SNI kosong: hostname tak terverifikasi.
+        assertEquals(
+            1,
+            InsecureGate.assess(
+                config(
+                    TunnelMode.SSH_SSL_TLS, useTls = true,
+                    host = "203.0.113.7"
+                )
+            ).size
+        )
+        // TLS mati: tidak ada yang digerbang.
+        assertTrue(
+            InsecureGate.assess(
+                config(
+                    TunnelMode.SSH_DIRECT, useTls = false,
+                    sni = "bug.example.com"
+                )
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun rawDirectMatcherSemuDigerbang() {
+        // network/inboundTag saja bukan pembatas sungguhan.
+        val raw = """
+            {"outbounds":[
+              {"tag":"proxy","protocol":"vless"},
+              {"tag":"direct","protocol":"freedom"}],
+             "routing":{"rules":[
+               {"type":"field","network":"tcp,udp",
+                "inboundTag":["socks-in"],
+                "outboundTag":"direct"}]}}
+        """.trimIndent()
+        assertEquals(
+            1,
+            InsecureGate.assess(
+                config(TunnelMode.V2RAY, raw = raw)
+            ).size
+        )
+    }
+
+    @Test
+    fun rawChainingKeFreedomDanSecurityHurufBesarDigerbang() {
+        val raw = """
+            {"outbounds":[
+              {"tag":"proxy","protocol":"vless",
+               "streamSettings":{"security":"TLS",
+                 "tlsSettings":{"allowInsecure":true},
+                 "sockopt":{"dialerProxy":"direct"}}},
+              {"tag":"direct","protocol":"freedom"}]}
+        """.trimIndent()
+        assertEquals(
+            2,
+            InsecureGate.assess(
+                config(TunnelMode.V2RAY, raw = raw)
+            ).size
         )
     }
 

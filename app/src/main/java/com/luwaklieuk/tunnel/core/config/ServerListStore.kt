@@ -170,45 +170,131 @@ object ServerListStore {
     }
 
     /**
-     * Kunci dedup (0.1.24 diperhalus): host + port + mode +
-     * pembeda nyata (protokol/transport/TLS/REALITY/path/
-     * serviceName/SNI/metode gabungan/proxy) + hash
-     * kredensial/payload/raw. Nama/label TIDAK ikut — config
-     * sama beda label tetap satu entri. Null kalau host
-     * kosong dan tidak ada raw JSON/profil.
+     * Kunci dedup (0.1.24 diperhalus, antrean 5 diperluas):
+     * host + port + mode + SEMUA field yang mengubah cara
+     * connect atau keamanannya — protokol/transport/TLS/
+     * REALITY/path/serviceName/host/ALPN, metode gabungan,
+     * allowInsecure, sniVersion, sshMode, proxy (+auth/
+     * skema), SlowDNS/DNSTT, V2Ray security/flow/method/
+     * alterId/mux, kunci REALITY/WireGuard, plugin
+     * Shadowsocks, Hysteria2 (auth/obfs/insecure/pin/
+     * bandwidth), WireGuard address/allowed/MTU, Psiphon
+     * region/entry/metode, DNS, customIp, UDPGW, dan hash
+     * kredensial/payload/raw. Konfig yang hanya beda
+     * allowInsecure / pin / kunci TIDAK lagi dianggap
+     * duplikat yang boleh menimpa diam-diam.
+     *
+     * Yang sengaja TIDAK ikut: nama, promo, masa berlaku,
+     * pesan pembuat, catatan impor, sumber file (beda label/
+     * promo tetap kena dialog dedup, tidak hilang diam-diam),
+     * dan field lokal/sesi (socksPort, localHttpPort,
+     * localSocksUser/Pass, insecureConfirmed,
+     * customDnsEnabled).
+     *
+     * Hash SHA-256 ber-prefix panjang per field (bukan
+     * hashCode 32-bit lama yang bisa bertabrakan dan
+     * menggabung dua kredensial berbeda). Null kalau host
+     * kosong dan tidak ada raw JSON/profil/entry Psiphon.
      */
     fun dedupKey(config: LuwakConfig): String? {
         if (config.serverHost.isBlank() &&
             config.rawV2rayJson.isBlank() &&
-            config.rawOvpnConfig.isBlank()
+            config.rawOvpnConfig.isBlank() &&
+            config.psiphonServerEntry.isBlank() &&
+            config.psiphonServerEntryJson.isBlank()
         ) {
             return null
         }
-        val secretHash = listOf(
-            config.sshUsername, config.sshPassword,
-            config.v2rayUuid, config.v2rayPassword,
-            config.hysteriaAuth, config.payload,
-            config.rawV2rayJson, config.rawOvpnConfig,
-            config.dnsttServerName, config.dnsttPublicKey
-        ).joinToString("\u0001").hashCode()
-        return listOf(
-            config.serverHost.lowercase(),
+        val fields = listOf(
+            config.serverHost.trim().lowercase(),
             config.serverPort.toString(),
             config.mode.name,
+            config.sshUsername,
+            config.sshPassword,
+            config.payload,
+            config.sni.trim().lowercase(),
+            config.proxyHost.trim().lowercase(),
+            config.effectiveProxyPort.toString(),
+            config.proxyScheme.trim().lowercase(),
+            config.proxyUsername,
+            config.proxyPassword,
+            config.customIp.trim(),
+            config.dnsServer.trim(),
+            config.dnsServer2.trim(),
+            config.wsUseFraming.toString(),
             config.v2rayProtocol.name,
             config.v2rayTransport.name,
             config.v2rayTls.toString(),
             config.v2rayReality.toString(),
+            config.v2rayUuid,
+            config.v2rayAlterId.toString(),
+            config.v2raySecurity,
+            config.v2rayFlow,
+            config.v2rayPassword,
+            config.v2rayMethod,
             config.v2rayPath,
+            config.v2rayHost.trim().lowercase(),
             config.v2rayServiceName,
-            config.sni.lowercase(),
-            config.methodText,
-            config.proxyHost.lowercase(),
-            config.effectiveProxyPort.toString(),
-            config.udpPortRange,
+            config.v2rayAlpn,
+            config.v2rayRealityPublicKey,
+            config.v2rayRealityShortId,
+            config.v2rayRealityFingerprint,
+            config.v2rayWireguardPrivateKey,
+            config.v2rayWireguardPublicKey,
+            config.v2rayWireguardPresharedKey,
+            config.v2rayMux.toString(),
+            config.ssPlugin,
+            config.wireguardAddress.trim(),
+            config.wireguardAllowedIps.trim(),
+            config.wireguardMtu.toString(),
+            config.hysteriaAuth,
+            config.hysteriaObfsType,
+            config.hysteriaObfsPassword,
+            config.hysteriaInsecure.toString(),
+            config.hysteriaUpMbps.toString(),
+            config.hysteriaDownMbps.toString(),
             config.hysteriaPortRange,
-            secretHash.toString()
-        ).joinToString("|")
+            config.hysteriaPinSha256,
+            config.udpPortRange,
+            config.rawOvpnConfig,
+            config.rawV2rayJson,
+            config.dnsttServerName.trim().lowercase(),
+            config.dnsttPublicKey,
+            config.dnsttUdpDnsHost.trim(),
+            config.dnsttUdpDnsPort.toString(),
+            config.effectiveSlowDnsType.name,
+            config.effectiveSlowDnsResolver,
+            config.usePayload.toString(),
+            config.useEnhanced.toString(),
+            config.payloadEnhanced.toString(),
+            config.useTls.toString(),
+            config.useSlowDns.toString(),
+            config.sshMode.name,
+            config.sniVersion,
+            config.allowInsecure.toString(),
+            config.udpGwHost.trim(),
+            config.effectiveUdpGwPort.toString(),
+            config.psiphonRegion.trim().uppercase(),
+            config.psiphonServerEntry,
+            config.psiphonServerEntryJson,
+            config.psiphonUsePayload.toString(),
+            config.psiphonUseTls.toString(),
+            config.psiphonUseSlowDns.toString()
+        )
+        val digest = java.security.MessageDigest
+            .getInstance("SHA-256")
+        for (field in fields) {
+            val bytes = field.toByteArray(Charsets.UTF_8)
+            digest.update(bytes.size.toString().toByteArray())
+            digest.update(0)
+            digest.update(bytes)
+            digest.update(0)
+        }
+        val hash = digest.digest()
+            .joinToString("") { "%02x".format(it) }
+        return config.serverHost.trim().lowercase() + "|" +
+            config.serverPort + "|" + config.mode.name +
+            "|" + hash
     }
 
     fun sortServers(servers: List<StoredServer>): List<StoredServer> =

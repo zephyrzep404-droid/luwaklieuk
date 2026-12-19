@@ -1,15 +1,22 @@
-# Status build APK (diperbarui untuk v0.1.68, 2026-12-16)
+# Status build APK (diperbarui untuk v0.1.112 + batch keamanan A di kode, 2026-12-19)
 
 **APK debug ADA dan sudah dites di HP pengembang.**
-Versi di kode: **0.1.68 (versionCode 69)**, HEAD
-`b37419c`. Jalur build yang terbukti adalah **GitHub
-Actions** (`.github/workflows/build-apk.yml`): push ke
-`main` memicu run "Build APK (debug)" (JDK 17 Temurin,
-SDK 34, NDK 27.2.12479018, Gradle 8.7, hanya
-`assembleDebug`) dan mengunggah artifact
-`luwaklieuk-debug-apk` (retensi 14 hari).
+Versi di kode: **0.1.112 (versionCode 113)**; batch
+keamanan A sesudahnya sudah masuk kode lokal tapi versi
+belum dinaikkan, **belum dibangun CI, belum dites di
+HP**. Jalur build yang terbukti adalah **GitHub
+Actions** (`.github/workflows/build-apk.yml`, JDK 17
+Temurin, SDK 34, NDK 27.2.12479018, Gradle 8.7): push
+ke `main` hanya job debug (`assembleDebug`, artifact
+`luwaklieuk-debug-apk`, path `debug/*.apk`); Run
+workflow manual (`workflow_dispatch`) juga job release
+(`assembleRelease` dengan secret `LUWAK_*`, artifact
+`luwaklieuk-release-apk`, path `release/*.apk`).
+Retensi artifact 14 hari. Workflow lokal sudah
+disinkronkan persis dengan versi di GitHub (edit path
+`*.apk` oleh pemilik repo, terbukti sejak 0.1.111).
 
-Status jujur 0.1.68:
+Status jujur 0.1.112 + keamanan A (kode):
 
 - **10 mode engine nyata**: SSH Direct, SSH Websocket,
   SSH SSL/TLS, SSH Payload, V2Ray, SlowDNS, OpenVPN,
@@ -20,37 +27,58 @@ Status jujur 0.1.68:
   config saja; rencana server sendiri di VPS pengembang
   dengan core GPL proses terpisah, menunggu VPS siap).
   CONNECT kedua mode itu gagal presisi, tidak fake.
-- **Debug-signed, belum release**: APK ditandatangani
-  keystore debug tetap (`app/debug.keystore.b64`,
-  kredensial debug standar) supaya bisa menimpa versi
-  debug sebelumnya. Build type release belum punya
-  signing rilis dan belum dibagikan; belum rilis Play
-  Store (targetSdk 34 — syarat Play saat ini lebih
-  tinggi, plus kewajiban lain: akun Organization +
-  D-U-N-S untuk VpnService, privacy policy/Data Safety,
-  AAB rilis bertanda tangan, verifikasi host key SSH,
-  corresponding source OpenVPN3 MPL-2.0 lengkap).
+- **Terbukti di perangkat pengembang: CONNECT +
+  browsing nyata lewat tunnel SSH TLS/SNI saja** (termasuk
+  IP + provider tampil otomatis). Engine lain baru
+  terbukti kode + build CI hijau, belum semuanya
+  terverifikasi ke server asli di perangkat — "engine
+  nyata" berarti jalur kode tersambung penuh dan gagal
+  jujur, bukan semua sudah dites server asli. Bukti
+  perangkat yang masih ditunggu antara lain: Home
+  0.1.112 vs mock, dua baris IP tunnel/provider benar
+  saat ganti kartu/Wi-Fi/mode pesawat berulang, dan
+  mode-mode lain satu per satu.
+- **Debug vs release**: debug bertanda tangan keystore
+  debug tetap (`app/debug.keystore.b64`, kredensial
+  debug standar) supaya bisa menimpa debug sebelumnya —
+  jangan dibagikan luas. Signing release sudah terbukti
+  di CI (run manual, secret pemilik repo), tetapi build
+  release hasil perbaikan crash R8 (0.1.103) **belum**
+  dibangun ulang manual + dibuka di HP pengembang, jadi
+  release belum dinyatakan siap publik. Pindah
+  debug <-> release wajib uninstall (backup konfig
+  dulu). Belum rilis Play Store (targetSdk 34 — syarat
+  Play saat ini lebih tinggi, plus kewajiban lain:
+  akun Organization + D-U-N-S untuk VpnService, privacy
+  policy/Data Safety, AAB rilis bertanda tangan,
+  corresponding source OpenVPN3 MPL-2.0 lengkap sebelum
+  distribusi publik).
 - **Bahasa English parsial**: pilihan Sistem/Indonesia/
   English ada, UI utama diterjemahkan, sebagian teks
   masih Indonesia dan dilabeli "English (parsial)".
 - APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24
-  (Android 7), targetSdk 34. Ukuran arm64 terukur:
-  0.1.23 = 53.886.408 B; sesudah diet R8 shrink tanpa
-  rename (0.1.57) sekitar 40,7 MB (0.1.57-0.1.64);
-  0.1.67 = 40.189.124 B. Geo files sengaja dipertahankan
-  untuk rule geoip/geosite JSON mentah — diet lanjutan
-  (pisah geo, trim native) antre satu batch sekali jalan.
-- Terbukti di perangkat pengembang: CONNECT + browsing
-  nyata lewat tunnel SSH TLS/SNI (termasuk perbaikan
-  tujuan IPv6 macet, 0.1.42). Belum semuanya terverifikasi
-  ke server asli di perangkat: antara lain OpenVPN,
-  SlowDNS, Hysteria2, dan sub-protokol V2Ray tertentu —
-  "engine nyata" berarti jalur kode tersambung penuh dan
-  gagal jujur, bukan semua sudah dites server asli.
-- Unit test JVM baru di `app/src/test` (parser impor +
-  kripto .lwk terkunci; JUnit 4.13.2 + org.json
-  test-only). **Belum jalan di CI** karena workflow
-  hanya `assembleDebug`; jalankan manual
+  (Android 7), targetSdk 34, split per ABI + universal
+  sejak 0.1.109. Ukuran terukur 0.1.111: arm64
+  40.326.771 B, armeabi-v7a 42.130.739 B, universal
+  69.528.664 B; arm64 0.1.112 = 40.329.639 B (run CI
+  hijau). Geo files sengaja dipertahankan untuk rule
+  geoip/geosite JSON mentah.
+- **Batch keamanan A (kode lokal, belum build/tes)**:
+  hostname TLS SSH diverifikasi hanya bila SNI == host
+  domain, selain itu masuk gerbang peringatan CONNECT;
+  gerbang raw JSON diperkeras (rule direct bermatcher
+  semu network/protocol/inboundTag/user, security "TLS"
+  huruf besar, chaining dialerProxy/proxySettings ke
+  freedom); sanitasi log Copy/Export diperluas (UUID,
+  IPv6, token/password/Bearer/userinfo/link konfig,
+  hostname TLD apa pun); masa berlaku ditegakkan di
+  service, loop sambung ulang, Auto Ping, dan sesi
+  berjalan. Label sertifikat Jalur Terpilih mengikuti.
+- Unit test JVM di `app/src/test`: **68 test** (parser
+  impor, kripto .lwk terkunci, gerbang insecure,
+  sanitasi log, Jalur Terpilih, IP publik; JUnit 4.13.2
+  + org.json test-only). **Belum jalan di CI** karena
+  workflow hanya assemble; jalankan manual
   `gradle testDebugUnitTest`.
 
 Ringkas perjalanan sesudah catatan lama di bawah
@@ -65,12 +93,18 @@ konfig terenkripsi Keystore, riwayat + widget, ekspor
 .lwk terkunci kata sandi, Pengaturan Log, English,
 grafik trafik + IP/provider; 0.1.54-0.1.65 Home
 minimalis, watermark logo, diet R8 shrink, garis emas
-memudar; 0.1.66-0.1.68 batch audit/kejujuran (pin SHA256
-libv2ray, kualifikasi TLS/REALITY, English dilabeli
-parsial, IP tunnel HTTPS, garis emas sisa + tombol emas
-serasi). Detail per batch lama tetap di bawah sebagai
-riwayat — angka/status di sana adalah status saat itu,
-bukan status sekarang.
+memudar; 0.1.66-0.1.68 batch audit/kejujuran;
+0.1.69-0.1.83 signing rilis via secret CI, sanitasi log
+Copy/Export, SOCKS lokal per sesi berakun acak;
+0.1.84-0.1.100 gerbang insecure tunggal Home/widget/
+service + host-key TOFU + retry handshake SSH TLS;
+0.1.101-0.1.108 crash release R8 diperbaiki di kode
+(belum bukti HP), Auto Ping saklar utama Panel Log
+Mini, cek IP tahan ganti jaringan; 0.1.109-0.1.112
+split APK per ABI, Jalur Terpilih, Home ringkas, IP
+tunnel/provider dua baris. Detail per batch lama tetap
+di bawah sebagai riwayat — angka/status di sana adalah
+status saat itu, bukan status sekarang.
 
 Catatan riwayat build awal (tetap berlaku sebagai
 riwayat): run #3 (2026-12-12) build hijau pertama;
@@ -103,7 +137,9 @@ tidak bisa lewat push snapshot teks ke GitHub.
   dengan pin ukuran persis. Lihat `docs/V2RAY_CORE.md`.
 - File workflow tidak bisa diubah lewat API GitHub (integrasi
   tidak punya izin Workflows); perubahan workflow harus lewat
-  web UI GitHub.
+  web UI GitHub. Workflow lokal disinkronkan dari GitHub
+  2026-12-19 (push = debug saja, manual = debug + release,
+  artifact path `debug/*.apk` + `release/*.apk`).
 
 
 ## Audit menyeluruh 0.1.10 (2026-12-14)
