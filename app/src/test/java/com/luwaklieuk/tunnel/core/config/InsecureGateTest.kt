@@ -54,6 +54,31 @@ class InsecureGateTest {
     }
 
     @Test
+    fun sshSslTlsChipTlsOffTetapDigerbang() {
+        // Antrean 2 A: engine memaksa TLS walau chip
+        // OFF, gerbang menilai TLS yang dipakai.
+        assertEquals(
+            1,
+            InsecureGate.assess(
+                config(
+                    TunnelMode.SSH_SSL_TLS,
+                    useTls = false,
+                    sni = "bug.example.com"
+                )
+            ).size
+        )
+        assertEquals(
+            1,
+            InsecureGate.assess(
+                config(
+                    TunnelMode.SSH_SSL_TLS,
+                    allowInsecure = true, useTls = false
+                )
+            ).size
+        )
+    }
+
+    @Test
     fun hysteriaInsecureDigerbang() {
         assertEquals(
             1,

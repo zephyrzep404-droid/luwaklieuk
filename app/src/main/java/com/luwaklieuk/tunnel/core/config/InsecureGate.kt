@@ -141,8 +141,12 @@ object InsecureGate {
 
     private fun allowInsecureEffective(config: LuwakConfig): Boolean =
         when (config.mode) {
+            // Antrean 2 A: engine SSH SSL/TLS memaksa
+            // TLS walau chip OFF, jadi allowInsecure
+            // selalu efektif di mode itu.
+            TunnelMode.SSH_SSL_TLS -> true
             TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
-            TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD,
+            TunnelMode.SSH_PAYLOAD,
             TunnelMode.SLOW_DNS -> config.useTls
             TunnelMode.V2RAY ->
                 config.v2rayProtocol in setOf(
@@ -164,7 +168,11 @@ object InsecureGate {
     private fun sshTlsHostnameUnverified(
         config: LuwakConfig
     ): Boolean {
-        if (config.allowInsecure || !config.useTls) return false
+        // Antrean 2 A: nilai TLS yang benar-benar
+        // dipakai engine — SSH SSL/TLS selalu TLS.
+        val tlsEfektif = config.useTls ||
+            config.mode == TunnelMode.SSH_SSL_TLS
+        if (config.allowInsecure || !tlsEfektif) return false
         if (config.mode !in setOf(
                 TunnelMode.SSH_DIRECT,
                 TunnelMode.SSH_WEBSOCKET,

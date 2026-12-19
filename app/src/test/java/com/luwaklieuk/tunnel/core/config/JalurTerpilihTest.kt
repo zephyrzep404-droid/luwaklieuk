@@ -38,19 +38,27 @@ class JalurTerpilihTest {
             TunnelMode.SSH_SSL_TLS,
             usePayload = true, useTls = true
         ).jalurTerpilih()
-        assertEquals("TLS/SNI + Payload", jalur.layersText)
+        assertEquals(
+            "TLS/SNI + Payload otomatis",
+            jalur.layersText
+        )
         assertEquals("TCP", jalur.protocolBadge)
     }
 
     @Test
-    fun sshTlsPolosPresetStunnelDanStatusSertifikat() {
+    fun sshTlsChipOffTetapPayloadOtomatisJujur() {
+        // Antrean 2 A: chip OFF pun engine mencoba
+        // payload otomatis, Jalur tidak menulis stunnel.
         val jalur = config(
-            TunnelMode.SSH_SSL_TLS, useTls = true
+            TunnelMode.SSH_SSL_TLS, useTls = false
         ).jalurTerpilih()
-        assertEquals("TLS/SNI (stunnel)", jalur.layersText)
         assertEquals(
-            "Sertifikat: rantai CA sistem, " +
-                "hostname vs SNI OFF",
+            "TLS/SNI + Payload otomatis",
+            jalur.layersText
+        )
+        assertEquals(
+            "Sertifikat: rantai CA sistem + " +
+                "hostname terverifikasi",
             jalur.certText
         )
     }

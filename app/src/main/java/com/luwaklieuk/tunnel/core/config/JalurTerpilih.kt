@@ -42,24 +42,32 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
                 null
             },
             if (useSlowDns) "SlowDNS" else null,
-            // Preset stunnel (0.1.111): SSH dibungkus TLS
-            // polos tanpa payload/proxy/SlowDNS/Enhanced —
-            // kabelnya TLS/SNI yang sama, labelnya jujur.
-            if (useTls) {
-                if (mode == TunnelMode.SSH_SSL_TLS &&
-                    !usePayload && !useEnhanced &&
-                    !useSlowDns && proxyHost.isBlank() &&
-                    sshMode == SshMode.STANDARD
-                ) {
-                    "TLS/SNI (stunnel)"
-                } else {
-                    "TLS/SNI"
-                }
+            // Antrean 2 pilihan A (0.2.8): engine SSH
+            // SSL/TLS selalu mencoba payload otomatis
+            // (retry maks 6), jadi Jalur menyebutnya
+            // jujur — bukan "stunnel polos". Perilaku
+            // koneksi tidak diubah.
+            if (mode == TunnelMode.SSH_SSL_TLS) {
+                "TLS/SNI + Payload otomatis"
+            } else if (useTls) {
+                "TLS/SNI"
             } else {
                 null
             },
-            if (usePayload) "Payload" else null,
-            if (useEnhanced) "Enhanced" else null
+            if (usePayload &&
+                mode != TunnelMode.SSH_SSL_TLS
+            ) {
+                "Payload"
+            } else {
+                null
+            },
+            if (useEnhanced &&
+                mode != TunnelMode.SSH_SSL_TLS
+            ) {
+                "Enhanced"
+            } else {
+                null
+            }
         )
         JalurTerpilih(
             modeText = mode.label,
@@ -72,7 +80,9 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
                 "TCP"
             },
             engineReady = true,
-            certText = if (useTls) {
+            certText = if (useTls ||
+                mode == TunnelMode.SSH_SSL_TLS
+            ) {
                 // Cermin wrapTls + InsecureGate (keamanan A):
                 // hostname terverifikasi hanya SNI == host
                 // domain; selain itu dialog gerbang saat

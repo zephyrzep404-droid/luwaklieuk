@@ -2785,6 +2785,17 @@ private fun MethodSection(
             )
         }
     }
+    if (draft.mode == TunnelMode.SSH_SSL_TLS) {
+        // Antrean 2 pilihan A (0.2.8): keterangan jujur,
+        // perilaku engine tidak diubah.
+        Caption(
+            "Mode ini mencoba otomatis sampai 6x: TLS " +
+                "langsung, lalu payload otomatis + Enhanced " +
+                "bila handshake belum dapat. Chip Payload/" +
+                "Enhanced/TLS di sini tidak mematikan " +
+                "percobaan otomatis itu."
+        )
+    }
     if (draft.usePayload && showPayloadField) {
         EditorField(
             label = "Payload (teks opsional)",

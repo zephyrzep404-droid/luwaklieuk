@@ -312,7 +312,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                     if (maxAttempts > 1) {
                         " percobaan $attempt/$maxAttempts" +
                             if (config.usePayload) {
-                                " • payload dikirim otomatis sesudah TLS"
+                                " • TLS + payload otomatis + Enhanced"
                             } else {
                                 " • TLS langsung"
                             }
