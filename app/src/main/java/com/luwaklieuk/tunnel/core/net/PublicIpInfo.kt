@@ -142,9 +142,14 @@ object PublicIpInfo {
         private val cancelled = AtomicBoolean(false)
         private val connections =
             ConcurrentLinkedQueue<HttpsURLConnection>()
+        @Volatile private var firstSuccessLatch:
+            CountDownLatch? = null
 
         fun cancel() {
             cancelled.set(true)
+            // Bangunkan penunggu seketika (0.2.16), jangan
+            // menunggu budget habis sesudah dibatalkan.
+            firstSuccessLatch?.countDown()
             connections.forEach {
                 try {
                     it.disconnect()
@@ -163,6 +168,7 @@ object PublicIpInfo {
             val diagnostics = ConcurrentLinkedQueue<String>()
             val done = CountDownLatch(endpoints.size)
             val firstSuccess = CountDownLatch(1)
+            firstSuccessLatch = firstSuccess
             endpoints.forEach { endpoint ->
                 Thread({
                     try {

@@ -34,6 +34,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +128,9 @@ fun HomeScreen(
     onHomeVisible: () -> Unit = {},
     onHideLogPanel: () -> Unit = {},
     onToggleCustomDns: () -> Unit = {},
+    onToggleHomeCard: (String) -> Unit = {},
+    onHideHomeCard: (String) -> Unit = {},
+    onHomeCardOrderChange: (List<String>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Panel 12 chip mode dari tombol kanan atas (0.1.86).
@@ -154,6 +164,20 @@ fun HomeScreen(
     // jaringan berubah (Wi-Fi/data/mode pesawat) = cek
     // ulang, IP lama tidak ditampilkan seolah berlaku.
     LaunchedEffect(Unit) { onHomeVisible() }
+    // Balik dari Pengaturan Android (ganti SIM) = cek IP
+    // ulang (0.2.16), bukan hanya komposisi pertama.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onHomeVisible()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
     // 0.1.112: pemantauan jaringan fisik (NOT_VPN)
     // pindah ke HomeViewModel — callback jaringan
     // default di sini memantau VPN itu sendiri saat
@@ -199,77 +223,233 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(4.dp))
-            JalurConfigCard(
-                state = state,
-                expanded = statusExpanded,
-                onToggleExpanded = {
-                    statusExpanded = !statusExpanded
-                    AppSettingsStore.saveHomeStatusExpanded(
-                        homeContext, statusExpanded
-                    )
-                },
-                onEditClick = {
-                    onModeSelected(
-                        state.config?.mode ?: state.selectedMode
-                    )
-                },
-                onRefreshIp = onRefreshIp
-            )
-            // 0.2.2: baris DNS Cloudflare dihilangkan
-            // dari Home atas minta conk (toggle tetap
-            // ada dan berfungsi di drawer garis tiga,
-            // nilai tersimpan tidak berubah).
-            Spacer(Modifier.height(4.dp))
-            TrafficRingkasCard(
-                state = state,
-                expanded = trafficExpanded,
-                onToggleExpanded = {
-                    trafficExpanded = !trafficExpanded
-                    AppSettingsStore.saveHomeTrafficExpanded(
-                        homeContext, trafficExpanded
-                    )
-                }
-            )
-            Spacer(Modifier.height(8.dp))
-
+            // Kartu Home 0.2.16: Jalur/Trafik/Banner/Panel
+            // Log satu tumpukan di bawah CONNECT. Tekan
+            // tahan seret naik/turun tukar urutan (tersimpan),
+            // seret samping >40% hilang (toggle drawer
+            // sinkron, muncul lagi posisi terakhir).
+            val cardHeights = remember {
+                mutableStateMapOf<String, Int>()
+            }
+            var dragCardId by remember {
+                mutableStateOf<String?>(null)
+            }
+            var dragOffsetX by remember {
+                mutableFloatStateOf(0f)
+            }
+            var dragOffsetY by remember {
+                mutableFloatStateOf(0f)
+            }
+            var cardWidthPx by remember {
+                mutableIntStateOf(1)
+            }
+            val spacingPx = with(LocalDensity.current) {
+                LuwakTokens.CardSpacing.toPx()
+            }
+            val visibleCards = state.homeCardOrder.filter {
+                it !in state.homeCardsHidden
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(LuwakTokens.CardSpacing)
+                    .verticalScroll(
+                        rememberScrollState(),
+                        enabled = dragCardId == null
+                    ),
+                verticalArrangement = Arrangement.spacedBy(
+                    LuwakTokens.CardSpacing
+                )
             ) {
-                // 0.1.89: Banner Promosi tanpa tab
-                // PROMO|LOG; judul tengah atas dibungkus
-                // kolom, bisa dilipat kayak Trafik.
-                BannerPromosiCard(
-                    expanded = bannerExpanded,
-                    onToggleExpanded = {
-                        bannerExpanded = !bannerExpanded
-                        AppSettingsStore.saveHomeBannerExpanded(
-                            homeContext, bannerExpanded
-                        )
-                    }
-                ) {
-                    PromoBody(config = state.config)
-                }
-                // Log mini default ON (0.1.89) tepat di
-                // bawah banner; toggle drawer PENGATURAN
-                // menampilkan/menyembunyikannya.
-                if (state.logOverlayEnabled) {
-                    LogOverlayPanel(
-                        expanded = logExpanded,
-                        onToggleExpanded = {
-                            logExpanded = !logExpanded
-                            AppSettingsStore.saveHomeLogExpanded(
-                                homeContext, logExpanded
+                visibleCards.forEach { cardId ->
+                    val isDragging = dragCardId == cardId
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .onSizeChanged {
+                                cardHeights[cardId] = it.height
+                                cardWidthPx =
+                                    it.width.coerceAtLeast(1)
+                            }
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    translationX = dragOffsetX
+                                    translationY = dragOffsetY
+                                    rotationZ = (dragOffsetX /
+                                        cardWidthPx.toFloat() *
+                                        10f).coerceIn(-8f, 8f)
+                                    alpha = (1f -
+                                        kotlin.math.abs(
+                                            dragOffsetX
+                                        ) / cardWidthPx.toFloat() *
+                                        0.7f).coerceIn(0.25f, 1f)
+                                }
+                            }
+                            .then(
+                                if (isDragging) {
+                                    Modifier.border(
+                                        1.5.dp, LuwakTokens.Cyan,
+                                        RoundedCornerShape(
+                                            LuwakTokens.CardRadius
+                                        )
+                                    )
+                                } else Modifier
                             )
-                        },
-                        logs = state.logs,
-                        onCopyLogs = onCopyLogs,
-                        onClearLogs = onClearLogs,
-                        onExportLogs = onExportLogs,
-                        onHidePanel = onHideLogPanel
-                    )
+                            .pointerInput(cardId) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        dragCardId = cardId
+                                        dragOffsetX = 0f
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragEnd = {
+                                        val dismiss =
+                                            kotlin.math.abs(
+                                                dragOffsetX
+                                            ) > cardWidthPx * 0.4f
+                                        dragCardId = null
+                                        dragOffsetX = 0f
+                                        dragOffsetY = 0f
+                                        if (dismiss) {
+                                            onHideHomeCard(cardId)
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        dragCardId = null
+                                        dragOffsetX = 0f
+                                        dragOffsetY = 0f
+                                    }
+                                ) { change, dragAmount ->
+                                    change.consume()
+                                    dragOffsetX += dragAmount.x
+                                    dragOffsetY += dragAmount.y
+                                    // Tukar urutan saat melewati
+                                    // separuh kartu tetangga.
+                                    val order =
+                                        state.homeCardOrder
+                                    val vis = order.filter {
+                                        it !in
+                                            state.homeCardsHidden
+                                    }
+                                    val idx = vis.indexOf(cardId)
+                                    if (idx >= 0) {
+                                        if (dragOffsetY > 0 &&
+                                            idx < vis.lastIndex
+                                        ) {
+                                            val next = vis[idx + 1]
+                                            val h = (cardHeights[
+                                                next
+                                            ] ?: 0) + spacingPx
+                                            if (h > 0 &&
+                                                dragOffsetY > h / 2
+                                            ) {
+                                                val full =
+                                                    order.toMutableList()
+                                                val a =
+                                                    full.indexOf(cardId)
+                                                val b =
+                                                    full.indexOf(next)
+                                                full[a] = next
+                                                full[b] = cardId
+                                                onHomeCardOrderChange(
+                                                    full
+                                                )
+                                                dragOffsetY -= h
+                                            }
+                                        } else if (dragOffsetY < 0 &&
+                                            idx > 0
+                                        ) {
+                                            val prev = vis[idx - 1]
+                                            val h = (cardHeights[
+                                                prev
+                                            ] ?: 0) + spacingPx
+                                            if (h > 0 &&
+                                                dragOffsetY < -h / 2
+                                            ) {
+                                                val full =
+                                                    order.toMutableList()
+                                                val a =
+                                                    full.indexOf(cardId)
+                                                val b =
+                                                    full.indexOf(prev)
+                                                full[a] = prev
+                                                full[b] = cardId
+                                                onHomeCardOrderChange(
+                                                    full
+                                                )
+                                                dragOffsetY += h
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                    ) {
+                        when (cardId) {
+                            "JALUR" -> JalurConfigCard(
+                                state = state,
+                                expanded = statusExpanded,
+                                onToggleExpanded = {
+                                    statusExpanded =
+                                        !statusExpanded
+                                    AppSettingsStore
+                                        .saveHomeStatusExpanded(
+                                            homeContext,
+                                            statusExpanded
+                                        )
+                                },
+                                onEditClick = {
+                                    onModeSelected(
+                                        state.config?.mode
+                                            ?: state.selectedMode
+                                    )
+                                },
+                                onRefreshIp = onRefreshIp
+                            )
+                            "TRAFIK" -> TrafficRingkasCard(
+                                state = state,
+                                expanded = trafficExpanded,
+                                onToggleExpanded = {
+                                    trafficExpanded =
+                                        !trafficExpanded
+                                    AppSettingsStore
+                                        .saveHomeTrafficExpanded(
+                                            homeContext,
+                                            trafficExpanded
+                                        )
+                                }
+                            )
+                            "BANNER" -> BannerPromosiCard(
+                                expanded = bannerExpanded,
+                                onToggleExpanded = {
+                                    bannerExpanded =
+                                        !bannerExpanded
+                                    AppSettingsStore
+                                        .saveHomeBannerExpanded(
+                                            homeContext,
+                                            bannerExpanded
+                                        )
+                                }
+                            ) {
+                                PromoBody(config = state.config)
+                            }
+                            else -> LogOverlayPanel(
+                                expanded = logExpanded,
+                                onToggleExpanded = {
+                                    logExpanded = !logExpanded
+                                    AppSettingsStore
+                                        .saveHomeLogExpanded(
+                                            homeContext,
+                                            logExpanded
+                                        )
+                                },
+                                logs = state.logs,
+                                onCopyLogs = onCopyLogs,
+                                onClearLogs = onClearLogs,
+                                onExportLogs = onExportLogs,
+                                onHidePanel = onHideLogPanel
+                            )
+                        }
+                    }
                 }
                 val activeMode = state.config?.mode
                 if (activeMode != null &&
@@ -403,16 +583,6 @@ private fun LogOverlayPanel(
         )
     }
     val lastLogs = logs.takeLast(count)
-    // State eksplisit (bukan delegate) supaya lambda
-    // pointerInput(Unit) selalu membaca nilai terbaru.
-    val dragArmedState = remember { mutableStateOf(false) }
-    val dragOffsetState = remember { mutableFloatStateOf(0f) }
-    val dragOffsetYState = remember { mutableFloatStateOf(0f) }
-    val panelWidthState = remember { mutableIntStateOf(1) }
-    val dragArmed = dragArmedState.value
-    val dragOffsetX = dragOffsetState.floatValue
-    val dragOffsetY = dragOffsetYState.floatValue
-    val panelWidthPx = panelWidthState.intValue
     val logScroll = rememberScrollState()
     LaunchedEffect(lastLogs.size, count) {
         logScroll.scrollTo(logScroll.maxValue)
@@ -420,60 +590,12 @@ private fun LogOverlayPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .onSizeChanged { panelWidthState.intValue = it.width.coerceAtLeast(1) }
-            .graphicsLayer {
-                translationX = dragOffsetX
-                translationY = (dragOffsetY * 0.35f)
-                    .coerceIn(-60f, 60f)
-                rotationZ = (dragOffsetX /
-                    panelWidthPx.toFloat() * 14f)
-                    .coerceIn(-12f, 12f)
-                alpha = (1f - kotlin.math.abs(dragOffsetX) /
-                    panelWidthPx.toFloat() * 0.75f)
-                    .coerceIn(0.2f, 1f)
-            }
-            .pointerInput(Unit) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { dragArmedState.value = true },
-                    onDragEnd = {
-                        val dismiss =
-                            kotlin.math.abs(dragOffsetState.floatValue) >
-                                panelWidthState.intValue * 0.4f
-                        dragArmedState.value = false
-                        dragOffsetState.floatValue = 0f
-                        dragOffsetYState.floatValue = 0f
-                        if (dismiss) onHidePanel()
-                    },
-                    onDragCancel = {
-                        dragArmedState.value = false
-                        dragOffsetState.floatValue = 0f
-                        dragOffsetYState.floatValue = 0f
-                    }
-                ) { change, dragAmount ->
-                    change.consume()
-                    dragOffsetState.floatValue += dragAmount.x
-                    dragOffsetYState.floatValue += dragAmount.y
-                }
-            }
             .semantics {
                 contentDescription = tr(
                     "Panel log mini, tekan lama lalu geser " +
-                        "untuk menyembunyikan"
+                        "untuk tukar posisi atau menyembunyikan"
                 )
             }
-            // 0.1.115 mock koreksi nomor 1: transparan,
-            // sudut emas saja (border cyan hanya saat
-            // panel sedang ditarik).
-            .then(
-                if (dragArmed) {
-                    Modifier.border(
-                        1.5.dp, LuwakTokens.Cyan,
-                        RoundedCornerShape(LuwakTokens.CardRadius)
-                    )
-                } else {
-                    Modifier
-                }
-            )
             .goldCornerLines()
             .padding(10.dp)
     ) {

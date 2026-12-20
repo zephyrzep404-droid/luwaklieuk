@@ -157,7 +157,9 @@ fun JalurConfigCard(
         state.localIp.isEmpty() ->
             tr("IP provider: gagal dicek") +
                 (state.localIpError?.let { " ($it)" } ?: "")
-        else -> "IP provider: ${state.localIp}" +
+        else -> "IP provider" +
+            (state.localIpSource?.let { " ($it)" } ?: "") +
+            ": ${state.localIp}" +
             providerSuffix(state.localProvider) +
             staleSuffix(
                 state.localIpStale, state.localIpCheckedAtMs
@@ -477,9 +479,9 @@ fun JalurConfigCard(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
-                        .clickable {
-                            if (!refreshing) onRefreshIp()
-                        }
+                        // Refresh selalu bisa dipaksa
+                        // (0.2.16), membatalkan cek berjalan.
+                        .clickable { onRefreshIp() }
                         .padding(vertical = 4.dp)
                 )
             }

@@ -35,6 +35,13 @@ data class HomeUiState(
     val autoScrollEnabled: Boolean = true,
     val customDnsEnabled: Boolean = false,
     val logOverlayEnabled: Boolean = true,
+    /** Urutan kartu Home (0.2.16, tekan tahan seret tukar
+     * posisi, tersimpan) + kartu yang disembunyikan lewat
+     * geser samping/toggle drawer. LOG sinkron dengan
+     * logOverlayEnabled. */
+    val homeCardOrder: List<String> =
+        listOf("JALUR", "TRAFIK", "BANNER", "LOG"),
+    val homeCardsHidden: Set<String> = emptySet(),
     /** Statistik traffic live dari LuwakVpnService; null =
      * tidak terhubung / statistik tidak tersedia -> UI "—". */
     val stats: TunnelStats? = null,
@@ -59,6 +66,10 @@ data class HomeUiState(
      * (0.1.54, cek nyata tanpa tunnel; "" = gagal). */
     val localIp: String? = null,
     val localProvider: String? = null,
+    /** Sumber jaringan fisik aktif IP provider (0.2.16):
+     * "Wi-Fi" / "Data seluler" / "Ethernet", label jujur
+     * supaya IP kartu vs Wi-Fi tidak ambigu. */
+    val localIpSource: String? = null,
     /** Alasan cek IP provider terakhir gagal (0.1.68). */
     val localIpError: String? = null,
     /** Jam IP provider terakhir terbukti (0.1.110):

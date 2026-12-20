@@ -24,6 +24,7 @@ import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.PublicIpInfo
+import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.settings.LogSettings
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.config.ConfigDetector
@@ -159,6 +160,13 @@ class HomeViewModel(application: Application) :
     /** Jaringan fisik saat IP provider terakhir dicek;
      * balik ke Home dengan jaringan berbeda = cek ulang. */
     private var lastCheckedPhysicalNetwork: Network? = null
+
+    /** Refresh manual saat CONNECTING/DISCONNECTING
+     * diantrekan (0.2.16), dijalankan saat status menetap. */
+    private var queuedManualIpRefresh = false
+
+    /** Sumber jaringan fisik aktif terakhir (label IP). */
+    private var currentNetworkSource: String? = null
 
     fun setActiveConfig(config: LuwakConfig?) {
         activeConfig = config
@@ -387,6 +395,30 @@ class HomeViewModel(application: Application) :
                         force = true
                     )
                 }
+                if (state == ConnectionState.CONNECTED &&
+                    previous != ConnectionState.CONNECTED
+                ) {
+                    // Transisi CONNECTED (0.2.16): IP provider
+                    // fisik dicek ulang + antrean refresh
+                    // manual dijalankan.
+                    refreshLocalIp(
+                        manual = false, notify = false,
+                        force = true
+                    )
+                    if (queuedManualIpRefresh) {
+                        queuedManualIpRefresh = false
+                        refreshIp(manual = true, force = true)
+                    }
+                }
+                if (state == ConnectionState.DISCONNECTED &&
+                    queuedManualIpRefresh
+                ) {
+                    queuedManualIpRefresh = false
+                    refreshLocalIp(
+                        manual = true, notify = false,
+                        force = true
+                    )
+                }
                 if (state == ConnectionState.CONNECTING &&
                     previous != ConnectionState.CONNECTING
                 ) {
@@ -442,7 +474,11 @@ class HomeViewModel(application: Application) :
             TunnelLogBus.tunnelIp.collect { value ->
                 _uiState.update {
                     it.copy(
-                        tunnelIp = value,
+                        // IP tunnel lama tidak dikosongkan
+                        // (0.2.16): hasil kosong = basi.
+                        tunnelIp = value?.takeIf { v ->
+                            v.isNotEmpty()
+                        } ?: it.tunnelIp,
                         tunnelIpCheckedAtMs = if (
                             !value.isNullOrEmpty()
                         ) {
@@ -472,8 +508,28 @@ class HomeViewModel(application: Application) :
         // DIHAPUS, terasa spam). Cek ulang hanya saat
         // connect/disconnect, jaringan berganti, atau
         // tombol refresh manual ditekan user.
+        // Kartu Home 0.2.16: urutan + sembunyi tersimpan;
+        // LOG sinkron toggle Panel Log Mini lama.
+        runCatching {
+            val app = getApplication<Application>()
+            val hidden = AppSettingsStore.readHomeCardsHidden(app)
+                .toMutableSet()
+            val logOn = AppSettingsStore.readLogPanelMiniEnabled(app)
+            if (logOn) hidden.remove("LOG") else hidden.add("LOG")
+            _uiState.update {
+                it.copy(
+                    homeCardOrder =
+                        AppSettingsStore.readHomeCardOrder(app),
+                    homeCardsHidden = hidden,
+                    logOverlayEnabled = logOn
+                )
+            }
+        }
+        // 0.2.16: TIDAK fetch awal tanpa ikatan jaringan —
+        // callback fisik melaporkan jaringan yang sudah ada
+        // dan transisi VALIDATED memicu fetch terikat.
+        // Fetch init lama hasilnya dibuang cek generasi.
         startPhysicalNetworkWatch()
-        refreshLocalIp(manual = false)
     }
 
     /**
@@ -519,16 +575,45 @@ class HomeViewModel(application: Application) :
                     NetworkCapabilities.TRANSPORT_ETHERNET
                 ) == true
             }
+            // 0.2.16: jaringan default fisik = jalur yang
+            // benar-benar aktif (Wi-Fi aktif atau kartu data
+            // aktif SIM terpilih). Saat VPN aktif jaringan
+            // default adalah VPN, jadi hanya dipakai bila
+            // ia ada di peta fisik NOT_VPN ini. Ini yang
+            // membedakan SIM1 vs SIM2 saat keduanya overlap.
+            val defaultPhysical = try {
+                connectivity.activeNetwork?.takeIf { net ->
+                    entries.any { it.key == net }
+                }
+            } catch (_: Exception) { null }
             val active = entries.firstOrNull {
+                it.key == defaultPhysical && it.value.first
+            } ?: entries.firstOrNull {
                 it.value.first && wired(it.key)
             } ?: entries.firstOrNull { it.value.first }
                 ?: entries.firstOrNull()
             if (active == null) {
                 onNetworkChanged(null, false, false, false)
             } else {
+                val caps = try {
+                    connectivity.getNetworkCapabilities(active.key)
+                } catch (_: Exception) { null }
+                val source = when {
+                    caps?.hasTransport(
+                        NetworkCapabilities.TRANSPORT_WIFI
+                    ) == true -> "Wi-Fi"
+                    caps?.hasTransport(
+                        NetworkCapabilities.TRANSPORT_ETHERNET
+                    ) == true -> "Ethernet"
+                    caps?.hasTransport(
+                        NetworkCapabilities.TRANSPORT_CELLULAR
+                    ) == true -> "Data seluler"
+                    else -> null
+                }
                 onNetworkChanged(
                     active.key, active.value.first,
-                    active.value.second, active.value.third
+                    active.value.second, active.value.third,
+                    source
                 )
             }
         }
@@ -565,6 +650,26 @@ class HomeViewModel(application: Application) :
             }
         }
         physicalCallback = callback
+        // Seed jaringan yang sudah ada (0.2.16) supaya cek
+        // awal terikat jaringan aktif, bukan menunggu
+        // perubahan berikutnya.
+        try {
+            connectivity.allNetworks.forEach { net ->
+                val caps = connectivity
+                    .getNetworkCapabilities(net)
+                if (caps?.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_INTERNET
+                    ) == true && caps.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_NOT_VPN
+                    )
+                ) {
+                    synchronized(physicalNetworks) {
+                        physicalNetworks[net] = flags(caps)
+                    }
+                }
+            }
+            reportActive()
+        } catch (_: Exception) { }
         try {
             connectivity.registerNetworkCallback(
                 NetworkRequest.Builder()
@@ -581,6 +686,7 @@ class HomeViewModel(application: Application) :
             // Tanpa callback, refresh manual + balik ke
             // Home tetap mengecek — bukan alasan crash.
             physicalCallback = null
+            refreshLocalIp(manual = false, force = true)
         }
     }
 
@@ -1053,7 +1159,61 @@ class HomeViewModel(application: Application) :
             )
         }
     }
-    fun toggleLogOverlay() { _uiState.update { it.copy(logOverlayEnabled = !it.logOverlayEnabled, notice = "Log Panel Overlay: ${if (!it.logOverlayEnabled) "ON" else "OFF"}") } }
+    fun toggleLogOverlay() {
+        val nowOn = !_uiState.value.logOverlayEnabled
+        val hidden = _uiState.value.homeCardsHidden.toMutableSet()
+        if (nowOn) hidden.remove("LOG") else hidden.add("LOG")
+        _uiState.update {
+            it.copy(
+                logOverlayEnabled = nowOn,
+                homeCardsHidden = hidden,
+                notice = "Panel Log Mini: " +
+                    if (nowOn) "ON" else "OFF"
+            )
+        }
+        persistHomeCards()
+    }
+
+    /** Toggle tampil kartu Home dari drawer (0.2.16). */
+    fun toggleHomeCard(cardId: String) {
+        if (cardId == "LOG") { toggleLogOverlay(); return }
+        val hidden = _uiState.value.homeCardsHidden.toMutableSet()
+        if (!hidden.remove(cardId)) hidden.add(cardId)
+        _uiState.update { it.copy(homeCardsHidden = hidden) }
+        persistHomeCards()
+    }
+
+    /** Sembunyikan kartu lewat geser samping (0.2.16). */
+    fun hideHomeCard(cardId: String) {
+        if (cardId in _uiState.value.homeCardsHidden) return
+        if (cardId == "LOG") { toggleLogOverlay(); return }
+        _uiState.update {
+            it.copy(homeCardsHidden = it.homeCardsHidden + cardId)
+        }
+        persistHomeCards()
+    }
+
+    /** Urutan kartu baru sesudah seret tukar posisi. */
+    fun setHomeCardOrder(order: List<String>) {
+        val safe = AppSettingsStore.parseHomeCardOrder(
+            order.joinToString(",")
+        )
+        if (safe == _uiState.value.homeCardOrder) return
+        _uiState.update { it.copy(homeCardOrder = safe) }
+        persistHomeCards()
+    }
+
+    private fun persistHomeCards() {
+        runCatching {
+            val app = getApplication<Application>()
+            AppSettingsStore.saveHomeCardOrder(
+                app, _uiState.value.homeCardOrder
+            )
+            AppSettingsStore.saveHomeCardsHidden(
+                app, _uiState.value.homeCardsHidden
+            )
+        }
+    }
 
     /**
      * Teks untuk lembar share Android (Intent.ACTION_SEND).
@@ -1238,7 +1398,8 @@ class HomeViewModel(application: Application) :
         val changed = currentNetwork != null &&
             currentNetwork != lastCheckedPhysicalNetwork
         if (changed || _uiState.value.localIpStale ||
-            _uiState.value.tunnelIpStale
+            _uiState.value.tunnelIpStale ||
+            _uiState.value.localIp.isNullOrEmpty()
         ) {
             refreshIp(manual = false, force = true)
         } else {
@@ -1256,8 +1417,10 @@ class HomeViewModel(application: Application) :
         network: Network?,
         validated: Boolean,
         captive: Boolean,
-        internet: Boolean
+        internet: Boolean,
+        source: String? = null
     ) {
+        if (source != null) currentNetworkSource = source
         networkKnown = true
         if (network == null) {
             // Offline (mode pesawat): ikatan dibuang, retry
@@ -1266,6 +1429,10 @@ class HomeViewModel(application: Application) :
             currentNetwork = null
             currentNetworkValidated = false
             validatedNetwork = null
+            currentNetworkSource = null
+            // Generasi naik (0.2.16): hasil fetch lama yang
+            // tiba sesudah offline tidak boleh diterapkan.
+            localIpGeneration++
             networkChangeJob?.cancel()
             localIpRetryJob?.cancel()
             localIpRetryJob = null
@@ -1304,11 +1471,16 @@ class HomeViewModel(application: Application) :
                     localIpStale = !it.localIp
                         .isNullOrEmpty(),
                     tunnelIpStale = !it.tunnelIp
-                        .isNullOrEmpty()
+                        .isNullOrEmpty(),
+                    // Fetch lama dibatalkan; indikator tidak
+                    // boleh terkunci "mengecek…" (0.2.16).
+                    providerIpRefreshing = false
                 )
             }
         }
         if (captive) {
+            localIpGeneration++
+            localIpFetcher?.cancel()
             _uiState.update {
                 it.copy(
                     localIpError =
@@ -1433,11 +1605,12 @@ class HomeViewModel(application: Application) :
             ConnectionState.DISCONNECTED ->
                 refreshLocalIp(
                     manual = manual, notify = manual,
-                    force = force
+                    force = force || manual
                 )
             ConnectionState.CONNECTING,
             ConnectionState.DISCONNECTING -> {
                 if (manual) {
+                    queuedManualIpRefresh = true
                     notice(
                         "Tunggu status koneksi selesai — " +
                             "IP dicek ulang otomatis sesudahnya"
@@ -1502,7 +1675,11 @@ class HomeViewModel(application: Application) :
         // Single-flight (0.1.110): cek otomatis tidak
         // menumpuk di atas cek yang sedang jalan; manual
         // membatalkan yang lama secara nyata.
-        if (!manual && localIpJob?.isActive == true) return
+        // Force/manual TIDAK tertelan single-flight
+        // (0.2.16): cek lama dibatalkan di bawah.
+        if (!manual && !force &&
+            localIpJob?.isActive == true
+        ) return
         if (!manual && !force && retryAttempt == 0 &&
             _uiState.value.localIp != null &&
             !_uiState.value.localIpStale
@@ -1565,6 +1742,7 @@ class HomeViewModel(application: Application) :
                         it.copy(
                             localIp = result.info.ip,
                             localProvider = result.info.provider,
+                            localIpSource = currentNetworkSource,
                             localIpError = null,
                             localIpCheckedAtMs =
                                 System.currentTimeMillis(),

@@ -91,6 +91,8 @@ fun LuwakDrawerContent(
     onToggleCustomDns: () -> Unit,
     logOverlayEnabled: Boolean,
     onToggleLogOverlay: () -> Unit,
+    homeCardsHidden: Set<String> = emptySet(),
+    onToggleHomeCard: (String) -> Unit = {},
     autoPingModeLabel: String,
     onAutoPingSettingsClick: () -> Unit,
     onSecurityClick: () -> Unit,
@@ -331,7 +333,8 @@ fun LuwakDrawerContent(
             // tambahan; di HP mode gelap agresif permukaan
             // terang bisa dibalik tampil gelap (terbukti di
             // HP conk). Gelap bawaan utama, konsisten.
-            subtitle = "Gelap bawaan utama. Tema terang bisa tampil gelap di HP mode gelap agresif."
+            subtitle = "Gelap bawaan utama. Tema terang bisa tampil gelap di HP mode gelap agresif.",
+            subtitleMaxLines = 2
         )
         DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(
@@ -339,6 +342,26 @@ fun LuwakDrawerContent(
             label = "DNS Cloudflare 1.1.1.1",
             checked = customDnsEnabled,
             onToggle = onToggleCustomDns
+        )
+        // Kartu Home 0.2.16: tampil/sembunyi sinkron geser
+        // samping di Home, urutan terakhir dipertahankan.
+        DrawerToggleRow(
+            icon = LuwakIcons.List,
+            label = "Kartu Jalur Terpilih",
+            checked = "JALUR" !in homeCardsHidden,
+            onToggle = { onToggleHomeCard("JALUR") }
+        )
+        DrawerToggleRow(
+            icon = LuwakIcons.ShowChart,
+            label = "Kartu Trafik",
+            checked = "TRAFIK" !in homeCardsHidden,
+            onToggle = { onToggleHomeCard("TRAFIK") }
+        )
+        DrawerToggleRow(
+            icon = LuwakIcons.Description,
+            label = "Kartu Banner Promosi",
+            checked = "BANNER" !in homeCardsHidden,
+            onToggle = { onToggleHomeCard("BANNER") }
         )
         DrawerToggleRow(
             icon = LuwakIcons.Description,
@@ -458,6 +481,7 @@ private fun DrawerRow(
     // Nilai pengaturan di kanan (0.1.92): mis. Auto Ping
     // "Keep-alive ›", Bahasa "Indonesia ›".
     value: String? = null,
+    subtitleMaxLines: Int = 1,
     divider: Boolean = true,
     iconTint: Color = LuwakTokens.Cyan
 ) {
@@ -488,7 +512,7 @@ private fun DrawerRow(
                         tr(subtitle),
                         color = LuwakTokens.Muted,
                         fontSize = 9.5.sp,
-                        maxLines = 1,
+                        maxLines = subtitleMaxLines,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

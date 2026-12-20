@@ -1054,6 +1054,10 @@ class MainActivity : ComponentActivity() {
                                 homeState.logOverlayEnabled,
                             onToggleLogOverlay =
                                 homeViewModel::toggleLogOverlay,
+                            homeCardsHidden =
+                                homeState.homeCardsHidden,
+                            onToggleHomeCard =
+                                homeViewModel::toggleHomeCard,
                             autoPingModeLabel =
                                 autoPingModeLabel,
                             onAutoPingSettingsClick = {
@@ -1194,6 +1198,12 @@ class MainActivity : ComponentActivity() {
                                 homeViewModel::toggleLogOverlay,
                             onToggleCustomDns =
                                 homeViewModel::toggleCustomDns,
+                            onToggleHomeCard =
+                                homeViewModel::toggleHomeCard,
+                            onHideHomeCard =
+                                homeViewModel::hideHomeCard,
+                            onHomeCardOrderChange =
+                                homeViewModel::setHomeCardOrder,
                             modifier = modifier
                         )
                         // Config + Tools dibungkus header kembali

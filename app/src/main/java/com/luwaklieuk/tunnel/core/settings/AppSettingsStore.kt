@@ -110,6 +110,64 @@ object AppSettingsStore {
         "home_banner_expanded"
     private const val KEY_HOME_LOG_EXPANDED =
         "home_log_expanded"
+    private const val KEY_HOME_CARD_ORDER = "home_card_order"
+    private const val KEY_HOME_CARDS_HIDDEN = "home_cards_hidden"
+
+    /** Id kartu Home yang bisa ditukar urutan/sembunyi (0.2.16). */
+    val HOME_CARD_IDS = listOf("JALUR", "TRAFIK", "BANNER", "LOG")
+
+    /** Parse urutan tersimpan: id asing/duplikat dibuang,
+     * yang hilang ditambah di akhir urutan asal. */
+    fun parseHomeCardOrder(stored: String?): List<String> {
+        val parsed = stored?.split(",")?.map { it.trim() }
+            ?.filter { it in HOME_CARD_IDS }?.distinct()
+            .orEmpty()
+        return parsed + HOME_CARD_IDS.filter { it !in parsed }
+    }
+
+    fun readHomeCardOrder(context: Context): List<String> =
+        runCatching {
+            parseHomeCardOrder(
+                context.getSharedPreferences(
+                    PREFS_NAME, Context.MODE_PRIVATE
+                ).safeString(KEY_HOME_CARD_ORDER, null)
+            )
+        }.getOrDefault(HOME_CARD_IDS)
+
+    fun saveHomeCardOrder(context: Context, order: List<String>) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(
+                KEY_HOME_CARD_ORDER,
+                parseHomeCardOrder(order.joinToString(","))
+                    .joinToString(",")
+            )
+            .apply()
+    }
+
+    fun readHomeCardsHidden(context: Context): Set<String> =
+        runCatching {
+            context.getSharedPreferences(
+                PREFS_NAME, Context.MODE_PRIVATE
+            ).safeString(KEY_HOME_CARDS_HIDDEN, null)
+                ?.split(",")?.map { it.trim() }
+                ?.filter { it in HOME_CARD_IDS }?.toSet()
+                .orEmpty()
+        }.getOrDefault(emptySet())
+
+    fun saveHomeCardsHidden(
+        context: Context,
+        hidden: Set<String>
+    ) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(
+                KEY_HOME_CARDS_HIDDEN,
+                hidden.filter { it in HOME_CARD_IDS }
+                    .joinToString(",")
+            )
+            .apply()
+    }
 
     // Posisi logo MODE melayang 0.2.1: permil (0-1000)
     // dari lebar/tinggi Home, -1 = belum pernah digeser
