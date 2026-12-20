@@ -17,18 +17,28 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +57,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.ui.i18n.AppLanguage
 import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
+import com.luwaklieuk.tunnel.core.update.UpdateChecker
 import com.luwaklieuk.tunnel.ui.i18n.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Navigation drawer Luwaklieuk redesign 0.1.4 (mockup user).
@@ -112,6 +126,16 @@ fun LuwakDrawerContent(
     onFeedbackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Cek Update resmi 0.2.17 (mock nomor 3 conk): manual
+    // dari drawer, membaca daftar versi resmi; tombol
+    // persis "Download" membuka link resmi terbaru.
+    val updateContext = LocalContext.current
+    val updateScope = rememberCoroutineScope()
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateResult by remember {
+        mutableStateOf<UpdateChecker.Result?>(null)
+    }
+    var updateNewer by remember { mutableStateOf(false) }
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -334,7 +358,9 @@ fun LuwakDrawerContent(
             // terang bisa dibalik tampil gelap (terbukti di
             // HP conk). Gelap bawaan utama, konsisten.
             subtitle = "Gelap bawaan utama. Tema terang bisa tampil gelap di HP mode gelap agresif.",
-            subtitleMaxLines = 2
+            // 0.2.17: 2 baris masih kepotong nilai kanan
+            // di HP conk, izinkan 3 baris terbaca penuh.
+            subtitleMaxLines = 3
         )
         DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
         DrawerToggleRow(
@@ -427,8 +453,114 @@ fun LuwakDrawerContent(
             "Kritik & Saran",
             onFeedbackClick
         )
+        DrawerRow(
+            LuwakIcons.Download,
+            "Cek Update",
+            {
+                if (!updateChecking) {
+                    updateChecking = true
+                    updateScope.launch {
+                        val result = withContext(
+                            Dispatchers.IO
+                        ) { UpdateChecker.fetch() }
+                        updateChecking = false
+                        updateNewer =
+                            result is UpdateChecker.Result.Ok &&
+                                UpdateChecker.isNewer(
+                                    result.latest,
+                                    BuildConfig.VERSION_CODE
+                                )
+                        updateResult = result
+                    }
+                }
+            },
+            subtitle = if (updateChecking) {
+                "Mengecek versi terbaru…"
+            } else {
+                "Versi terpasang v${BuildConfig.VERSION_NAME}"
+            },
+            value = if (updateNewer) "BARU" else null,
+            trailing = if (updateNewer) null else "›"
+        )
         DrawerRow(LuwakIcons.Info, "Lisensi & Tentang", onLicensesClick, divider = false)
         }
+    }
+    updateResult?.let { result ->
+        AlertDialog(
+            onDismissRequest = { updateResult = null },
+            title = { Text(tr("Cek Update")) },
+            text = {
+                Text(
+                    when (result) {
+                        is UpdateChecker.Result.Failed ->
+                            "Gagal mengecek update: " +
+                                result.reason +
+                                ". Coba lagi saat ada koneksi."
+                        is UpdateChecker.Result.Ok ->
+                            if (UpdateChecker.isNewer(
+                                    result.latest,
+                                    BuildConfig.VERSION_CODE
+                                )
+                            ) {
+                                "Versi baru v" +
+                                    result.latest.versionName +
+                                    " tersedia (terpasang v" +
+                                    BuildConfig.VERSION_NAME +
+                                    ")." +
+                                    if (result.latest.notes
+                                            .isNotBlank()
+                                    ) {
+                                        "\n\n" +
+                                            result.latest.notes
+                                    } else {
+                                        ""
+                                    }
+                            } else {
+                                "Sudah versi terbaru " +
+                                    "v${BuildConfig.VERSION_NAME}."
+                            }
+                    }
+                )
+            },
+            confirmButton = {
+                if (result is UpdateChecker.Result.Ok &&
+                    UpdateChecker.isNewer(
+                        result.latest,
+                        BuildConfig.VERSION_CODE
+                    )
+                ) {
+                    TextButton(onClick = {
+                        runCatching {
+                            updateContext.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(
+                                        result.latest.downloadUrl
+                                    )
+                                )
+                            )
+                        }
+                        updateResult = null
+                    }) { Text(tr("Download")) }
+                } else {
+                    TextButton(onClick = {
+                        updateResult = null
+                    }) { Text(tr("Tutup")) }
+                }
+            },
+            dismissButton = {
+                if (result is UpdateChecker.Result.Ok &&
+                    UpdateChecker.isNewer(
+                        result.latest,
+                        BuildConfig.VERSION_CODE
+                    )
+                ) {
+                    TextButton(onClick = {
+                        updateResult = null
+                    }) { Text(tr("Nanti")) }
+                }
+            }
+        )
     }
 }
 
@@ -481,7 +613,7 @@ private fun DrawerRow(
     // Nilai pengaturan di kanan (0.1.92): mis. Auto Ping
     // "Keep-alive ›", Bahasa "Indonesia ›".
     value: String? = null,
-    subtitleMaxLines: Int = 1,
+    subtitleMaxLines: Int = 2,
     divider: Boolean = true,
     iconTint: Color = LuwakTokens.Cyan
 ) {
@@ -524,7 +656,12 @@ private fun DrawerRow(
                     fontSize = 10.5.sp,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(start = 8.dp)
+                    overflow = TextOverflow.Ellipsis,
+                    // 0.2.17: nilai kanan dibatasi supaya
+                    // label/keterangan selalu kebagian ruang.
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .widthIn(max = 112.dp)
                 )
                 Text(
                     "›",

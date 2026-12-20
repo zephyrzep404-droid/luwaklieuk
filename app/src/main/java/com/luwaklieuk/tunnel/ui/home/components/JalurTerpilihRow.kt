@@ -94,8 +94,9 @@ fun JalurTerpilihRow(
             color = LuwakTokens.White,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            // 0.2.17 teks kepotong: layers aktif terbaca
+            // penuh membungkus, sama seperti Home.
+            softWrap = true,
             modifier = Modifier.weight(1f)
         )
         Text(

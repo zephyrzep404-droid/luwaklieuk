@@ -144,7 +144,7 @@ fun AppPickerScreen(
                         }
                     ),
                     color = LuwakTokens.Muted, fontSize = 11.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                    maxLines = 2, softWrap = true
                 )
             }
             Text(

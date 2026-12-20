@@ -340,9 +340,10 @@ fun JalurConfigCard(
                         text = tr(certShort),
                         color = LuwakTokens.White,
                         fontSize = 10.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
+                        // 0.2.17: ekor pembeda keamanan
+                        // tidak boleh hilang kepotong.
+                        maxLines = 2,
+                        softWrap = true,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
@@ -440,9 +441,9 @@ fun JalurConfigCard(
                 } else {
                     FontWeight.Normal
                 },
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
+                // 0.2.17: sisa masa aktif terbaca penuh.
+                maxLines = 2,
+                softWrap = true,
                 modifier = Modifier.fillMaxWidth()
             )
             Text(

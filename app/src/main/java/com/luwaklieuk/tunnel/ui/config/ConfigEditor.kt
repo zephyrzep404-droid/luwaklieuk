@@ -3813,9 +3813,11 @@ private fun ChipGrid(
                             fontSize = if (columns >= 4) 9.sp else 10.sp,
                             fontWeight = if (selected) FontWeight.Bold
                             else FontWeight.Normal,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
+                            // 0.2.17: label chip panjang
+                            // (cipher SS) membungkus 2 baris,
+                            // ekor pembeda tidak kepotong.
+                            maxLines = 2,
+                            softWrap = true,
                             textAlign = TextAlign.Center
                         )
                     }

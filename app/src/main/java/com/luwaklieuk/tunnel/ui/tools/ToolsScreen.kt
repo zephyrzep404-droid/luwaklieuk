@@ -398,8 +398,9 @@ private fun ToolRowTexts(
             tr(caption),
             color = LuwakTokens.Muted,
             fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            // 0.2.17: caption keselamatan terbaca penuh.
+            maxLines = 2,
+            softWrap = true
         )
     }
 }

@@ -544,9 +544,8 @@ LuwakTokens.PanelGradient
                                 tr(mode.panelUse()),
                                 color = LuwakTokens.Muted,
                                 fontSize = 9.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
+                                maxLines = 2,
+                                softWrap = true
                             )
                         }
                         if (selected) {
