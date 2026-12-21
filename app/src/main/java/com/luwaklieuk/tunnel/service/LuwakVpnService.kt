@@ -40,6 +40,7 @@ import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.settings.AUTO_PING_MAX_RECONNECT_ATTEMPTS
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.sound.NotificationSound
 import com.luwaklieuk.tunnel.core.settings.AutoPingMethod
 import com.luwaklieuk.tunnel.core.settings.AutoPingMode
 import com.luwaklieuk.tunnel.core.settings.AutoPingSettings
@@ -450,6 +451,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * thread tes + supervisor dimulai, tanpa balapan).
      */
     @Volatile private var terhubungAtMs: Long = 0L
+    // Suara 0.2.21: sesi ini sempat CONNECTED terbukti.
+    @Volatile private var soundSessionConnected = false
+    @Volatile private var soundConnectedPlayedGen = -1
     @Volatile private var connectivitySettledAtMs: Long = 0L
 
     /** Total [uploadBytes, downloadBytes] sesi terakhir,
@@ -3034,6 +3038,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 // jeda 3 detik sebelum laporan ping pertama.
                 terhubungAtMs = System.currentTimeMillis()
                 connectivitySettledAtMs = terhubungAtMs
+                if (soundConnectedPlayedGen != generation) {
+                    soundConnectedPlayedGen = generation
+                    soundSessionConnected = true
+                    NotificationSound.playConnected(this@LuwakVpnService)
+                }
                 TunnelLogBus.emit(
                     LogLine(
                         "TERHUBUNG • Connected — internet OK " +
@@ -3166,6 +3175,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }
             }
             if (connectGeneration.get() == generationAfter) {
+                if (soundSessionConnected) {
+                    soundSessionConnected = false
+                    NotificationSound.playDisconnected(
+                        this@LuwakVpnService
+                    )
+                }
                 cancelTunnelNotification()
                 val totals = lastStatsTotals
                 if (totals != null) {

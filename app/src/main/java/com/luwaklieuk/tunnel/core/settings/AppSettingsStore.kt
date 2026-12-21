@@ -57,6 +57,9 @@ data class ConnectionSettings(
 object AppSettingsStore {
     const val PREFS_NAME = "luwaklieuk_prefs"
     const val KEY_CUSTOM_DNS_ENABLED = "custom_dns_enabled"
+    // Suara notifikasi 0.2.21 default ON.
+    private const val KEY_NOTIFICATION_SOUND_ENABLED =
+        "notification_sound_enabled"
     const val KEY_LOG_PANEL_MINI_ENABLED = "log_panel_mini_enabled_v2"
 
     // Kunci ping otomatis 0.1.30 (toggle + interval) —
@@ -234,6 +237,21 @@ object AppSettingsStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_CUSTOM_DNS_ENABLED, enabled)
+            .apply()
+    }
+
+    /** Suara notifikasi CONNECTED/DISCONNECTED (0.2.21,
+     * default ON, toggle drawer PENGATURAN). */
+    fun readNotificationSoundEnabled(context: Context): Boolean =
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .safeBoolean(KEY_NOTIFICATION_SOUND_ENABLED, true)
+        }.getOrDefault(true)
+
+    fun saveNotificationSoundEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_NOTIFICATION_SOUND_ENABLED, enabled)
             .apply()
     }
 

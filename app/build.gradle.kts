@@ -20,6 +20,8 @@ plugins {
 val logoB64Dir = layout.projectDirectory.dir("src/main/logo-b64").asFile
 val generatedLogoResDir =
     File(layout.buildDirectory.get().asFile, "generated/logoRes")
+// Suara notifikasi MP3 0.2.21 sama pola base64.
+val soundB64Dir = layout.projectDirectory.dir("src/main/sound-b64").asFile
 
 android {
     namespace = "com.luwaklieuk.tunnel"
@@ -35,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 220
-        versionName = "0.2.20"
+        versionCode = 221
+        versionName = "0.2.21"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -280,14 +282,17 @@ val decodeLogoResources by tasks.registering {
     description =
         "Decodes Base64 logo/launcher PNGs (src/main/logo-b64) into generated res"
     inputs.dir(logoB64Dir)
+    inputs.dir(soundB64Dir)
     outputs.dir(generatedLogoResDir)
     doLast {
         generatedLogoResDir.deleteRecursively()
         var decoded = 0
-        logoB64Dir.walkTopDown()
-            .filter { it.isFile && it.name.endsWith(".png.b64") }
+        (logoB64Dir.walkTopDown().toList() +
+            soundB64Dir.walkTopDown().toList())
+            .filter { it.isFile && (it.name.endsWith(".png.b64") || it.name.endsWith(".mp3.b64")) }
             .forEach { b64File ->
-                val relative = b64File.relativeTo(logoB64Dir).path
+                val baseDir = if (b64File.path.startsWith(soundB64Dir.path)) soundB64Dir else logoB64Dir
+                val relative = b64File.relativeTo(baseDir).path
                     .removeSuffix(".b64")
                 val outFile = File(generatedLogoResDir, relative)
                 outFile.parentFile.mkdirs()
@@ -299,12 +304,22 @@ val decodeLogoResources by tasks.registering {
                     0x89.toByte(), 0x50, 0x4E, 0x47,
                     0x0D, 0x0A, 0x1A, 0x0A
                 )
-                if (bytes.size < pngMagic.size ||
+                val isPng = relative.endsWith(".png")
+                val isMp3 = relative.endsWith(".mp3") &&
+                    bytes.size > 3 &&
+                    ((bytes[0] == 0x49.toByte() && bytes[1] == 0x44.toByte() && bytes[2] == 0x33.toByte()) ||
+                     (bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xE0) == 0xE0))
+                if (isPng && (bytes.size < pngMagic.size ||
                     !bytes.copyOfRange(0, pngMagic.size)
-                        .contentEquals(pngMagic)
+                        .contentEquals(pngMagic))
                 ) {
                     throw GradleException(
                         "${b64File.path} hasil decode bukan PNG valid"
+                    )
+                }
+                if (relative.endsWith(".mp3") && !isMp3) {
+                    throw GradleException(
+                        "${b64File.path} hasil decode bukan MP3 valid"
                     )
                 }
                 outFile.writeBytes(bytes)

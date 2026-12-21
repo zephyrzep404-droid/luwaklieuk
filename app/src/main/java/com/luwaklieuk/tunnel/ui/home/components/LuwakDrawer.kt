@@ -369,6 +369,24 @@ fun LuwakDrawerContent(
             checked = customDnsEnabled,
             onToggle = onToggleCustomDns
         )
+        // Suara notifikasi 0.2.21 default ON.
+        var soundOn by remember {
+            mutableStateOf(
+                AppSettingsStore
+                    .readNotificationSoundEnabled(drawerContext)
+            )
+        }
+        DrawerToggleRow(
+            icon = LuwakIcons.Feedback,
+            label = "Suara notifikasi",
+            checked = soundOn,
+            onToggle = {
+                soundOn = !soundOn
+                AppSettingsStore.saveNotificationSoundEnabled(
+                    drawerContext, soundOn
+                )
+            }
+        )
         // Kartu Home 0.2.16: tampil/sembunyi sinkron geser
         // samping di Home, urutan terakhir dipertahankan.
         DrawerToggleRow(
