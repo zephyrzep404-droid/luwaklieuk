@@ -53,6 +53,7 @@ import com.luwaklieuk.tunnel.core.feedback.FEEDBACK_EMAIL
 import com.luwaklieuk.tunnel.core.feedback.FEEDBACK_MAX_LOG_LINES
 import com.luwaklieuk.tunnel.core.feedback.FeedbackCategory
 import com.luwaklieuk.tunnel.core.feedback.feedbackBody
+import com.luwaklieuk.tunnel.core.feedback.feedbackIssueUrl
 import com.luwaklieuk.tunnel.core.feedback.feedbackSubject
 import com.luwaklieuk.tunnel.core.feedback.feedbackTechnicalInfo
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
@@ -60,12 +61,14 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
  * Kritik & Saran (0.1.33, drawer > TENTANG): form kategori
- * (Kritik/Saran/Laporan Bug) + judul + isi, dikirim lewat
- * aplikasi email perangkat (ACTION_SENDTO mailto ke
- * [FEEDBACK_EMAIL]) — Luwaklieuk sendiri tidak mengirim
- * apa pun ke server mana pun; user tetap menekan kirim di
- * aplikasi emailnya. Bila tidak ada aplikasi email, teks
- * disalin ke clipboard + pesan jelas.
+ * (Kritik/Saran/Laporan Bug) + judul + isi, dua pilihan
+ * kirim (0.2.20): email ke pengembang lewat aplikasi
+ * email perangkat, atau Issue repo publik (halaman issue
+ * baru GitHub terisi judul/isi, user sendiri yang Submit,
+ * perlu akun GitHub, tanpa token tertanam). Luwaklieuk
+ * sendiri tidak mengirim apa pun ke server mana pun.
+ * Bila tidak ada aplikasi email/browser, teks disalin ke
+ * clipboard + pesan jelas.
  *
  * Info teknis (versi aplikasi, mode aktif, log terakhir)
  * hanya ikut bila checkbox persetujuan dicentang (default
@@ -169,6 +172,29 @@ fun FeedbackScreen(
         }
     }
 
+    fun sendViaIssue() {
+        val body = validatedBody() ?: return
+        val url = feedbackIssueUrl(category, title, body)
+        try {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            )
+            statusText = "Halaman Issue repo dibuka dengan " +
+                "judul dan isi yang sudah terisi — periksa, " +
+                "lalu tekan Submit di sana (perlu akun " +
+                "GitHub). Issue repo bersifat publik: jangan " +
+                "tulis password, kredensial, atau konfig. " +
+                "Luwaklieuk tidak mengirim apa pun sendiri."
+            statusIsError = false
+        } catch (e: ActivityNotFoundException) {
+            copyToClipboard(body)
+            statusText = "Tidak ada browser di perangkat ini. " +
+                "Teks sudah disalin ke clipboard — tempel " +
+                "manual ke Issue repo atau email."
+            statusIsError = true
+        }
+    }
+
     fun copyText() {
         val body = validatedBody() ?: return
         copyToClipboard(body)
@@ -220,7 +246,7 @@ fun FeedbackScreen(
                     .padding(LuwakTokens.CardPadding)
             ) {
                 Text(
-                    tr("Kirim lewat aplikasi email perangkatmu; teks sudah terisi, kamu tetap menekan kirim di sana."),
+                    tr("Dua pilihan kirim: email ke pengembang (pribadi, lewat aplikasi email perangkatmu) atau Issue repo (publik, terbaca siapa saja, perlu akun GitHub, bisa dicek pengembang berdua). Teks sudah terisi; kamu tetap menekan kirim/Submit sendiri. Jangan tulis password atau kredensial di mana pun."),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp
                 )
@@ -352,7 +378,7 @@ fun FeedbackScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Versi, mode aktif, $FEEDBACK_MAX_LOG_LINES baris log terakhir yang sudah disanitasi. Tanpa centang, hanya kategori, judul, dan isi yang masuk email.",
+                            "Versi, mode aktif, $FEEDBACK_MAX_LOG_LINES baris log terakhir yang sudah disanitasi. Tanpa centang, hanya kategori, judul, dan isi yang terkirim (email maupun Issue).",
                             color = LuwakTokens.Muted,
                             fontSize = 11.sp
                         )
@@ -438,6 +464,24 @@ fun FeedbackScreen(
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    tr("Kirim ke Issue Repo (Publik)"),
+                    color = LuwakTokens.Cyan,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
+                        .border(
+                            1.dp,
+                            LuwakTokens.Cyan,
+                            RoundedCornerShape(LuwakTokens.ButtonRadius)
+                        )
+                        .clickable { sendViaIssue() }
+                        .padding(vertical = 12.dp)
+                )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     tr("Salin Teks Saja"),

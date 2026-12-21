@@ -1,6 +1,7 @@
 package com.luwaklieuk.tunnel.core.feedback
 
 import com.luwaklieuk.tunnel.core.LogSanitizer
+import java.net.URLEncoder
 
 /**
  * Kritik & Saran (0.1.33): penyusun teks laporan + penyaring
@@ -158,4 +159,50 @@ fun feedbackBody(
         appendLine()
         append(technicalInfo)
     }
+}
+
+
+/**
+ * 0.2.20 (perintah conk 2026-12-22): pilihan kedua
+ * Kritik & Saran — Issue repo publik, supaya laporan
+ * yang sama bisa dicek pengembang berdua. Aplikasi
+ * TIDAK mengirim apa pun dan TIDAK menanam token:
+ * hanya membuka halaman "issue baru" GitHub yang
+ * judul/isinya sudah terisi; pengguna sendiri yang
+ * menekan Submit di sana (perlu akun GitHub).
+ * Issue repo bersifat PUBLIK — form memperingatkan
+ * jangan menulis password/kredensial/konfig.
+ * Info teknis tetap hanya ikut bila checkbox
+ * persetujuan dicentang (default OFF), sama seperti
+ * jalur email.
+ */
+const val FEEDBACK_ISSUE_URL =
+    "https://github.com/zephyrzep404-droid/" +
+        "luwaklieuk/issues/new"
+
+/** Batas aman panjang URL issue terisi. */
+const val FEEDBACK_ISSUE_MAX_BODY_CHARS = 4000
+
+fun feedbackIssueUrl(
+    category: FeedbackCategory,
+    title: String,
+    body: String
+): String {
+    val fullTitle = feedbackSubject(category, title)
+        .take(200)
+    val cappedBody =
+        if (body.length > FEEDBACK_ISSUE_MAX_BODY_CHARS) {
+            body.take(FEEDBACK_ISSUE_MAX_BODY_CHARS) +
+                "\n\n[Isi dipotong karena batas panjang " +
+                "tautan Issue; kirim sisanya lewat " +
+                "email bila perlu.]"
+        } else {
+            body
+        }
+    fun enc(value: String): String =
+        URLEncoder.encode(value, "UTF-8")
+            .replace("+", "%20")
+    return FEEDBACK_ISSUE_URL +
+        "?title=" + enc(fullTitle) +
+        "&body=" + enc(cappedBody)
 }

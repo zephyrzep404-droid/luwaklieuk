@@ -24,9 +24,15 @@ import javax.net.ssl.HttpsURLConnection
  * 0.2.18: permintaan terikat jaringan FISIK
  * (NOT_VPN) melewati tunnel, hasil sama saat VPN
  * CONNECTED maupun DISCONNECTED (temuan conk
- * 2026-12-20: lewat tunnel ceknya gagal). Otomatis
- * paling sering 1x sehari saat aplikasi dibuka,
- * offline diam, tidak mengganggu CONNECT.
+ * 2026-12-20: lewat tunnel ceknya gagal).
+ * 0.2.20 (perintah conk 2026-12-22): cek otomatis
+ * TIAP aplikasi dibuka, tanpa batas 24 jam —
+ * batas harian membuat dialog versi baru tidak
+ * muncul malam rilisnya. Dialog tetap sekali per
+ * versi (Download/Nanti sama-sama menandai versi
+ * itu sudah diberitahukan), offline diam, tidak
+ * mengganggu CONNECT. Bukan push latar belakang:
+ * pemberitahuan keluar saat aplikasi dibuka.
  */
 object UpdateChecker {
 
@@ -308,22 +314,6 @@ object UpdateChecker {
         latest: Latest,
         installedVersionCode: Int
     ): Boolean = latest.versionCode > installedVersionCode
-
-    /** Jeda minimum cek otomatis: 1x sehari. */
-    const val AUTO_CHECK_INTERVAL_MS =
-        24L * 60L * 60L * 1000L
-
-    /**
-     * Cek otomatis boleh jalan? Belum pernah cek
-     * (<=0) = boleh; jam mundur (now < last) tidak
-     * mengunci selamanya, dianggap boleh.
-     */
-    fun shouldAutoCheck(
-        lastCheckMs: Long,
-        nowMs: Long
-    ): Boolean = lastCheckMs <= 0L ||
-        nowMs < lastCheckMs ||
-        nowMs - lastCheckMs >= AUTO_CHECK_INTERVAL_MS
 
     /**
      * Dialog otomatis tampil hanya untuk versi yang

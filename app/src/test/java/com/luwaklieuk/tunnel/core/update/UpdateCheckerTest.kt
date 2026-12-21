@@ -73,21 +73,17 @@ class UpdateCheckerTest {
     }
 
     @Test
-    fun `cek otomatis paling sering sekali sehari`() {
-        val day = UpdateChecker.AUTO_CHECK_INTERVAL_MS
-        assertTrue(UpdateChecker.shouldAutoCheck(0L, 1000L))
-        assertFalse(
-            UpdateChecker.shouldAutoCheck(1000L, 1000L + day - 1)
+    fun `notes ringkas detail terbawa ke dialog`() {
+        val latest = UpdateChecker.parse(
+            """{"versionCode":220,"versionName":"0.2.20","downloadUrl":"https://sfile.co/x","notes":"Ringkas: a. Detail: b."}"""
         )
-        assertTrue(
-            UpdateChecker.shouldAutoCheck(1000L, 1000L + day)
+        assertEquals(
+            "Ringkas: a. Detail: b.", latest?.notes
         )
-        // Jam mundur tidak mengunci cek selamanya.
-        assertTrue(UpdateChecker.shouldAutoCheck(5000L, 1000L))
     }
 
     @Test
-    fun `nanti menyembunyikan versi itu saja`() {
+    fun `dialog sekali per versi baru saja`() {
         val v218 = UpdateChecker.Latest(
             218, "0.2.18", "https://sfile.co/x", ""
         )

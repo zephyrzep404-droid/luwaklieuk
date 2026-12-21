@@ -172,38 +172,35 @@ fun HomeScreen(
     // jaringan berubah (Wi-Fi/data/mode pesawat) = cek
     // ulang, IP lama tidak ditampilkan seolah berlaku.
     LaunchedEffect(Unit) { onHomeVisible() }
-    // Notifikasi update otomatis 0.2.18 (perintah conk
-    // 2026-12-21): cek daftar versi resmi paling
-    // sering 1x sehari saat Home dibuka, lewat
-    // jaringan fisik NOT_VPN. Offline/gagal = diam,
-    // tidak mengganggu CONNECT. "Nanti" menyembunyikan
-    // versi itu saja; versi lebih baru muncul lagi.
+    // Notifikasi update otomatis 0.2.18, diubah
+    // 0.2.20 (perintah conk 2026-12-22): cek daftar
+    // versi resmi TIAP Home/aplikasi dibuka, tanpa
+    // batas 24 jam, lewat jaringan fisik NOT_VPN
+    // (+ cermin + cadangan tunnel 0.2.19).
+    // Offline/gagal = diam, tidak mengganggu
+    // CONNECT. Dialog sekali per versi baru:
+    // Download maupun "Nanti" menandai versi itu
+    // sudah diberitahukan; versi lebih baru lagi
+    // tetap muncul. Manual Cek Update di drawer
+    // tetap ada kapan pun.
     var autoUpdate by remember {
         mutableStateOf<UpdateChecker.Latest?>(null)
     }
     LaunchedEffect(Unit) {
-        val nowMs = System.currentTimeMillis()
-        val lastMs = AppSettingsStore
-            .readUpdateLastAutoCheckMs(homeContext)
-        if (UpdateChecker.shouldAutoCheck(lastMs, nowMs)) {
-            AppSettingsStore.saveUpdateLastAutoCheckMs(
-                homeContext, nowMs
+        val result = withContext(Dispatchers.IO) {
+            UpdateChecker.fetch(homeContext)
+        }
+        if (result is UpdateChecker.Result.Ok &&
+            UpdateChecker.shouldNotify(
+                result.latest,
+                BuildConfig.VERSION_CODE,
+                AppSettingsStore
+                    .readUpdateDismissedVersionCode(
+                        homeContext
+                    )
             )
-            val result = withContext(Dispatchers.IO) {
-                UpdateChecker.fetch(homeContext)
-            }
-            if (result is UpdateChecker.Result.Ok &&
-                UpdateChecker.shouldNotify(
-                    result.latest,
-                    BuildConfig.VERSION_CODE,
-                    AppSettingsStore
-                        .readUpdateDismissedVersionCode(
-                            homeContext
-                        )
-                )
-            ) {
-                autoUpdate = result.latest
-            }
+        ) {
+            autoUpdate = result.latest
         }
     }
     // Balik dari Pengaturan Android (ganti SIM) = cek IP
@@ -566,6 +563,15 @@ fun HomeScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = {
+                        // Sekali per versi: Download juga
+                        // menandai versi ini sudah
+                        // diberitahukan (manual Cek Update
+                        // tetap bisa kapan pun).
+                        AppSettingsStore
+                            .saveUpdateDismissedVersionCode(
+                                homeContext,
+                                latest.versionCode
+                            )
                         runCatching {
                             homeContext.startActivity(
                                 Intent(
