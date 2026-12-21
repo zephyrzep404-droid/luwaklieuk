@@ -52,22 +52,8 @@ object UpdateChecker {
      * CONNECTED; tanpa context/jaringan fisik jatuh
      * ke jaringan default seperti sebelumnya.
      */
-    fun fetch(context: Context? = null): Result {
-        val candidates = physicalNetworks(context)
-        var last: Result = Result.Failed(
-            "tidak ada koneksi / layanan " +
-                "tidak terjangkau"
-        )
-        for (network in candidates) {
-            val result = fetchOnce(network)
-            if (result is Result.Ok) return result
-            last = result
-        }
-        // Cadangan jalur default (mis. jaringan fisik
-        // tidak terbaca): hasil jujur apa adanya.
-        val fallback = fetchOnce(null)
-        return if (fallback is Result.Ok) fallback else last
-    }
+    fun fetch(context: Context? = null): Result =
+        fetchOnce(null)
 
     private fun fetchOnce(network: Network?): Result {
         var connection: HttpsURLConnection? = null
