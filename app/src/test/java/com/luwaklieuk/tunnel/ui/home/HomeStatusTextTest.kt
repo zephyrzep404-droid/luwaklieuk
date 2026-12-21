@@ -21,18 +21,14 @@ class HomeStatusTextTest {
     }
 
     @Test
-    fun `connected lagi dites keterangannya jelas`() {
+    fun `connected selalu teks polos tanpa kedipan`() {
+        // 0.2.19 mock conk: tiga keadaan bukti
+        // internet, teksnya sama persis CONNECTED.
         assertEquals(
-            "CONNECTED \u00b7 tes internet\u2026",
-            status(InternetProof.CHECKING)
+            "CONNECTED", status(InternetProof.CHECKING)
         )
-    }
-
-    @Test
-    fun `connected belum terbukti keterangannya jelas`() {
         assertEquals(
-            "CONNECTED \u00b7 internet belum terbukti",
-            status(InternetProof.UNPROVEN)
+            "CONNECTED", status(InternetProof.UNPROVEN)
         )
     }
 }

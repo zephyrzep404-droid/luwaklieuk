@@ -114,16 +114,12 @@ data class HomeUiState(
             // belum VERIFIED, hijau hanya sesudah
             // internet terbukti — kejujuran sama,
             // kata-katanya yang diperjelas.
-            ConnectionState.CONNECTED -> when (internetProof) {
-                com.luwaklieuk.tunnel.core.mode
-                    .InternetProof.VERIFIED -> "CONNECTED"
-                com.luwaklieuk.tunnel.core.mode
-                    .InternetProof.CHECKING ->
-                    "CONNECTED · tes internet…"
-                com.luwaklieuk.tunnel.core.mode
-                    .InternetProof.UNPROVEN ->
-                    "CONNECTED · internet belum terbukti"
-            }
+            // 0.2.19 (mock conk): teks selalu CONNECTED
+            // saja, tanpa keterangan berkedip. Bukti
+            // internet tetap jujur lewat warna titik:
+            // emas belum terbukti, hijau VERIFIED,
+            // alasan gagal di Panel Log.
+            ConnectionState.CONNECTED -> "CONNECTED"
             ConnectionState.CONNECTING -> "CONNECTING"
             ConnectionState.DISCONNECTING -> "DISCONNECTING"
             ConnectionState.DISCONNECTED -> "DISCONNECTED"

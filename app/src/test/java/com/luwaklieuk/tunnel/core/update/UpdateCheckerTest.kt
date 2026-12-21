@@ -60,6 +60,19 @@ class UpdateCheckerTest {
     }
 
     @Test
+    fun `alamat utama raw cadangan cermin jsdelivr`() {
+        assertEquals(
+            UpdateChecker.MANIFEST_URL,
+            UpdateChecker.MANIFEST_URLS.first()
+        )
+        assertEquals(2, UpdateChecker.MANIFEST_URLS.size)
+        assertTrue(
+            UpdateChecker.MANIFEST_URLS[1]
+                .startsWith("https://cdn.jsdelivr.net/")
+        )
+    }
+
+    @Test
     fun `cek otomatis paling sering sekali sehari`() {
         val day = UpdateChecker.AUTO_CHECK_INTERVAL_MS
         assertTrue(UpdateChecker.shouldAutoCheck(0L, 1000L))

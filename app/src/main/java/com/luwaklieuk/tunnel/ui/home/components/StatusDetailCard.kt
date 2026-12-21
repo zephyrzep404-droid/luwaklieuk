@@ -62,13 +62,14 @@ fun StatusDetailCard(
     }
     val modeLabel = state.config?.mode?.label ?: state.selectedMode.label
     val statusLine = when (state.connectionState) {
+        // 0.2.19: teks CONNECTED saja, warna titik
+        // yang membedakan bukti internet.
         ConnectionState.CONNECTED -> when (state.internetProof) {
             InternetProof.VERIFIED ->
-                "🟢 CONNECTED · $modeLabel · internet OK"
-            InternetProof.CHECKING ->
-                "🟡 CONNECTED · $modeLabel · tes internet…"
+                "🟢 CONNECTED · $modeLabel"
+            InternetProof.CHECKING,
             InternetProof.UNPROVEN ->
-                "🟡 CONNECTED · $modeLabel · internet belum terbukti"
+                "🟡 CONNECTED · $modeLabel"
         }
         ConnectionState.CONNECTING -> "🟡 CONNECTING · $modeLabel"
         ConnectionState.DISCONNECTING -> "🟡 DISCONNECTING · $modeLabel"

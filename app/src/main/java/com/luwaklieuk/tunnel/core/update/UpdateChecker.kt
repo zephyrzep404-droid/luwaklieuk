@@ -4,7 +4,11 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import java.io.InputStream
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
@@ -30,6 +34,20 @@ object UpdateChecker {
         "https://raw.githubusercontent.com/" +
             "zephyrzep404-droid/luwaklieuk/main/update.json"
 
+    /**
+     * 0.2.19: alamat daftar versi berurutan. Utama
+     * raw GitHub; cadangan cermin jsDelivr (cache
+     * cabang bisa tertinggal ~12 jam, jadi hanya
+     * cadangan bila utama tidak terjangkau —
+     * temuan conk 2026-12-21: jaringan fisik
+     * provider tidak menjangkau raw saat CONNECTED).
+     */
+    val MANIFEST_URLS: List<String> = listOf(
+        MANIFEST_URL,
+        "https://cdn.jsdelivr.net/gh/" +
+            "zephyrzep404-droid/luwaklieuk@main/update.json"
+    )
+
     private const val TIMEOUT_MS = 8_000
     private const val MAX_BYTES = 64 * 1024
 
@@ -53,30 +71,66 @@ object UpdateChecker {
      * ke jaringan default seperti sebelumnya.
      */
     fun fetch(context: Context? = null): Result {
-        val candidates = physicalNetworks(context)
-        var last: Result = Result.Failed(
-            "tidak ada koneksi / layanan " +
-                "tidak terjangkau"
-        )
-        for (network in candidates) {
-            val result = fetchOnce(network)
-            if (result is Result.Ok) return result
-            last = result
+        val tried = mutableListOf<String>()
+        // 1) Jaringan fisik, alamat utama lalu cermin.
+        for (network in physicalNetworks(context)) {
+            for (manifest in MANIFEST_URLS) {
+                val result = fetchOnce(network, manifest)
+                if (result is Result.Ok) return result
+            }
+            tried += "fisik"
+            break
         }
-        // Cadangan jalur default (mis. jaringan fisik
-        // tidak terbaca): hasil jujur apa adanya.
-        val fallback = fetchOnce(null)
-        return if (fallback is Result.Ok) fallback else last
+        // 2) Jalur default (jaringan fisik tidak
+        // terbaca). Catatan jujur: aplikasi sendiri
+        // dikeluarkan dari tunnel, jadi jalur ini
+        // tetap fisik, bukan lewat tunnel.
+        for (manifest in MANIFEST_URLS) {
+            val result = fetchOnce(null, manifest)
+            if (result is Result.Ok) return result
+        }
+        tried += "default"
+        // 3) Sekali lewat tunnel bila VPN CONNECTED:
+        // pengguna tunneling sering hanya punya
+        // internet lewat tunnel. SOCKS lokal sesi
+        // yang sama dengan Tools; auth lewat
+        // Authenticator default yang dipasang service.
+        val socks = TunnelLogBus.sessionSocks.value
+        if (TunnelLogBus.connectionState.value ==
+            ConnectionState.CONNECTED && socks != null
+        ) {
+            val proxy = Proxy(
+                Proxy.Type.SOCKS,
+                InetSocketAddress("127.0.0.1", socks.port)
+            )
+            for (manifest in MANIFEST_URLS) {
+                val result = fetchOnce(null, manifest, proxy)
+                if (result is Result.Ok) return result
+            }
+            tried += "tunnel"
+        }
+        return Result.Failed(
+            "tidak ada koneksi / layanan tidak " +
+                "terjangkau (jalur dicoba: " +
+                tried.joinToString(", ") + ")"
+        )
     }
 
-    private fun fetchOnce(network: Network?): Result {
+    private fun fetchOnce(
+        network: Network?,
+        manifestUrl: String,
+        proxy: Proxy? = null
+    ): Result {
         var connection: HttpsURLConnection? = null
         return try {
-            val url = URL(MANIFEST_URL)
-            connection = (
-                network?.openConnection(url)
-                    ?: url.openConnection()
-                ) as HttpsURLConnection
+            val url = URL(manifestUrl)
+            connection = when {
+                proxy != null ->
+                    url.openConnection(proxy)
+                network != null ->
+                    network.openConnection(url)
+                else -> url.openConnection()
+            } as HttpsURLConnection
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS
             connection.requestMethod = "GET"
