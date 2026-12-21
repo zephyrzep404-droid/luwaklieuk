@@ -58,4 +58,32 @@ class UpdateCheckerTest {
             )
         )
     }
+
+    @Test
+    fun `cek otomatis paling sering sekali sehari`() {
+        val day = UpdateChecker.AUTO_CHECK_INTERVAL_MS
+        assertTrue(UpdateChecker.shouldAutoCheck(0L, 1000L))
+        assertFalse(
+            UpdateChecker.shouldAutoCheck(1000L, 1000L + day - 1)
+        )
+        assertTrue(
+            UpdateChecker.shouldAutoCheck(1000L, 1000L + day)
+        )
+        // Jam mundur tidak mengunci cek selamanya.
+        assertTrue(UpdateChecker.shouldAutoCheck(5000L, 1000L))
+    }
+
+    @Test
+    fun `nanti menyembunyikan versi itu saja`() {
+        val v218 = UpdateChecker.Latest(
+            218, "0.2.18", "https://sfile.co/x", ""
+        )
+        val v219 = UpdateChecker.Latest(
+            219, "0.2.19", "https://sfile.co/y", ""
+        )
+        assertTrue(UpdateChecker.shouldNotify(v218, 217, 0))
+        assertFalse(UpdateChecker.shouldNotify(v218, 217, 218))
+        assertTrue(UpdateChecker.shouldNotify(v219, 217, 218))
+        assertFalse(UpdateChecker.shouldNotify(v218, 218, 0))
+    }
 }

@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.core.settings
 import android.content.Context
 import com.luwaklieuk.tunnel.core.safeBoolean
 import com.luwaklieuk.tunnel.core.safeInt
+import com.luwaklieuk.tunnel.core.safeLong
 import com.luwaklieuk.tunnel.core.safeString
 
 /**
@@ -110,8 +111,56 @@ object AppSettingsStore {
         "home_banner_expanded"
     private const val KEY_HOME_LOG_EXPANDED =
         "home_log_expanded"
+    // Cek update otomatis 0.2.18: jam cek terakhir
+    // (paling sering 1x sehari) + versionCode yang
+    // ditolak user lewat "Nanti" (versi itu saja).
+    private const val KEY_UPDATE_LAST_AUTO_CHECK_MS =
+        "update_last_auto_check_ms"
+    private const val KEY_UPDATE_DISMISSED_VERSION_CODE =
+        "update_dismissed_version_code"
+
     private const val KEY_HOME_CARD_ORDER = "home_card_order"
     private const val KEY_HOME_CARDS_HIDDEN = "home_cards_hidden"
+
+    fun readUpdateLastAutoCheckMs(context: Context): Long =
+        runCatching {
+            context.getSharedPreferences(
+                PREFS_NAME, Context.MODE_PRIVATE
+            ).safeLong(KEY_UPDATE_LAST_AUTO_CHECK_MS, 0L)
+        }.getOrDefault(0L)
+
+    fun saveUpdateLastAutoCheckMs(
+        context: Context,
+        valueMs: Long
+    ) {
+        context.getSharedPreferences(
+            PREFS_NAME, Context.MODE_PRIVATE
+        ).edit()
+            .putLong(KEY_UPDATE_LAST_AUTO_CHECK_MS, valueMs)
+            .apply()
+    }
+
+    fun readUpdateDismissedVersionCode(
+        context: Context
+    ): Int = runCatching {
+        context.getSharedPreferences(
+            PREFS_NAME, Context.MODE_PRIVATE
+        ).safeInt(KEY_UPDATE_DISMISSED_VERSION_CODE, 0)
+    }.getOrDefault(0)
+
+    fun saveUpdateDismissedVersionCode(
+        context: Context,
+        versionCode: Int
+    ) {
+        context.getSharedPreferences(
+            PREFS_NAME, Context.MODE_PRIVATE
+        ).edit()
+            .putInt(
+                KEY_UPDATE_DISMISSED_VERSION_CODE,
+                versionCode
+            )
+            .apply()
+    }
 
     /** Id kartu Home yang bisa ditukar urutan/sembunyi (0.2.16). */
     val HOME_CARD_IDS = listOf("JALUR", "TRAFIK", "BANNER", "LOG")

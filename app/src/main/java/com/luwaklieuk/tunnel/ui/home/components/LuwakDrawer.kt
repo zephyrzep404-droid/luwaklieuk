@@ -126,8 +126,8 @@ fun LuwakDrawerContent(
     onFeedbackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Cek Update resmi 0.2.17 (mock nomor 3 conk): manual
-    // dari drawer, membaca daftar versi resmi; tombol
+    // Cek Update resmi 0.2.17 manual drawer + 0.2.18
+    // lewat jaringan fisik NOT_VPN; tombol
     // persis "Download" membuka link resmi terbaru.
     val updateContext = LocalContext.current
     val updateScope = rememberCoroutineScope()
@@ -462,7 +462,7 @@ fun LuwakDrawerContent(
                     updateScope.launch {
                         val result = withContext(
                             Dispatchers.IO
-                        ) { UpdateChecker.fetch() }
+                        ) { UpdateChecker.fetch(updateContext) }
                         updateChecking = false
                         updateNewer =
                             result is UpdateChecker.Result.Ok &&

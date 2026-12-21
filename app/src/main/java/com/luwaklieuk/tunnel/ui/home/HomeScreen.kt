@@ -22,10 +22,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButtonDefaults
 import androidx.compose.material3.Text
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.net.Network
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,7 +81,11 @@ import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import com.luwaklieuk.tunnel.ui.home.components.ModeSidePanel
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
+import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.update.UpdateChecker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -164,6 +174,40 @@ fun HomeScreen(
     // jaringan berubah (Wi-Fi/data/mode pesawat) = cek
     // ulang, IP lama tidak ditampilkan seolah berlaku.
     LaunchedEffect(Unit) { onHomeVisible() }
+    // Notifikasi update otomatis 0.2.18 (perintah conk
+    // 2026-12-21): cek daftar versi resmi paling
+    // sering 1x sehari saat Home dibuka, lewat
+    // jaringan fisik NOT_VPN. Offline/gagal = diam,
+    // tidak mengganggu CONNECT. "Nanti" menyembunyikan
+    // versi itu saja; versi lebih baru muncul lagi.
+    var autoUpdate by remember {
+        mutableStateOf<UpdateChecker.Latest?>(null)
+    }
+    LaunchedEffect(Unit) {
+        val nowMs = System.currentTimeMillis()
+        val lastMs = AppSettingsStore
+            .readUpdateLastAutoCheckMs(homeContext)
+        if (UpdateChecker.shouldAutoCheck(lastMs, nowMs)) {
+            AppSettingsStore.saveUpdateLastAutoCheckMs(
+                homeContext, nowMs
+            )
+            val result = withContext(Dispatchers.IO) {
+                UpdateChecker.fetch(homeContext)
+            }
+            if (result is UpdateChecker.Result.Ok &&
+                UpdateChecker.shouldNotify(
+                    result.latest,
+                    BuildConfig.VERSION_CODE,
+                    AppSettingsStore
+                        .readUpdateDismissedVersionCode(
+                            homeContext
+                        )
+                )
+            ) {
+                autoUpdate = result.latest
+            }
+        }
+    }
     // Balik dari Pengaturan Android (ganti SIM) = cek IP
     // ulang (0.2.16), bukan hanya komposisi pertama.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -499,6 +543,56 @@ fun HomeScreen(
             onModeSelected = onModeSelected,
             isConnected = state.isConnected
         )
+        autoUpdate?.let { latest ->
+            AlertDialog(
+                onDismissRequest = {
+                    AppSettingsStore
+                        .saveUpdateDismissedVersionCode(
+                            homeContext,
+                            latest.versionCode
+                        )
+                    autoUpdate = null
+                },
+                title = { Text(tr("Update tersedia")) },
+                text = {
+                    Text(
+                        "Versi baru v" + latest.versionName +
+                            " tersedia (terpasang v" +
+                            BuildConfig.VERSION_NAME + ")." +
+                            if (latest.notes.isNotBlank()) {
+                                "\n\n" + latest.notes
+                            } else {
+                                ""
+                            }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        runCatching {
+                            homeContext.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(
+                                        latest.downloadUrl
+                                    )
+                                )
+                            )
+                        }
+                        autoUpdate = null
+                    }) { Text(tr("Download")) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        AppSettingsStore
+                            .saveUpdateDismissedVersionCode(
+                                homeContext,
+                                latest.versionCode
+                            )
+                        autoUpdate = null
+                    }) { Text(tr("Nanti")) }
+                }
+            )
+        }
         }
 }
 
