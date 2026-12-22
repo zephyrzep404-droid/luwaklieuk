@@ -25,6 +25,10 @@ import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.config.ServerListStore
+import com.luwaklieuk.tunnel.core.tools.LoadBalanceStore
+import com.luwaklieuk.tunnel.core.tools.LoadBalanceStrategy
+import com.luwaklieuk.tunnel.core.tools.loadBalancePrimaryIsA
 import com.luwaklieuk.tunnel.core.settings.LogSettings
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.config.ConfigDetector
@@ -91,6 +95,17 @@ class HomeViewModel(application: Application) :
      * DISCONNECTED atau CONNECTING baru dimulai.
      */
     private var userRequestedStop = false
+
+    /** Profil kedua Load Balance (0.2.28) yang dicoba
+     * sekali bila profil utama gagal menghubungkan.
+     * Null = tidak ada failover menunggu. Dibersihkan
+     * saat CONNECTED, saat user membatalkan, dan sesudah
+     * dipakai sekali — tidak pernah berputar. */
+    private var loadBalanceSecondary: LuwakConfig? = null
+    private var lbUserCancelled = false
+    /** True saat CONNECT failover berjalan: pemilihan
+     * Load Balance tidak diulang (tidak berputar). */
+    private var lbFailoverConnect = false
 
     /**
      * Pengaman DISCONNECTING: normalnya LuwakVpnService
@@ -382,7 +397,45 @@ class HomeViewModel(application: Application) :
                             else -> Unit
                         }
                     }
+                    // Load Balance failover (0.2.28): profil
+                    // utama gagal menghubungkan dan user
+                    // tidak membatalkan -> profil kedua
+                    // dicoba sekali otomatis.
+                    val lbSecondary = loadBalanceSecondary
+                    loadBalanceSecondary = null
+                    val wasConnecting =
+                        (if (previous ==
+                            ConnectionState.DISCONNECTING
+                        ) {
+                            beforeDisconnecting
+                        } else {
+                            previous
+                        }) == ConnectionState.CONNECTING
                     userRequestedStop = false
+                    if (lbSecondary != null && wasConnecting &&
+                        !lbUserCancelled
+                    ) {
+                        appendLog(
+                            LogLine(
+                                "Load Balance: profil utama " +
+                                    "gagal — mencoba profil " +
+                                    "kedua \"${lbSecondary.name}\"",
+                                LogKind.CYAN
+                            )
+                        )
+                        setActiveConfig(lbSecondary)
+                        lbFailoverConnect = true
+                        viewModelScope.launch {
+                            delay(600)
+                            if (_uiState.value
+                                    .connectionState ==
+                                ConnectionState.DISCONNECTED
+                            ) {
+                                toggleConnection()
+                            }
+                        }
+                    }
+                    lbUserCancelled = false
                     // Sesudah disconnect/gagal: IP provider
                     // dicek ulang sekarang juga (0.1.68),
                     // sekali saja (0.1.72) — IP
@@ -398,6 +451,7 @@ class HomeViewModel(application: Application) :
                 if (state == ConnectionState.CONNECTED &&
                     previous != ConnectionState.CONNECTED
                 ) {
+                    loadBalanceSecondary = null
                     // Transisi CONNECTED (0.2.16): IP provider
                     // fisik dicek ulang + antrean refresh
                     // manual dijalankan.
@@ -816,6 +870,8 @@ class HomeViewModel(application: Application) :
                 // Ketukan saat MENGHUBUNGKAN = BATAL, bukan
                 // CONNECT kedua. Service/engine dihentikan
                 // beneran lewat jalur disconnect yang sama.
+                lbUserCancelled = true
+                loadBalanceSecondary = null
                 appendLog(
                     LogLine(
                         "CONNECT dibatalkan user saat menghubungkan",
@@ -832,6 +888,73 @@ class HomeViewModel(application: Application) :
                 return
             }
             ConnectionState.DISCONNECTED -> Unit
+        }
+        // Load Balance dua profil (0.2.28): bila aktif dan
+        // dua profil berbeda terpilih, CONNECT memakai
+        // profil utama menurut strategi; profil kedua
+        // disiapkan untuk failover sekali bila utama gagal
+        // menghubungkan. Pilihan tidak lengkap = CONNECT
+        // biasa memakai konfig aktif, disebut di log.
+        if (lbFailoverConnect) {
+            lbFailoverConnect = false
+        } else {
+        loadBalanceSecondary = null
+        lbUserCancelled = false
+        runCatching {
+            val lb = LoadBalanceStore.read(
+                getApplication<Application>()
+            )
+            if (lb.enabled) {
+                val servers = ServerListStore.load()
+                val a = servers.firstOrNull {
+                    it.id == lb.profileAId
+                }
+                val b = servers.firstOrNull {
+                    it.id == lb.profileBId
+                }
+                if (lb.ready && a != null && b != null) {
+                    val primaryIsA = loadBalancePrimaryIsA(
+                        lb.strategy, a.lastPingMs,
+                        b.lastPingMs, lb.alternateNextIsB
+                    )
+                    val primary =
+                        if (primaryIsA) a else b
+                    val secondary =
+                        if (primaryIsA) b else a
+                    if (lb.strategy ==
+                        LoadBalanceStrategy.ALTERNATE
+                    ) {
+                        LoadBalanceStore.save(
+                            getApplication<Application>(),
+                            lb.copy(
+                                alternateNextIsB =
+                                    !lb.alternateNextIsB
+                            )
+                        )
+                    }
+                    loadBalanceSecondary = secondary.config
+                    setActiveConfig(primary.config)
+                    appendLog(
+                        LogLine(
+                            "Load Balance ${lb.strategy.label}" +
+                                ": utama \"${primary.config.name}\"" +
+                                ", cadangan " +
+                                "\"${secondary.config.name}\"",
+                            LogKind.CYAN
+                        )
+                    )
+                } else {
+                    appendLog(
+                        LogLine(
+                            "Load Balance aktif tapi profil " +
+                                "A/B belum lengkap — CONNECT " +
+                                "memakai konfig aktif biasa",
+                            LogKind.PINK
+                        )
+                    )
+                }
+            }
+        }
         }
         // Tanpa config impor yang valid, CONNECT tidak boleh
         // jalan — dulu tombol ini memakai config contoh

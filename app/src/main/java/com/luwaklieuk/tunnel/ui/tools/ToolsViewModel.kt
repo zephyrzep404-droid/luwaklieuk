@@ -19,6 +19,18 @@ import com.luwaklieuk.tunnel.core.tools.DnsClient
 import com.luwaklieuk.tunnel.core.tools.DnsResult
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.core.tools.SplitMode
+import com.luwaklieuk.tunnel.core.config.ServerListStore
+import com.luwaklieuk.tunnel.core.tools.LoadBalanceSettings
+import com.luwaklieuk.tunnel.core.tools.LoadBalanceStore
+import com.luwaklieuk.tunnel.core.tools.LoadBalanceStrategy
+import com.luwaklieuk.tunnel.core.tools.ShareTunnelServer
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.PowerManager
+import androidx.core.content.ContextCompat
+import java.net.NetworkInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,7 +63,17 @@ data class ToolsUiState(
     val hotspotSsid: String? = null,
     val hotspotPassword: String? = null,
     /** Jumlah aplikasi yang dipilih untuk Per-app VPN. */
-    val selectedAppCount: Int = 0
+    val selectedAppCount: Int = 0,
+    // 0.2.28 poin 8: Load Balance / Bagikan Tunnel / Diagnostik.
+    val loadBalance: LoadBalanceSettings = LoadBalanceSettings(),
+    /** Nama profil terpilih untuk label (id -> nama konfig). */
+    val profileNames: Map<String, String> = emptyMap(),
+    val shareEnabled: Boolean = false,
+    val shareAddress: String? = null,
+    val sharePort: Int = 0,
+    val shareCode: String? = null,
+    val diagnosticsRunning: Boolean = false,
+    val diagnosticsLines: List<String> = emptyList()
 )
 
 /** Alat Tools yang bisa dibuka langsung dari drawer Home. */
@@ -78,6 +100,8 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     private var dnsServer: String? = null
 
     /** Reservasi hotspot lokal aktif; ditutup saat toggle OFF / onCleared. */
+    private var shareServer: ShareTunnelServer? = null
+
     private var hotspotReservation: WifiManager.LocalOnlyHotspotReservation? = null
 
     init {
@@ -90,6 +114,22 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             val mode = PerAppVpnStore.readMode(getApplication())
             _uiState.update { it.copy(splitMode = mode) }
             refreshSelectedAppCount()
+            refreshLoadBalance()
+        }
+        // Bagikan Tunnel mati sendiri bila tunnel putus:
+        // proxy tanpa tunnel tidak boleh diam-diam
+        // meneruskan lewat jaringan asli.
+        viewModelScope.launch {
+            TunnelLogBus.connectionState.collect { state ->
+                if (state != ConnectionState.CONNECTED &&
+                    shareServer != null
+                ) {
+                    stopShareTunnel(
+                        "Bagikan Tunnel dimatikan: tunnel " +
+                            "tidak lagi CONNECTED"
+                    )
+                }
+            }
         }
     }
 
@@ -513,6 +553,312 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                 hotspotPassword = null,
                 notice = "Hotspot lokal dimatikan"
             )
+        }
+    }
+
+
+    // ------------------------------------- Load Balance (0.2.28) ---
+
+    fun refreshLoadBalance() {
+        val settings = LoadBalanceStore.read(getApplication())
+        val names = runCatching {
+            ServerListStore.load().associate {
+                it.id to it.config.name
+            }
+        }.getOrDefault(emptyMap())
+        _uiState.update {
+            it.copy(loadBalance = settings, profileNames = names)
+        }
+    }
+
+    fun setLoadBalanceEnabled(enabled: Boolean) {
+        val next = _uiState.value.loadBalance.copy(
+            enabled = enabled
+        )
+        LoadBalanceStore.save(getApplication(), next)
+        _uiState.update {
+            it.copy(
+                loadBalance = next,
+                notice = if (enabled && !next.ready) {
+                    "Load Balance ON — pilih Profil A dan B " +
+                        "yang berbeda dulu"
+                } else if (enabled) {
+                    "Load Balance ON — CONNECT memakai " +
+                        "profil utama, gagal dicoba profil " +
+                        "kedua sekali"
+                } else {
+                    "Load Balance OFF"
+                }
+            )
+        }
+    }
+
+    fun setLoadBalanceProfile(isA: Boolean, id: String) {
+        val current = _uiState.value.loadBalance
+        val next = if (isA) {
+            current.copy(profileAId = id)
+        } else {
+            current.copy(profileBId = id)
+        }
+        LoadBalanceStore.save(getApplication(), next)
+        refreshLoadBalance()
+    }
+
+    fun setLoadBalanceStrategy(
+        strategy: LoadBalanceStrategy
+    ) {
+        val next = _uiState.value.loadBalance.copy(
+            strategy = strategy
+        )
+        LoadBalanceStore.save(getApplication(), next)
+        _uiState.update {
+            it.copy(
+                loadBalance = next,
+                notice = "Strategi Load Balance: " +
+                    strategy.label
+            )
+        }
+    }
+
+    // ------------------------------------ Bagikan Tunnel (0.2.28) ---
+
+    fun toggleShareTunnel() {
+        if (shareServer != null) {
+            stopShareTunnel("Bagikan Tunnel dimatikan")
+            return
+        }
+        val socks = tunnelSocks()
+        if (socks == null) {
+            _uiState.update {
+                it.copy(
+                    notice = "Bagikan Tunnel butuh tunnel " +
+                        "CONNECTED dulu (mode OpenVPN tidak " +
+                        "punya SOCKS sesi)"
+                )
+            }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val server = ShareTunnelServer(
+                sessionPort = socks.port,
+                sessionUser = socks.user,
+                sessionPass = socks.pass
+            )
+            try {
+                server.start()
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        notice = "Bagikan Tunnel gagal: " +
+                            (e.message
+                                ?: e.javaClass.simpleName)
+                    )
+                }
+                return@launch
+            }
+            shareServer = server
+            val address = localLanAddress()
+            _uiState.update {
+                it.copy(
+                    shareEnabled = true,
+                    shareAddress = address,
+                    sharePort = server.boundPort,
+                    shareCode = server.accessCode,
+                    notice = "Bagikan Tunnel aktif: " +
+                        "${address ?: "IP lokal tidak " +
+                        "terbaca"}:${server.boundPort} — " +
+                        "kode akses tampil di bawah"
+                )
+            }
+        }
+    }
+
+    private fun stopShareTunnel(notice: String) {
+        runCatching { shareServer?.stop() }
+        shareServer = null
+        _uiState.update {
+            it.copy(
+                shareEnabled = false,
+                shareAddress = null,
+                sharePort = 0,
+                shareCode = null,
+                notice = notice
+            )
+        }
+    }
+
+    /** IP IPv4 antarmuka lokal pertama (Wi-Fi/hotspot),
+     * bukan loopback dan bukan TUN VPN (10.x tunnel
+     * disaring lewat nama antarmuka tun/ppp). */
+    private fun localLanAddress(): String? = runCatching {
+        NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback }
+            .filterNot {
+                it.name.startsWith("tun") ||
+                    it.name.startsWith("ppp")
+            }
+            .flatMap { it.inetAddresses.toList() }
+            .firstOrNull {
+                it is java.net.Inet4Address &&
+                    !it.isLoopbackAddress
+            }?.hostAddress
+    }.getOrNull()
+
+    // --------------------------------------- Diagnostik (0.2.28) ---
+
+    /** Diagnostik satu layar: semua baris hasil cek nyata. */
+    fun runDiagnostics() {
+        _uiState.update {
+            it.copy(
+                diagnosticsRunning = true,
+                diagnosticsLines = listOf("Menjalankan cek…")
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val lines = mutableListOf<String>()
+            // Jaringan aktif + transport.
+            val cm = app.getSystemService(
+                Context.CONNECTIVITY_SERVICE
+            ) as? ConnectivityManager
+            val caps = cm?.activeNetwork?.let {
+                cm.getNetworkCapabilities(it)
+            }
+            val transport = when {
+                caps == null -> "tidak ada jaringan aktif"
+                caps.hasTransport(
+                    NetworkCapabilities.TRANSPORT_VPN
+                ) -> "VPN (tunnel Luwaklieuk)"
+                caps.hasTransport(
+                    NetworkCapabilities.TRANSPORT_WIFI
+                ) -> "Wi-Fi"
+                caps.hasTransport(
+                    NetworkCapabilities.TRANSPORT_CELLULAR
+                ) -> "Data seluler"
+                caps.hasTransport(
+                    NetworkCapabilities.TRANSPORT_ETHERNET
+                ) -> "Ethernet"
+                else -> "lainnya"
+            }
+            lines += "Jaringan aktif: $transport"
+            lines += "Status tunnel: " +
+                TunnelLogBus.connectionState.value.name
+            lines += "Mode tunnel: " +
+                (TunnelLogBus.currentMode.value?.label
+                    ?: "—")
+            // IP publik nyata (lewat tunnel bila CONNECTED).
+            if (sessionMissing()) {
+                lines += "IP publik: gagal — sesi SOCKS " +
+                    "tunnel tidak tersedia"
+            } else {
+                val socks = tunnelSocks()
+                val proxy = socks?.let {
+                    Proxy(
+                        Proxy.Type.SOCKS,
+                        InetSocketAddress("127.0.0.1", it.port)
+                    )
+                }
+                when (val result = PublicIpInfo.fetch(proxy)) {
+                    is PublicIpInfo.Result.Ok -> lines +=
+                        "IP publik: ${result.info.ip}" +
+                            if (result.info.provider
+                                    .isNotEmpty()
+                            ) {
+                                " · ${result.info.provider}"
+                            } else {
+                                ""
+                            } +
+                            if (socks != null) {
+                                " (via tunnel)"
+                            } else {
+                                " (langsung)"
+                            }
+                    is PublicIpInfo.Result.Failed -> lines +=
+                        "IP publik: gagal — ${result.reason}"
+                }
+            }
+            // DNS nyata.
+            val dnsServerValue = dnsServer ?: "1.1.1.1"
+            val socksForDns = tunnelSocks()
+            if (socksForDns != null) {
+                val (ok, detail) = runCatching {
+                    ConnectivityTest.dnsViaSocksUdp(
+                        socksForDns.port, dnsServerValue,
+                        socksForDns.user, socksForDns.pass
+                    )
+                }.getOrDefault(false to "DNS gagal")
+                lines += "DNS $dnsServerValue: " +
+                    if (ok) "$detail (via tunnel)"
+                    else "gagal — $detail"
+            } else {
+                when (val result =
+                    DnsClient.queryDns(dnsServerValue)) {
+                    is DnsResult.Ok -> lines +=
+                        "DNS $dnsServerValue: OK • " +
+                            "${result.ms}ms"
+                    is DnsResult.Failed -> lines +=
+                        "DNS $dnsServerValue: gagal — " +
+                            result.reason
+                }
+            }
+            // Ping nyata.
+            val (pingMs, pingError) = Ping.pingHost("1.1.1.1")
+            lines += if (pingMs != null) {
+                "Ping 1.1.1.1: ${pingMs}ms"
+            } else {
+                "Ping 1.1.1.1: gagal — $pingError"
+            }
+            // Izin notifikasi nyata.
+            val notifOk = if (
+                Build.VERSION.SDK_INT >=
+                Build.VERSION_CODES.TIRAMISU
+            ) {
+                ContextCompat.checkSelfPermission(
+                    app,
+                    android.Manifest.permission
+                        .POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            } else {
+                (app.getSystemService(
+                    Context.NOTIFICATION_SERVICE
+                ) as? NotificationManager)
+                    ?.areNotificationsEnabled() ?: false
+            }
+            lines += "Izin notifikasi: " +
+                if (notifOk) "diberikan" else "belum diberikan"
+            // Optimasi baterai nyata.
+            val power = app.getSystemService(
+                Context.POWER_SERVICE
+            ) as? PowerManager
+            val batteryExempt = power
+                ?.isIgnoringBatteryOptimizations(
+                    app.packageName
+                ) ?: false
+            lines += "Optimasi baterai: " +
+                if (batteryExempt) {
+                    "dikecualikan (tunnel aman dari " +
+                        "pembunuhan baterai)"
+                } else {
+                    "aktif — HP bisa membunuh tunnel " +
+                        "di latar"
+                }
+            // Versi aplikasi nyata.
+            val version = runCatching {
+                app.packageManager.getPackageInfo(
+                    app.packageName, 0
+                ).versionName
+            }.getOrNull() ?: "?"
+            lines += "Versi Luwaklieuk: $version"
+            lines += "Android: ${Build.VERSION.RELEASE} " +
+                "(API ${Build.VERSION.SDK_INT})"
+            _uiState.update {
+                it.copy(
+                    diagnosticsRunning = false,
+                    diagnosticsLines = lines,
+                    notice = "Diagnostik selesai — " +
+                        "${lines.size} baris hasil cek nyata"
+                )
+            }
         }
     }
 

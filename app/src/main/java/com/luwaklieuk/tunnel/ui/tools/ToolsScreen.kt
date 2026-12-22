@@ -47,6 +47,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.core.tools.SplitMode
+import com.luwaklieuk.tunnel.core.tools.LoadBalanceStrategy
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.border
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -74,6 +80,8 @@ fun ToolsScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     var showAppPicker by remember { mutableStateOf(false) }
+    // 0.2.28: dialog pilih profil Load Balance (true=A).
+    var lbPickerForA by remember { mutableStateOf<Boolean?>(null) }
     // 0.1.72: alat yang dipilih dari drawer membuka
     // halaman FOKUS alat itu saja (judul, penjelasan,
     // hasil sendiri, tombol jalankan lagi) — bukan
@@ -119,6 +127,8 @@ fun ToolsScreen(
             hotspotPermissionLauncher.launch(permission)
         }
     }
+
+    LaunchedEffect(Unit) { viewModel.refreshLoadBalance() }
 
     LaunchedEffect(initialAction) {
         if (initialAction != null) {
@@ -335,6 +345,133 @@ fun ToolsScreen(
             }
         }
 
+
+        // -------------------------------------- Load Balance (0.2.28) ---
+        ToolsSectionTitle("LOAD BALANCE")
+        ToolsGroupCard {
+            ToolSwitchRow(
+                label = "Load Balance",
+                caption = "Dua profil: utama gagal, " +
+                    "cadangan otomatis dicoba sekali.",
+                checked = state.loadBalance.enabled,
+                onToggle = {
+                    viewModel.setLoadBalanceEnabled(
+                        !state.loadBalance.enabled
+                    )
+                }
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Profil A",
+                caption = "Ketuk untuk pilih dari daftar.",
+                value = state.loadBalance.profileAId
+                    ?.let { state.profileNames[it] }
+                    ?: "belum dipilih",
+                onClick = { lbPickerForA = true }
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Profil B",
+                caption = "Ketuk untuk pilih dari daftar.",
+                value = state.loadBalance.profileBId
+                    ?.let { state.profileNames[it] }
+                    ?: "belum dipilih",
+                onClick = { lbPickerForA = false }
+            )
+            StrategyChips(
+                selected = state.loadBalance.strategy,
+                onSelect = viewModel::setLoadBalanceStrategy
+            )
+            Text(
+                tr(
+                    "Jujur: dua profil tidak jalan " +
+                        "bersamaan — CONNECT memakai " +
+                        "profil utama, gagal dicoba " +
+                        "profil kedua sekali."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+
+        // ------------------------------------ Bagikan Tunnel (0.2.28) ---
+        ToolsSectionTitle("BAGIKAN TUNNEL")
+        ToolsGroupCard {
+            ToolSwitchRow(
+                label = "Bagikan Tunnel",
+                caption = "Proxy SOCKS5 berkode akses " +
+                    "lewat tunnel aktif.",
+                checked = state.shareEnabled,
+                onToggle = viewModel::toggleShareTunnel
+            )
+            if (state.shareEnabled) {
+                Text(
+                    tr(
+                        "Alamat proxy SOCKS5: " +
+                            "${state.shareAddress ?: "—"}" +
+                            ":${state.sharePort}"
+                    ),
+                    color = LuwakTokens.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                Text(
+                    tr(
+                        "Username & password: " +
+                            "${state.shareCode ?: "—"}"
+                    ),
+                    color = LuwakTokens.Cyan,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    tr(
+                        "Hanya perangkat di jaringan " +
+                            "yang sama. Matikan sesudah " +
+                            "dipakai."
+                    ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp
+                )
+            } else {
+                Text(
+                    tr(
+                        "Butuh CONNECTED dulu. Perangkat " +
+                            "lain memakai tunnel lo lewat " +
+                            "proxy ini."
+                    ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        }
+
+        // --------------------------------------- Diagnostik (0.2.28) ---
+        ToolsSectionTitle("DIAGNOSTIK")
+        ToolsGroupCard {
+            ToolActionRow(
+                label = "Diagnostik",
+                caption = "Jaringan, tunnel, IP, DNS, " +
+                    "ping, izin — satu layar.",
+                value = if (state.diagnosticsRunning) {
+                    "berjalan…"
+                } else {
+                    "Jalankan"
+                },
+                onClick = viewModel::runDiagnostics
+            )
+            state.diagnosticsLines.forEach { line ->
+                Text(
+                    line,
+                    color = LuwakTokens.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+        }
+
         // ---------------------------------------------------------- Cache ---
         ToolsSectionTitle("CACHE")
         ToolsGroupCard {
@@ -346,6 +483,62 @@ fun ToolsScreen(
             )
         }
     }
+
+    // Dialog pilih profil Load Balance dari daftar server.
+    lbPickerForA?.let { forA ->
+        AlertDialog(
+            onDismissRequest = { lbPickerForA = null },
+            title = {
+                Text(
+                    tr(
+                        if (forA) "Pilih Profil A"
+                        else "Pilih Profil B"
+                    )
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(
+                        rememberScrollState()
+                    )
+                ) {
+                    if (state.profileNames.isEmpty()) {
+                        Text(
+                            tr(
+                                "Daftar konfig kosong — " +
+                                    "impor konfig dulu."
+                            )
+                        )
+                    }
+                    state.profileNames.entries
+                        .sortedBy { it.value }
+                        .forEach { (id, name) ->
+                            Text(
+                                name,
+                                color = LuwakTokens.White,
+                                fontSize = 14.sp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        viewModel
+                                            .setLoadBalanceProfile(
+                                                forA, id
+                                            )
+                                        lbPickerForA = null
+                                    }
+                                    .padding(vertical = 10.dp)
+                            )
+                        }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { lbPickerForA = null }
+                ) { Text(tr("Batal")) }
+            }
+        )
+    }
+
 }
 
 /** Judul kelompok kecil di halaman Utilitas. */
@@ -676,6 +869,66 @@ private fun FocusedToolContent(
                 tr("Lihat Semua Utilitas"),
                 maxLines = 1,
                 softWrap = false
+            )
+        }
+    }
+}
+
+/** Chip strategi Load Balance (0.2.28): terpilih gradasi
+ * merah-cyan + garis emas, sama pola chip editor. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StrategyChips(
+    selected: LoadBalanceStrategy,
+    onSelect: (LoadBalanceStrategy) -> Unit
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 6.dp)
+    ) {
+        LoadBalanceStrategy.entries.forEach { strategy ->
+            val isSelected = strategy == selected
+            Text(
+                tr(strategy.label),
+                color = LuwakTokens.White,
+                fontSize = 11.sp,
+                fontWeight = if (isSelected) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Normal
+                },
+                modifier = Modifier
+                    .clip(
+                        RoundedCornerShape(
+                            LuwakTokens.ChipRadius
+                        )
+                    )
+                    .then(
+                        if (isSelected) {
+                            Modifier.background(
+                                LuwakTokens.ConnectGradient
+                            )
+                        } else {
+                            Modifier.background(
+                                LuwakTokens.InnerCard
+                            )
+                        }
+                    )
+                    .border(
+                        1.dp,
+                        if (isSelected) {
+                            LuwakTokens.Gold
+                        } else {
+                            LuwakTokens.CardBorder
+                        },
+                        RoundedCornerShape(
+                            LuwakTokens.ChipRadius
+                        )
+                    )
+                    .clickable { onSelect(strategy) }
+                    .padding(
+                        horizontal = 10.dp, vertical = 6.dp
+                    )
             )
         }
     }
