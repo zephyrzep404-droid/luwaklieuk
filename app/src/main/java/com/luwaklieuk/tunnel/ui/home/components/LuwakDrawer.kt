@@ -1,8 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
-import com.luwaklieuk.tunnel.ui.theme.AppThemeChoice
-import com.luwaklieuk.tunnel.ui.theme.LuwakThemeState
 
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -30,8 +28,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,9 +54,6 @@ import androidx.compose.foundation.layout.heightIn
 import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import androidx.compose.ui.platform.LocalContext
-import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
-import com.luwaklieuk.tunnel.ui.i18n.AppLanguage
-import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
 import com.luwaklieuk.tunnel.core.update.UpdateChecker
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import kotlinx.coroutines.Dispatchers
@@ -103,11 +96,8 @@ import kotlinx.coroutines.withContext
  * Share Net = hotspot lokal tanpa internet). Setiap baris
  * sekarang satu fungsi unik dengan label jujur.
  */
-enum class LuwakPanelMode { DRAWER, SETTINGS }
-
 @Composable
 fun LuwakDrawerContent(
-    panelMode: LuwakPanelMode = LuwakPanelMode.DRAWER,
     // 0.2.31 (B2 mock conk): 12 mode di drawer garis
     // tiga, logo MODE melayang Home dihapus.
     selectedMode: TunnelMode? = null,
@@ -118,26 +108,6 @@ fun LuwakDrawerContent(
     // DISCONNECTED; default mengikuti isConnected lama.
     modeLocked: Boolean = isConnected,
     onModeSelected: (TunnelMode) -> Unit = {},
-    customDnsEnabled: Boolean,
-    onToggleCustomDns: () -> Unit,
-    logOverlayEnabled: Boolean,
-    onToggleLogOverlay: () -> Unit,
-    homeCardsHidden: Set<String> = emptySet(),
-    onToggleHomeCard: (String) -> Unit = {},
-    autoPingModeLabel: String,
-    onAutoPingSettingsClick: () -> Unit,
-    onSecurityClick: () -> Unit,
-    onLogSettingsClick: () -> Unit,
-    onConfigClick: () -> Unit,
-    onImportClick: () -> Unit,
-    onExportClick: () -> Unit,
-    onPerAppVpnClick: () -> Unit,
-    onHotspotClick: () -> Unit,
-    onCheckIpClick: () -> Unit,
-    onAutoPingClick: () -> Unit,
-    onPingClick: () -> Unit,
-    onTestDnsClick: () -> Unit,
-    onClearCacheClick: () -> Unit,
     onLicensesClick: () -> Unit,
     onGuideClick: () -> Unit,
     onFeedbackClick: () -> Unit,
@@ -156,7 +126,7 @@ fun LuwakDrawerContent(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .fillMaxWidth(if (panelMode == LuwakPanelMode.SETTINGS) 1f else 0.78f)
+            .fillMaxWidth(0.78f)
             .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -165,7 +135,6 @@ fun LuwakDrawerContent(
         // logo diperbesar pindah ke KANAN, teks kiri
         // bertingkat rapi + garis pemisah gradien +
         // versi sebagai pil kecil berbingkai emas.
-        if (panelMode == LuwakPanelMode.DRAWER) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -255,153 +224,6 @@ fun LuwakDrawerContent(
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(5.dp))
 
-        }
-        if (panelMode == LuwakPanelMode.SETTINGS) {
-        DrawerSectionTitle("PENGATURAN")
-        DrawerSectionCard {
-        // Auto Ping 0.1.31: halaman Pengaturan sendiri
-        // (mode Nonaktif/Keep-alive/Reset/Agresif, metode
-        // STUN/DNS/TCP/HTTP, target + waktu). Label baris
-        // menunjukkan mode tersimpan saat ini.
-        DrawerRow(
-            LuwakIcons.Speed,
-            "Auto Ping",
-            onAutoPingSettingsClick,
-            value = autoPingModeLabel
-        )
-        // Keamanan & Koneksi 0.1.47: kill switch, sambung
-        // ulang otomatis, keep-alive, enkripsi konfig,
-        // riwayat koneksi (satu halaman). Baris terpisah
-        // "Riwayat Koneksi" dihapus 0.1.65 (isinya sama,
-        // membuka halaman ini juga); riwayat tetap ada di
-        // dalam halaman Keamanan & Koneksi.
-        DrawerRow(
-            LuwakIcons.Security,
-            "Keamanan & Koneksi",
-            onSecurityClick
-        )
-        // Pengaturan Log 0.1.50: hapus log otomatis menurut
-        // batas baris + umur jam yang diisi sendiri.
-        DrawerRow(
-            LuwakIcons.Terminal,
-            "Pengaturan Log",
-            onLogSettingsClick
-        )
-        // Bahasa UI 0.1.51: ketuk untuk ganti Sistem ->
-        // Indonesia -> English, persisten, langsung berlaku.
-        val drawerContext = LocalContext.current
-        DrawerRow(
-            LuwakIcons.Language,
-            "Bahasa",
-            {
-                val next = when (LuwakI18n.language) {
-                    AppLanguage.SYSTEM -> AppLanguage.INDONESIA
-                    AppLanguage.INDONESIA -> AppLanguage.ENGLISH
-                    AppLanguage.ENGLISH -> AppLanguage.SYSTEM
-                }
-                LuwakI18n.language = next
-                AppSettingsStore.saveAppLanguage(drawerContext, next.name)
-            },
-            value = when (LuwakI18n.language) {
-                AppLanguage.SYSTEM -> "Sistem (ikut HP)"
-                AppLanguage.INDONESIA -> "Indonesia"
-                // Label jujur 0.1.67: kamus English baru
-                // menu utama, sisanya Indonesia.
-                AppLanguage.ENGLISH -> "English (parsial)"
-            }
-        )
-        // Tema 0.2.14: ketuk ganti Sistem -> Gelap ->
-        // Terang Krem -> Terang Cyan, persisten, langsung
-        // berlaku ke Home/panel/drawer (token warna).
-        DrawerRow(
-            // Ikon dibedakan (audit v0.2.32): Tema = mata
-            // (tampilan), Tune khusus Pengaturan Log.
-            LuwakIcons.Palette,
-            "Tema",
-            {
-                val next = when (LuwakThemeState.choice) {
-                    AppThemeChoice.SYSTEM -> AppThemeChoice.DARK
-                    AppThemeChoice.DARK -> AppThemeChoice.LIGHT_CREAM
-                    AppThemeChoice.LIGHT_CREAM -> AppThemeChoice.LIGHT_CYAN
-                    AppThemeChoice.LIGHT_CYAN -> AppThemeChoice.SYSTEM
-                }
-                LuwakThemeState.choice = next
-                val night = (drawerContext.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-                LuwakTokens.applyTheme(LuwakThemeState.resolve(night))
-                AppSettingsStore.saveAppTheme(drawerContext, next.name)
-            },
-            value = when (LuwakThemeState.choice) {
-                AppThemeChoice.SYSTEM -> "Sistem (ikut HP)"
-                AppThemeChoice.DARK -> "Gelap"
-                AppThemeChoice.LIGHT_CREAM -> "Terang Krem"
-                AppThemeChoice.LIGHT_CYAN -> "Terang Cyan"
-            },
-            // Keterangan jujur 0.2.15: tema terang pilihan
-            // tambahan; di HP mode gelap agresif permukaan
-            // terang bisa dibalik tampil gelap (terbukti di
-            // HP conk). Gelap bawaan utama, konsisten.
-            subtitle = "Gelap bawaan utama. Tema terang bisa tampil gelap di HP mode gelap agresif.",
-            // 0.2.17: 2 baris masih kepotong nilai kanan
-            // di HP conk, izinkan 3 baris terbaca penuh.
-            subtitleMaxLines = 3
-        )
-        DrawerRow(LuwakIcons.Apps, "Per-app VPN", onPerAppVpnClick)
-        DrawerToggleRow(
-            icon = LuwakIcons.Dns,
-            label = "DNS Cloudflare 1.1.1.1",
-            checked = customDnsEnabled,
-            onToggle = onToggleCustomDns
-        )
-        // Suara notifikasi 0.2.21 default ON.
-        var soundOn by remember {
-            mutableStateOf(
-                AppSettingsStore
-                    .readNotificationSoundEnabled(drawerContext)
-            )
-        }
-        DrawerToggleRow(
-            // Pulse = gelombang suara; Feedback khusus
-            // Kritik & Saran.
-            icon = LuwakIcons.Notifications,
-            label = "Suara notifikasi",
-            checked = soundOn,
-            onToggle = {
-                soundOn = !soundOn
-                AppSettingsStore.saveNotificationSoundEnabled(
-                    drawerContext, soundOn
-                )
-            }
-        )
-        // Kartu Home 0.2.16: tampil/sembunyi sinkron geser
-        // samping di Home, urutan terakhir dipertahankan.
-        DrawerToggleRow(
-            icon = LuwakIcons.Home,
-            label = "Kartu Jalur Terpilih",
-            checked = "JALUR" !in homeCardsHidden,
-            onToggle = { onToggleHomeCard("JALUR") }
-        )
-        DrawerToggleRow(
-            icon = LuwakIcons.ShowChart,
-            label = "Kartu Trafik",
-            checked = "TRAFIK" !in homeCardsHidden,
-            onToggle = { onToggleHomeCard("TRAFIK") }
-        )
-        DrawerToggleRow(
-            icon = LuwakIcons.Image,
-            label = "Kartu Banner Promosi",
-            checked = "BANNER" !in homeCardsHidden,
-            onToggle = { onToggleHomeCard("BANNER") }
-        )
-        DrawerToggleRow(
-            icon = LuwakIcons.Terminal,
-            label = "Panel Log Mini",
-            checked = logOverlayEnabled,
-            onToggle = onToggleLogOverlay,
-            divider = false
-        )
-        }
-
-        } else {
         DrawerSectionTitle("MODE TUNNELING")
         Text(tr("SSH"), color = LuwakTokens.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
         DrawerModeGrid(
@@ -499,7 +321,6 @@ fun LuwakDrawerContent(
             trailing = if (updateNewer) null else "›"
         )
         DrawerRow(LuwakIcons.Info, "Lisensi & Tentang", onLicensesClick, divider = false)
-        }
         }
     }
     updateResult?.let { result ->
@@ -715,59 +536,6 @@ private fun DrawerRow(
     }
 }
 
-/** Baris pengaturan dengan toggle Switch yang berfungsi. */
-@Composable
-private fun DrawerToggleRow(
-    icon: ImageVector,
-    label: String,
-    checked: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    divider: Boolean = true
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 2.dp, vertical = 2.dp)
-    ) {
-        Icon(icon, contentDescription = null, tint = LuwakTokens.Cyan, modifier = Modifier.size(18.dp))
-        Text(
-            tr(label),
-            color = LuwakTokens.White,
-            fontSize = 12.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 9.dp)
-        )
-        Switch(
-            checked = checked,
-            onCheckedChange = { onToggle() },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = LuwakTokens.White,
-                checkedTrackColor = LuwakTokens.Cyan,
-                uncheckedThumbColor = LuwakTokens.Muted,
-                uncheckedTrackColor = LuwakTokens.InnerCard,
-                uncheckedBorderColor = LuwakTokens.CardBorder
-            )
-        )
-    }
-    if (divider) {
-        HorizontalDivider(
-            color = LuwakTokens.CardBorder.copy(alpha = 0.18f),
-            modifier = Modifier.padding(start = 27.dp)
-        )
-    }
-    }
-}
-
-/** Grid 2 kolom chip mode drawer (0.2.31, mock conk). */
 @Composable
 private fun DrawerModeGrid(
     modes: List<TunnelMode>,

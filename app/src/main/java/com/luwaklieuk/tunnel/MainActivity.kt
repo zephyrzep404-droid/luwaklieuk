@@ -273,6 +273,11 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 ) { mutableStateOf(Screen.HOME) }
+                // 0.2.33 item 5: editor internal tab
+                // Konfig terbuka -> bar bawah sembunyi.
+                var configEditorOpen by rememberSaveable {
+                    mutableStateOf(false)
+                }
                 val homeViewModel: HomeViewModel = viewModel()
                 val configViewModel: ConfigViewModel = viewModel()
                 // Instance Activity yang sama dengan yang dipakai
@@ -346,19 +351,6 @@ class MainActivity : ComponentActivity() {
                             context, homeState.logOverlayEnabled
                         )
                     }
-                }
-
-                // Label mode Auto Ping di drawer (0.1.31):
-                // dibaca dari store, diperbarui saat halaman
-                // Pengaturan Auto Ping menyimpan.
-                var autoPingModeLabel by remember {
-                    mutableStateOf(
-                        runCatching {
-                            AppSettingsStore
-                                .readAutoPingSettings(context)
-                                .mode.label
-                        }.getOrDefault("Keep-alive")
-                    )
                 }
 
                 // Tile QS mengikuti status koneksi nyata:
@@ -1436,109 +1428,13 @@ class MainActivity : ComponentActivity() {
                         LuwakDrawerContent(
                             selectedMode = homeState.selectedMode,
                             isConnected = homeState.isConnected,
+                            // 0.2.33 item 8: helper + chip
+                            // mode terkunci juga saat
+                            // CONNECTING/DISCONNECTING.
+                            modeLocked = homeState.isConnected ||
+                                homeState.isBusy,
                             onModeSelected = { mode ->
                                 drawerAction { openModeEditor(mode) }
-                            },
-                            customDnsEnabled =
-                                homeState.customDnsEnabled,
-                            onToggleCustomDns =
-                                homeViewModel::toggleCustomDns,
-                            logOverlayEnabled =
-                                homeState.logOverlayEnabled,
-                            onToggleLogOverlay =
-                                homeViewModel::toggleLogOverlay,
-                            homeCardsHidden =
-                                homeState.homeCardsHidden,
-                            onToggleHomeCard =
-                                homeViewModel::toggleHomeCard,
-                            autoPingModeLabel =
-                                autoPingModeLabel,
-                            onAutoPingSettingsClick = {
-                                drawerAction {
-                                    navigateSub(Screen.AUTO_PING_SETTINGS)
-                                }
-                            },
-                            onSecurityClick = {
-                                drawerAction {
-                                    navigateSub(Screen.SECURITY)
-                                }
-                            },
-                            onLogSettingsClick = {
-                                drawerAction {
-                                    navigateSub(Screen.LOG_SETTINGS)
-                                }
-                            },
-                            onConfigClick = {
-                                drawerAction {
-                                    configTitle = "Konfig"
-                                    navigateSub(Screen.CONFIG)
-                                }
-                            },
-                            // Impor/Ekspor langsung dari drawer
-                            // 0.1.77: jalur yang sama persis
-                            // dengan tombol di halaman Konfig
-                            // (file picker / halaman Ekspor).
-                            onImportClick = {
-                                drawerAction {
-                                    importLauncher.launch("*/*")
-                                }
-                            },
-                            onExportClick = {
-                                drawerAction { exportConfig() }
-                            },
-                            onPerAppVpnClick = {
-                                drawerAction {
-                                    toolsAction =
-                                        ToolsAction.PER_APP_VPN
-                                    toolsTitle = "Per-app VPN"
-                                    navigateSub(Screen.TOOLS)
-                                }
-                            },
-                            onHotspotClick = {
-                                drawerAction {
-                                    toolsAction = ToolsAction.HOTSPOT
-                                    toolsTitle = "Hotspot Lokal"
-                                    navigateSub(Screen.TOOLS)
-                                }
-                            },
-                            onCheckIpClick = {
-                                drawerAction {
-                                    toolsAction =
-                                        ToolsAction.CHECK_IP
-                                    toolsTitle = "Cek IP Publik"
-                                    navigateSub(Screen.TOOLS)
-                                }
-                            },
-                            onAutoPingClick = {
-                                drawerAction {
-                                    configViewModel.autoPing()
-                                    configTitle =
-                                        "Ping Semua Server"
-                                    navigateSub(Screen.CONFIG)
-                                }
-                            },
-                            onPingClick = {
-                                drawerAction {
-                                    toolsAction = ToolsAction.PING
-                                    toolsTitle = "Ping Host"
-                                    navigateSub(Screen.TOOLS)
-                                }
-                            },
-                            onTestDnsClick = {
-                                drawerAction {
-                                    toolsAction =
-                                        ToolsAction.TEST_DNS
-                                    toolsTitle = "Tes DNS"
-                                    navigateSub(Screen.TOOLS)
-                                }
-                            },
-                            onClearCacheClick = {
-                                drawerAction {
-                                    toolsAction =
-                                        ToolsAction.CLEAR_CACHE
-                                    toolsTitle = "Utilitas"
-                                    navigateSub(Screen.TOOLS)
-                                }
                             },
                             onLicensesClick = {
                                 drawerAction {
@@ -1567,7 +1463,9 @@ class MainActivity : ComponentActivity() {
                         // di editor (ketuk tab tidak lagi
                         // membuang isian editor diam-diam);
                         // di sub-halaman tab induknya menyala.
-                        if (screen != Screen.CONFIG_EDITOR) {
+                        if (screen != Screen.CONFIG_EDITOR &&
+                            !(screen == Screen.CONFIG &&
+                                configEditorOpen)) {
                         // 0.2.31 (A1 mock conk): bar ramping
                         // 58dp, ikon 20dp, label 10,5sp, pil
                         // aktif 46x26dp — tidak makan tempat.
@@ -1688,6 +1586,9 @@ class MainActivity : ComponentActivity() {
                                     restoreLauncher.launch("*/*")
                                 },
                                 onBackToHome = { screen = Screen.HOME },
+                                onEditorOpenChanged = {
+                                    configEditorOpen = it
+                                },
                                 modifier = Modifier.weight(1f),
                                 viewModel = configViewModel
                             )
@@ -1896,9 +1797,7 @@ class MainActivity : ComponentActivity() {
                                 onMenuClick = ::openDrawer
                             )
                             AutoPingSettingsScreen(
-                                onSaved = { saved ->
-                                    autoPingModeLabel = saved.mode.label
-                                },
+                                onSaved = {},
                                 modifier = Modifier.weight(1f),
                                 onDirtyChanged = {
                                     autoPingDirty = it

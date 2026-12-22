@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.luwaklieuk.tunnel.core.tools.SplitMode
 import com.luwaklieuk.tunnel.core.tools.LoadBalanceStrategy
 import com.luwaklieuk.tunnel.core.tools.IpRenewEngine
 import com.luwaklieuk.tunnel.core.tools.IpRenewLogic
@@ -290,51 +289,10 @@ fun ToolsScreen(
             }
         }
 
-        // ------------------------------------------------------- Per-app VPN ---
-        // 0.1.96 (batch 4 ringkas): tombol besar bertumpuk
-        // jadi baris ringkas di kartu per kelompok — nama +
-        // keterangan kegunaan satu baris abu-abu + nilai di
-        // kanan. Garis emas hanya di kartu.
-        ToolsSectionTitle("PER-APP VPN")
-        ToolsGroupCard {
-            ToolActionRow(
-                label = "Per-app VPN",
-                caption = when (state.splitMode) {
-                    SplitMode.ALL ->
-                        "Semua aplikasi lewat VPN."
-                    SplitMode.ONLY_SELECTED ->
-                        "Hanya aplikasi terpilih lewat VPN."
-                    SplitMode.EXCLUDE_SELECTED ->
-                        "Semua lewat VPN kecuali terpilih."
-                },
-                value = when (state.splitMode) {
-                    SplitMode.ALL -> tr("Semua")
-                    SplitMode.ONLY_SELECTED -> tr("Hanya terpilih")
-                    SplitMode.EXCLUDE_SELECTED ->
-                        tr("Kecualikan terpilih")
-                },
-                onClick = { showAppPicker = true }
-            )
-            ToolRowDivider()
-            ToolActionRow(
-                label = "Pilih Aplikasi",
-                caption = "Ketuk untuk ubah daftar.",
-                value = "${state.selectedAppCount} ${tr("dipilih")}",
-                onClick = { showAppPicker = true }
-            )
-            if (state.splitMode != SplitMode.ALL &&
-                state.selectedAppCount == 0
-            ) {
-                // Mode terpilih tapi kosong: semua tetap
-                // lewat VPN — peringatan jujur tetap tampil.
-                Text(
-                    tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN."),
-                    color = LuwakTokens.Danger,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-        }
+        // 0.2.33 item 35: seksi Per-app VPN dihapus
+        // dari Utilitas — satu pintu di Pengaturan.
+        // Jalur initialAction PER_APP_VPN tetap ada
+        // untuk pintu Pengaturan itu.
 
         // ------------------------------------------------- Tes jaringan ---
         // Urutan sama dengan UTILITAS di drawer. Hasil ringkas

@@ -31,6 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +93,10 @@ fun ConfigScreen(
     onBackupSaveClick: (String, String) -> Unit = { _, _ -> },
     onRestoreClick: () -> Unit = {},
     onBackToHome: () -> Unit = {},
+    // 0.2.33 item 5: editor internal tab Konfig
+    // melaporkan terbuka/tertutup supaya MainActivity
+    // menyembunyikan bar bawah selama editor terbuka.
+    onEditorOpenChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ConfigViewModel = viewModel()
 ) {
@@ -112,6 +118,12 @@ fun ConfigScreen(
                 it.id == editorTargetKey!!.removePrefix("edit:")
             }?.let { EditorTarget.Edit(it) }
         else -> null
+    }
+    LaunchedEffect(editorTarget != null) {
+        onEditorOpenChanged(editorTarget != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onEditorOpenChanged(false) }
     }
     fun setEditorTarget(value: EditorTarget?) {
         editorTargetKey = when (value) {
