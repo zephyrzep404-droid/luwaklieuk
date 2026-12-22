@@ -141,6 +141,17 @@
                 android:value="User-initiated VPN tunnel: keeps the VpnService tunnel the user explicitly turned on running, and shows its ongoing connection-status notification, until the user disconnects. No standard foreground service type covers a VPN tunnel." />
         </service>
 
+        <!-- Ganti IP Terjadwal (0.2.29): penerima alarm
+             internal saja, exported=false supaya aplikasi
+             lain tidak bisa memicu percobaan mode pesawat. -->
+        <receiver
+            android:name=".core.tools.IpRenewReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.luwaklieuk.tunnel.action.IP_RENEW" />
+            </intent-filter>
+        </receiver>
+
         <!-- Widget home screen 0.1.47: status + CONNECT/
              DISCONNECT. exported=false: broadcast sistem
              widget + PendingIntent eksplisit dari aplikasi

@@ -24,6 +24,9 @@ import com.luwaklieuk.tunnel.core.tools.LoadBalanceSettings
 import com.luwaklieuk.tunnel.core.tools.LoadBalanceStore
 import com.luwaklieuk.tunnel.core.tools.LoadBalanceStrategy
 import com.luwaklieuk.tunnel.core.tools.ShareTunnelServer
+import com.luwaklieuk.tunnel.core.tools.IpRenewEngine
+import com.luwaklieuk.tunnel.core.tools.IpRenewSettings
+import com.luwaklieuk.tunnel.core.tools.IpRenewStore
 import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -73,7 +76,11 @@ data class ToolsUiState(
     val sharePort: Int = 0,
     val shareCode: String? = null,
     val diagnosticsRunning: Boolean = false,
-    val diagnosticsLines: List<String> = emptyList()
+    val diagnosticsLines: List<String> = emptyList(),
+    // 0.2.29 poin 7: Ganti IP Terjadwal.
+    val ipRenew: IpRenewSettings = IpRenewSettings(),
+    val ipRenewAssistant: String = "",
+    val ipRenewRunning: Boolean = false
 )
 
 /** Alat Tools yang bisa dibuka langsung dari drawer Home. */
@@ -115,6 +122,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(splitMode = mode) }
             refreshSelectedAppCount()
             refreshLoadBalance()
+            refreshIpRenew()
         }
         // Bagikan Tunnel mati sendiri bila tunnel putus:
         // proxy tanpa tunnel tidak boleh diam-diam
@@ -707,6 +715,70 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     // --------------------------------------- Diagnostik (0.2.28) ---
 
     /** Diagnostik satu layar: semua baris hasil cek nyata. */
+    // ---------------- Ganti IP Terjadwal (0.2.29) ----------------
+
+    fun refreshIpRenew() {
+        val app = getApplication<Application>()
+        _uiState.update {
+            it.copy(
+                ipRenew = IpRenewStore.read(app),
+                ipRenewAssistant =
+                    IpRenewEngine.assistantStatus(app)
+            )
+        }
+    }
+
+    fun setIpRenewEnabled(enabled: Boolean) {
+        val app = getApplication<Application>()
+        val s = IpRenewStore.read(app).copy(enabled = enabled)
+        IpRenewStore.save(app, s)
+        val scheduled = IpRenewEngine.schedule(app)
+        _uiState.update {
+            it.copy(
+                ipRenew = scheduled,
+                ipRenewAssistant =
+                    IpRenewEngine.assistantStatus(app),
+                notice = if (enabled) {
+                    "Ganti IP Terjadwal ON: percobaan tiap " +
+                        "${scheduled.intervalMinutes} menit " +
+                        "(jadwal boleh bergeser demi baterai)."
+                } else {
+                    "Ganti IP Terjadwal OFF."
+                }
+            )
+        }
+    }
+
+    fun setIpRenewInterval(minutes: Int) {
+        val app = getApplication<Application>()
+        val s = IpRenewStore.read(app)
+            .copy(intervalMinutes = minutes)
+        IpRenewStore.save(app, s)
+        val scheduled = IpRenewEngine.schedule(app)
+        _uiState.update { it.copy(ipRenew = scheduled) }
+    }
+
+    fun renewIpNow() {
+        if (_uiState.value.ipRenewRunning) return
+        _uiState.update { it.copy(ipRenewRunning = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val result = IpRenewEngine.attempt(app)
+            val s = IpRenewStore.read(app)
+                .copy(lastResult = result)
+            IpRenewStore.save(app, s)
+            _uiState.update {
+                it.copy(
+                    ipRenewRunning = false,
+                    ipRenew = s,
+                    ipRenewAssistant =
+                        IpRenewEngine.assistantStatus(app),
+                    notice = result
+                )
+            }
+        }
+    }
+
     fun runDiagnostics() {
         _uiState.update {
             it.copy(

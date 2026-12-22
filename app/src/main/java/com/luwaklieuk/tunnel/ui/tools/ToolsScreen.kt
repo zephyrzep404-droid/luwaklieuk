@@ -48,6 +48,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.core.tools.SplitMode
 import com.luwaklieuk.tunnel.core.tools.LoadBalanceStrategy
+import com.luwaklieuk.tunnel.core.tools.IpRenewEngine
+import com.luwaklieuk.tunnel.core.tools.IpRenewLogic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.FlowRow
@@ -128,7 +130,10 @@ fun ToolsScreen(
         }
     }
 
-    LaunchedEffect(Unit) { viewModel.refreshLoadBalance() }
+    LaunchedEffect(Unit) {
+        viewModel.refreshLoadBalance()
+        viewModel.refreshIpRenew()
+    }
 
     LaunchedEffect(initialAction) {
         if (initialAction != null) {
@@ -470,6 +475,129 @@ fun ToolsScreen(
                     modifier = Modifier.padding(top = 3.dp)
                 )
             }
+        }
+
+        // ----------------------- Ganti IP Terjadwal (0.2.29) ---
+        ToolsSectionTitle("GANTI IP TERJADWAL")
+        ToolsGroupCard {
+            ToolSwitchRow(
+                label = "Ganti IP Terjadwal",
+                caption = "Mode pesawat otomatis berkala " +
+                    "supaya IP seluler berganti.",
+                checked = state.ipRenew.enabled,
+                onToggle = {
+                    viewModel.setIpRenewEnabled(
+                        !state.ipRenew.enabled
+                    )
+                }
+            )
+            IntervalChips(
+                selected = state.ipRenew.intervalMinutes,
+                onSelect = viewModel::setIpRenewInterval
+            )
+            Text(
+                tr(state.ipRenewAssistant),
+                color = LuwakTokens.White,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            if (state.ipRenew.enabled &&
+                state.ipRenew.nextAtMs > 0L
+            ) {
+                Text(
+                    tr(
+                        "Percobaan berikutnya sekitar " +
+                            java.text.SimpleDateFormat(
+                                "HH:mm",
+                                java.util.Locale.getDefault()
+                            ).format(
+                                java.util.Date(
+                                    state.ipRenew.nextAtMs
+                                )
+                            ) +
+                            " (boleh bergeser demi baterai)."
+                    ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp
+                )
+            }
+            state.ipRenew.lastResult?.let { result ->
+                Text(
+                    tr("Hasil terakhir: $result"),
+                    color = LuwakTokens.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Aktifkan Asisten Digital",
+                caption = "Android meminta peran asisten " +
+                    "untuk fitur ini.",
+                value = "Aktifkan",
+                onClick = {
+                    val intent = IpRenewEngine
+                        .requestAssistantIntent(context)
+                    if (intent != null) {
+                        runCatching {
+                            context.startActivity(intent)
+                        }.onFailure {
+                            viewModel.refreshIpRenew()
+                        }
+                    } else {
+                        viewModel.refreshIpRenew()
+                    }
+                }
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Ganti IP Sekarang",
+                caption = "Satu percobaan mode pesawat " +
+                    "3 detik, hasil disebut apa adanya.",
+                value = if (state.ipRenewRunning) {
+                    "berjalan…"
+                } else {
+                    "Jalankan"
+                },
+                onClick = viewModel::renewIpNow
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Buka Pengaturan Mode Pesawat",
+                caption = "Jalur manual bila HP menolak " +
+                    "cara otomatis.",
+                value = "Buka",
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            IpRenewEngine
+                                .airplaneSettingsIntent()
+                        )
+                    }
+                }
+            )
+            Text(
+                tr(
+                    "Penjelasan izin: Android tidak " +
+                        "mengizinkan aplikasi biasa " +
+                        "mengubah mode pesawat. Fitur ini " +
+                        "meminta peran asisten digital, " +
+                        "mencoba menyalakan mode pesawat " +
+                        "sesaat lalu mematikannya, dan " +
+                        "memeriksa nilai sistem sesudahnya. " +
+                        "Bila HP menolak, hasilnya disebut " +
+                        "gagal jujur dan lo diarahkan ke " +
+                        "pengaturan manual — tidak " +
+                        "pura-pura berhasil. Selama mode " +
+                        "pesawat menyala koneksi putus " +
+                        "sesaat dan tunnel bisa reconnect. " +
+                        "IP baru tidak dijamin berbeda, " +
+                        "tergantung operator."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
         }
 
         // ---------------------------------------------------------- Cache ---
@@ -926,6 +1054,65 @@ private fun StrategyChips(
                         )
                     )
                     .clickable { onSelect(strategy) }
+                    .padding(
+                        horizontal = 10.dp, vertical = 6.dp
+                    )
+            )
+        }
+    }
+}
+
+/** Chip interval Ganti IP (0.2.29), pola chip strategi. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IntervalChips(
+    selected: Int,
+    onSelect: (Int) -> Unit
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 6.dp)
+    ) {
+        IpRenewLogic.intervals.forEach { minutes ->
+            val isSelected = minutes == selected
+            Text(
+                tr("$minutes mnt"),
+                color = LuwakTokens.White,
+                fontSize = 11.sp,
+                fontWeight = if (isSelected) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Normal
+                },
+                modifier = Modifier
+                    .clip(
+                        RoundedCornerShape(
+                            LuwakTokens.ChipRadius
+                        )
+                    )
+                    .then(
+                        if (isSelected) {
+                            Modifier.background(
+                                LuwakTokens.ConnectGradient
+                            )
+                        } else {
+                            Modifier.background(
+                                LuwakTokens.InnerCard
+                            )
+                        }
+                    )
+                    .border(
+                        1.dp,
+                        if (isSelected) {
+                            LuwakTokens.Gold
+                        } else {
+                            LuwakTokens.CardBorder
+                        },
+                        RoundedCornerShape(
+                            LuwakTokens.ChipRadius
+                        )
+                    )
+                    .clickable { onSelect(minutes) }
                     .padding(
                         horizontal = 10.dp, vertical = 6.dp
                     )
