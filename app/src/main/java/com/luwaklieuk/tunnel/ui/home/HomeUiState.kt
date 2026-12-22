@@ -16,7 +16,7 @@ import com.luwaklieuk.tunnel.core.mode.TunnelStats
  * Status koneksi adalah [connectionState] (enum, audit
  * 0.1.12), dicerminkan HomeViewModel dari
  * TunnelLogBus.connectionState. [isConnected] hanya turunan
- * supaya pemanggil lama (StatsCard, header, tombol) tetap
+ * supaya pemanggil lama (header, tombol) tetap
  * jalan — CONNECTING bukan terhubung.
  */
 data class HomeUiState(
