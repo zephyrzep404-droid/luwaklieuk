@@ -386,7 +386,7 @@ fun JalurConfigCard(
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = tr("detail"),
+                        text = tr("rincian"),
                         color = LuwakTokens.Cyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,

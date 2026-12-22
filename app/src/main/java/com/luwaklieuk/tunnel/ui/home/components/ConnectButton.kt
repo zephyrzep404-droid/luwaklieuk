@@ -35,17 +35,13 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 /**
  * Tombol CONNECT/DISCONNECT — gradient merah -> cyan.
  *
- * 0.1.40 (mock connect-atas): tombol ini separuh lebar Home,
- * sejajar sama besar dengan pill status di kirinya
- * (StatusConnectRow di ConnectRow.kt) — satu baris teks
- * seperti pill, subteks "Ketuk untuk ..." dihapus supaya
- * ukurannya persis pill. Status tetap terbaca dari pill
- * kiri; ketukan saat CONNECTING tetap membatalkan (arti
- * ketukan diputuskan HomeViewModel per status, tombol
- * SENGAJA selalu enabled).
- *
- * 0.1.68: serasi dengan pill status di kirinya — latar
- * gradien merah-cyan, garis emas PENUH melingkari.
+ * Tombol lebar penuh di bawah baris status Home
+ * (HomeStatusLine); ketukan saat CONNECTING tetap
+ * membatalkan (arti ketukan diputuskan HomeViewModel
+ * per status, tombol SENGAJA selalu enabled).
+ * Latar gradien merah-cyan, garis emas PENUH
+ * melingkari. Komponen lama StatusConnectRow
+ * (ConnectRow.kt, tidak terpakai) dihapus 0.2.37.
  * 0.1.76 (audit kontras): teks/ikon/spinner PUTIH tebal
  * ber-shadow di gradien yang digelapkan (emas di ujung
  * cyan hanya 1,46:1); emas tetap garis melingkarinya.
@@ -100,7 +96,7 @@ fun ConnectButton(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (busy) {
                     CircularProgressIndicator(
-                        color = LuwakTokens.White,
+                        color = LuwakTokens.OnConnectGradient,
                         strokeWidth = 2.5.dp,
                         modifier = Modifier.size(18.dp)
                     )
@@ -108,7 +104,7 @@ fun ConnectButton(
                     Icon(
                         LuwakIcons.PowerSettingsNew,
                         contentDescription = null,
-                        tint = LuwakTokens.White,
+                        tint = LuwakTokens.OnConnectGradient,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -128,7 +124,7 @@ fun ConnectButton(
                     fontSize = if (busy) 13.sp else 15.sp,
                     maxLines = 1,
                     softWrap = false,
-                    color = LuwakTokens.White,
+                    color = LuwakTokens.OnConnectGradient,
                     style = TextStyle(
                         shadow = Shadow(
                             color = Color.Black.copy(alpha = 0.55f),

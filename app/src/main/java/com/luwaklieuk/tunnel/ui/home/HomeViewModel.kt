@@ -999,12 +999,17 @@ class HomeViewModel(application: Application) :
         // — user diarahkan membuat/memilih config mode chip,
         // atau mengembalikan chip ke mode config aktif.
         if (current.selectedMode != config.mode) {
-            val warning = "Chip mode ${current.selectedMode.label} " +
-                "beda dari konfig aktif (${config.mode.label}) — " +
-                "CONNECT tidak dijalankan. Ketuk chip " +
-                "${current.selectedMode.label} untuk buat konfig " +
-                "mode itu di editor, atau ketuk chip " +
-                "${config.mode.label} untuk memakai konfig ini."
+            // 0.2.37 (audit ulang nomor 18): mode sudah
+            // di drawer garis tiga sejak 0.2.31, teks
+            // peringatan tidak lagi menyebut chip Home.
+            val warning = "Mode dipilih " +
+                "${current.selectedMode.label} beda dari " +
+                "konfig aktif (${config.mode.label}) — " +
+                "CONNECT tidak dijalankan. Ketuk mode " +
+                "${current.selectedMode.label} di drawer " +
+                "untuk buat konfig mode itu, atau ketuk " +
+                "mode ${config.mode.label} untuk memakai " +
+                "konfig ini."
             appendLog(LogLine("CONNECT dibatalkan: $warning", LogKind.PINK))
             notice(warning)
             return
@@ -1372,27 +1377,6 @@ class HomeViewModel(application: Application) :
                 app, _uiState.value.homeCardsHidden
             )
         }
-    }
-
-    /**
-     * Teks untuk lembar share Android (Intent.ACTION_SEND).
-     * Isi: nama config + mode + server host:port — TANPA username
-     * dan password, jangan pernah sertakan kredensial.
-     * Kembalikan null kalau belum ada config impor; MainActivity
-     * yang meluncurkan chooser (butuh Context Activity).
-     */
-    fun shareText(): String? {
-        val config = activeConfig
-        if (config == null) {
-            notice("Belum ada konfig")
-            return null
-        }
-        // Aman (0.1.58): hanya nama + mode, tanpa
-        // server/port/password.
-        val text = "Luwaklieuk konfig: ${config.displayName}\n" +
-            "Mode: ${config.mode.label}"
-        appendLog(LogLine("Bagikan ringkasan konfig (tanpa password): ${config.displayName}", LogKind.NORMAL))
-        return text
     }
 
     fun clearLogs() {
@@ -1986,7 +1970,7 @@ class HomeViewModel(application: Application) :
                                     "Cek IP provider gagal: " +
                                         "semua layanan tidak " +
                                         "terjangkau — ketuk " +
-                                        "Refresh IP untuk " +
+                                        "Perbarui IP untuk " +
                                         "coba lagi"
                                 } else {
                                     it.notice

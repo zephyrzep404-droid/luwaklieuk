@@ -1082,7 +1082,7 @@ private fun FocusedToolContent(
             border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
-                contentColor = LuwakTokens.White,
+                contentColor = LuwakTokens.OnConnectGradient,
                 disabledContainerColor = Color.Transparent,
                 disabledContentColor = LuwakTokens.White
             ),
@@ -1157,7 +1157,11 @@ private fun StrategyChips(
             val isSelected = strategy == selected
             Text(
                 tr(strategy.label),
-                color = LuwakTokens.White,
+                color = if (isSelected) {
+                    LuwakTokens.OnConnectGradient
+                } else {
+                    LuwakTokens.White
+                },
                 fontSize = 11.sp,
                 softWrap = true,
                 fontWeight = if (isSelected) {
@@ -1216,8 +1220,12 @@ private fun IntervalChips(
         IpRenewLogic.intervals.forEach { minutes ->
             val isSelected = minutes == selected
             Text(
-                tr("$minutes mnt"),
-                color = LuwakTokens.White,
+                tr("$minutes menit"),
+                color = if (isSelected) {
+                    LuwakTokens.OnConnectGradient
+                } else {
+                    LuwakTokens.White
+                },
                 fontSize = 11.sp,
                 softWrap = true,
                 fontWeight = if (isSelected) {

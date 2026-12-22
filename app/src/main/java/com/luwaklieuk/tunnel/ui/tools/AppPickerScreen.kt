@@ -373,7 +373,7 @@ fun AppPickerScreen(
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.Transparent,
-                    contentColor = LuwakTokens.White
+                    contentColor = LuwakTokens.OnConnectGradient
                 ),
                 modifier = Modifier.weight(1f).height(40.dp)
                     .background(

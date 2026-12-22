@@ -62,6 +62,12 @@ object LuwakTokens {
     // Gradien CONNECT sama di semua tema (mock): merah->cyan
     // digelapkan, teks putih, garis emas.
     var ConnectGradient by mutableStateOf(Brush.horizontalGradient(listOf(Color(0xFFC40E26), Color(0xFF5E3A55), Color(0xFF007A99))))
+    // Teks/ikon di atas ConnectGradient: gradasi sama
+    // gelap di semua tema, jadi selalu putih asli.
+    // [White] tidak boleh dipakai di sini — di tema
+    // terang isinya navy, tidak terbaca di gradasi
+    // (audit ulang v0.2.33 nomor 6, batch 4 v0.2.37).
+    val OnConnectGradient = Color.White
     var AccentGradient by mutableStateOf(Brush.linearGradient(listOf(Color(0xFFFF1E2D), Color(0xFF00E5FF))))
 
     val ScreenPadding = 16.dp

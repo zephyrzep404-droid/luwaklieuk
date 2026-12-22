@@ -567,7 +567,7 @@ fun ConfigScreen(
             border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
-                contentColor = LuwakTokens.White
+                contentColor = LuwakTokens.OnConnectGradient
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -746,7 +746,7 @@ fun ConfigScreen(
                         border = BorderStroke(1.dp, LuwakTokens.Gold),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.Transparent,
-                            contentColor = LuwakTokens.White
+                            contentColor = LuwakTokens.OnConnectGradient
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -790,7 +790,7 @@ fun ConfigScreen(
                     border = BorderStroke(1.dp, LuwakTokens.Gold),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.Transparent,
-                        contentColor = LuwakTokens.White,
+                        contentColor = LuwakTokens.OnConnectGradient,
                         disabledContainerColor = Color.Transparent,
                         disabledContentColor = LuwakTokens.White
                     ),

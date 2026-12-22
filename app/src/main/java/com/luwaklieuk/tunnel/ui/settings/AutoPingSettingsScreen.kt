@@ -525,7 +525,7 @@ fun AutoPingSettingsScreen(
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.Transparent,
-                    contentColor = LuwakTokens.White
+                    contentColor = LuwakTokens.OnConnectGradient
                 ),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
@@ -586,7 +586,11 @@ private fun MethodChip(
 ) {
     Text(
         label,
-        color = LuwakTokens.White,
+        color = if (selected) {
+            LuwakTokens.OnConnectGradient
+        } else {
+            LuwakTokens.White
+        },
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,

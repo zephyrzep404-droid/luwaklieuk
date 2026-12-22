@@ -107,7 +107,7 @@ data class HomeUiState(
     val statusText: String
         get() = when (connectionState) {
             // 0.1.76: titik status digambar sebagai lingkaran
-            // berwarna di pill (ConnectRow), bukan karakter
+            // berwarna di baris status, bukan karakter
             // ● sewarna teks — kata status tetap penanda utama.
             // 0.2.18: "CONNECTED ?" diganti keterangan
             // jelas (conk kira bug). Titik emas selama

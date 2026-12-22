@@ -1,11 +1,6 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
-import com.luwaklieuk.tunnel.ui.i18n.tr
-
-import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
-
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,15 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,140 +24,76 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.R
-import com.luwaklieuk.tunnel.ui.home.HomeUiState
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Header Home redesign 0.1.4 (mockup disetujui user):
- * hamburger kiri; logo luwak + "LUWAKLIEUK" + teks kecil
- * "VPN Tunneling" di bawahnya; kanan Share + titik tiga.
- * Menu titik tiga menampung Bagikan aman, Salin
- * ringkasan, Hapus log (0.1.58; halaman Notifikasi yatim
- * dihapus total 0.1.67). Share = lembar share Android
- * (MainActivity; navigasi bawah dihapus di 0.1.5).
- * Pill status TIDAK lagi di header (0.1.40): pindah ke
- * StatusConnectRow di bawah header, sejajar sama besar
- * dengan tombol CONNECT.
+ * Header Home: hamburger kiri (drawer garis tiga berisi
+ * mode + TENTANG sejak 0.2.31), logo luwak, judul
+ * LUWAKLIEUK emas + subjudul VPN TUNNELING cyan.
  *
- * 0.1.65: ikon Share + titik tiga DISEMBUNYIKAN sementara
- * atas permintaan user — logika share/menu utuh di bawah
- * [SHOW_HEADER_ACTIONS], tinggal ubah jadi true untuk
- * menampilkan lagi.
+ * Ikon Share + titik tiga kanan disembunyikan atas
+ * permintaan conk sejak 0.1.65; kode matinya (flag
+ * SHOW_HEADER_ACTIONS + menu + callback share/salin
+ * ringkasan) dihapus 0.2.37 (sisa audit 42) supaya
+ * header kanan tidak lagi menyisakan jalur mati.
+ * Status + tombol CONNECT ada di bawah header
+ * (HomeStatusLine + ConnectButton lebar penuh).
  */
-private const val SHOW_HEADER_ACTIONS = false
 @Composable
 fun HomeHeader(
-    state: HomeUiState,
     onMenuClick: () -> Unit,
-    onShareClick: () -> Unit,
-    onCopySummaryClick: () -> Unit,
-    onClearLogsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HeaderIconButton(LuwakIcons.Menu, "Menu", onMenuClick)
+        // Logo luwak asli dari user: drawable luwak_logo.
+        Image(
+            painter = androidx.compose.ui.res.painterResource(
+                R.drawable.luwak_logo
+            ),
+            contentDescription = "Logo Luwaklieuk",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .border(2.dp, LuwakTokens.AccentGradient, CircleShape)
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp)
         ) {
-            HeaderIconButton(LuwakIcons.Menu, "Menu", onMenuClick)
-            // Logo luwak asli dari user: drawable
-            // luwak_logo (0.1.67; dulu Base64 dex yang
-            // isinya PNG identik — satu salinan saja).
-            Image(
-                painter = painterResource(R.drawable.luwak_logo),
-                contentDescription = "Logo Luwaklieuk",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, LuwakTokens.AccentGradient, CircleShape)
+            // Judul emas di semua halaman; aksen merah-cyan
+            // di border logo + subjudul cyan.
+            Text(
+                "LUWAKLIEUK",
+                style = TextStyle(
+                    color = LuwakTokens.Gold,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp
+                ),
+                maxLines = 1,
+                softWrap = false
             )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp)
-            ) {
-                // Judul emas (0.1.79, aturan judul emas di
-                // semua halaman); aksen merah-cyan tetap di
-                // border logo + subjudul cyan di bawah.
-                Text(
-                    "LUWAKLIEUK",
-                    style = TextStyle(
-                        color = LuwakTokens.Gold,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.sp
-                    ),
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    "V P N   T U N N E L I N G",
-                    fontSize = 10.5.sp,
-                    color = LuwakTokens.Cyan,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-            // 0.2.31: kanan atas bersih, mode di drawer.
-            if (SHOW_HEADER_ACTIONS) {
-                HeaderIconButton(LuwakIcons.Share, "Share", onShareClick)
-                Box {
-                    HeaderIconButton(
-                        LuwakIcons.MoreVert,
-                        "Menu lainnya",
-                        onClick = { menuExpanded = true },
-                    )
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false }
-                    ) {
-                        // Titik tiga 0.1.58 (mock disetujui):
-                        // isi Bagikan aman, Salin ringkasan,
-                        // Hapus log. Tools tetap di drawer.
-                        DropdownMenuItem(
-                            text = { Text(tr("Bagikan konfig (tanpa password)")) },
-                            leadingIcon = {
-                                Icon(LuwakIcons.Share, contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onShareClick()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(tr("Salin ringkasan")) },
-                            leadingIcon = {
-                                Icon(LuwakIcons.ContentPaste, contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onCopySummaryClick()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(tr("Hapus log aktivitas")) },
-                            leadingIcon = {
-                                Icon(LuwakIcons.Delete, contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onClearLogsClick()
-                            }
-                        )
-                    }
-                }
-            }
+            Text(
+                "V P N   T U N N E L I N G",
+                fontSize = 10.5.sp,
+                color = LuwakTokens.Cyan,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
 
 /** Ikon header: area ketuk 44dp (audit v0.2.32, dulu
- * 36dp terlalu kecil); ikon visual tetap 22dp.
- * Badge jumlah belum dibaca dihapus 0.1.67 bersama halaman
- * Notifikasi yatim. */
+ * 36dp terlalu kecil); ikon visual tetap 22dp. */
 @Composable
 private fun HeaderIconButton(
     icon: ImageVector,
@@ -183,6 +108,11 @@ private fun HeaderIconButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = description, tint = LuwakTokens.White, modifier = Modifier.size(22.dp))
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = LuwakTokens.White,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }

@@ -573,7 +573,7 @@ private fun ExportActionButton(
             border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
-                contentColor = LuwakTokens.White
+                contentColor = LuwakTokens.OnConnectGradient
             ),
             modifier = modifier
                 .heightIn(min = 48.dp)

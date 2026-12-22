@@ -634,7 +634,9 @@ private fun DrawerModeBadge(label: String) {
     Text(
         tr(label),
         color = LuwakTokens.Gold,
-        fontSize = 7.5.sp,
+        // 0.2.37 (sisa audit 26): badge 7,5sp terlalu
+        // kecil dibaca; 9sp tetap muat di chip 2 kolom.
+        fontSize = 9.sp,
         fontWeight = FontWeight.ExtraBold,
         maxLines = 1,
         softWrap = false,
@@ -644,7 +646,7 @@ private fun DrawerModeBadge(label: String) {
                 1.dp, LuwakTokens.GoldSolid,
                 RoundedCornerShape(99.dp)
             )
-            .padding(horizontal = 3.dp, vertical = 1.dp)
+            .padding(horizontal = 4.dp, vertical = 1.dp)
     )
 }
 

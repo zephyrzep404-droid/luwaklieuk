@@ -1868,12 +1868,12 @@ fun ConfigEditorForm(
                     fieldKey = "sni"
                 )
                 ToggleRow(
-                    label = "Insecure — lewati verifikasi sertifikat TLS (tidak aman)",
+                    label = "Insecure (tidak aman)",
                     checked = draft.hysteriaInsecure,
                     onCheckedChange = {
                         draft = draft.copy(hysteriaInsecure = it)
                     },
-                    helper = "Hanya untuk server sertifikat self-signed."
+                    helper = "Lewati verifikasi sertifikat. Hanya untuk server sertifikat self-signed."
                 )
                 if (draft.hysteriaInsecure) {
                     Text(
@@ -2602,7 +2602,7 @@ fun ConfigEditorForm(
             border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
-                contentColor = LuwakTokens.White,
+                contentColor = LuwakTokens.OnConnectGradient,
                 disabledContainerColor = Color.Transparent,
                 disabledContentColor = LuwakTokens.White
             ),
@@ -2688,7 +2688,7 @@ fun ConfigEditorForm(
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.Transparent,
-                    contentColor = LuwakTokens.White
+                    contentColor = LuwakTokens.OnConnectGradient
                 ),
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
@@ -3111,12 +3111,12 @@ private fun MethodSection(
             fontSize = 12.sp
         )
         ToggleRow(
-            label = "allowInsecure — lewati verifikasi sertifikat (tidak aman)",
+            label = "allowInsecure (tidak aman)",
             checked = draft.allowInsecure,
             onCheckedChange = {
                 onDraftChange(draft.copy(allowInsecure = it))
             },
-            helper = "Hanya untuk server sertifikat self-signed."
+            helper = "Lewati verifikasi sertifikat. Hanya untuk server sertifikat self-signed."
         )
         if (draft.allowInsecure) {
             // Hanya TLS SSH + TLS Xray VMess/VLESS/Trojan
@@ -3207,7 +3207,11 @@ private fun MethodChip(
     ) {
         Text(
             label,
-            color = LuwakTokens.White,
+            color = if (selected) {
+                LuwakTokens.OnConnectGradient
+            } else {
+                LuwakTokens.White
+            },
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             maxLines = 1,
@@ -4111,7 +4115,11 @@ private fun ChipGrid(
                             // -> "SSH Websocket" supaya muat
                             // 1 baris; label data tidak berubah.
                             label.replace(" + ", " "),
-                            color = LuwakTokens.White,
+                            color = if (selected) {
+                                LuwakTokens.OnConnectGradient
+                            } else {
+                                LuwakTokens.White
+                            },
                             fontSize = if (columns >= 4) 9.sp else 10.sp,
                             fontWeight = if (selected) FontWeight.Bold
                             else FontWeight.Normal,

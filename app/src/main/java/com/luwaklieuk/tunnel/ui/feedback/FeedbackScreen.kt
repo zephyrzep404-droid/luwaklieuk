@@ -305,7 +305,11 @@ fun FeedbackScreen(
                         val selected = entry == category
                         Text(
                             tr(entry.label),
-                            color = LuwakTokens.White,
+                            color = if (selected) {
+                                LuwakTokens.OnConnectGradient
+                            } else {
+                                LuwakTokens.White
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
@@ -491,12 +495,12 @@ fun FeedbackScreen(
                     Icon(
                         LuwakIcons.Email,
                         contentDescription = null,
-                        tint = LuwakTokens.White,
+                        tint = LuwakTokens.OnConnectGradient,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         tr("Buka Aplikasi Email"),
-                        color = LuwakTokens.White,
+                        color = LuwakTokens.OnConnectGradient,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = 8.dp)

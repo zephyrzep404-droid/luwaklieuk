@@ -123,8 +123,6 @@ fun HomeScreen(
     onToggleConnection: () -> Unit,
     onMenuClick: () -> Unit,
     onModeSelected: (TunnelMode) -> Unit,
-    onShareClick: () -> Unit,
-    onCopySummaryClick: () -> Unit,
     onToggleAutoScroll: () -> Unit,
     onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit,
@@ -269,11 +267,7 @@ fun HomeScreen(
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             HomeHeader(
-                state = state,
-                onMenuClick = onMenuClick,
-                onShareClick = onShareClick,
-                onCopySummaryClick = onCopySummaryClick,
-                onClearLogsClick = onClearLogs,
+                onMenuClick = onMenuClick
             )
             // Notice hanya Snackbar (MainActivity) — teks
             // inline lama membuat pesan tampil dobel.

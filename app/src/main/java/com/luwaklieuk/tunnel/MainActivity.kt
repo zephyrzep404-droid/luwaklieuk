@@ -152,15 +152,14 @@ enum class Screen {
 /**
  * MainActivity — wiring SEMUA tombol. Tanpa navigasi bawah
  * (0.1.5): satu state [Screen], Home layar utama.
- * - Header Share: teks dari HomeViewModel.shareText() dibuka
- *   lewat chooser Android (ACTION_SEND).
  * - Drawer: Daftar Server -> ConfigScreen; Buat Konfig
  *   Baru -> editor kosong langsung (CONFIG_EDITOR);
- * - Chip mode Home (0.1.29): ketuk chip langsung membuka
- *   editor mode itu (CONFIG_EDITOR + editorKey) — sama
- *   dengan config aktif = edit config aktif, beda = config
- *   baru mode chip. Terkunci saat connecting/connected/
- *   disconnecting (HomeViewModel.selectMode false).
+ * - Mode di drawer garis tiga (0.2.31): ketuk mode
+ *   membuka editor mode itu (CONFIG_EDITOR + editorKey)
+ *   — sama dengan config aktif = edit config aktif,
+ *   beda = config baru mode itu. Terkunci saat
+ *   connecting/connected/disconnecting
+ *   (HomeViewModel.selectMode false).
  *   UTILITAS -> ToolsScreen + alat langsung
  *   jalan; Impor/Ekspor sama seperti tombol di Home.
  * - Import File: file picker (GetContent) ATAU intent buka
@@ -678,31 +677,6 @@ class MainActivity : ComponentActivity() {
                                 Text(tr("Tetap di sini"))
                             }
                         }
-                    )
-                }
-
-                // Share BENARAN: teks dari HomeViewModel.shareText()
-                // (nama config + mode + host:port, TANPA kredensial)
-                // dibuka lewat chooser Android. Kalau belum ada
-                // config, shareText() sudah memberi notice.
-                fun shareConfig() {
-                    val text = homeViewModel.shareText() ?: return
-                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, text)
-                    }
-                    startActivity(Intent.createChooser(sendIntent, "Bagikan konfig"))
-                }
-
-                // Salin ringkasan aman (0.1.58): nama +
-                // mode saja dari shareText(), tanpa
-                // server/port/password.
-                fun copySummaryToClipboard() {
-                    val text = homeViewModel.shareText() ?: return
-                    val clipboard =
-                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(
-                        ClipData.newPlainText("Luwaklieuk konfig", text)
                     )
                 }
 
@@ -1632,8 +1606,6 @@ class MainActivity : ComponentActivity() {
                             // mode yang sama; chip-nya sendiri
                             // pindah ke drawer 0.1.84).
                             onModeSelected = ::openModeEditor,
-                            onShareClick = ::shareConfig,
-                            onCopySummaryClick = ::copySummaryToClipboard,
                             onToggleAutoScroll = homeViewModel::toggleAutoScroll,
                             onCopyLogs = ::copyLogsToClipboard,
                             onClearLogs = homeViewModel::clearLogs,

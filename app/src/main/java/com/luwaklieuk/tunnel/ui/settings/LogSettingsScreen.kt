@@ -248,7 +248,7 @@ fun LogSettingsScreen(
             border = BorderStroke(1.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
-                contentColor = LuwakTokens.White
+                contentColor = LuwakTokens.OnConnectGradient
             ),
             modifier = Modifier.fillMaxWidth()
                 .background(
