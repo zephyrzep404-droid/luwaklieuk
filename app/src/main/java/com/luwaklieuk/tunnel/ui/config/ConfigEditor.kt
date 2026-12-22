@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -225,7 +226,9 @@ data class ConfigDraft(
     // UDPGW 0.1.32: host/port badvpn-udpgw di server SSH.
     // Kosong = default 127.0.0.1:7300.
     val udpGwHost: String = "",
-    val udpGwPort: String = ""
+    val udpGwPort: String = "",
+    // Tipe record SlowDNS 0.2.25 (ekor draft).
+    val slowDnsRecord: SlowDnsRecord = SlowDnsRecord.AUTO
 ) {
     companion object {
         /**
@@ -334,6 +337,7 @@ data class ConfigDraft(
             allowInsecure = config.allowInsecure,
             slowDnsType = config.slowDnsType,
             slowDnsResolver = config.slowDnsResolver,
+            slowDnsRecord = config.slowDnsRecord,
             proxyScheme = config.proxyScheme,
             v2rayAlpn = config.v2rayAlpn,
             udpGwHost = config.udpGwHost,
@@ -669,7 +673,8 @@ fun validateDraftDetailed(
             "kosongkan Proxy Host atau matikan SlowDNS.")
     }
     if ((isSshDraft && draft.useSlowDns) ||
-        draft.mode == TunnelMode.SLOW_DNS
+        draft.mode == TunnelMode.SLOW_DNS ||
+        (draft.mode == TunnelMode.V2RAY && draft.useSlowDns)
     ) {
         if (!SlowDnsEngine.isValidNameserver(draft.dnsttServerName)) {
             return DraftValidationError("slowDnsNs", "Metode SlowDNS butuh nameserver DNSTT valid " +
@@ -694,6 +699,31 @@ fun validateDraftDetailed(
         }
         if (resolver.any { it.isWhitespace() }) {
             return DraftValidationError("slowDnsResolver", "Resolver SlowDNS tidak boleh mengandung spasi.")
+        }
+    }
+    if (draft.mode == TunnelMode.V2RAY && draft.useSlowDns) {
+        // Kombinasi wajib WS tanpa TLS/REALITY/flow
+        // (SlowDnsV2Ray) — ditolak di editor, bukan
+        // diam-diam diubah saat CONNECT.
+        if (draft.v2rayProtocol !in setOf(
+                V2RayProtocol.VMESS,
+                V2RayProtocol.VLESS,
+                V2RayProtocol.TROJAN
+            )
+        ) {
+            return DraftValidationError("slowDnsNs", "SlowDNS tempelan V2Ray hanya untuk VMess/VLESS/Trojan.")
+        }
+        if (draft.v2rayTransport != V2RayTransport.WEBSOCKET) {
+            return DraftValidationError("slowDnsNs", "SlowDNS tempelan V2Ray wajib transport WebSocket.")
+        }
+        if (draft.v2rayTls || draft.useTls || draft.v2rayReality) {
+            return DraftValidationError("slowDnsNs", "SlowDNS tempelan V2Ray wajib tanpa TLS/REALITY — matikan TLS/SNI dan REALITY.")
+        }
+        if (draft.v2rayFlow.isNotBlank()) {
+            return DraftValidationError("slowDnsNs", "SlowDNS tempelan V2Ray wajib flow kosong.")
+        }
+        if (draft.rawV2rayJson.isNotBlank()) {
+            return DraftValidationError("slowDnsNs", "SlowDNS tempelan tidak bisa digabung JSON Xray mentah.")
         }
     }
     when (draft.mode) {
@@ -1020,6 +1050,7 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         allowInsecure = draft.allowInsecure,
         slowDnsType = draft.slowDnsType,
         slowDnsResolver = draft.slowDnsResolver.trim(),
+        slowDnsRecord = draft.slowDnsRecord,
         proxyScheme = parsedProxy?.scheme?.ifBlank { draft.proxyScheme }
             ?: draft.proxyScheme,
         v2rayAlpn = draft.v2rayAlpn.trim()
@@ -1152,11 +1183,12 @@ private fun configDraftSaver(
                 it.proxyScheme,
                 it.v2rayAlpn,
                 it.udpGwHost,
-                it.udpGwPort
+                it.udpGwPort,
+                it.slowDnsRecord.name
             )
         },
         restore = { list ->
-            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73 && list.size != 74 && list.size != 76) || list[0] != identityKey) {
+            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73 && list.size != 74 && list.size != 76 && list.size != 77) || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -1244,7 +1276,13 @@ private fun configDraftSaver(
                 proxyScheme = if (list.size > 72) list[72] as String else fresh.proxyScheme,
                 v2rayAlpn = if (list.size > 73) list[73] as String else fresh.v2rayAlpn,
                 udpGwHost = if (list.size > 74) list[74] as String else fresh.udpGwHost,
-                udpGwPort = if (list.size > 75) list[75] as String else fresh.udpGwPort
+                udpGwPort = if (list.size > 75) list[75] as String else fresh.udpGwPort,
+                slowDnsRecord = if (list.size > 76) {
+                    runCatching { SlowDnsRecord.valueOf(list[76] as String) }
+                        .getOrDefault(SlowDnsRecord.AUTO)
+                } else {
+                    fresh.slowDnsRecord
+                }
                 )
             }
         }
@@ -2305,8 +2343,10 @@ fun ConfigEditorForm(
                             "Xray hanya untuk VMess/VLESS/Trojan; " +
                             "Shadowsocks/WireGuard/SOCKS5/HTTP " +
                             "menyimpannya saja (diabaikan). " +
-                            "Payload & SlowDNS di atas Xray belum " +
-                            "dipakai engine — tersimpan saja."
+                            "SlowDNS tempelan nyata untuk " +
+                            "VMess/VLESS/Trojan WebSocket tanpa " +
+                            "TLS/REALITY/flow; Payload di atas " +
+                            "Xray tersimpan saja."
                     )
 
                 }
@@ -2815,7 +2855,28 @@ private fun MethodSection(
         }
         MethodChip("SlowDNS", draft.useSlowDns, Modifier.weight(1f)) {
             onDraftChange(
-                draft.copy(useSlowDns = it, psiphonUseSlowDns = it)
+                if (it && draft.mode == TunnelMode.V2RAY) {
+                    // Tempelan V2Ray wajib WS tanpa
+                    // TLS/REALITY/flow (0.2.25) — disetel
+                    // terang-terangan di sini, caption di
+                    // bawah menyebutnya.
+                    draft.copy(
+                        useSlowDns = true,
+                        psiphonUseSlowDns = true,
+                        v2rayTransport =
+                            V2RayTransport.WEBSOCKET,
+                        v2rayTls = false,
+                        useTls = false,
+                        psiphonUseTls = false,
+                        v2rayReality = false,
+                        v2rayFlow = ""
+                    )
+                } else {
+                    draft.copy(
+                        useSlowDns = it,
+                        psiphonUseSlowDns = it
+                    )
+                }
             )
         }
     }
@@ -3046,7 +3107,7 @@ private fun SlowDnsResolverFields(
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold
     )
-    Caption("Jalur DNS ke nameserver: UDP biasa, DoH lewat HTTPS, DoT lewat TLS.")
+    Caption("Jalur DNS ke nameserver: UDP biasa, TCP, DoH lewat HTTPS, DoT lewat TLS.")
     ChipGrid(
         labels = SlowDnsType.entries.map { it.label },
         selectedIndex = SlowDnsType.entries.indexOf(draft.slowDnsType),
@@ -3061,6 +3122,7 @@ private fun SlowDnsResolverFields(
             SlowDnsType.DOH -> "Resolver DoH (URL https)"
             SlowDnsType.DOT -> "Resolver DoT (host:853)"
             SlowDnsType.UDP -> "Resolver DNS UDP (host:53)"
+            SlowDnsType.TCP -> "Resolver DNS TCP (host:53)"
             SlowDnsType.AUTO -> "Resolver (otomatis dari bentuk)"
         },
         value = draft.slowDnsResolver,
@@ -3081,6 +3143,8 @@ private fun SlowDnsResolverFields(
                 "Satu alamat saja, jangan digabung garis miring. Wajib host:853; kosong ditolak saat simpan."
             SlowDnsType.UDP ->
                 "Satu alamat saja, jangan digabung garis miring. Kosong = 8.8.8.8:53."
+            SlowDnsType.TCP ->
+                "Satu alamat saja. Tersimpan — client DNSTT terpin belum mendukung TCP, CONNECT gagal jujur."
             SlowDnsType.AUTO ->
                 "Satu alamat saja, jangan digabung " +
                     "garis miring. UDP: angka IP mis. " +
@@ -3088,6 +3152,30 @@ private fun SlowDnsResolverFields(
                     "DoT: host:853. Kosong = UDP 8.8.8.8:53."
         },
         fieldKey = "slowDnsResolver"
+    )
+    Text(
+        "Tipe Record",
+        color = LuwakTokens.Gold,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold
+    )
+    Caption(
+        "Otomatis = bawaan client DNSTT. NULL/TXT eksplisit " +
+            "tersimpan — client terpin belum punya pilihan " +
+            "record, CONNECT gagal jujur."
+    )
+    ChipGrid(
+        labels = SlowDnsRecord.entries.map { it.label },
+        selectedIndex = SlowDnsRecord.entries.indexOf(
+            draft.slowDnsRecord
+        ),
+        onSelect = {
+            onDraftChange(
+                draft.copy(
+                    slowDnsRecord = SlowDnsRecord.entries[it]
+                )
+            )
+        }
     )
 }
 
@@ -3324,7 +3412,7 @@ private fun V2RayFields(
         },
         checked = draft.v2rayMux,
         onCheckedChange = { onDraftChange(draft.copy(v2rayMux = it)) },
-        helper = "Gabung banyak koneksi jadi satu; nyalakan hanya bila akun mendukung."
+        helper = "Gabung banyak koneksi jadi satu. Probe gagal dengan Mux = coba sekali tanpa Mux; server penolak Mux diingat."
     )
     // Kualifikasi 0.1.67: TLS/REALITY hanya dibangun untuk
     // VMess/VLESS/Trojan; protokol lain tersimpan saja.

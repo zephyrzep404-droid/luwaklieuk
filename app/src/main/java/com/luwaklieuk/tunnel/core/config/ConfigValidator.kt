@@ -90,11 +90,19 @@ object ConfigValidator {
                 // JSON mentah divalidasi RawV2rayJson di engine;
                 // jalur field memakai validator builder yang sama
                 // persis dengan engine (UUID/password/key).
-                if (config.rawV2rayJson.isNotBlank()) {
-                    null
-                } else {
-                    V2RayConfigBuilder.validate(config)
-                }
+                SlowDnsV2Ray.problem(config)
+                    ?: if (config.useSlowDns &&
+                        (config.dnsttServerName.isBlank() ||
+                            config.dnsttPublicKey.isBlank())
+                    ) {
+                        "SlowDNS tempelan aktif tapi nameserver/" +
+                            "public key DNSTT kosong — isi di " +
+                            "Lanjutan > Metode Gabungan editor"
+                    } else if (config.rawV2rayJson.isNotBlank()) {
+                        null
+                    } else {
+                        V2RayConfigBuilder.validate(config)
+                    }
             TunnelMode.SHADOWSOCKS -> V2RayConfigBuilder.validate(
                 config.copy(
                     v2rayProtocol = V2RayProtocol.SHADOWSOCKS,

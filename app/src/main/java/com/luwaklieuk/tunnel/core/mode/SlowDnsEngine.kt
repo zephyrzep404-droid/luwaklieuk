@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.SlowDnsV2Ray
 import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
 import java.io.File
 import java.io.InputStream
@@ -113,7 +114,23 @@ class SlowDnsEngine : BaseTunnelEngine() {
         sshEngine.init(context)
     }
 
-    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
+    /** Sesi DNSTT yang listener lokalnya siap. */
+    class DnsttSession(val localPort: Int, val generation: Int)
+
+    /**
+     * Jalankan dnstt-client saja sampai listener lokal
+     * siap (0.2.25: dipakai jalur SSH di start() dan
+     * tempelan V2Ray di V2RayEngine). Return session to
+     * null bila siap, atau null to alasan gagal jujur.
+     * Listener siap BUKAN bukti tunnel tersambung — sesi
+     * DNS baru terbentuk saat stream pertama masuk.
+     */
+    fun startDnsttOnly(
+        config: LuwakConfig,
+        onLog: (LogLine) -> Unit,
+        requireSshAccount: Boolean,
+        logInitFirst: Boolean
+    ): Pair<DnsttSession?, String?> {
         // Restart bersih: proses + sesi lama tidak boleh
         // memegang listener/SOCKS port saat yang baru mulai.
         stop()
@@ -154,14 +171,14 @@ class SlowDnsEngine : BaseTunnelEngine() {
         }
         val problem = validate(
             config, nameserver, publicKey, resolverType,
-            resolverHost, resolverPort
-        )
+            resolverHost, resolverPort, requireSshAccount
+        ) ?: SlowDnsV2Ray.pinnedClientProblem(config)
         if (problem != null) {
             onLog(LogLine("Connection failed: $problem", LogKind.PINK))
-            return EngineResult.Failed(problem)
+            return null to problem
         }
 
-        logInit(config, onLog)
+        if (logInitFirst) logInit(config, onLog)
         if (resolverRaw.isBlank() && resolverType == SlowDnsType.UDP) {
             onLog(
                 LogLine(
@@ -187,16 +204,22 @@ class SlowDnsEngine : BaseTunnelEngine() {
         }
         onLog(
             LogLine(
-                "SlowDNS: SSH over DNSTT • nameserver $nameserver • " +
+                "SlowDNS: " +
+                    (if (requireSshAccount) {
+                        "SSH over DNSTT"
+                    } else {
+                        "stream V2Ray over DNSTT"
+                    }) +
+                    " • nameserver $nameserver • " +
                     "resolver ${resolverType.label} " +
                     (if (resolverType == SlowDnsType.DOH) {
                         resolverHost
                     } else {
                         "$resolverHost:$resolverPort"
                     }) + " • " +
-                    "SSH host/port konfig (${config.serverHost}:" +
-                    "${config.serverPort}) hanya info akun — tujuan SSH " +
-                    "ditentukan server DNSTT, bukan di-dial langsung",
+                    "host/port konfig (${config.serverHost}:" +
+                    "${config.serverPort}) hanya info akun — tujuan " +
+                    "stream ditentukan server DNSTT, bukan di-dial langsung",
                 LogKind.CYAN
             )
         )
@@ -204,14 +227,14 @@ class SlowDnsEngine : BaseTunnelEngine() {
         val context = appContext ?: run {
             val reason = "SlowDNS engine belum menerima Context (init tidak dipanggil)"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            return EngineResult.Failed(reason)
+            return null to (reason)
         }
         val binary = File(context.applicationInfo.nativeLibraryDir, "libdnstt.so")
         if (!binary.exists()) {
             val reason = "Biner dnstt-client tidak ada di nativeLibraryDir " +
                 "(${binary.absolutePath}) — packaging jniLibs/ABI bermasalah"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            return EngineResult.Failed(reason)
+            return null to (reason)
         }
         if (!binary.canExecute()) {
             binary.setExecutable(true, true)
@@ -219,7 +242,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 val reason = "Biner dnstt-client tidak bisa dieksekusi " +
                     "(${binary.absolutePath}) — extractNativeLibs/useLegacyPackaging bermasalah"
                 onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-                return EngineResult.Failed(reason)
+                return null to (reason)
             }
         }
 
@@ -232,7 +255,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             val reason = "SlowDNS: port lokal bebas tidak didapat: " +
                 (e.message ?: e.javaClass.simpleName)
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            return EngineResult.Failed(reason)
+            return null to (reason)
         }
 
         // Flag dnstt-client terpin: -udp ADDR / -dot ADDR /
@@ -271,7 +294,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             val reason = "dnstt-client gagal dijalankan: " +
                 (e.message ?: e.javaClass.simpleName)
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            return EngineResult.Failed(reason)
+            return null to (reason)
         }
         val procState = ProcState(proc)
         state = procState
@@ -297,11 +320,46 @@ class SlowDnsEngine : BaseTunnelEngine() {
         if (listenerProblem != null) {
             cleanupAfterFailure(procState)
             onLog(LogLine("Connection failed: $listenerProblem", LogKind.PINK))
-            return EngineResult.Failed(listenerProblem)
+            return null to (listenerProblem)
         }
         if (generation.get() != myGeneration) {
             cleanupAfterFailure(procState)
             val reason = "SlowDNS dibatalkan sebelum SSH connect"
+            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+            return null to (reason)
+        }
+        return DnsttSession(localPort, myGeneration) to null
+    }
+
+    /** Hentikan proses DNSTT tempelan (V2Ray). */
+    fun stopDnsttOnly() = stop()
+
+    /** Kematian proses DNSTT saja, atau null bila hidup. */
+    fun dnsttDeathReason(): String? {
+        val procState = state
+            ?: return "proses dnstt-client tidak ada lagi"
+        if (!procState.exited) return null
+        val detail = lastErrorLine()
+        return "dnstt-client berhenti " +
+            "(exit ${procState.exitCode ?: "?"})" +
+            (if (detail != null) ": $detail" else "")
+    }
+
+    override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
+        val (session, dnsttProblem) = startDnsttOnly(
+            config, onLog,
+            requireSshAccount = true,
+            logInitFirst = true
+        )
+        if (session == null) {
+            return EngineResult.Failed(
+                dnsttProblem ?: "SlowDNS gagal dimulai"
+            )
+        }
+        val localPort = session.localPort
+        val myGeneration = session.generation
+        val procState = state ?: run {
+            val reason = "proses dnstt-client hilang sesudah listener siap"
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             return EngineResult.Failed(reason)
         }
@@ -531,7 +589,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
         publicKey: String,
         resolverType: SlowDnsType,
         resolverHost: String,
-        resolverPort: Int
+        resolverPort: Int,
+        requireSshAccount: Boolean = true
     ): String? {
         if (config.proxyHost.isNotBlank()) {
             return "SlowDNS + Proxy Host tidak bisa digabung: " +
@@ -569,7 +628,9 @@ class SlowDnsEngine : BaseTunnelEngine() {
             return "SlowDNS: port resolver tidak valid " +
                 "($resolverPort) — harus 1-65535"
         }
-        if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
+        if (requireSshAccount &&
+            (config.sshUsername.isBlank() || config.sshPassword.isBlank())
+        ) {
             return "SlowDNS: username/password SSH kosong — SlowDNS " +
                 "adalah SSH over DNSTT, akun SSH tetap wajib"
         }

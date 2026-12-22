@@ -3,7 +3,9 @@ package com.luwaklieuk.tunnel.core.mode
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.V2RayProtocol
+import android.content.Context
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.SlowDnsV2Ray
 import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
@@ -71,8 +73,61 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
     @Volatile
     private var controller: CoreController? = null
 
+    @Volatile
+    protected var appContext: Context? = null
+
+    override fun init(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    /**
+     * Lapisan sebelum core (0.2.25: SlowDNS tempelan
+     * V2Ray menjalankan DNSTT lalu mengarahkan outbound
+     * ke listener lokalnya). Return config efektif to
+     * null, atau config to alasan gagal jujur.
+     */
+    protected open fun beforeCore(
+        prepared: LuwakConfig,
+        onLog: (LogLine) -> Unit
+    ): Pair<LuwakConfig, String?> = prepared to null
+
+    /** Bersihkan lapisan beforeCore (proses DNSTT). */
+    protected open fun afterCoreStop() {}
+
+    /** Kematian lapisan beforeCore, atau null. */
+    protected open fun extraDeathReason(): String? = null
+
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        val prepared = prepare(config)
+        var prepared = prepare(config)
+        // Mux (0.2.25): server yang terbukti menolak Mux
+        // (probe gagal dengan Mux, lolos tanpa Mux) diingat
+        // per host:port+protokol+transport — connect
+        // berikutnya langsung tanpa Mux, di-log apa adanya.
+        val muxKey = muxServerKey(prepared)
+        if (V2RayConfigBuilder.muxApplies(prepared) &&
+            muxRemembered(muxKey)
+        ) {
+            onLog(
+                LogLine(
+                    "Mux: server ini pernah menolak Mux — " +
+                        "connect langsung tanpa Mux",
+                    LogKind.PINK
+                )
+            )
+            prepared = prepared.copy(v2rayMux = false)
+        }
+        val (effective, beforeProblem) = beforeCore(prepared, onLog)
+        if (beforeProblem != null) {
+            onLog(
+                LogLine(
+                    "Connection failed: $beforeProblem",
+                    LogKind.PINK
+                )
+            )
+            afterCoreStop()
+            return EngineResult.Failed(beforeProblem)
+        }
+        prepared = effective
         // Jalur raw JSON (0.1.17): validasi + sanitasi
         // RawV2rayJson menggantikan validate/build field.
         // Chip protokol/transport/TLS Home + field V2Ray
@@ -94,6 +149,7 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
                             LogKind.PINK
                         )
                     )
+                    afterCoreStop()
                     return EngineResult.Failed(result.reason)
                 }
                 is RawV2rayJson.Result.Ready -> {
@@ -126,11 +182,81 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
             val problem = V2RayConfigBuilder.validate(prepared)
             if (problem != null) {
                 onLog(LogLine("Connection failed: $problem", LogKind.PINK))
+                afterCoreStop()
                 return EngineResult.Failed(problem)
             }
             logInit(prepared, onLog)
             onLog(LogLine(modeLog(prepared), LogKind.CYAN))
         }
+        val first = startAttempt(prepared, rawJson, onLog)
+        if (first is EngineResult.Started || rawJson != null ||
+            !V2RayConfigBuilder.muxApplies(prepared)
+        ) {
+            if (first is EngineResult.Failed) afterCoreStop()
+            return first
+        }
+        // Probe gagal dengan Mux ON: coba SEKALI lagi tanpa
+        // Mux (server bisa menolak mux.cool). Bukan retry
+        // membabi buta — hanya jalur Mux, dan hasilnya
+        // diingat hanya bila tanpa Mux terbukti lolos.
+        onLog(
+            LogLine(
+                "Mux: probe gagal dengan Mux ON — mencoba " +
+                    "sekali lagi tanpa Mux...",
+                LogKind.PINK
+            )
+        )
+        val second = startAttempt(
+            prepared.copy(v2rayMux = false), null, onLog
+        )
+        if (second is EngineResult.Started) {
+            rememberMuxRejected(muxKey)
+            onLog(
+                LogLine(
+                    "Mux: tanpa Mux terbukti jalan — server " +
+                        "ini diingat menolak Mux",
+                    LogKind.CYAN
+                )
+            )
+        } else {
+            afterCoreStop()
+        }
+        return second
+    }
+
+    private fun muxServerKey(config: LuwakConfig): String =
+        config.serverHost.trim().lowercase() + ":" +
+            config.serverPort + "|" +
+            config.v2rayProtocol.name + "|" +
+            config.v2rayTransport.name
+
+    private fun muxRemembered(key: String): Boolean = try {
+        appContext?.getSharedPreferences(
+            "mux_memory", Context.MODE_PRIVATE
+        )?.getStringSet("rejected", emptySet())
+            ?.contains(key) == true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun rememberMuxRejected(key: String) {
+        try {
+            val prefs = appContext?.getSharedPreferences(
+                "mux_memory", Context.MODE_PRIVATE
+            ) ?: return
+            val current = prefs.getStringSet("rejected", emptySet())
+                ?.toMutableSet() ?: mutableSetOf()
+            current.add(key)
+            prefs.edit().putStringSet("rejected", current).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun startAttempt(
+        prepared: LuwakConfig,
+        rawJson: String?,
+        onLog: (LogLine) -> Unit
+    ): EngineResult {
         val t0 = System.currentTimeMillis()
         var startedController: CoreController? = null
         return try {
@@ -192,6 +318,7 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
 
     override fun stop() {
         stopController(controller)
+        afterCoreStop()
     }
 
     /**
@@ -201,6 +328,7 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
      * Auto Ping, bukan watcher ini.
      */
     override fun deathReason(): String? {
+        extraDeathReason()?.let { return it }
         val c = controller
             ?: return "$modeName core tidak ada lagi"
         return if (c.isRunning) {
@@ -327,7 +455,74 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
 class V2RayEngine : XrayCoreEngine() {
     override val modeName = "V2Ray"
 
+    /** Runner DNSTT tempelan (0.2.25), hanya saat useSlowDns. */
+    private val dnsttEngine = SlowDnsEngine()
+
+    @Volatile
+    private var dnsttActive = false
+
+    override fun init(context: Context) {
+        super.init(context)
+        dnsttEngine.init(context)
+    }
+
     override fun prepare(config: LuwakConfig): LuwakConfig = config
+
+    /**
+     * SlowDNS tempelan V2Ray (0.2.25): DNSTT listener
+     * lokal jalan dulu, outbound Xray diarahkan ke
+     * 127.0.0.1:listener (WebSocket tanpa TLS — divalidasi
+     * SlowDnsV2Ray). Tujuan stream ditentukan server
+     * DNSTT; host/port konfig hanya info akun. CONNECTED
+     * tetap hanya sesudah probe Xray lolos lewat DNSTT.
+     */
+    override fun beforeCore(
+        prepared: LuwakConfig,
+        onLog: (LogLine) -> Unit
+    ): Pair<LuwakConfig, String?> {
+        if (!prepared.useSlowDns) return prepared to null
+        SlowDnsV2Ray.problem(prepared)?.let {
+            return prepared to it
+        }
+        val (session, problem) = dnsttEngine.startDnsttOnly(
+            prepared, onLog,
+            requireSshAccount = false,
+            logInitFirst = false
+        )
+        if (session == null) {
+            return prepared to (problem ?: "SlowDNS gagal dimulai")
+        }
+        dnsttActive = true
+        onLog(
+            LogLine(
+                "SlowDNS tempelan V2Ray: listener DNSTT lokal " +
+                    "127.0.0.1:${session.localPort} siap — " +
+                    "outbound Xray WebSocket tanpa TLS ke " +
+                    "listener itu, tujuan stream ditentukan " +
+                    "server DNSTT (host/port konfig info akun)",
+                LogKind.CYAN
+            )
+        )
+        return prepared.copy(
+            serverHost = "127.0.0.1",
+            serverPort = session.localPort,
+            v2rayTls = false,
+            useTls = false,
+            proxyHost = "",
+            proxyPort = 0,
+            customIp = ""
+        ) to null
+    }
+
+    override fun afterCoreStop() {
+        if (dnsttActive) {
+            dnsttActive = false
+            dnsttEngine.stopDnsttOnly()
+        }
+    }
+
+    override fun extraDeathReason(): String? =
+        if (dnsttActive) dnsttEngine.dnsttDeathReason() else null
 
     override fun useRawJson(config: LuwakConfig): Boolean =
         config.rawV2rayJson.isNotBlank()

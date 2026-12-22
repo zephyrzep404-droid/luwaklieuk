@@ -55,7 +55,16 @@ enum class SshMode(val label: String) {
  * bentuk slowDnsResolver: URL https = DoH, akhiran :853 = DoT,
  * selain itu UDP (kosong = UDP default 8.8.8.8:53). */
 enum class SlowDnsType(val label: String) {
-    AUTO("Otomatis"), UDP("DNS (UDP)"), DOH("DoH"), DOT("DoT")
+    AUTO("Otomatis"), UDP("DNS (UDP)"), TCP("DNS (TCP)"),
+    DOH("DoH"), DOT("DoT")
+}
+
+/** Tipe record query SlowDNS (0.2.25). AUTO = bawaan
+ * client DNSTT terpin. NULL/TXT eksplisit tersimpan, tapi
+ * biner terpin belum punya flag record — CONNECT gagal
+ * jujur, tidak pura-pura memakai record pilihan. */
+enum class SlowDnsRecord(val label: String) {
+    AUTO("Otomatis"), NULL("NULL"), TXT("TXT")
 }
 
 enum class V2RayProtocol(val label: String) {

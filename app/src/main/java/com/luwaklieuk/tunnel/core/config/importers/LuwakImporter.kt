@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
+import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -222,6 +223,11 @@ class LuwakImporter : ConfigImporter {
                     SlowDnsType.valueOf(json.optString("slowdns_type", "AUTO"))
                 }.getOrDefault(SlowDnsType.AUTO),
                 slowDnsResolver = json.optString("slowdns_resolver"),
+                slowDnsRecord = runCatching {
+                    SlowDnsRecord.valueOf(
+                        json.optString("slowdns_record", "AUTO")
+                    )
+                }.getOrDefault(SlowDnsRecord.AUTO),
                 proxyScheme = json.optString("proxy_scheme"),
                 v2rayAlpn = json.optString("v2ray_alpn")
             )

@@ -30,7 +30,8 @@ abstract class BaseTunnelEngine : TunnelEngine {
         // hanya tersimpan.
         val isSsh = config.mode in SSH_MODES
         val slowDnsPath = config.mode == TunnelMode.SLOW_DNS ||
-            (isSsh && config.useSlowDns)
+            ((isSsh || config.mode == TunnelMode.V2RAY) &&
+                config.useSlowDns)
         onLog(
             LogLine(
                 "Metode: ${qualifiedMethodText(config, isSsh)}" +
@@ -71,7 +72,7 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 LogLine(
                     "Metode SlowDNS tersimpan tapi mode $modeName " +
                         "belum memakainya — koneksi jalan tanpa " +
-                        "DNSTT (SlowDNS nyata hanya jalur SSH)",
+                        "DNSTT (SlowDNS nyata jalur SSH/V2Ray)",
                     LogKind.PINK
                 )
             )
@@ -284,7 +285,11 @@ abstract class BaseTunnelEngine : TunnelEngine {
                 null
             },
             if (config.useSlowDns) {
-                "SlowDNS (tersimpan saja)"
+                if (streamV2Ray) {
+                    "SlowDNS"
+                } else {
+                    "SlowDNS (tersimpan saja)"
+                }
             } else {
                 null
             }

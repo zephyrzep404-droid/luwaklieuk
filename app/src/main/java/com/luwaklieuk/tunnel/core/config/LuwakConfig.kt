@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.config
 
+import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -258,7 +259,11 @@ data class LuwakConfig(
     // Masa berlaku absolut (epoch ms, zona Asia/Jakarta saat
     // diisi); 0 = tanpa masa berlaku. Lewat waktu ini CONNECT
     // ditolak jujur (bergantung jam HP).
-    val expiresAtEpochMs: Long = 0L
+    val expiresAtEpochMs: Long = 0L,
+    // Tipe record SlowDNS (0.2.25, ekor): AUTO = bawaan
+    // client DNSTT; NULL/TXT eksplisit tersimpan dan
+    // CONNECT gagal jujur sampai biner mendukungnya.
+    val slowDnsRecord: SlowDnsRecord = SlowDnsRecord.AUTO
 ) {
     val isExpired: Boolean
         get() = expiresAtEpochMs > 0L &&
@@ -296,6 +301,7 @@ data class LuwakConfig(
             val resolver = slowDnsResolver.trim().lowercase()
             when {
                 resolver.startsWith("https://") -> SlowDnsType.DOH
+                resolver.startsWith("tcp://") -> SlowDnsType.TCP
                 resolver.endsWith(":853") -> SlowDnsType.DOT
                 else -> SlowDnsType.UDP
             }
@@ -303,7 +309,9 @@ data class LuwakConfig(
 
     /** Resolver SlowDNS efektif: field baru, else field lama. */
     val effectiveSlowDnsResolver: String
-        get() = slowDnsResolver.trim().ifBlank {
+        get() = slowDnsResolver.trim()
+            .removePrefix("tcp://").removePrefix("udp://")
+            .ifBlank {
             val host = dnsttUdpDnsHost.trim()
             when {
                 host.isBlank() -> ""

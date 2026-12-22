@@ -126,6 +126,12 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
             )
             val layers = if (stream) {
                 listOfNotNull(
+                    if (useSlowDns) {
+                        "SlowDNS · " +
+                            effectiveSlowDnsType.label
+                    } else {
+                        null
+                    },
                     if (v2rayReality) {
                         "REALITY"
                     } else if (v2rayTls || useTls) {
@@ -146,7 +152,9 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
                 },
                 layersText = layers.joinToString(" + "),
                 protocolBadge = if (
-                    v2rayProtocol == V2RayProtocol.WIREGUARD
+                    v2rayProtocol == V2RayProtocol.WIREGUARD ||
+                    (useSlowDns &&
+                        effectiveSlowDnsType == SlowDnsType.UDP)
                 ) {
                     "UDP"
                 } else {

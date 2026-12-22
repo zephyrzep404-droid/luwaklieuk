@@ -16,6 +16,7 @@ import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -212,6 +213,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 putExtra("insecureConfirmed", config.insecureConfirmed)
                 putExtra("slowDnsType", config.slowDnsType.name)
                 putExtra("slowDnsResolver", config.slowDnsResolver)
+                putExtra("slowDnsRecord", config.slowDnsRecord.name)
                 putExtra("proxyScheme", config.proxyScheme)
                 putExtra("v2rayAlpn", config.v2rayAlpn)
                 putExtra("udpGwHost", config.udpGwHost)
@@ -359,6 +361,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }.getOrDefault(SlowDnsType.AUTO),
                 slowDnsResolver =
                     intent.getStringExtra("slowDnsResolver") ?: "",
+                slowDnsRecord = runCatching {
+                    SlowDnsRecord.valueOf(
+                        intent.getStringExtra("slowDnsRecord") ?: "AUTO"
+                    )
+                }.getOrDefault(SlowDnsRecord.AUTO),
                 proxyScheme = intent.getStringExtra("proxyScheme") ?: "",
                 v2rayAlpn = intent.getStringExtra("v2rayAlpn") ?: "",
                 udpGwHost = intent.getStringExtra("udpGwHost") ?: "",
@@ -1100,7 +1107,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // resolver diresolusi sebelum TUN naik. Engine menerima
         // resolver IP efektif lewat config salinan ini.
         if (config.mode == TunnelMode.SLOW_DNS ||
-            (config.useSlowDns && config.mode in SSH_MODES)
+            (config.useSlowDns &&
+                (config.mode in SSH_MODES ||
+                    config.mode == TunnelMode.V2RAY))
         ) {
             val resolved = resolveSlowDnsResolver(config)
             if (resolved == null) {
@@ -2438,7 +2447,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 addRoutesExcluding(builder, excludedServerIps)
                 val excludedWhat = if (
                     config.mode == TunnelMode.SLOW_DNS ||
-                    (config.useSlowDns && config.mode in SSH_MODES)
+                    (config.useSlowDns &&
+                (config.mode in SSH_MODES ||
+                    config.mode == TunnelMode.V2RAY))
                 ) {
                     "IP resolver SlowDNS"
                 } else {
@@ -2640,10 +2651,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     return null
                 }
             }
-            SlowDnsType.DOT, SlowDnsType.UDP, SlowDnsType.AUTO -> {
+            SlowDnsType.DOT, SlowDnsType.UDP, SlowDnsType.TCP, SlowDnsType.AUTO -> {
                 val (h, p) = splitResolverHostPort(resolverRaw)
                 host = h.ifBlank {
-                    if (type == SlowDnsType.UDP) {
+                    if (type == SlowDnsType.UDP ||
+                        type == SlowDnsType.TCP
+                    ) {
                         SlowDnsEngine.DEFAULT_RESOLVER_HOST
                     } else {
                         ""

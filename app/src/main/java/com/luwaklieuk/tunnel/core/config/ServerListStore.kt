@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.core.config
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.safeString
 import com.luwaklieuk.tunnel.core.SshMode
@@ -424,6 +425,7 @@ object ServerListStore {
             obj.put("allow_insecure", config.allowInsecure)
             obj.put("slowdns_type", config.slowDnsType.name)
             obj.put("slowdns_resolver", config.slowDnsResolver)
+            obj.put("slowdns_record", config.slowDnsRecord.name)
             obj.put("proxy_scheme", config.proxyScheme)
             obj.put("v2ray_alpn", config.v2rayAlpn)
             if (config.expiredInDays != null) {
@@ -599,6 +601,11 @@ object ServerListStore {
                     SlowDnsType.valueOf(obj.optString("slowdns_type", "AUTO"))
                 }.getOrDefault(SlowDnsType.AUTO),
                 slowDnsResolver = obj.optString("slowdns_resolver"),
+                slowDnsRecord = runCatching {
+                    SlowDnsRecord.valueOf(
+                        obj.optString("slowdns_record", "AUTO")
+                    )
+                }.getOrDefault(SlowDnsRecord.AUTO),
                 proxyScheme = obj.optString("proxy_scheme"),
                 v2rayAlpn = obj.optString("v2ray_alpn")
             )
