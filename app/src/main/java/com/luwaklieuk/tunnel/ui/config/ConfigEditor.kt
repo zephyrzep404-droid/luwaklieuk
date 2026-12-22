@@ -1331,6 +1331,13 @@ fun ConfigEditorForm(
     // Error per-kolom (0.1.79): fieldKey kolom salah +
     // nonce supaya scroll ke kolom itu jalan tiap kali
     // Simpan/Tes ditekan, walau error-nya sama.
+    // Editor ringkas 0.2.22 (poin 2): kolom Proxy Jarak
+    // Jauh hanya tampil saat toggle-nya ON. Awal ON hanya
+    // bila konfig yang diedit memang sudah memakai proxy,
+    // supaya yang aktif tidak tersembunyi. State UI saja.
+    var proxyOpen by rememberSaveable(initial, initialMode) {
+        mutableStateOf(initial?.proxyHost?.isNotBlank() == true)
+    }
     var errorField by rememberSaveable(initial, initialMode) {
         mutableStateOf<String?>(null)
     }
@@ -1564,7 +1571,7 @@ fun ConfigEditorForm(
             EditorField(
                 label = when {
                     draft.mode == TunnelMode.SLOW_DNS ->
-                        "Port SSH (opsional)"
+                        "Port SSH (info akun, opsional)"
                     draft.mode == TunnelMode.PSIPHON ->
                         "Port (opsional, tersimpan saja)"
                     draft.mode == TunnelMode.WIREGUARD ||
@@ -1584,15 +1591,19 @@ fun ConfigEditorForm(
                     !(draft.mode == TunnelMode.OPEN_VPN &&
                         draft.rawOvpnConfig.isNotBlank() &&
                         OpenVpn.parse(draft.rawOvpnConfig).hasRemote),
-                helper = if (draft.mode == TunnelMode.OPEN_VPN &&
-                    draft.rawOvpnConfig.isNotBlank() &&
-                    OpenVpn.parse(draft.rawOvpnConfig).hasRemote
-                ) {
-                    "Diambil dari baris remote profil; " +
-                        "kolom ini diabaikan bila profil " +
-                        "punya remote."
-                } else {
-                    "Angka 1–65535."
+                helper = when {
+                    draft.mode == TunnelMode.SLOW_DNS ->
+                        "Satu angka saja, mis. 5300. Info " +
+                            "akun saja — tidak menentukan " +
+                            "tujuan, server DNSTT yang " +
+                            "menentukan."
+                    draft.mode == TunnelMode.OPEN_VPN &&
+                        draft.rawOvpnConfig.isNotBlank() &&
+                        OpenVpn.parse(draft.rawOvpnConfig).hasRemote ->
+                        "Diambil dari baris remote profil; " +
+                            "kolom ini diabaikan bila profil " +
+                            "punya remote."
+                    else -> "Angka 1–65535."
                 },
                 fieldKey = "port",
                 modifier = Modifier.weight(1f)
@@ -2196,6 +2207,28 @@ fun ConfigEditorForm(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    ToggleRow(
+                        label = "Pakai Proxy Jarak Jauh",
+                        checked = proxyOpen,
+                        onCheckedChange = { on ->
+                            proxyOpen = on
+                            if (!on) {
+                                // OFF = nilai dikosongkan,
+                                // supaya proxy tidak diam-diam
+                                // tetap dipakai engine.
+                                draft = draft.copy(
+                                    proxyHost = "",
+                                    proxyPort = "",
+                                    proxyScheme = "",
+                                    remoteProxyUsername = "",
+                                    remoteProxyPassword = ""
+                                )
+                            }
+                        },
+                        helper = "OFF = kolom proxy disembunyikan " +
+                            "dan nilainya dikosongkan."
+                    )
+                    if (proxyOpen) {
                     val proxySchemes = listOf(
                         "", "http", "https", "socks5", "socks4a", "socks4"
                     )
@@ -2254,6 +2287,7 @@ fun ConfigEditorForm(
                             fieldKey = "proxyPassword",
                             modifier = Modifier.weight(1f)
                         )
+                    }
                     }
                     UdpGwFields(
                         draft = draft,
@@ -3042,14 +3076,16 @@ private fun SlowDnsResolverFields(
             draft.slowDnsType == SlowDnsType.DOT,
         helper = when (draft.slowDnsType) {
             SlowDnsType.DOH ->
-                "Wajib URL https. Kosong ditolak saat simpan."
+                "Satu alamat saja, jangan digabung garis miring. Wajib URL https; kosong ditolak saat simpan."
             SlowDnsType.DOT ->
-                "Wajib host:853. Kosong ditolak saat simpan."
+                "Satu alamat saja, jangan digabung garis miring. Wajib host:853; kosong ditolak saat simpan."
             SlowDnsType.UDP ->
-                "Resolver UDP tunnel DNSTT. Kosong = 8.8.8.8:53."
+                "Satu alamat saja, jangan digabung garis miring. Kosong = 8.8.8.8:53."
             SlowDnsType.AUTO ->
-                "URL https = DoH, akhiran :853 = DoT, " +
-                    "selain itu UDP. Kosong = UDP 8.8.8.8:53."
+                "Satu alamat saja, jangan digabung " +
+                    "garis miring. UDP: angka IP mis. " +
+                    "1.1.1.1 — DoH: alamat https — " +
+                    "DoT: host:853. Kosong = UDP 8.8.8.8:53."
         },
         fieldKey = "slowDnsResolver"
     )
