@@ -60,8 +60,11 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * STUN/DNS/TCP/HTTP, target STUN + URL, interval, batas
  * waktu, ambang kegagalan, jeda coba ulang — semua nyata:
  * disimpan persisten (AppSettingsStore) dan dibaca service
- * tiap siklus, jadi perubahan saat terhubung langsung
- * berlaku. Hasil ping tampil di log Home.
+ * tiap siklus, jadi perubahan saat terhubung biasanya
+ * mulai berlaku siklus berikutnya. Hasil ping tampil di
+ * log Home; ping gagal belum tentu tunnel putus (bisa
+ * target/server/jaringan), teks halaman tidak mengklaim
+ * mutlak (batch 5 kelompok C).
  *
  * Catatan jujur di halaman: STUN butuh UDP umum (mode SSH
  * + SlowDNS hanya DNS port 53), sambung ulang Reset/
@@ -178,8 +181,11 @@ fun AutoPingSettingsScreen(
                 "Ping berkala lewat tunnel, hasil tampil di log " +
                     "Home. Perubahan di halaman ini wajib " +
                     "Simpan — keluar tanpa Simpan, perubahan " +
-                    "dibuang. Sesudah Simpan berlaku langsung " +
-                    "walau terhubung."
+                    "dibuang. Sesudah Simpan biasanya mulai " +
+                    "berlaku pada siklus ping berikutnya walau " +
+                    "terhubung; hasil ping sendiri tergantung " +
+                    "mode, server, dan jaringan, jadi ping " +
+                    "gagal belum tentu tunnel putus."
             ),
             color = LuwakTokens.Muted,
             fontSize = 11.sp
@@ -215,14 +221,20 @@ fun AutoPingSettingsScreen(
                                 "di Panel Log Mini (Beranda) " +
                                 "yang menentukan."
                         AutoPingMode.KEEP_ALIVE ->
-                            "Ping berkala, hasil di log. Koneksi " +
-                                "tidak disentuh walau ping gagal."
+                            "Ping berkala, hasil di log. Mode " +
+                                "ini tidak memicu sambung ulang " +
+                                "walau ping gagal — koneksi " +
+                                "tetap bisa putus karena sebab " +
+                                "lain (jaringan/server)."
                         AutoPingMode.RESET ->
                             "Gagal mencapai ambang berturut-turut " +
-                                "\u2192 sambung ulang tunnel otomatis."
+                                "\u2192 aplikasi mencoba sambung " +
+                                "ulang tunnel; berhasil atau " +
+                                "tidak tergantung jaringan/server."
                         AutoPingMode.AGGRESSIVE ->
-                            "Seperti Reset, plus coba ulang " +
-                                "berkala bila sambung ulangnya gagal."
+                            "Seperti Reset, plus mencoba ulang " +
+                                "berkala bila sambung ulangnya " +
+                                "gagal, sampai batas percobaan."
                     }
                 ),
                 color = LuwakTokens.Muted,
@@ -288,14 +300,20 @@ fun AutoPingSettingsScreen(
                             "umum — di SSH/SlowDNS gagal jujur, " +
                             "pakai DNS/TCP/HTTP."
                     AutoPingMethod.DNS ->
-                        "Query DNS (UDP 53) lewat tunnel. Jalan di " +
-                            "semua mode, termasuk SSH."
+                        "Query DNS (UDP 53) lewat tunnel. " +
+                            "Dirancang jalan di mode SSH juga, " +
+                            "tetapi bisa gagal bila server/" +
+                            "jaringan menolak DNS itu."
                     AutoPingMethod.TCP ->
-                        "TCP connect ke host:port URL lewat tunnel. " +
-                            "Jalan di semua mode."
+                        "TCP connect ke host:port URL lewat " +
+                            "tunnel. Bisa gagal bila target " +
+                            "tidak bisa dijangkau dari server."
                     AutoPingMethod.HTTP ->
-                        "HTTP(S) GET lewat tunnel; HTTPS pakai TLS + " +
-                            "verifikasi hostname beneran."
+                        "HTTP(S) GET lewat tunnel; HTTPS pakai " +
+                            "TLS + verifikasi hostname. " +
+                            "Target yang menolak/memblokir " +
+                            "permintaan bisa terbaca gagal " +
+                            "walau tunnel jalan."
                 },
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
@@ -421,8 +439,10 @@ fun AutoPingSettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Baris ping (ms) + Mbps. OFF = disembunyikan, " +
-                            "monitor tetap jalan.",
+                        "Baris ping (ms) + Mbps. OFF = baris " +
+                            "disembunyikan; monitor biasanya " +
+                            "tetap jalan selama saklar utama " +
+                            "Panel Log Mini ON.",
                         color = LuwakTokens.Muted,
                         fontSize = 11.sp
                     )

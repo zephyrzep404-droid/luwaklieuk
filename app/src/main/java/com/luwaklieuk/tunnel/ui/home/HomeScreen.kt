@@ -584,7 +584,101 @@ fun HomeScreen(
                         }
                     }
                 }
+                if (visibleCards.isEmpty()) {
+                    // Kartu kosong (sebaiknya audit
+                    // ulang): semua kartu disembunyikan
+                    // tidak boleh menyisakan ruang kosong
+                    // tanpa penjelas/cara mengembalikan.
+                    Text(
+                        tr(
+                            "Semua kartu Beranda " +
+                                "disembunyikan — tampilkan " +
+                                "lagi lewat Pengaturan › " +
+                                "Kartu Beranda."
+                        ),
+                        color = LuwakTokens.Muted,
+                        fontSize = 11.5.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp)
+                    )
+                }
                 if (state.selectedMode == TunnelMode.V2RAY) {
+                    // Label opsi sementara (audit ulang
+                    // nomor 8): chip/toggle di bawah
+                    // tidak menulis konfig tersimpan;
+                    // diterapkan ke salinan efektif saat
+                    // CONNECT, dan Jalur Terpilih sudah
+                    // dihitung dari salinan yang sama.
+                    // Keadaan yang membuat opsi tidak
+                    // dipakai disebut apa adanya.
+                    Text(
+                        tr("OPSI V2RAY SEMENTARA"),
+                        color = LuwakTokens.Gold,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(
+                            horizontal = 2.dp
+                        )
+                    )
+                    val activeMode = state.config?.mode
+                    Text(
+                        tr(
+                            when {
+                                state.activeConfigRawV2rayJson ->
+                                    "Konfig aktif memakai Raw " +
+                                        "JSON — opsi di bawah " +
+                                        "diabaikan saat " +
+                                        "CONNECT; Jalur " +
+                                        "Terpilih tetap " +
+                                        "Raw JSON."
+                                activeMode == null ->
+                                    "Belum ada konfig aktif " +
+                                        "— pilihan di bawah " +
+                                        "belum dipakai. " +
+                                        "Impor/buat konfig " +
+                                        "V2Ray dulu; pilihan " +
+                                        "ini diterapkan saat " +
+                                        "CONNECT dan tidak " +
+                                        "tersimpan ke konfig."
+                                activeMode !=
+                                    TunnelMode.V2RAY ->
+                                    "Konfig aktif mode " +
+                                        "${activeMode.label} " +
+                                        "— opsi di bawah " +
+                                        "tidak mengubahnya " +
+                                        "dan CONNECT ditolak " +
+                                        "selama mode dipilih " +
+                                        "beda. Buat/pilih " +
+                                        "konfig V2Ray untuk " +
+                                        "memakainya."
+                                state.v2rayOptionsPending ->
+                                    "Pilihan di bawah beda " +
+                                        "dari konfig " +
+                                        "tersimpan. Jalur " +
+                                        "Terpilih sudah " +
+                                        "mengikuti pilihan " +
+                                        "sementara ini; " +
+                                        "diterapkan saat " +
+                                        "CONNECT dan tidak " +
+                                        "tersimpan ke konfig."
+                                else ->
+                                    "Pilihan di bawah sama " +
+                                        "dengan konfig aktif. " +
+                                        "Mengubahnya hanya " +
+                                        "berlaku sementara " +
+                                        "saat CONNECT dan " +
+                                        "tidak tersimpan ke " +
+                                        "konfig."
+                            }
+                        ),
+                        color = LuwakTokens.Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(
+                            horizontal = 2.dp
+                        )
+                    )
                     V2RayOptions(
                         state = state,
                         onSelectV2RayProtocol = onSelectV2RayProtocol,
@@ -782,6 +876,11 @@ private fun LogOverlayPanel(
         )
     }
     val lastLogs = logs.takeLast(count)
+    // Panel kosong (sebaiknya audit ulang): aksi log
+    // dan pilihan jumlah baris nonaktif sampai ada
+    // log nyata. Switch Auto Ping TIDAK ikut mati —
+    // itu saklar utama ping, bukan aksi log.
+    val hasLogs = logs.isNotEmpty()
     val logScroll = rememberScrollState()
     LaunchedEffect(lastLogs.size, count) {
         logScroll.scrollTo(logScroll.maxValue)
@@ -816,7 +915,11 @@ private fun LogOverlayPanel(
             )
             Text(
                 text = "$count " + tr("TERAKHIR") + " \u25be",
-                color = LuwakTokens.White,
+                color = if (hasLogs) {
+                    LuwakTokens.White
+                } else {
+                    LuwakTokens.Muted
+                },
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -825,10 +928,17 @@ private fun LogOverlayPanel(
                     .heightIn(min = 40.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .border(
-                        1.dp, LuwakTokens.Cyan,
+                        1.dp,
+                        if (hasLogs) {
+                            LuwakTokens.Cyan
+                        } else {
+                            LuwakTokens.CardBorder
+                        },
                         RoundedCornerShape(999.dp)
                     )
-                    .clickable { countOpen = !countOpen }
+                    .clickable(enabled = hasLogs) {
+                        countOpen = !countOpen
+                    }
                     .padding(horizontal = 9.dp, vertical = 11.dp)
             )
             CollapseChevron(
@@ -837,7 +947,7 @@ private fun LogOverlayPanel(
             )
         }
         if (expanded) {
-        if (countOpen) {
+        if (countOpen && hasLogs) {
             Spacer(Modifier.height(8.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -906,7 +1016,9 @@ private fun LogOverlayPanel(
             Text(
                 text = tr(
                     "Belum ada log \u2014 aktivitas " +
-                        "koneksi akan tampil di sini."
+                        "koneksi akan tampil di sini. " +
+                        "Salin/Hapus/Ekspor aktif " +
+                        "sesudah ada log."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.5.sp
@@ -956,14 +1068,20 @@ private fun LogOverlayPanel(
             ).forEach { (label, action) ->
                 Text(
                     label,
-                    color = LuwakTokens.Cyan,
+                    color = if (hasLogs) {
+                        LuwakTokens.Cyan
+                    } else {
+                        LuwakTokens.Muted
+                    },
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
                         .heightIn(min = 40.dp)
-                        .clickable { action() }
+                        .clickable(enabled = hasLogs) {
+                            action()
+                        }
                         .padding(
                             horizontal = 6.dp, vertical = 11.dp
                         )

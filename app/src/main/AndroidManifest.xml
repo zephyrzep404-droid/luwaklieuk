@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Ganti IP Terjadwal: pasang ulang alarm sesudah
+         HP restart (alarm terhapus sistem saat reboot).
+         Receiver-nya exported=false, hanya broadcast
+         sistem BOOT_COMPLETED/MY_PACKAGE_REPLACED. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 0.2.23 pindai QR konfig: kamera hanya saat user
          mengetuk Pindai QR, izin runtime diminta sistem.
          uses-feature tidak wajib: HP tanpa kamera tetap
@@ -149,6 +154,20 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.luwaklieuk.tunnel.action.IP_RENEW" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Ganti IP Terjadwal sesudah reboot/update:
+             exported=false (broadcast sistem tetap
+             sampai, aplikasi lain tidak bisa memicu);
+             hanya memasang ulang alarm bila switch ON,
+             tidak menjalankan mode pesawat sendiri. -->
+        <receiver
+            android:name=".service.IpRenewBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

@@ -47,6 +47,10 @@ import java.net.Proxy
 data class ToolsUiState(
     val splitMode: SplitMode = SplitMode.ALL,
     val hotspotEnabled: Boolean = false,
+    /** Hotspot sedang diminta menyala, callback sistem
+     * belum datang (batch 5 kelompok C: cegah dobel
+     * start + OFF saat mulai kalah callback). */
+    val hotspotStarting: Boolean = false,
     val lastPingMs: Int? = null,
     val lastIp: String = "—",
     val lastDns: String = "—",
@@ -77,6 +81,13 @@ data class ToolsUiState(
     val shareCode: String? = null,
     val diagnosticsRunning: Boolean = false,
     val diagnosticsLines: List<String> = emptyList(),
+    /** Waktu cek Diagnostik terakhir selesai; null =
+     * belum pernah dicek (hasil lama tidak menyamar
+     * sebagai keadaan sekarang). */
+    val diagnosticsCheckedAtMs: Long? = null,
+    /** Peringatan daftar server gagal dibaca/dekripsi
+     * (ServerListStore.loadWarning), null bila normal. */
+    val serverListWarning: String? = null,
     // 0.2.29 poin 7: Ganti IP Terjadwal.
     val ipRenew: IpRenewSettings = IpRenewSettings(),
     val ipRenewAssistant: String = "",
@@ -111,6 +122,23 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     private var hotspotReservation: WifiManager.LocalOnlyHotspotReservation? = null
 
+    /**
+     * Generasi permintaan hotspot: naik tiap start/stop.
+     * Callback sistem yang datang terlambat untuk
+     * generasi lama (user sudah OFF / start ulang)
+     * diabaikan — reservasi basi langsung ditutup,
+     * tidak menimpa keadaan sekarang (race hotspot).
+     */
+    private var hotspotGeneration: Int = 0
+
+    /**
+     * Generasi ping host: naik bila host aktif berubah.
+     * Hasil ping host lama yang selesai sesudah host
+     * berganti dibuang, tidak ditampilkan sebagai hasil
+     * host sekarang.
+     */
+    private var pingGeneration: Int = 0
+
     init {
         // Pulihkan status toggle Per-app VPN yang tersimpan;
         // tanpa ini toggle selalu OFF lagi setelah aplikasi ditutup.
@@ -143,7 +171,17 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Host server dari config aktif (diisi MainActivity). Null = pakai default. */
     fun setServerHost(host: String?) {
-        serverHost = host?.takeIf { it.isNotBlank() }
+        val next = host?.takeIf { it.isNotBlank() }
+        if (next == serverHost) return
+        serverHost = next
+        // Host berganti: hasil ping host lama tidak lagi
+        // mewakili host sekarang — bersihkan, dan ping
+        // yang sedang jalan hasilnya dibuang saat selesai
+        // (generasi naik).
+        pingGeneration++
+        _uiState.update {
+            it.copy(lastPingMs = null, pingResult = null)
+        }
     }
 
     /** Server DNS untuk Test DNS (diisi MainActivity). Null = pakai 1.1.1.1. */
@@ -206,11 +244,28 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     fun runPing() {
         if (_uiState.value.pingRunning) return
         val host = serverHost ?: "1.1.1.1"
+        val generation = pingGeneration
         _uiState.update {
             it.copy(pingRunning = true, pingResult = "Mengeping $host…")
         }
         viewModelScope.launch(Dispatchers.IO) {
             val (avgMs, error) = Ping.pingHost(host)
+            if (generation != pingGeneration) {
+                // Host aktif berganti selama ping jalan:
+                // hasil ini milik host lama, jangan
+                // ditampilkan sebagai hasil host sekarang.
+                _uiState.update {
+                    it.copy(
+                        pingRunning = false,
+                        pingResult = "Host aktif berganti " +
+                            "selama ping — hasil host " +
+                            "lama dibuang, jalankan lagi.",
+                        notice = "Ping dibuang: host aktif " +
+                            "berganti, jalankan lagi."
+                    )
+                }
+                return@launch
+            }
             if (avgMs != null) {
                 _uiState.update {
                     it.copy(
@@ -466,20 +521,43 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             }
             return
         }
-        if (_uiState.value.hotspotEnabled) return // sudah jalan
+        // Race hotspot (batch 5 kelompok C): dobel ketuk /
+        // izin + initialAction bersamaan tidak boleh
+        // start dua kali — reservasi pertama akan bocor
+        // tertimpa callback kedua.
+        if (_uiState.value.hotspotEnabled ||
+            _uiState.value.hotspotStarting
+        ) {
+            return
+        }
         val app = getApplication<Application>()
         val wifiManager = app.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         if (wifiManager == null) {
             _uiState.update { it.copy(notice = "Hotspot gagal: WifiManager tidak tersedia di perangkat ini") }
             return
         }
+        val generation = ++hotspotGeneration
+        _uiState.update {
+            it.copy(
+                hotspotStarting = true,
+                notice = "Hotspot lokal sedang dinyalakan…"
+            )
+        }
         val callback = object : WifiManager.LocalOnlyHotspotCallback() {
             override fun onStarted(reservation: WifiManager.LocalOnlyHotspotReservation) {
+                if (generation != hotspotGeneration) {
+                    // User sudah OFF / start ulang sebelum
+                    // sistem menjawab: tutup reservasi basi
+                    // ini, jangan hidupkan UI lagi.
+                    runCatching { reservation.close() }
+                    return
+                }
                 hotspotReservation = reservation
                 val (ssid, password) = hotspotCredentials(reservation)
                 _uiState.update {
                     it.copy(
                         hotspotEnabled = true,
+                        hotspotStarting = false,
                         hotspotSsid = ssid,
                         hotspotPassword = password,
                         notice = "Hotspot lokal aktif • SSID: ${ssid ?: "—"}"
@@ -488,10 +566,12 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             override fun onStopped() {
+                if (generation != hotspotGeneration) return
                 hotspotReservation = null
                 _uiState.update {
                     it.copy(
                         hotspotEnabled = false,
+                        hotspotStarting = false,
                         hotspotSsid = null,
                         hotspotPassword = null,
                         notice = "Hotspot lokal dimatikan"
@@ -500,6 +580,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             override fun onFailed(reason: Int) {
+                if (generation != hotspotGeneration) return
                 hotspotReservation = null
                 val detail = when (reason) {
                     WifiManager.LocalOnlyHotspotCallback.ERROR_GENERIC ->
@@ -515,6 +596,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         hotspotEnabled = false,
+                        hotspotStarting = false,
                         hotspotSsid = null,
                         hotspotPassword = null,
                         notice = "Hotspot gagal: $detail"
@@ -530,12 +612,22 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             @Suppress("DEPRECATION")
             wifiManager.startLocalOnlyHotspot(callback, Handler(Looper.getMainLooper()))
         } catch (e: SecurityException) {
+            // Batalkan generasi ini: callback terlambat
+            // (kalau ada) tidak boleh menghidupkan UI.
+            hotspotGeneration++
             _uiState.update {
-                it.copy(notice = "Izin dibutuhkan untuk hotspot lokal — izinkan lalu coba lagi")
+                it.copy(
+                    hotspotStarting = false,
+                    notice = "Izin dibutuhkan untuk hotspot lokal — izinkan lalu coba lagi"
+                )
             }
         } catch (e: Exception) {
+            hotspotGeneration++
             _uiState.update {
-                it.copy(notice = "Hotspot gagal: ${e.message ?: "kesalahan tidak diketahui"}")
+                it.copy(
+                    hotspotStarting = false,
+                    notice = "Hotspot gagal: ${e.message ?: "kesalahan tidak diketahui"}"
+                )
             }
         }
     }
@@ -556,14 +648,26 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Matikan hotspot lokal: tutup reservasi, bersihkan SSID/password dari layar. */
     fun stopHotspot() {
-        hotspotReservation?.close()
+        val wasStarting = _uiState.value.hotspotStarting
+        // Naikkan generasi DULU: callback onStarted yang
+        // datang sesudah OFF ini dianggap basi dan
+        // reservasinya langsung ditutup di callback.
+        hotspotGeneration++
+        runCatching { hotspotReservation?.close() }
         hotspotReservation = null
         _uiState.update {
             it.copy(
                 hotspotEnabled = false,
+                hotspotStarting = false,
                 hotspotSsid = null,
                 hotspotPassword = null,
-                notice = "Hotspot lokal dimatikan"
+                notice = if (wasStarting) {
+                    "Hotspot lokal dibatalkan — bila sistem " +
+                        "telanjur menyalakannya, langsung " +
+                        "dimatikan."
+                } else {
+                    "Hotspot lokal dimatikan"
+                }
             )
         }
     }
@@ -579,7 +683,12 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             }
         }.getOrDefault(emptyMap())
         _uiState.update {
-            it.copy(loadBalance = settings, profileNames = names)
+            it.copy(
+                loadBalance = settings,
+                profileNames = names,
+                serverListWarning =
+                    ServerListStore.loadWarning
+            )
         }
     }
 
@@ -955,10 +1064,25 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             lines += "Versi Luwaklieuk: $version"
             lines += "Android: ${Build.VERSION.RELEASE} " +
                 "(API ${Build.VERSION.SDK_INT})"
+            // Daftar server gagal dekripsi tidak boleh
+            // tampil kosong tanpa peringatan di sini juga.
+            ServerListStore.loadWarning?.let { warning ->
+                lines += warning
+            }
+            val checkedAt = System.currentTimeMillis()
+            val checkedText = java.text.SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss",
+                java.util.Locale.getDefault()
+            ).format(java.util.Date(checkedAt))
             _uiState.update {
                 it.copy(
                     diagnosticsRunning = false,
-                    diagnosticsLines = lines,
+                    diagnosticsLines =
+                        listOf("Waktu cek: $checkedText") +
+                            lines,
+                    diagnosticsCheckedAtMs = checkedAt,
+                    serverListWarning =
+                        ServerListStore.loadWarning,
                     notice = "Diagnostik selesai — " +
                         "${lines.size} baris hasil cek nyata"
                 )
@@ -972,7 +1096,8 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
-        hotspotReservation?.close()
+        hotspotGeneration++
+        runCatching { hotspotReservation?.close() }
         hotspotReservation = null
         super.onCleared()
     }

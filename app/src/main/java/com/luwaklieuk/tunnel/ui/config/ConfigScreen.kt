@@ -53,6 +53,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.core.config.StoredServer
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Halaman Konfig gabungan 0.1.72 (mock disetujui conk):
@@ -195,11 +199,55 @@ fun ConfigScreen(
     // Konfirmasi hapus (audit 0.1.10): ikon sampah bersebelahan
     // dengan bintang/pensil, hapus tanpa konfirmasi rawan salah ketuk.
     var pendingDelete by remember { mutableStateOf<StoredServer?>(null) }
+    // Pencarian daftar server (sebaiknya batch 5):
+    // remember biasa, BUKAN rememberSaveable — kata
+    // pencarian bisa berupa host akun, tidak masuk
+    // saved-state.
+    var serverSearch by remember { mutableStateOf("") }
     pendingDelete?.let { server ->
+        // Sebaiknya batch 5: hapus konfig AKTIF
+        // mempromosikan entri pertama — akibatnya
+        // disebut SEBELUM hapus, dengan nama konfig
+        // yang akan jadi aktif, bukan sesudahnya saja.
+        val promoted = if (server.id == state.activeConfigId) {
+            state.servers.firstOrNull { it.id != server.id }
+        } else {
+            null
+        }
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(tr("Hapus konfig?")) },
-            text = { Text("\"${server.config.name}\" ${tr("akan dihapus dari daftar server.")}") },
+            text = {
+                Text(
+                    "\"${server.config.name}\" " +
+                        tr("akan dihapus dari daftar server.") +
+                        when {
+                            server.id != state.activeConfigId ->
+                                ""
+                            promoted != null ->
+                                "\n\n" + tr(
+                                    "Ini konfig aktif. Sesudah " +
+                                        "dihapus, konfig aktif " +
+                                        "pindah ke entri pertama:"
+                                ) + " \"${promoted.config.name}\"" +
+                                    if (promoted.config.isExpired) {
+                                        " " + tr(
+                                            "(sudah kedaluwarsa, " +
+                                                "tidak bisa CONNECT)"
+                                        )
+                                    } else {
+                                        ""
+                                    } + "."
+                            else ->
+                                "\n\n" + tr(
+                                    "Ini konfig aktif dan " +
+                                        "satu-satunya di daftar — " +
+                                        "sesudah dihapus belum " +
+                                        "ada konfig aktif."
+                                )
+                        }
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteConfig(server.id)
@@ -246,6 +294,23 @@ fun ConfigScreen(
                         maxLines = 10,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    // Temuan 11: dialog menyebut apa yang
+                    // akan diimpor (jumlah baris terisi),
+                    // bukan generik. Isi tempel sendiri
+                    // tidak diulang di teks lain.
+                    val pasteLines = pasteText.lines()
+                        .count { it.isNotBlank() }
+                    if (pasteLines > 0) {
+                        Text(
+                            tr("Akan diimpor:") +
+                                " $pasteLines " +
+                                tr("baris terisi") +
+                                " (${pasteText.length} " +
+                                tr("karakter") + ").",
+                            color = LuwakTokens.Muted,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -389,7 +454,10 @@ fun ConfigScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        tr("File cadangan ini terkunci kata sandi. Masukkan kata sandi saat cadangan dibuat."),
+                        tr("File cadangan") + " \"" +
+                            state.pendingBackupLockedName +
+                            "\" " +
+                            tr("terkunci kata sandi. Masukkan kata sandi saat cadangan dibuat."),
                         color = LuwakTokens.Muted,
                         fontSize = 12.sp
                     )
@@ -471,7 +539,10 @@ fun ConfigScreen(
             title = { Text(tr("Pulihkan Cadangan?")) },
             text = {
                 Text(
-                    tr("Cadangan berisi") + " $backupCount " +
+                    (state.pendingRestoreName?.let { name ->
+                        tr("File:") + " \"$name\"\n\n"
+                    } ?: "") +
+                        tr("Cadangan berisi") + " $backupCount " +
                         tr("konfig. Daftar sekarang") +
                         " ${state.servers.size} " + tr("konfig.") +
                         "\n\n" +
@@ -809,6 +880,74 @@ fun ConfigScreen(
                     )
                 }
             }
+            // Pencarian daftar (sebaiknya batch 5):
+            // saring tampilan saja — urutan, aktif,
+            // favorit, dan Ping Semua tetap atas
+            // daftar utuh. Cocok nama/mode/host/file.
+            OutlinedTextField(
+                value = serverSearch,
+                onValueChange = { serverSearch = it },
+                placeholder = {
+                    Text(tr("Cari nama / mode / host / file…"))
+                },
+                singleLine = true,
+                trailingIcon = if (serverSearch.isNotEmpty()) {
+                    {
+                        IconButton(
+                            onClick = { serverSearch = "" },
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Icon(
+                                imageVector = LuwakIcons.Close,
+                                contentDescription =
+                                    tr("Hapus pencarian"),
+                                tint = LuwakTokens.Muted
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            val searchQuery = serverSearch.trim().lowercase()
+            val visibleServers = if (searchQuery.isEmpty()) {
+                state.servers
+            } else {
+                state.servers.filter { server ->
+                    val config = server.config
+                    config.name.lowercase()
+                        .contains(searchQuery) ||
+                        config.mode.label.lowercase()
+                            .contains(searchQuery) ||
+                        config.serverHost.lowercase()
+                            .contains(searchQuery) ||
+                        config.sourceFileName.lowercase()
+                            .contains(searchQuery)
+                }
+            }
+            if (searchQuery.isNotEmpty()) {
+                Text(
+                    tr("Hasil pencarian:") +
+                        " ${visibleServers.size} " +
+                        tr("dari") + " ${state.servers.size} " +
+                        tr("konfig"),
+                    color = LuwakTokens.Muted,
+                    fontSize = 12.sp
+                )
+            }
+            if (visibleServers.isEmpty()) {
+                Text(
+                    tr(
+                        "Tidak ada konfig yang cocok dengan " +
+                            "pencarian itu — daftar utuh " +
+                            "tidak berubah, hapus pencarian " +
+                            "untuk melihat semuanya."
+                    ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 13.sp
+                )
+            }
             Column(
                 modifier = Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
@@ -816,7 +955,7 @@ fun ConfigScreen(
                     .goldCornerLines(LuwakTokens.ChipRadius)
                     .padding(vertical = 2.dp)
             ) {
-                state.servers.forEachIndexed { index, server ->
+                visibleServers.forEachIndexed { index, server ->
                     if (index > 0) HorizontalDivider(color = LuwakTokens.Muted.copy(alpha = 0.18f))
                     ServerRow(
                         server = server,
@@ -980,6 +1119,81 @@ private fun ServerRow(
                 fontSize = 12.sp,
                 maxLines = 2
             )
+            // Badge masa berlaku (sebaiknya batch 5):
+            // hanya konfig bermasa berlaku absolut yang
+            // dapat badge Kedaluwarsa / Belum
+            // kedaluwarsa + tanggalnya (WIB, zona yang
+            // sama dengan pengisian ekspor). Tanpa masa
+            // berlaku = tanpa badge, tidak diklaim
+            // apa-apa. Relatif expiredInDays statis
+            // ditulis apa adanya, bukan sisa nyata.
+            if (config.expiresAtEpochMs > 0L) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement =
+                        Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        if (config.isExpired) {
+                            tr("Kedaluwarsa")
+                        } else {
+                            tr("Belum kedaluwarsa")
+                        },
+                        color = if (config.isExpired) {
+                            LuwakTokens.OnPink
+                        } else {
+                            LuwakTokens.OnCyan
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (config.isExpired) {
+                                    LuwakTokens.Pink
+                                } else {
+                                    LuwakTokens.Cyan
+                                }
+                            )
+                            .padding(
+                                horizontal = 8.dp, vertical = 2.dp
+                            )
+                    )
+                    Text(
+                        (if (config.isExpired) {
+                            tr("berakhir")
+                        } else {
+                            tr("s.d.")
+                        }) + " " +
+                            formatExpiryWib(
+                                config.expiresAtEpochMs
+                            ) + " WIB",
+                        color = if (config.isExpired) {
+                            LuwakTokens.Danger
+                        } else {
+                            LuwakTokens.Muted
+                        },
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else if (config.expiredInDays != null) {
+                Text(
+                    tr("Masa aktif relatif dari sumber:") +
+                        " ${config.expiredInDays} " +
+                        tr(
+                            "hari (bukan sisa nyata dari " +
+                                "sekarang)"
+                        ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (config.sourceFileName.isNotBlank()) {
                 Text(
                     tr("File: ") + config.sourceFileName,
@@ -1073,4 +1287,18 @@ private fun BackupPasswordField(
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+/**
+ * Tanggal masa berlaku badge daftar server, zona
+ * Asia/Jakarta (WIB) — zona yang sama dengan
+ * pengisian masa berlaku di Ekspor, supaya tanggal
+ * yang dibaca sama dengan yang diisi pembuatnya.
+ */
+private fun formatExpiryWib(epochMs: Long): String {
+    val format = SimpleDateFormat(
+        "dd MMM yyyy HH:mm", Locale("id", "ID")
+    )
+    format.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+    return format.format(Date(epochMs))
 }

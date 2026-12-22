@@ -232,7 +232,9 @@ fun ToolsScreen(
                     ToolsAction.CLEAR_CACHE ->
                         viewModel.clearCache()
                     ToolsAction.HOTSPOT ->
-                        if (state.hotspotEnabled) {
+                        if (state.hotspotEnabled ||
+                            state.hotspotStarting
+                        ) {
                             viewModel.stopHotspot()
                         } else {
                             requestHotspot()
@@ -301,6 +303,38 @@ fun ToolsScreen(
             }
         }
 
+        // Daftar server gagal dibaca/dekripsi: tampil
+        // kosong WAJIB dengan peringatan (batch 5
+        // kelompok C), bukan diam-diam seperti memang
+        // belum ada konfig.
+        state.serverListWarning?.let { warning ->
+            Text(
+                tr(warning),
+                color = LuwakTokens.Pink,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(
+                        RoundedCornerShape(
+                            LuwakTokens.ChipRadius
+                        )
+                    )
+                    .background(LuwakTokens.InnerCard)
+                    .border(
+                        1.dp,
+                        LuwakTokens.Pink,
+                        RoundedCornerShape(
+                            LuwakTokens.ChipRadius
+                        )
+                    )
+                    .padding(
+                        horizontal = 12.dp,
+                        vertical = 8.dp
+                    )
+            )
+        }
+
         // 0.2.33 item 35: seksi Per-app VPN dihapus
         // dari Utilitas — satu pintu di Pengaturan.
         // Jalur initialAction PER_APP_VPN tetap ada
@@ -364,12 +398,21 @@ fun ToolsScreen(
                 // dibagikan. Di daftar cukup baris inti ini;
                 // teks penuhnya tetap di halaman fokus
                 // Hotspot (drawer langsung ke sana).
-                caption = "Internet & tunnel TIDAK dibagikan. " +
-                    "Butuh izin Wi-Fi terdekat (Android 13+) " +
-                    "atau lokasi (Android 12 ke bawah).",
-                checked = state.hotspotEnabled,
+                caption = if (state.hotspotStarting) {
+                    "Sedang dinyalakan… ketuk lagi untuk " +
+                        "membatalkan."
+                } else {
+                    "Internet & tunnel TIDAK dibagikan. " +
+                        "Butuh izin Wi-Fi terdekat " +
+                        "(Android 13+) atau lokasi " +
+                        "(Android 12 ke bawah)."
+                },
+                checked = state.hotspotEnabled ||
+                    state.hotspotStarting,
                 onToggle = {
-                    if (state.hotspotEnabled) {
+                    if (state.hotspotEnabled ||
+                        state.hotspotStarting
+                    ) {
                         viewModel.stopHotspot()
                     } else {
                         requestHotspot()
@@ -513,14 +556,37 @@ fun ToolsScreen(
                 label = "Diagnostik",
                 caption = "Jaringan, tunnel, IP, DNS, " +
                     "ping, izin — satu layar.",
-                value = if (state.diagnosticsRunning) {
-                    "berjalan…"
-                } else {
-                    "Jalankan"
+                value = when {
+                    state.diagnosticsRunning -> "berjalan…"
+                    state.diagnosticsCheckedAtMs != null ->
+                        "Cek ulang"
+                    else -> "Jalankan"
                 },
                 enabled = !state.diagnosticsRunning,
                 onClick = viewModel::runDiagnostics
             )
+            state.diagnosticsCheckedAtMs?.let { checkedAt ->
+                Text(
+                    tr(
+                        "Dicek pada " +
+                            java.text.SimpleDateFormat(
+                                "HH:mm:ss",
+                                java.util.Locale
+                                    .getDefault()
+                            ).format(
+                                java.util.Date(checkedAt)
+                            ) +
+                            " — hasil di bawah keadaan saat " +
+                            "itu, bisa basi sesudah " +
+                            "jaringan/tunnel berubah. " +
+                            "Ketuk Cek ulang untuk keadaan " +
+                            "sekarang."
+                    ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             state.diagnosticsLines.forEach { line ->
                 Text(
                     line,
@@ -537,7 +603,10 @@ fun ToolsScreen(
             ToolSwitchRow(
                 label = "Ganti IP Terjadwal",
                 caption = "Mode pesawat otomatis berkala " +
-                    "supaya IP seluler berganti.",
+                    "supaya IP seluler berganti. Jadwal " +
+                    "dipasang ulang sesudah HP restart " +
+                    "bila switch ON (kecuali aplikasi " +
+                    "di-force stop).",
                 checked = state.ipRenew.enabled,
                 onToggle = {
                     viewModel.setIpRenewEnabled(
@@ -712,6 +781,43 @@ fun ToolsScreen(
                 },
                 enabled = !state.cacheRunning,
                 onClick = viewModel::clearCache
+            )
+        }
+
+        // --------------------------------- Tile Quick Settings ---
+        // Penjelasan saja (batch 5 kelompok C): tile QS
+        // selama ini tidak dijelaskan di mana pun.
+        ToolsSectionTitle("TILE QUICK SETTINGS")
+        ToolsGroupCard {
+            Text(
+                tr(
+                    "Luwaklieuk punya tile di panel Quick " +
+                        "Settings (panel geser dari atas " +
+                        "layar). Tile tidak terpasang " +
+                        "otomatis — tambahkan sendiri lewat " +
+                        "Edit panel Quick Settings, cari " +
+                        "Luwaklieuk."
+                ),
+                color = LuwakTokens.White,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+            Text(
+                tr(
+                    "Ketuk tile hanya MEMBUKA aplikasi, " +
+                        "bukan CONNECT/DISCONNECT — izin " +
+                        "VPN dari sistem dan pilihan " +
+                        "konfig/mode ada di dalam aplikasi, " +
+                        "jadi tile tidak pura-pura jadi " +
+                        "tombol toggle. Warna tile (dan " +
+                        "tulisannya di Android 10+) " +
+                        "mengikuti status nyata: " +
+                        "aktif = terhubung, tidak aktif = " +
+                        "terputus."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(bottom = 4.dp)
             )
         }
     }
@@ -1107,6 +1213,9 @@ private fun FocusedToolContent(
                 tr(
                     when {
                         running -> "Berjalan…"
+                        action == ToolsAction.HOTSPOT &&
+                            state.hotspotStarting ->
+                            "Batalkan Hotspot Lokal"
                         action == ToolsAction.HOTSPOT &&
                             state.hotspotEnabled ->
                             "Matikan Hotspot Lokal"

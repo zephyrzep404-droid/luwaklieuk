@@ -139,10 +139,18 @@ fun JalurConfigCard(
     var certDetailOpen by remember {
         androidx.compose.runtime.mutableStateOf(false)
     }
-    LaunchedEffect(state.isConnected) {
-        while (state.isConnected) {
-            nowMs = System.currentTimeMillis()
-            delay(1000L)
+    val expiresAt = state.config?.expiresAtEpochMs ?: 0L
+    // Sisa masa aktif absolut harus ikut berjalan
+    // juga saat DISCONNECTED (dulu nowMs hanya
+    // berdetak saat CONNECTED, sisa tampil basi
+    // selama Home terbuka). 30 detik cukup untuk
+    // presisi jam yang ditampilkan.
+    LaunchedEffect(expiresAt) {
+        if (expiresAt > 0L) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(30_000L)
+            }
         }
     }
     val jalur = state.config?.jalur
@@ -188,9 +196,9 @@ fun JalurConfigCard(
     }
     // Masa aktif SELALU tampil (0.2.1, koreksi conk):
     // dulu baris ini hilang diam-diam kalau konfig tidak
-    // membawa expiry absolut .lwk, dan sisa hari relatif
-    // (expiredInDays) dari impor lain tidak pernah dibaca.
-    val expiresAt = state.config?.expiresAtEpochMs ?: 0L
+    // membawa expiry absolut .lwk. Angka relatif
+    // (expiredInDays) dibaca apa adanya di bawah —
+    // lihat audit ulang nomor 9.
     val expiredInDays = state.config?.expiredInDays
     // Audit v0.2.32: sisa >3 hari netral tanpa ⚠ (dulu
     // "⚠ Kedaluwarsa … sisa 30 hari" terbaca sudah habis),
@@ -232,19 +240,32 @@ fun JalurConfigCard(
             }
         }
         expiredInDays != null -> {
-            when {
-                expiredInDays <= 0 -> {
-                    expiryColor = LuwakTokens.Danger
-                    tr("Masa aktif sudah habis")
-                }
-                expiredInDays <= 3 -> {
-                    expiryColor = Color(0xFFFBBF24)
-                    "⚠ " + tr("Masa aktif: sisa") +
-                        " $expiredInDays " + tr("hari")
-                }
-                else ->
-                    tr("Masa aktif: sisa") +
-                        " $expiredInDays " + tr("hari")
+            // Audit ulang nomor 9: expiredInDays
+            // adalah angka relatif statis dari file
+            // konfig/impor — tidak ada tanggal akhir
+            // dan tidak ada tanggal jangkar, jadi
+            // sisa nyatanya TIDAK bisa dihitung dan
+            // angka yang sama tampil selamanya.
+            // Dulu ditulis "sisa X hari" (merah/
+            // kuning seolah mendesak, "sudah habis"
+            // untuk 0) padahal CONNECT hanya
+            // diblokir expiry absolut. Sekarang
+            // netral dan disebut apa adanya.
+            if (LuwakI18n.isEnglish) {
+                "Active period: config states " +
+                    "$expiredInDays day(s) (relative, " +
+                    "no end date) — actual time left " +
+                    "unknown; this number is not used " +
+                    "by the app to block CONNECT."
+            } else {
+                tr(
+                    "Masa aktif: konfig menyebut " +
+                        "$expiredInDays hari (relatif, " +
+                        "tanpa tanggal akhir) — sisa " +
+                        "nyata tidak diketahui; angka " +
+                        "ini tidak dipakai aplikasi " +
+                        "untuk memblokir CONNECT."
+                )
             }
         }
         state.config == null ->
@@ -302,6 +323,25 @@ fun JalurConfigCard(
                     // kepotong titik-titik (mock perbaikan).
                     softWrap = true
                 )
+                if (state.v2rayOptionsPending) {
+                    // Audit ulang nomor 8: Jalur di
+                    // atas sudah mengikuti opsi V2Ray
+                    // sementara Home — sebut statusnya
+                    // di kartu ini juga, bukan hanya
+                    // label di atas chip, supaya tidak
+                    // terbaca sebagai isi konfig
+                    // tersimpan.
+                    Text(
+                        tr(
+                            "termasuk opsi V2Ray " +
+                                "sementara — belum " +
+                                "tersimpan ke konfig"
+                        ),
+                        color = LuwakTokens.Gold,
+                        fontSize = 10.5.sp,
+                        softWrap = true
+                    )
+                }
             }
             if (jalur != null) {
                 Text(
@@ -490,7 +530,11 @@ fun JalurConfigCard(
                     FontWeight.Bold
                 },
                 // 0.2.17: sisa masa aktif terbaca penuh.
-                maxLines = 2,
+                // Penjelas relatif nomor 9 lebih
+                // panjang — 3 baris supaya ekornya
+                // ("tidak memblokir CONNECT") tidak
+                // kepotong di layar sempit.
+                maxLines = 3,
                 softWrap = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -625,6 +669,25 @@ fun TrafficRingkasCard(
         }
         if (expanded) {
             Spacer(Modifier.height(4.dp))
+            // Legenda grafik (sebaiknya audit ulang):
+            // warna titik = warna garis Canvas di
+            // bawah (cyan download, pink upload),
+            // bukan sekadar label kotak rate.
+            Row(
+                horizontalArrangement =
+                    Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TrafficLegendItem(
+                    color = LuwakTokens.Cyan,
+                    label = "↓ " + tr("Download")
+                )
+                TrafficLegendItem(
+                    color = LuwakTokens.Pink,
+                    label = "↑ " + tr("Upload")
+                )
+            }
+            Spacer(Modifier.height(4.dp))
             Box(modifier = Modifier.fillMaxWidth()) {
             Canvas(
                 modifier = Modifier
@@ -711,6 +774,34 @@ fun TrafficRingkasCard(
                 )
             }
         }
+    }
+}
+
+/** Satu entri legenda grafik Trafik: titik warna
+ * garis + label arahnya. */
+@Composable
+private fun TrafficLegendItem(
+    color: Color,
+    label: String
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            color = LuwakTokens.White,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

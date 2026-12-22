@@ -19,6 +19,16 @@ package com.luwaklieuk.tunnel.core
  * (TLD apa pun, bukan daftar tetap), username, dan token
  * panjang mirip kunci (hex/base64 >= 32 karakter
  * bercampur huruf+angka, mis. pin SHA256 / public key).
+ *
+ * Batch 5 (audit ulang v0.2.33, temuan 14): saringan
+ * dilengkapi proxy (host/username/password), payload
+ * (baris payload utuh), JSON mentah (publicKey,
+ * secretKey, serverName, address, path, plugin, juga
+ * bentuk ter-escape \"key\": \"value\"), pin SHA256
+ * (heksa polos maupun titik-dua), dan shortId REALITY.
+ * Host satu label sesudah kata penanda / bentuk
+ * host:port kini disamarkan juga di salin/ekspor,
+ * bukan hanya tampilan.
  */
 object LogSanitizer {
     // Link konfig membawa host + kredensial sekaligus:
@@ -37,14 +47,59 @@ object LogSanitizer {
     private val bearer = Regex(
         """(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"""
     )
+    // Kunci JSON yang nilainya rahasia/identitas server:
+    // kredensial, kunci, pin, shortId, payload, proxy,
+    // SNI/serverName, address/host raw JSON, path WS,
+    // plugin SS, serviceName gRPC.
+    private const val SECRET_JSON_KEYS =
+        "password|passwd|pass|pwd|token|secret|api[-_]?key|" +
+            "access[-_]?token|refresh[-_]?token|auth|cookie|" +
+            "private[-_]?key|public[-_]?key|secret[-_]?key|" +
+            "preshared[-_]?key|psk|short[-_]?id|uuid|payload|" +
+            "proxy|proxy[-_]?host|proxy[-_]?username|" +
+            "proxy[-_]?password|sni|server[-_]?name|host|" +
+            "server|address|endpoint|resolver|pin|" +
+            "pin[-_]?sha256|sha256|obfs|obfs[-_]?password|" +
+            "plugin|path|service[-_]?name"
     // "password": "nilai" / 'token': 'nilai' (JSON/log core).
     private val secretJson = Regex(
-        """(?i)(["'](?:password|passwd|pass|pwd|token|secret|api[-_]?key|access[-_]?token|refresh[-_]?token|auth|cookie|private[-_]?key|preshared[-_]?key|psk|short[-_]?id|uuid)["']\s*:\s*["'])[^"']*(["'])"""
+        """(?i)(["'](?:$SECRET_JSON_KEYS)["']\s*:\s*["'])[^"']*(["'])"""
+    )
+    // JSON mentah yang tertanam sebagai string ter-escape
+    // di log: {\"password\":\"nilai\"} — pola di atas
+    // gagal karena backslash sebelum titik dua, nilainya
+    // dulu lolos utuh.
+    private val secretJsonEscaped = Regex(
+        """(?i)(\\"(?:$SECRET_JSON_KEYS)\\"\s*:\s*\\")(?:\\.|[^"\\])*(\\")"""
     )
     // password=nilai / token: nilai / api-key nilai.
+    // Kunci identitas host TIDAK di sini (pemisah spasi
+    // akan menyamarkan kata biasa: "server tidak
+    // merespons"); mereka di hostKv yang wajib [:=].
     private val secretKv = Regex(
-        """(?i)\b(password|passwd|pass|pwd|token|secret|api[-_]?key|access[-_]?token|refresh[-_]?token|cookie|private[-_]?key|preshared[-_]?key|psk)\b(\s*[:=]\s*|\s+)\S+"""
+        """(?i)\b(password|passwd|pass|pwd|token|secret|api[-_]?key|access[-_]?token|refresh[-_]?token|cookie|private[-_]?key|public[-_]?key|secret[-_]?key|preshared[-_]?key|psk|short[-_]?id|pin(?:[-_]?sha256)?|sha256|obfs(?:[-_]?password)?|proxy[-_]?(?:username|password|user|pass))\b(\s*[:=]\s*|\s+)\S+"""
     )
+    // host=nilai / sni: nilai / proxy=host:port /
+    // serverName: nilai — wajib pemisah [:=] supaya
+    // kalimat log biasa tidak ikut tersamar.
+    private val hostKv = Regex(
+        """(?i)\b(host|server|sni|server[-_]?name|address|endpoint|resolver|proxy(?:[-_]?host)?|plugin|service[-_]?name|path)(\s*[:=]\s*)\S+"""
+    )
+    // Baris payload utuh: "Payload: GET http://[host]..."
+    // nilainya mengandung spasi + token [host]/[crlf],
+    // jadi disamarkan sampai akhir baris. Syarat bentuk
+    // payload ([, URL, \r, /) supaya label status
+    // "Payload: aktif" tidak ikut terhapus.
+    private val payloadLine = Regex(
+        """(?i)\b(payload\s*[:=]\s*)(?=[^\n]*(?:\[|https?://|\\r|\\n|\s/)).+"""
+    )
+    // Pin sidik jari heksa titik-dua (SHA256 sertifikat
+    // Hysteria2: aa:bb:cc:... 32 pasang) dan heksa polos
+    // panjang (pin/public key DNSTT/entry hex).
+    private val colonHexPin = Regex(
+        """\b(?:[0-9a-fA-F]{2}:){7,}[0-9a-fA-F]{2}\b"""
+    )
+    private val hexToken = Regex("""\b[0-9a-fA-F]{32,}\b""")
     private val uuid = Regex(
         """(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"""
     )
@@ -102,16 +157,23 @@ object LogSanitizer {
         "ssh", "di", "ke", "dari", "belum", "tidak",
         "otomatis", "lokal", "konfig", "aktif", "mode",
         "untuk", "yang", "ini", "itu", "baru", "lama",
-        "tersamar", "host-tersamar", "x", "port", "server"
+        "tersamar", "host-tersamar", "x", "port", "server",
+        // Kata kalimat log biasa sesudah kata penanda
+        // ("server tidak merespons", "SNI kosong",
+        // "host gagal dijangkau") bukan identitas.
+        "kosong", "gagal", "berhasil", "terhubung",
+        "merespons", "dijangkau", "ditemukan", "sama",
+        "lain", "sendiri", "resmi", "publik", "penuh",
+        "timeout", "error", "respon", "diputus",
+        "memutuskan", "menunggu", "berjalan", "selesai"
     )
 
     /**
      * Sanitasi khusus TAMPILAN Panel Log Mini: sama ketat
-     * dengan salin/ekspor ([sanitize]) ditambah host satu
-     * label, tetapi nama file .lwk tetap terbaca dan port
-     * server tetap tampil. Log mentah di state tidak
-     * diubah, jadi salin/ekspor tetap lewat [sanitize]
-     * seperti sebelumnya.
+     * dengan salin/ekspor ([sanitize]), tetapi nama file
+     * .lwk tetap terbaca dan port server tetap tampil.
+     * Log mentah di state tidak diubah, jadi salin/ekspor
+     * tetap lewat [sanitize] seperti sebelumnya.
      */
     fun sanitizeForDisplay(text: String): String {
         val fileNames = mutableListOf<String>()
@@ -120,26 +182,45 @@ object LogSanitizer {
             "\uE000${fileNames.lastIndex}\uE001"
         }
         out = sanitize(out)
-        out = hostPort.replace(out) { m ->
-            "host-tersamar:${m.groupValues[1]}"
-        }
-        out = keywordHost.replace(out) { m ->
-            val token = m.groupValues[3]
-            if (token.lowercase() in notHostWords) {
-                m.value
-            } else {
-                m.groupValues[1] + m.groupValues[2] +
-                    "host-tersamar"
-            }
-        }
+        out = maskSingleLabelHosts(out)
         fileNames.forEachIndexed { index, name ->
             out = out.replace("\uE000$index\uE001", name)
         }
         return out
     }
 
+    /**
+     * Host satu label (tanpa titik) bentuk host:port dan
+     * sesudah kata penanda. Token wajib mengandung huruf
+     * supaya angka port/jam tidak ikut tersamar, dan
+     * kata kalimat biasa ([notHostWords]) dilewati.
+     */
+    private fun maskSingleLabelHosts(text: String): String {
+        var out = hostPort.replace(text) { m ->
+            "host-tersamar:${m.groupValues[1]}"
+        }
+        out = keywordHost.replace(out) { m ->
+            val token = m.groupValues[3]
+            if (token.lowercase() in notHostWords ||
+                token.none { it.isLetter() }
+            ) {
+                m.value
+            } else {
+                m.groupValues[1] + m.groupValues[2] +
+                    "host-tersamar"
+            }
+        }
+        return out
+    }
+
     fun sanitize(text: String): String {
-        var out = configUri.replace(text, "link-tersamar")
+        // Payload dulu: barisnya bisa memuat URL/host/
+        // token sekaligus, samarkan utuh sebelum pola
+        // lain memotongnya sebagian.
+        var out = payloadLine.replace(text) { m ->
+            "${m.groupValues[1]}tersamar"
+        }
+        out = configUri.replace(out, "link-tersamar")
         out = urlUserinfo.replace(out) { m ->
             "${m.groupValues[1]}tersamar@"
         }
@@ -149,10 +230,16 @@ object LogSanitizer {
         out = bearer.replace(out) { m ->
             "${m.groupValues[1]} tersamar"
         }
+        out = secretJsonEscaped.replace(out) { m ->
+            "${m.groupValues[1]}tersamar${m.groupValues[2]}"
+        }
         out = secretJson.replace(out) { m ->
             "${m.groupValues[1]}tersamar${m.groupValues[2]}"
         }
         out = secretKv.replace(out) { m ->
+            "${m.groupValues[1]}${m.groupValues[2]}tersamar"
+        }
+        out = hostKv.replace(out) { m ->
             "${m.groupValues[1]}${m.groupValues[2]}tersamar"
         }
         out = uuid.replace(out, "uuid-tersamar")
@@ -163,7 +250,13 @@ object LogSanitizer {
         out = username.replace(out) { m ->
             "${m.groupValues[1]}: tersamar"
         }
+        out = colonHexPin.replace(out, "pin-tersamar")
+        out = hexToken.replace(out, "token-tersamar")
         out = longToken.replace(out, "token-tersamar")
+        // Batch 5: host satu label juga di salin/ekspor,
+        // bukan hanya tampilan — "connect to serverku"
+        // dan "serverku:443" dulu lolos ke clipboard.
+        out = maskSingleLabelHosts(out)
         return out
     }
 }

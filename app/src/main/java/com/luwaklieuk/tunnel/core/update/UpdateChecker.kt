@@ -1,11 +1,16 @@
 package com.luwaklieuk.tunnel.core.update
 
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -33,6 +38,14 @@ import javax.net.ssl.HttpsURLConnection
  * itu sudah diberitahukan), offline diam, tidak
  * mengganggu CONNECT. Bukan push latar belakang:
  * pemberitahuan keluar saat aplikasi dibuka.
+ * Batch 5 (audit ulang v0.2.33, temuan 13): "Nanti"
+ * dulu mematikan pengingat versi itu SELAMANYA.
+ * Sekarang sesudah [REMIND_AFTER_MS] sejak penolakan
+ * pertama terlihat, tanda "sudah diberitahukan"
+ * direset sekali supaya dialog mengingatkan lagi
+ * saat aplikasi dibuka; menekan Nanti lagi memulai
+ * masa tunda berikutnya. Download yang belum
+ * terpasang juga diingatkan dengan cara yang sama.
  */
 object UpdateChecker {
 
@@ -70,13 +83,42 @@ object UpdateChecker {
     }
 
     /**
+     * Masa tunda pengingat sesudah "Nanti"/Download:
+     * 3 hari. Cukup lama tidak mengganggu, cukup
+     * cepat versi baru tidak terlupakan selamanya.
+     */
+    const val REMIND_AFTER_MS: Long =
+        3L * 24 * 60 * 60 * 1000
+
+    private const val REMINDER_PREFS =
+        "luwaklieuk_update_reminder"
+    private const val KEY_REMINDER_VERSION = "version"
+    private const val KEY_REMINDER_FIRST_SEEN =
+        "first_seen_dismissed_at"
+    private const val KEY_REMINDER_LAST_REMINDED =
+        "last_reminded_at"
+
+    /**
      * Ambil + parse daftar versi. Panggil dari IO.
      * [context] dipakai memilih jaringan fisik
      * (NOT_VPN) supaya cek tetap jalan saat VPN
      * CONNECTED; tanpa context/jaringan fisik jatuh
      * ke jaringan default seperti sebelumnya.
+     * Hasil Ok sekalian menjalankan pengingat
+     * berkala (temuan 13) sebelum pemanggil membaca
+     * tanda "sudah diberitahukan".
      */
     fun fetch(context: Context? = null): Result {
+        val result = fetchInternal(context)
+        if (result is Result.Ok && context != null) {
+            maybeResetDismissedForReminder(
+                context, result.latest
+            )
+        }
+        return result
+    }
+
+    private fun fetchInternal(context: Context?): Result {
         val tried = mutableListOf<String>()
         // 1) Jaringan fisik, alamat utama lalu cermin.
         for (network in physicalNetworks(context)) {
@@ -251,8 +293,20 @@ object UpdateChecker {
             ?: return null
         val name = stringField(body, "versionName")
             ?.takeIf { it.isNotBlank() } ?: return null
+        // URL wajib https DAN benar-benar terbaca
+        // sebagai URI ber-host: tautan rusak di daftar
+        // versi ditolak di sini (cek manual melaporkan
+        // gagal jujur), bukan jadi tombol Download
+        // yang diam saja saat diketuk (temuan 13).
         val url = stringField(body, "downloadUrl")
-            ?.takeIf { it.startsWith("https://") }
+            ?.takeIf { candidate ->
+                candidate.startsWith("https://") &&
+                    runCatching {
+                        val uri = java.net.URI(candidate)
+                        uri.scheme == "https" &&
+                            !uri.host.isNullOrBlank()
+                    }.getOrDefault(false)
+            }
             ?: return null
         val notes = stringField(body, "notes") ?: ""
         return Latest(
@@ -316,10 +370,145 @@ object UpdateChecker {
     ): Boolean = latest.versionCode > installedVersionCode
 
     /**
+     * Pengingat berkala temuan 13. Pemanggil dialog
+     * otomatis (Home) menandai versi yang ditolak
+     * lewat AppSettingsStore dan membaca tanda itu
+     * SESUDAH fetch — jadi di sinilah tanda itu
+     * direset bila masa tunda sudah lewat, dan
+     * dialog yang sama tampil lagi sebagai
+     * pengingat. Jam pertama penolakan terlihat
+     * dicatat di prefs sendiri (penolakan persisnya
+     * terjadi di UI, tidak lewat sini); pengingat
+     * berikutnya dihitung dari pengingat terakhir,
+     * bukan dari penolakan pertama, supaya tidak
+     * mengingatkan tiap aplikasi dibuka.
+     * Semua kegagalan prefs/jam ditelan: pengingat
+     * tidak boleh menggagalkan cek update.
+     */
+    private fun maybeResetDismissedForReminder(
+        context: Context,
+        latest: Latest
+    ) {
+        runCatching {
+            val installed = installedVersionCode(context)
+                ?: return
+            if (!isNewer(latest, installed)) return
+            val dismissed = AppSettingsStore
+                .readUpdateDismissedVersionCode(context)
+            if (dismissed < latest.versionCode) {
+                // Belum pernah ditolak: dialog tampil
+                // normal, tidak ada yang perlu direset.
+                return
+            }
+            val prefs = context.getSharedPreferences(
+                REMINDER_PREFS, Context.MODE_PRIVATE
+            )
+            val now = System.currentTimeMillis()
+            val storedVersion = prefs.getInt(
+                KEY_REMINDER_VERSION, 0
+            )
+            if (storedVersion != latest.versionCode) {
+                prefs.edit()
+                    .putInt(
+                        KEY_REMINDER_VERSION,
+                        latest.versionCode
+                    )
+                    .putLong(KEY_REMINDER_FIRST_SEEN, now)
+                    .putLong(KEY_REMINDER_LAST_REMINDED, 0L)
+                    .apply()
+                return
+            }
+            val firstSeen = prefs.getLong(
+                KEY_REMINDER_FIRST_SEEN, 0L
+            )
+            val lastReminded = prefs.getLong(
+                KEY_REMINDER_LAST_REMINDED, 0L
+            )
+            val base = maxOf(firstSeen, lastReminded)
+            when {
+                base <= 0L -> prefs.edit()
+                    .putLong(KEY_REMINDER_FIRST_SEEN, now)
+                    .apply()
+                // Jam perangkat mundur jauh: mulai masa
+                // tunda dari sekarang, jangan terkunci
+                // selamanya di masa depan.
+                now < base -> prefs.edit()
+                    .putLong(KEY_REMINDER_FIRST_SEEN, now)
+                    .putLong(KEY_REMINDER_LAST_REMINDED, 0L)
+                    .apply()
+                now - base >= REMIND_AFTER_MS -> {
+                    AppSettingsStore
+                        .saveUpdateDismissedVersionCode(
+                            context, 0
+                        )
+                    prefs.edit()
+                        .putLong(
+                            KEY_REMINDER_LAST_REMINDED, now
+                        )
+                        .apply()
+                }
+            }
+        }
+    }
+
+    private fun installedVersionCode(
+        context: Context
+    ): Int? = runCatching {
+        val info = context.packageManager
+            .getPackageInfo(context.packageName, 0)
+        if (Build.VERSION.SDK_INT >=
+            Build.VERSION_CODES.P
+        ) {
+            info.longVersionCode.toInt()
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode
+        }
+    }.getOrNull()
+
+    /**
+     * Buka tautan Download update. Mengembalikan
+     * false + pesan terlihat bila tidak ada aplikasi
+     * yang bisa membukanya — dulu startActivity
+     * dibungkus runCatching di tiap pemanggil dan
+     * kegagalannya diam saja (temuan 13). Pemanggil
+     * dialog update diarahkan memakai ini.
+     */
+    fun openDownload(
+        context: Context,
+        downloadUrl: String
+    ): Boolean {
+        val opened = runCatching {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse(downloadUrl)
+                )
+            )
+        }.isSuccess
+        if (!opened) {
+            runCatching {
+                Toast.makeText(
+                    context,
+                    "Tautan download tidak bisa dibuka " +
+                        "di perangkat ini — coba lagi " +
+                        "lewat Cek Update, atau buka " +
+                        "tautannya manual di browser.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+        return opened
+    }
+
+    /**
      * Dialog otomatis tampil hanya untuk versi yang
      * lebih baru DAN belum pernah ditolak user
      * ("Nanti" menyembunyikan versi itu saja; versi
-     * lebih baru lagi tetap muncul).
+     * lebih baru lagi tetap muncul). Penolakan yang
+     * sudah lewat masa tunda direset oleh fetch
+     * (pengingat berkala), jadi fungsi murni ini
+     * tidak berubah.
      */
     fun shouldNotify(
         latest: Latest,

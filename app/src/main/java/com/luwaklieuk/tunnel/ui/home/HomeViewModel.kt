@@ -81,6 +81,15 @@ class HomeViewModel(application: Application) :
      * Kalau null (belum ada config), Home kembali kosong. */
     private var activeConfig: LuwakConfig? = null
 
+    /** True sesudah setActiveConfig pertama dari
+     * MainActivity (audit ulang sebaiknya: snackbar
+     * "Konfig aktif" tiap aplikasi dibuka). Pengiriman
+     * pertama adalah muatan awal dari penyimpanan,
+     * bukan aksi user — tanpa notice. Notice hanya
+     * bila konfig aktif benar-benar berganti sesudah
+     * itu (impor/pilih/edit/failover Load Balance). */
+    private var activeConfigSeen = false
+
     /** True selama log yang tampil masih log awal (belum ada
      * aktivitas). Log awal dibangun ulang dari config aktif
      * supaya tidak basi ("Belum ada config" padahal config
@@ -184,6 +193,9 @@ class HomeViewModel(application: Application) :
     private var currentNetworkSource: String? = null
 
     fun setActiveConfig(config: LuwakConfig?) {
+        val previousConfig = activeConfig
+        val firstDelivery = !activeConfigSeen
+        activeConfigSeen = true
         activeConfig = config
         if (config != null) {
             val summary = TunnelConfig(
@@ -322,7 +334,25 @@ class HomeViewModel(application: Application) :
                 sshModeText = config.sshMode.label,
                 expiresAtEpochMs = config.expiresAtEpochMs,
                 promoHtml = config.promoHtml,
-                jalur = config.jalurTerpilih()
+                // Audit ulang nomor 8: Jalur Terpilih
+                // dihitung dari salinan EFEKTIF yang
+                // sama dengan yang dikirim CONNECT
+                // (opsi V2Ray Home menimpa field
+                // tersimpan), bukan konfig tersimpan
+                // mentah — chip/toggle dan Jalur tidak
+                // boleh bertentangan. Raw JSON tetap
+                // "Raw JSON" (opsi memang diabaikan).
+                jalur = if (config.mode == TunnelMode.V2RAY) {
+                    effectiveV2rayConfig(
+                        config,
+                        config.v2rayProtocol,
+                        config.v2rayTransport,
+                        config.v2rayTls,
+                        config.v2rayReality
+                    ).jalurTerpilih()
+                } else {
+                    config.jalurTerpilih()
+                }
             )
             _uiState.update { state ->
                 state.copy(
@@ -334,21 +364,177 @@ class HomeViewModel(application: Application) :
                     v2rayTransport = config.v2rayTransport,
                     tlsEnabled = config.v2rayTls,
                     realityEnabled = config.v2rayReality,
+                    // Chip TLS mengikuti v2rayTls, tapi
+                    // Jalur tersimpan membaca
+                    // v2rayTls||useTls: useTls lama ON
+                    // dengan v2rayTls OFF berarti opsi
+                    // Home sudah beda dari tersimpan
+                    // sejak dimuat (CONNECT memakai
+                    // chip, TLS mati) — tandai sementara
+                    // supaya labelnya jujur.
+                    v2rayOptionsPending =
+                        config.mode == TunnelMode.V2RAY &&
+                            config.rawV2rayJson.isBlank() &&
+                            config.useTls && !config.v2rayTls,
+                    activeConfigRawV2rayJson =
+                        config.mode == TunnelMode.V2RAY &&
+                            config.rawV2rayJson.isNotBlank(),
                     config = summary,
                     // Log awal diganti versi yang mencerminkan
                     // config ini — hanya selama belum ada log
                     // aktivitas (log koneksi tidak boleh hilang).
                     logs = if (showingInitialLogs) initialLogs(summary) else state.logs,
-                    notice = "Konfig aktif: ${config.sourceFileName}"
+                    // Tanpa snackbar tiap aplikasi dibuka:
+                    // muatan pertama dan pengiriman ulang
+                    // konfig yang sama tidak memberi
+                    // notice; pergantian nyata sesudah
+                    // itu tetap dikabarkan sekali.
+                    notice = if (!firstDelivery &&
+                        config != previousConfig
+                    ) {
+                        "Konfig aktif: ${config.sourceFileName}"
+                    } else {
+                        state.notice
+                    }
                 )
             }
         } else {
             _uiState.update { state ->
                 state.copy(
                     config = null,
-                    logs = if (showingInitialLogs) initialLogs(null) else state.logs
+                    v2rayOptionsPending = false,
+                    activeConfigRawV2rayJson = false,
+                    logs = if (showingInitialLogs) initialLogs(null) else state.logs,
+                    notice = if (!firstDelivery &&
+                        previousConfig != null
+                    ) {
+                        "Tidak ada konfig aktif — impor " +
+                            "atau buat konfig dulu"
+                    } else {
+                        state.notice
+                    }
                 )
             }
+        }
+    }
+
+    /**
+     * Salinan efektif opsi V2Ray Home (audit ulang
+     * nomor 8): SATU tempat yang menimpa field V2Ray
+     * tersimpan dengan chip/toggle Home. Dipakai
+     * toggleConnection untuk CONNECT dan untuk
+     * menghitung Jalur Terpilih, supaya yang
+     * ditampilkan persis yang akan jalan. useTls
+     * ikut chip (0.2.34: useTls lama tidak boleh
+     * menghidupkan lagi TLS yang dimatikan).
+     */
+    private fun effectiveV2rayConfig(
+        config: LuwakConfig,
+        protocol: V2RayProtocol,
+        transport: V2RayTransport,
+        tls: Boolean,
+        reality: Boolean
+    ): LuwakConfig = config.copy(
+        v2rayProtocol = protocol,
+        v2rayTransport = transport,
+        v2rayTls = tls,
+        useTls = tls,
+        v2rayReality = reality
+    )
+
+    /**
+     * Terapkan pilihan chip/toggle V2Ray ke state +
+     * hitung ulang Jalur Terpilih dari salinan
+     * efektifnya. Konfig tersimpan tidak diubah;
+     * [HomeUiState.v2rayOptionsPending] menandai
+     * bedanya untuk label sementara di Home. Raw
+     * JSON / bukan V2Ray / belum ada konfig: Jalur
+     * tidak berubah karena opsi memang tidak
+     * dipakai CONNECT.
+     */
+    private fun HomeUiState.withV2rayOptions(
+        protocol: V2RayProtocol = v2rayProtocol,
+        transport: V2RayTransport = v2rayTransport,
+        tls: Boolean = tlsEnabled,
+        reality: Boolean = realityEnabled,
+        noticeText: String
+    ): HomeUiState {
+        val storedV2ray = activeConfig?.takeIf {
+            it.mode == TunnelMode.V2RAY &&
+                it.rawV2rayJson.isBlank()
+        }
+        val pending = storedV2ray != null &&
+            (protocol != storedV2ray.v2rayProtocol ||
+                transport != storedV2ray.v2rayTransport ||
+                tls != (storedV2ray.v2rayTls ||
+                    storedV2ray.useTls) ||
+                reality != storedV2ray.v2rayReality)
+        val summary = config
+        val newSummary = if (storedV2ray != null &&
+            summary != null
+        ) {
+            // Detail ringkasan ikut opsi efektif
+            // (cermin setActiveConfig) supaya tidak
+            // ada sisa nilai tersimpan yang beda
+            // dari chip/Jalur di objek yang sama.
+            val stream = protocol in setOf(
+                V2RayProtocol.VMESS,
+                V2RayProtocol.VLESS,
+                V2RayProtocol.TROJAN
+            )
+            summary.copy(
+                detailValue = protocol.label +
+                    if (stream) {
+                        if (reality) {
+                            " + REALITY"
+                        } else if (tls) {
+                            " + TLS"
+                        } else {
+                            ""
+                        }
+                    } else if (reality || tls) {
+                        " (TLS/REALITY tersimpan saja)"
+                    } else {
+                        ""
+                    },
+                detail2Value = if (stream) {
+                    transport.label
+                } else {
+                    transport.label + " (tersimpan saja)"
+                },
+                jalur = effectiveV2rayConfig(
+                    storedV2ray, protocol, transport,
+                    tls, reality
+                ).jalurTerpilih()
+            )
+        } else {
+            summary
+        }
+        return copy(
+            v2rayProtocol = protocol,
+            v2rayTransport = transport,
+            tlsEnabled = tls,
+            realityEnabled = reality,
+            v2rayOptionsPending = pending,
+            config = newSummary,
+            notice = noticeText
+        )
+    }
+
+    /** Kualifikasi notice chip/toggle V2Ray: pilihan
+     * itu sementara dan kadang memang tidak dipakai
+     * (Raw JSON / belum ada konfig V2Ray aktif). */
+    private fun v2rayOptionSuffix(state: HomeUiState): String {
+        val activeMode = state.config?.mode
+        return when {
+            state.activeConfigRawV2rayJson ->
+                " (diabaikan — konfig aktif Raw JSON)"
+            activeMode == null ->
+                " (sementara — belum ada konfig aktif)"
+            activeMode != TunnelMode.V2RAY ->
+                " (sementara — konfig aktif bukan V2Ray)"
+            else ->
+                " (sementara, diterapkan saat CONNECT)"
         }
     }
 
@@ -1042,18 +1228,19 @@ class HomeViewModel(application: Application) :
         // untuk mode lain pilihan itu tidak relevan dan tidak
         // boleh mengubah config-nya.
         val effective = if (config.mode == TunnelMode.V2RAY) {
-            config.copy(
+            // Salinan efektif yang sama dengan dasar
+            // Jalur Terpilih (effectiveV2rayConfig):
+            // yang ditampilkan = yang dikirim.
+            effectiveV2rayConfig(
+                config,
+                current.v2rayProtocol,
+                current.v2rayTransport,
+                current.tlsEnabled,
+                current.realityEnabled
+            ).copy(
                 dnsServer = dns,
                 dnsServer2 = dns2,
-                customDnsEnabled = current.customDnsEnabled,
-                v2rayProtocol = current.v2rayProtocol,
-                v2rayTransport = current.v2rayTransport,
-                v2rayTls = current.tlsEnabled,
-                // 0.2.34: useTls lama dari konfig impor tidak
-                // boleh menghidupkan lagi TLS yang dimatikan
-                // toggle Home (engine membaca v2rayTls||useTls).
-                useTls = current.tlsEnabled,
-                v2rayReality = current.realityEnabled
+                customDnsEnabled = current.customDnsEnabled
             )
         } else {
             config.copy(
@@ -1227,14 +1414,20 @@ class HomeViewModel(application: Application) :
     }
     fun selectV2RayProtocol(p: V2RayProtocol) {
         if (connectionLocked()) return
-        _uiState.update { it.copy(v2rayProtocol = p, notice = "V2Ray: ${p.label}") }
+        _uiState.update {
+            it.withV2rayOptions(
+                protocol = p,
+                noticeText = "V2Ray: ${p.label}" +
+                    v2rayOptionSuffix(it)
+            )
+        }
     }
     fun selectV2RayTransport(t: V2RayTransport) {
         if (connectionLocked()) return
         _uiState.update {
-            it.copy(
-                v2rayTransport = t,
-                notice = "Transport: ${t.label}" +
+            it.withV2rayOptions(
+                transport = t,
+                noticeText = "Transport: ${t.label}" +
                     if (it.v2rayProtocol in setOf(
                             V2RayProtocol.VMESS,
                             V2RayProtocol.VLESS,
@@ -1245,7 +1438,7 @@ class HomeViewModel(application: Application) :
                     } else {
                         " (tersimpan saja untuk " +
                             "${it.v2rayProtocol.label}, diabaikan)"
-                    }
+                    } + v2rayOptionSuffix(it)
             )
         }
     }
@@ -1253,10 +1446,11 @@ class HomeViewModel(application: Application) :
         if (connectionLocked()) return
         _uiState.update {
             val on = !it.tlsEnabled
-            it.copy(
-                tlsEnabled = on,
-                notice = "TLS: ${if (on) "ON" else "OFF"}" +
-                    tlsStoredOnlyNote(it.v2rayProtocol, on)
+            it.withV2rayOptions(
+                tls = on,
+                noticeText = "TLS: ${if (on) "ON" else "OFF"}" +
+                    tlsStoredOnlyNote(it.v2rayProtocol, on) +
+                    v2rayOptionSuffix(it)
             )
         }
     }
@@ -1264,10 +1458,11 @@ class HomeViewModel(application: Application) :
         if (connectionLocked()) return
         _uiState.update {
             val on = !it.realityEnabled
-            it.copy(
-                realityEnabled = on,
-                notice = "REALITY: ${if (on) "ON" else "OFF"}" +
-                    tlsStoredOnlyNote(it.v2rayProtocol, on)
+            it.withV2rayOptions(
+                reality = on,
+                noticeText = "REALITY: ${if (on) "ON" else "OFF"}" +
+                    tlsStoredOnlyNote(it.v2rayProtocol, on) +
+                    v2rayOptionSuffix(it)
             )
         }
     }
@@ -1380,6 +1575,13 @@ class HomeViewModel(application: Application) :
     }
 
     fun clearLogs() {
+        // Panel kosong: aksi log nonaktif di UI, dan
+        // di sini pun tidak boleh mengaku membersihkan
+        // log yang memang tidak ada.
+        if (_uiState.value.logs.isEmpty()) {
+            notice("Belum ada log untuk dihapus")
+            return
+        }
         showingInitialLogs = false
         _uiState.update { it.copy(logs = emptyList(), notice = "Log dibersihkan") }
     }
@@ -1508,7 +1710,15 @@ class HomeViewModel(application: Application) :
 
     /** Dipanggil MainActivity setelah ClipboardManager berhasil
      * menyalin log — notice menampilkan jumlah baris yang nyata. */
-    fun onLogsCopied(count: Int) { notice("Log disalin ($count baris)") }
+    fun onLogsCopied(count: Int) {
+        notice(
+            if (count <= 0) {
+                "Belum ada log untuk disalin"
+            } else {
+                "Log disalin ($count baris)"
+            }
+        )
+    }
 
     private companion object {
         /** Batas menunggu konfirmasi service berhenti; lihat

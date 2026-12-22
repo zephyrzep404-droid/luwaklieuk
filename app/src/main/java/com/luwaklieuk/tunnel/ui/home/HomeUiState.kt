@@ -26,6 +26,22 @@ data class HomeUiState(
     val v2rayTransport: V2RayTransport = V2RayTransport.WEBSOCKET,
     val tlsEnabled: Boolean = true,
     val realityEnabled: Boolean = false,
+    /** Opsi V2Ray Home di atas beda dari konfig aktif
+     * tersimpan (audit ulang nomor 8): pilihan itu
+     * SEMENTARA — diterapkan ke salinan efektif saat
+     * CONNECT, tidak ditulis ke konfig tersimpan.
+     * Jalur Terpilih dihitung dari salinan efektif yang
+     * sama supaya tidak bertentangan dengan chip/toggle,
+     * dan label Home menyebut status sementaranya.
+     * False juga saat konfig aktif Raw JSON (opsi
+     * diabaikan engine) atau bukan mode V2Ray. */
+    val v2rayOptionsPending: Boolean = false,
+    /** Konfig aktif V2Ray memakai Raw JSON: engine
+     * menjalankan JSON itu utuh, opsi protokol/
+     * transport/TLS/REALITY di Home diabaikan saat
+     * CONNECT — label Home wajib mengatakannya, bukan
+     * menampilkan chip seolah berlaku. */
+    val activeConfigRawV2rayJson: Boolean = false,
     /** Config impor — NULL sampai user mengimpor config beneran.
      * Dulu default-nya config contoh SG-VIP-LUWAK dari gambar
      * referensi; sekarang Home mulai kosong sampai impor/isi

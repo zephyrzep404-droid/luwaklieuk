@@ -56,6 +56,7 @@ import com.luwaklieuk.tunnel.core.feedback.FEEDBACK_MAX_LOG_LINES
 import com.luwaklieuk.tunnel.core.feedback.FeedbackCategory
 import com.luwaklieuk.tunnel.core.feedback.feedbackBody
 import com.luwaklieuk.tunnel.core.feedback.feedbackIssueUrl
+import com.luwaklieuk.tunnel.core.feedback.sanitizeFeedbackText
 import com.luwaklieuk.tunnel.core.feedback.feedbackSubject
 import com.luwaklieuk.tunnel.core.feedback.feedbackTechnicalInfo
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
@@ -148,6 +149,10 @@ fun FeedbackScreen(
         null
     }
 
+    /** Judul sesudah saringan sensitif (temuan 14). */
+    fun safeTitle(): String =
+        sanitizeFeedbackText(title, sensitiveValues)
+
     fun validatedBody(): String? {
         if (title.isBlank() || message.isBlank()) {
             statusText =
@@ -155,7 +160,19 @@ fun FeedbackScreen(
             statusIsError = true
             return null
         }
-        return feedbackBody(category, title, message, technicalInfo)
+        // Batch 5 (temuan 14): judul/isi tulisan user
+        // ikut disaring saringan yang sama dengan log
+        // — tempelan konfig/payload/proxy/pin/shortId
+        // di isi tidak lagi terkirim apa adanya,
+        // terutama ke Issue repo yang publik. Kata
+        // biasa tidak diubah; yang diganti hanya nilai
+        // sensitif konfig aktif + pola kredensial.
+        return feedbackBody(
+            category,
+            sanitizeFeedbackText(title, sensitiveValues),
+            sanitizeFeedbackText(message, sensitiveValues),
+            technicalInfo
+        )
     }
 
     fun copyToClipboard(
@@ -164,7 +181,7 @@ fun FeedbackScreen(
             "Untuk: $FEEDBACK_EMAIL"
     ) {
         val text = destinationLabel + "\n" +
-            "Subjek: ${feedbackSubject(category, title)}\n\n" + body
+            "Subjek: ${feedbackSubject(category, safeTitle())}\n\n" + body
         val clipboard = context.getSystemService(
             Context.CLIPBOARD_SERVICE
         ) as ClipboardManager
@@ -179,7 +196,7 @@ fun FeedbackScreen(
             data = Uri.parse("mailto:$FEEDBACK_EMAIL")
             putExtra(
                 Intent.EXTRA_SUBJECT,
-                feedbackSubject(category, title)
+                feedbackSubject(category, safeTitle())
             )
             putExtra(Intent.EXTRA_TEXT, body)
         }
@@ -203,7 +220,7 @@ fun FeedbackScreen(
 
     fun sendViaIssue() {
         val body = validatedBody() ?: return
-        val url = feedbackIssueUrl(category, title, body)
+        val url = feedbackIssueUrl(category, safeTitle(), body)
         sentClean = true
         try {
             context.startActivity(
@@ -284,7 +301,7 @@ fun FeedbackScreen(
                     .padding(LuwakTokens.CardPadding)
             ) {
                 Text(
-                    tr("Email (pribadi) atau Issue repo (publik). Kamu yang menekan kirim/Submit. Jangan tulis password/kredensial."),
+                    tr("Email (pribadi) atau Issue repo (publik). Kamu yang menekan kirim/Submit. Jangan tulis password/kredensial. Judul/isi tetap disaring dari nilai sensitif konfig aktif (host/proxy/payload/pin/shortId/kunci) sebelum dibuka di aplikasi email/browser, tetapi saringan bukan jaminan mutlak — periksa lagi sebelum kirim."),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp
                 )
@@ -420,7 +437,7 @@ fun FeedbackScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Versi, mode aktif, $FEEDBACK_MAX_LOG_LINES baris log terakhir yang sudah disanitasi. Tanpa centang, hanya kategori, judul, dan isi yang terkirim (email maupun Issue).",
+                            "Versi, mode aktif, $FEEDBACK_MAX_LOG_LINES baris log terakhir yang sudah disanitasi (host/proxy/payload/pin/shortId/kunci disembunyikan). Tanpa centang, hanya kategori, judul, dan isi yang terkirim (email maupun Issue).",
                             color = LuwakTokens.Muted,
                             fontSize = 11.sp
                         )

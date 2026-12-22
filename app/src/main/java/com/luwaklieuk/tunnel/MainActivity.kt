@@ -712,6 +712,18 @@ class MainActivity : ComponentActivity() {
                 ) { uri ->
                     val text = pendingLogExport
                     pendingLogExport = null
+                    if (uri == null && text != null) {
+                        // Temuan 12: batal simpan tidak
+                        // diam saja.
+                        scope.launch {
+                            snackbarHostState
+                                .currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(
+                                "Simpan log dibatalkan — " +
+                                    "tidak ada file tertulis"
+                            )
+                        }
+                    }
                     if (uri != null && text != null) {
                         val written = runCatching {
                             context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
@@ -837,19 +849,57 @@ class MainActivity : ComponentActivity() {
                     )
                 ) { uri ->
                     val bitmap = qrBitmap
-                    if (uri != null && bitmap != null) {
-                        val written = runCatching {
-                            context.contentResolver
-                                .openOutputStream(uri, "wt")?.use { out ->
-                                    bitmap.compress(
-                                        Bitmap.CompressFormat.PNG,
-                                        100, out
+                    if (bitmap != null) {
+                        // Temuan 12: hasil simpan PNG QR
+                        // dulu dilaporkan "Konfig
+                        // diekspor" dan batal simpan diam.
+                        val message = if (uri == null) {
+                            "Simpan PNG QR dibatalkan — " +
+                                "tidak ada file tertulis"
+                        } else {
+                            val written = runCatching {
+                                context.contentResolver
+                                    .openOutputStream(uri, "wt")
+                                    ?.use { out ->
+                                        bitmap.compress(
+                                            Bitmap.CompressFormat.PNG,
+                                            100, out
+                                        )
+                                    } ?: error(
+                                        "output stream kosong"
                                     )
-                                } ?: error("output stream kosong")
-                        }.isSuccess
-                        homeViewModel.onExportResult(
-                            written, qrPngName
-                        )
+                            }.isSuccess
+                            val actualName = runCatching {
+                                context.contentResolver.query(
+                                    uri,
+                                    arrayOf(
+                                        OpenableColumns
+                                            .DISPLAY_NAME
+                                    ),
+                                    null, null, null
+                                )?.use { cursor ->
+                                    if (cursor.moveToFirst()) {
+                                        cursor.getString(0)
+                                    } else {
+                                        null
+                                    }
+                                }
+                            }.getOrNull()
+                                ?.takeIf { it.isNotBlank() }
+                                ?: qrPngName
+                            if (written) {
+                                "PNG QR tersimpan: $actualName"
+                            } else {
+                                "Simpan PNG QR gagal — " +
+                                    "file tidak tertulis"
+                            }
+                        }
+                        scope.launch {
+                            snackbarHostState
+                                .currentSnackbarData?.dismiss()
+                            snackbarHostState
+                                .showSnackbar(message)
+                        }
                     }
                 }
                 // Pulihkan cadangan 0.2.24: pilih file
@@ -1038,16 +1088,41 @@ class MainActivity : ComponentActivity() {
                     confirmImportUri = uri
                 }
                 confirmImportUri?.let { uriToImport ->
+                    // Temuan 11: dialog menyebut nama
+                    // file yang diketuk, bukan generik.
+                    val importFileName = remember(uriToImport) {
+                        runCatching {
+                            context.contentResolver.query(
+                                uriToImport,
+                                arrayOf(
+                                    OpenableColumns.DISPLAY_NAME
+                                ),
+                                null, null, null
+                            )?.use { cursor ->
+                                if (cursor.moveToFirst()) {
+                                    cursor.getString(0)
+                                } else {
+                                    null
+                                }
+                            }
+                        }.getOrNull()
+                            ?.takeIf { it.isNotBlank() }
+                            ?: uriToImport.lastPathSegment
+                                ?.substringAfterLast('/')
+                            ?: "konfig-impor"
+                    }
                     AlertDialog(
                         onDismissRequest = { confirmImportUri = null },
                         title = { Text(tr("Impor konfig ini?")) },
                         text = {
                             Text(
-                                tr(
-                                    "File yang kamu ketuk akan diimpor " +
-                                        "dan dijadikan konfig aktif. " +
-                                        "Pastikan sumbernya kamu percaya."
-                                )
+                                tr("File:") +
+                                    " \"$importFileName\"\n\n" +
+                                    tr(
+                                        "File yang kamu ketuk akan diimpor " +
+                                            "dan dijadikan konfig aktif. " +
+                                            "Pastikan sumbernya kamu percaya."
+                                    )
                             )
                         },
                         confirmButton = {
@@ -1071,6 +1146,14 @@ class MainActivity : ComponentActivity() {
                 // peringatan kredensial); di sini hanya menulis
                 // bytes ke URI pilihan user dan melaporkan hasil.
                 var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+                // Temuan 12: launcher simpan yang sama
+                // dipakai ekspor konfig DAN cadangan
+                // semua — jenisnya dicatat supaya hasil
+                // cadangan tidak dilaporkan "Konfig
+                // diekspor".
+                var pendingExportIsBackup by remember {
+                    mutableStateOf(false)
+                }
                 val exportLauncher = rememberLauncherForActivityResult(
                     // application/octet-stream supaya dialog
                     // simpan tidak menambah .json di belakang
@@ -1080,7 +1163,31 @@ class MainActivity : ComponentActivity() {
                     )
                 ) { uri ->
                     val pending = pendingExport
+                    val isBackup = pendingExportIsBackup
                     pendingExport = null
+                    pendingExportIsBackup = false
+                    if (pending != null && uri == null) {
+                        // Temuan 12: batal simpan dikabarkan
+                        // dengan label yang benar.
+                        if (isBackup) {
+                            configViewModel.reportBackupResult(
+                                written = false,
+                                fileName = pending.first,
+                                cancelled = true
+                            )
+                        } else {
+                            scope.launch {
+                                snackbarHostState
+                                    .currentSnackbarData
+                                    ?.dismiss()
+                                snackbarHostState.showSnackbar(
+                                    "Simpan ekspor konfig " +
+                                        "dibatalkan — tidak " +
+                                        "ada file tertulis"
+                                )
+                            }
+                        }
+                    }
                     if (uri != null && pending != null) {
                         val written = runCatching {
                             context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
@@ -1101,7 +1208,19 @@ class MainActivity : ComponentActivity() {
                             }
                         }.getOrNull()?.takeIf { it.isNotBlank() }
                             ?: pending.first
-                        homeViewModel.onExportResult(written, actualName)
+                        if (isBackup) {
+                            // Cadangan: banner halaman
+                            // Konfig, label cadangan —
+                            // bukan "Konfig diekspor".
+                            configViewModel.reportBackupResult(
+                                written = written,
+                                fileName = actualName
+                            )
+                        } else {
+                            homeViewModel.onExportResult(
+                                written, actualName
+                            )
+                        }
                     }
                 }
                 // Konfirmasi ekspor (audit 0.1.10): file .lwk
@@ -1212,15 +1331,38 @@ class MainActivity : ComponentActivity() {
                 if (showExportConfirm) {
                     AlertDialog(
                         onDismissRequest = { showExportConfirm = false },
-                        title = { Text(tr("Ekspor konfig?")) },
+                        title = {
+                            Text(
+                                if (pendingPlainIsQr) {
+                                    tr("Buat QR tanpa kata sandi?")
+                                } else {
+                                    tr("Ekspor konfig?")
+                                }
+                            )
+                        },
                         text = {
                             Text(
-                                tr(
-                                    "File .lwk hasil ekspor berisi kredensial " +
-                                        "(password/UUID/private key) apa adanya. " +
-                                        "Simpan dan bagikan hanya ke orang yang " +
-                                        "kamu percaya. Lanjut?"
-                                )
+                                // Temuan 11: sebut konfig +
+                                // file/QR yang akan dibuat.
+                                (configState.activeConfig
+                                    ?.let { cfg ->
+                                        tr("Konfig:") +
+                                            " \"${cfg.name}\" " +
+                                            "(${cfg.mode.label})\n"
+                                    } ?: "") +
+                                    (pendingPlainFileName
+                                        ?.let { name ->
+                                            tr("File:") +
+                                                " \"$name\"\n"
+                                        } ?: "") +
+                                    "\n" +
+                                    tr(
+                                        "Hasil ekspor/QR tanpa kata sandi berisi kredensial " +
+                                            "(password/UUID/private key/payload) apa adanya dan terbaca " +
+                                            "siapa pun yang membuka/memindainya. " +
+                                            "Simpan dan bagikan hanya ke orang yang " +
+                                            "kamu percaya. Lanjut?"
+                                    )
                             )
                         },
                         confirmButton = {
@@ -1236,11 +1378,21 @@ class MainActivity : ComponentActivity() {
                                         showQr(pending, locked = false)
                                     } else {
                                         pendingExport = pending
+                                        pendingExportIsBackup =
+                                            false
                                         exportLauncher.launch(pending.first)
                                     }
                                 }
                                 pendingPlainIsQr = false
-                            }) { Text(tr("Lanjut ekspor")) }
+                            }) {
+                                Text(
+                                    if (pendingPlainIsQr) {
+                                        tr("Lanjut buat QR")
+                                    } else {
+                                        tr("Lanjut ekspor")
+                                    }
+                                )
+                            }
                         },
                         dismissButton = {
                             TextButton(onClick = { showExportConfirm = false }) {
@@ -1261,11 +1413,15 @@ class MainActivity : ComponentActivity() {
                         text = {
                             Column {
                                 Text(
-                                    tr(
-                                        "File ini terkunci kata sandi. " +
-                                            "Masukkan kata sandi dari " +
-                                            "pembuat konfig."
-                                    )
+                                    tr("File:") + " \"" +
+                                        configState
+                                            .pendingLockedName +
+                                        "\"\n\n" +
+                                        tr(
+                                            "File ini terkunci kata sandi. " +
+                                                "Masukkan kata sandi dari " +
+                                                "pembuat konfig."
+                                        )
                                 )
                                 androidx.compose.material3.OutlinedTextField(
                                     value = unlockPassword,
@@ -1317,13 +1473,23 @@ class MainActivity : ComponentActivity() {
                         },
                         text = {
                             Text(
-                                tr(
-                                    "Akun/server konfig ini sama " +
-                                        "dengan yang sudah ada " +
-                                        "di daftar. Perbarui " +
-                                        "yang lama, atau tambah " +
-                                        "sebagai konfig baru?"
-                                )
+                                tr("Konfig masuk:") + " \"" +
+                                    configState
+                                        .pendingDuplicateName +
+                                    "\"\n" +
+                                    tr("Sudah ada di daftar:") +
+                                    " \"" +
+                                    (configState
+                                        .pendingDuplicateExistingName
+                                        ?: configState
+                                            .pendingDuplicateName) +
+                                    "\"\n\n" +
+                                    tr(
+                                        "Akun/server kedua konfig " +
+                                            "itu sama. Perbarui " +
+                                            "yang lama, atau tambah " +
+                                            "sebagai konfig baru?"
+                                    )
                             )
                         },
                         confirmButton = {
@@ -1653,6 +1819,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onBackupSaveClick = { name, content ->
                                     pendingExport = name to content
+                                    pendingExportIsBackup = true
                                     exportLauncher.launch(name)
                                 },
                                 onRestoreClick = {
@@ -1930,6 +2097,8 @@ class MainActivity : ComponentActivity() {
                                         )
                                     if (pending != null) {
                                         pendingExport = pending
+                                        pendingExportIsBackup =
+                                            false
                                         exportLauncher.launch(pending.first)
                                     }
                                 },
@@ -2022,23 +2191,52 @@ class MainActivity : ComponentActivity() {
                             },
                             sensitiveValues =
                                 configState.activeConfig?.let { cfg ->
+                                    // Batch 5 (temuan 14):
+                                    // dilengkapi proxy +
+                                    // kredensialnya, payload,
+                                    // shortId, pin, JSON/
+                                    // profil mentah, server
+                                    // entry, resolver, dan
+                                    // kredensial SOCKS lokal.
+                                    // Nilai ini HANYA untuk
+                                    // menyaring, tidak pernah
+                                    // masuk teks kiriman.
                                     listOf(
                                         cfg.sshUsername,
                                         cfg.sshPassword,
+                                        cfg.payload,
                                         cfg.serverHost,
                                         cfg.proxyHost,
+                                        cfg.proxyUsername,
+                                        cfg.proxyPassword,
                                         cfg.sni,
                                         cfg.customIp,
+                                        cfg.localSocksUser,
+                                        cfg.localSocksPass,
                                         cfg.v2rayUuid,
                                         cfg.v2rayPassword,
                                         cfg.v2rayHost,
+                                        cfg.v2rayPath,
+                                        cfg.v2rayServiceName,
                                         cfg.v2rayRealityPublicKey,
+                                        cfg.v2rayRealityShortId,
                                         cfg.v2rayWireguardPrivateKey,
+                                        cfg.v2rayWireguardPublicKey,
                                         cfg.v2rayWireguardPresharedKey,
                                         cfg.dnsttServerName,
                                         cfg.dnsttPublicKey,
+                                        cfg.dnsttUdpDnsHost,
+                                        cfg.slowDnsResolver,
                                         cfg.hysteriaAuth,
-                                        cfg.hysteriaObfsPassword
+                                        cfg.hysteriaObfsPassword,
+                                        cfg.hysteriaPinSha256,
+                                        cfg.rawV2rayJson,
+                                        cfg.rawOvpnConfig,
+                                        cfg.psiphonServerEntry,
+                                        cfg.psiphonServerEntryJson,
+                                        cfg.ssPlugin,
+                                        cfg.udpGwHost,
+                                        cfg.wireguardAddress
                                     )
                                 } ?: emptyList(),
                             onBackClick = { goBack() },

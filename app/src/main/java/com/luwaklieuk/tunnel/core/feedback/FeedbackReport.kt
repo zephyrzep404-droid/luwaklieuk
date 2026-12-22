@@ -15,11 +15,16 @@ import java.net.URLEncoder
  *   hanya berisi kategori + judul + isi tulisan user.
  * - Log yang disertakan SELALU disaring dulu: nilai
  *   kredensial/host akun config aktif (username, password,
- *   host server, host proxy, SNI, UUID, kunci, auth) yang
- *   dikenal aplikasi diganti "[disembunyikan]", ditambah
- *   pola umum (password=..., user:pass@host, Authorization
- *   Basic/Bearer, UUID) untuk jaga-jaga bila ada nilai lain
- *   yang ikut tertulis di log.
+ *   host server, proxy + kredensialnya, payload, SNI,
+ *   UUID, kunci, auth, pin SHA256, shortId, JSON mentah /
+ *   profil mentah) yang dikenal aplikasi diganti
+ *   "[disembunyikan]", ditambah pola umum (password=...,
+ *   proxy=..., payload: ..., "shortId": "...",
+ *   user:pass@host, Authorization Basic/Bearer, UUID)
+ *   untuk jaga-jaga bila ada nilai lain yang ikut
+ *   tertulis di log. Batch 5 (audit ulang v0.2.33,
+ *   temuan 14) melengkapi proxy/payload/raw JSON/pin/
+ *   shortId yang dulu bisa lolos.
  * - Penyaringan ini pengaman, bukan jaminan mutlak: form
  *   menampilkan pratinjau persis teks info teknis sebelum
  *   dikirim, supaya user bisa memeriksa sendiri.
@@ -48,7 +53,40 @@ private val AUTHORIZATION = Regex(
 )
 private val KEY_VALUE_SECRET = Regex(
     """(?i)\b(password|passwd|pass|pwd|username|user|auth|token|""" +
-        """uuid|secret|private[_ ]?key|preshared[_ ]?key)\s*[:=]\s*\S+"""
+        """uuid|secret|private[_ ]?key|public[_ ]?key|""" +
+        """secret[_ ]?key|preshared[_ ]?key|short[_ ]?id|""" +
+        """pin(?:[_ ]?sha256)?|sha256|obfs(?:[_ ]?password)?|""" +
+        """proxy(?:[_ ]?(?:host|username|password|user|pass))?|""" +
+        """sni|server[_ ]?name|host|server|address|endpoint|""" +
+        """resolver|plugin|service[_ ]?name|path)\s*[:=]\s*\S+"""
+)
+// Bentuk JSON mentah: "shortId": "ab12", "publicKey": "...",
+// "proxy": {...} tidak tertangkap utuh di sini, tetapi
+// kunci di dalamnya (host/password/dll) tertangkap satu
+// per satu. Bentuk ter-escape \"key\": \"value\" juga,
+// karena raw JSON sering tertanam sebagai string di log.
+private const val FEEDBACK_JSON_KEYS =
+    "password|passwd|pass|pwd|token|secret|auth|cookie|" +
+        "private[-_]?key|public[-_]?key|secret[-_]?key|" +
+        "preshared[-_]?key|psk|short[-_]?id|uuid|payload|" +
+        "proxy|proxy[-_]?host|proxy[-_]?username|" +
+        "proxy[-_]?password|sni|server[-_]?name|host|" +
+        "server|address|endpoint|resolver|pin|" +
+        "pin[-_]?sha256|sha256|obfs|obfs[-_]?password|" +
+        "plugin|path|service[-_]?name|username|user"
+private val JSON_SECRET = Regex(
+    """(?i)(["'](?:$FEEDBACK_JSON_KEYS)["']\s*:\s*["'])[^"']*(["'])"""
+)
+private val JSON_SECRET_ESCAPED = Regex(
+    """(?i)(\\"(?:$FEEDBACK_JSON_KEYS)\\"\s*:\s*\\")""" +
+        """(?:\\.|[^"\\])*(\\")"""
+)
+// Baris payload utuh (mengandung spasi + [host]/[crlf]):
+// samarkan sampai akhir baris, syarat bentuk payload
+// supaya label "Payload: aktif" tidak ikut terhapus.
+private val PAYLOAD_LINE = Regex(
+    """(?i)\b(payload\s*[:=]\s*)""" +
+        """(?=[^\n]*(?:\[|https?://|\\r|\\n|\s/)).+"""
 )
 private val UUID_PATTERN = Regex(
     """(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-""" +
@@ -73,7 +111,15 @@ fun sanitizeFeedbackText(
     // tidak tertinggal sebagian. Tidak peka huruf besar/kecil
     // karena log bisa menulis host/username dengan kapital
     // berbeda.
-    sensitiveValues
+    // Nilai utuh + nilai turunan: raw JSON/profil/payload
+    // sebagai satu string utuh hampir tidak pernah muncul
+    // persis di log, tetapi potongan rahasianya (host,
+    // UUID, kunci, shortId, path) bisa. Potongan itu
+    // diekstrak dan ikut disamarkan persis.
+    val expandedValues = sensitiveValues.flatMap { value ->
+        listOf(value) + derivedSecretTokens(value)
+    }
+    expandedValues
         .map { it.trim() }
         .filter { it.length >= 3 }
         .distinct()
@@ -84,6 +130,15 @@ fun sanitizeFeedbackText(
                 REDACTED
             )
         }
+    result = PAYLOAD_LINE.replace(result) { match ->
+        match.groupValues[1] + REDACTED
+    }
+    result = JSON_SECRET_ESCAPED.replace(result) { match ->
+        match.groupValues[1] + REDACTED + match.groupValues[2]
+    }
+    result = JSON_SECRET.replace(result) { match ->
+        match.groupValues[1] + REDACTED + match.groupValues[2]
+    }
     result = URL_USERINFO.replace(result, "://$REDACTED@")
     result = AUTHORIZATION.replace(result) { match ->
         match.groupValues[1] + REDACTED
@@ -100,6 +155,60 @@ fun sanitizeFeedbackText(
     // lapis terakhir.
     result = LogSanitizer.sanitize(result)
     return result
+}
+
+// Kata protokol/format umum di raw JSON/profil yang
+// BUKAN rahasia: menyamarkannya merusak keterbacaan log
+// tanpa menambah privasi.
+private val COMMON_CONFIG_WORDS = setOf(
+    "vmess", "vless", "trojan", "shadowsocks", "wireguard",
+    "websocket", "tcp", "udp", "tls", "reality", "none",
+    "auto", "chrome", "firefox", "safari", "random",
+    "grpc", "http", "https", "socks", "freedom",
+    "blackhole", "outbound", "inbound", "settings",
+    "streamSettings", "security", "network", "protocol",
+    "address", "port", "users", "servers", "password",
+    "method", "flow", "encryption", "alterId", "level",
+    "publicKey", "shortId", "serverName", "fingerprint",
+    "spiderX", "host", "path", "headers", "serviceName",
+    "multiMode", "secretKey", "presharedKey", "endpoint",
+    "allowedIPs", "reserved", "mtu", "tag", "proxy",
+    "direct", "block", "dns", "remote", "proto", "dev",
+    "client", "auth", "cipher", "verb", "ca", "cert",
+    "key", "tls-auth", "auth-user-pass", "persist-key",
+    "persist-tun", "nobind", "float", "route", "redirect-gateway"
+)
+
+/**
+ * Potongan rahasia dari nilai panjang (raw JSON Xray,
+ * profil .ovpn, payload, server entry): string
+ * berpetik di JSON dan token mirip host/kunci di teks
+ * bebas. Hanya token yang mirip rahasia (campuran
+ * huruf+angka, mengandung titik/garis miring, atau
+ * panjang >= 16) dan bukan kata protokol umum, supaya
+ * log tetap terbaca. Nilai pendek dikembalikan kosong:
+ * nilai utuhnya sudah disamarkan persis.
+ */
+private fun derivedSecretTokens(value: String): List<String> {
+    val trimmed = value.trim()
+    if (trimmed.length < 40) return emptyList()
+    val candidates = mutableListOf<String>()
+    Regex(""""([^"\\]{4,})"""").findAll(trimmed)
+        .forEach { candidates += it.groupValues[1] }
+    Regex("""[A-Za-z0-9][A-Za-z0-9._~+/=-]{7,}""")
+        .findAll(trimmed)
+        .forEach { candidates += it.value }
+    return candidates.filter { token ->
+        token.length >= 4 &&
+            token.lowercase() !in COMMON_CONFIG_WORDS &&
+            token !in COMMON_CONFIG_WORDS &&
+            (
+                (token.any { it.isDigit() } &&
+                    token.any { it.isLetter() }) ||
+                    '.' in token || '/' in token ||
+                    token.length >= 16
+                )
+    }.distinct()
 }
 
 /**
@@ -128,7 +237,8 @@ fun feedbackTechnicalInfo(
         appendLine("Mode aktif: $activeModeLabel")
         appendLine(
             "Log terakhir (maks $FEEDBACK_MAX_LOG_LINES baris, " +
-                "username/password/host akun disembunyikan):"
+                "username/password/host/proxy/payload/pin/" +
+                "shortId/kunci akun disembunyikan):"
         )
         append(logText)
     }

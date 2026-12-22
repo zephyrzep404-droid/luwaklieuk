@@ -49,11 +49,15 @@ object CrashLog {
                 val stamp = SimpleDateFormat(
                     "yyyy-MM-dd HH:mm:ss", Locale.US
                 ).format(Date())
-                val text = buildString {
-                    append("Waktu: ").append(stamp).append('\n')
-                    append("Thread: ").append(thread.name).append('\n')
-                    append(trace)
-                }.take(MAX_CHARS)
+                val text = sanitizedReport(
+                    buildString {
+                        append("Waktu: ").append(stamp)
+                            .append('\n')
+                        append("Thread: ")
+                            .append(thread.name).append('\n')
+                        append(trace)
+                    }
+                ).take(MAX_CHARS)
                 File(appContext.filesDir, FILE_NAME).writeText(text)
                 // 0.1.39: tampilkan halaman crash SEKARANG
                 // (proses :crash terpisah, tetap hidup sesudah
@@ -82,6 +86,67 @@ object CrashLog {
     }
 
     /**
+     * Sanitasi laporan crash untuk tampil/salin (batch 5
+     * kelompok C): pesan exception bisa memuat host/IP/
+     * kredensial konfig, jadi baris pesan dilewatkan
+     * [LogSanitizer]. Baris frame stack trace ("at ...")
+     * dipertahankan utuh — isinya nama class/method/file,
+     * dan aturan hostname LogSanitizer akan menyamarkan
+     * nama package bertitik sampai stack tidak terbaca
+     * untuk diagnosa. Baris "Caused by: <class>: <pesan>"
+     * hanya pesannya yang disanitasi.
+     */
+    fun sanitizedReport(report: String): String =
+        report.lineSequence().joinToString("\n") { line ->
+            val trimmed = line.trimStart()
+            when {
+                trimmed.startsWith("at ") -> line
+                trimmed.startsWith("Caused by: ") ||
+                    trimmed.startsWith("Suppressed: ") -> {
+                    // "<prefix>: <class>: <pesan>" — class
+                    // dipertahankan, pesan disanitasi.
+                    val first = line.indexOf(": ")
+                    val second = line.indexOf(
+                        ": ", first + 2
+                    )
+                    if (second > first) {
+                        line.substring(0, second + 2) +
+                            LogSanitizer.sanitize(
+                                line.substring(second + 2)
+                            )
+                    } else {
+                        line
+                    }
+                }
+                else -> {
+                    val sep = line.indexOf(": ")
+                    val head = if (sep > 0) {
+                        line.substring(0, sep)
+                    } else {
+                        ""
+                    }
+                    // Kepala "Waktu"/"Thread"/class
+                    // exception (bertitik, tanpa spasi)
+                    // dipertahankan; sisanya disanitasi.
+                    if (head.isNotEmpty() &&
+                        !head.contains(' ') &&
+                        (head.contains('.') ||
+                            head == "Waktu" ||
+                            head == "Caused by")
+                    ) {
+                        head + ": " + LogSanitizer.sanitize(
+                            line.substring(sep + 2)
+                        )
+                    } else if (head == "Thread") {
+                        line
+                    } else {
+                        LogSanitizer.sanitize(line)
+                    }
+                }
+            }
+        }
+
+    /**
      * Ambil laporan crash pembukaan sebelumnya (sekali saja,
      * file dihapus). Null bila tidak ada crash tercatat.
      */
@@ -90,6 +155,7 @@ object CrashLog {
         if (!file.exists()) return@runCatching null
         val text = file.readText().trim()
         file.delete()
-        text.ifBlank { null }
+        // File dari versi lama mungkin belum tersanitasi.
+        text.ifBlank { null }?.let { sanitizedReport(it) }
     }.getOrNull()
 }

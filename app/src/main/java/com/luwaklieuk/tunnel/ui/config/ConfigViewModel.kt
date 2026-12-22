@@ -77,6 +77,13 @@ data class ConfigUiState(
      */
     val pendingDuplicateName: String? = null,
     /**
+     * Nama entri lama yang sama akun/server-nya dengan
+     * [pendingDuplicateName] (batch 5, temuan 11):
+     * dialog dedup menyebut KEDUA konfig, bukan
+     * generik "konfig ini".
+     */
+    val pendingDuplicateExistingName: String? = null,
+    /**
      * Cadangan terkunci menunggu kata sandi (0.2.24):
      * nama file-nya, null = tidak ada yang menunggu.
      */
@@ -86,7 +93,13 @@ data class ConfigUiState(
      * (0.2.24): jumlah konfig di cadangan, null = tidak
      * ada yang menunggu keputusan.
      */
-    val pendingRestoreCount: Int? = null
+    val pendingRestoreCount: Int? = null,
+    /**
+     * Nama file cadangan yang menunggu pilihan
+     * gabung/timpa (batch 5, temuan 11), pasangan
+     * [pendingRestoreCount].
+     */
+    val pendingRestoreName: String? = null
 )
 
 /**
@@ -275,7 +288,7 @@ class ConfigViewModel : ViewModel() {
                             lastImportOk = false,
                             lastMessageShowConnect = false,
                             lastMessage = "Kata sandi salah atau file " +
-                                "terkunci rusak — konfig tidak diimpor." +
+                                "\"$name\" rusak — konfig tidak diimpor." +
                                 if (version == 1) {
                                     "\n" + LEGACY_V1_WARNING
                                 } else {
@@ -300,6 +313,7 @@ class ConfigViewModel : ViewModel() {
     }
 
     fun cancelPendingImport() {
+        val name = _uiState.value.pendingLockedName
         pendingLockedBytes = null
         pendingLockedVersion = null
         pendingLockedToken++
@@ -308,7 +322,12 @@ class ConfigViewModel : ViewModel() {
                 pendingLockedName = null,
                 lastImportOk = null,
                 lastMessageShowConnect = false,
-                lastMessage = "Impor file terkunci dibatalkan."
+                lastMessage = if (name != null) {
+                    "Impor file terkunci \"$name\" " +
+                        "dibatalkan — daftar tidak berubah."
+                } else {
+                    "Impor file terkunci dibatalkan."
+                }
             )
         }
     }
@@ -340,7 +359,12 @@ class ConfigViewModel : ViewModel() {
     fun resolveDuplicateImport(addAsNew: Boolean) {
         val pending = pendingDuplicate ?: return
         pendingDuplicate = null
-        _uiState.update { it.copy(pendingDuplicateName = null) }
+        _uiState.update {
+            it.copy(
+                pendingDuplicateName = null,
+                pendingDuplicateExistingName = null
+            )
+        }
         finishImport(
             pending.config, pending.extraConfigs,
             pending.failedCount, pending.note,
@@ -356,6 +380,7 @@ class ConfigViewModel : ViewModel() {
         _uiState.update {
             it.copy(
                 pendingDuplicateName = null,
+                pendingDuplicateExistingName = null,
                 lastImportOk = null,
                 lastMessageShowConnect = false,
                 lastMessage = "Impor \"${pending.config.name}\" " +
@@ -443,7 +468,10 @@ class ConfigViewModel : ViewModel() {
                 importRunning = true,
                 lastImportOk = null,
                 lastMessageShowConnect = false,
-                lastMessage = "Mengimpor konfig…"
+                // Temuan 11: sebut sumbernya, bukan
+                // generik "konfig".
+                lastMessage = "Mengimpor " +
+                    importSourceLabel(fileName) + "…"
             )
         }
         try {
@@ -459,8 +487,9 @@ class ConfigViewModel : ViewModel() {
                         pendingLockedName = fileName,
                         lastImportOk = null,
                         lastMessageShowConnect = false,
-                        lastMessage = "File konfig terkunci — " +
-                            "masukkan kata sandi untuk membuka." +
+                        lastMessage = "File \"$fileName\" " +
+                            "terkunci — masukkan kata sandi " +
+                            "untuk membuka." +
                             if (lockedVersion == 1) {
                                 "\n" + LEGACY_V1_WARNING
                             } else {
@@ -525,9 +554,12 @@ class ConfigViewModel : ViewModel() {
                         _uiState.update {
                             it.copy(
                                 pendingDuplicateName = config.name,
+                                pendingDuplicateExistingName =
+                                    existing.config.name,
                                 lastImportOk = null,
                                 lastMessageShowConnect = false,
-                                lastMessage = "Konfig ini sama dengan " +
+                                lastMessage = "Konfig \"${config.name}\" " +
+                                    "sama akun/server-nya dengan " +
                                     "\"${existing.config.name}\" yang " +
                                     "sudah ada — pilih perbarui lama " +
                                     "atau tambah sebagai konfig baru." +
@@ -778,22 +810,23 @@ class ConfigViewModel : ViewModel() {
                 }
             }
             result.onSuccess { content ->
+                val stamp = java.text.SimpleDateFormat(
+                    "yyyyMMdd-HHmmss", java.util.Locale.US
+                ).format(java.util.Date())
+                val backupName =
+                    "luwaklieuk-cadangan-$stamp.lwk"
                 _uiState.update {
                     it.copy(
                         lastImportOk = null,
                         lastMessageShowConnect = false,
-                        lastMessage = "Cadangan disiapkan — " +
+                        lastMessage = "Cadangan " +
+                            "\"$backupName\" disiapkan — " +
                             "pilih lokasi simpan untuk " +
                             "menyelesaikan. Belum tersimpan " +
                             "sebelum dialog simpan selesai."
                     )
                 }
-                val stamp = java.text.SimpleDateFormat(
-                    "yyyyMMdd-HHmmss", java.util.Locale.US
-                ).format(java.util.Date())
-                onReady(
-                    "luwaklieuk-cadangan-$stamp.lwk", content
-                )
+                onReady(backupName, content)
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
@@ -804,6 +837,40 @@ class ConfigViewModel : ViewModel() {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Hasil dialog simpan cadangan dari MainActivity
+     * (batch 5, temuan 12): dulu hasil simpan cadangan
+     * dilaporkan sebagai "Konfig diekspor" dan batal
+     * simpan diam saja, banner "disyiapkan" basi
+     * tertinggal. Sekarang banner menyebut cadangan +
+     * nama file-nya, termasuk saat dibatalkan/gagal.
+     */
+    fun reportBackupResult(
+        written: Boolean,
+        fileName: String,
+        cancelled: Boolean = false
+    ) {
+        _uiState.update {
+            it.copy(
+                lastImportOk = if (cancelled) null else written,
+                lastMessageShowConnect = false,
+                lastMessage = when {
+                    cancelled ->
+                        "Simpan cadangan \"$fileName\" " +
+                            "dibatalkan — belum ada file " +
+                            "cadangan yang tertulis."
+                    written ->
+                        "Cadangan tersimpan: \"$fileName\" " +
+                            "(${it.servers.size} konfig)."
+                    else ->
+                        "Simpan cadangan \"$fileName\" " +
+                            "gagal — file tidak tertulis. " +
+                            "Coba lokasi simpan lain."
+                }
+            )
         }
     }
 
@@ -857,13 +924,14 @@ class ConfigViewModel : ViewModel() {
                             pendingBackupLockedName = fileName,
                             lastImportOk = null,
                             lastMessageShowConnect = false,
-                            lastMessage = "Cadangan terkunci — " +
+                            lastMessage = "Cadangan " +
+                                "\"$fileName\" terkunci — " +
                                 "masukkan kata sandi cadangan."
                         )
                     }
                 }
                 is ConfigBackup.ParseResult.Plain ->
-                    offerRestore(parsed.data)
+                    offerRestore(parsed.data, fileName)
                 is ConfigBackup.ParseResult.Invalid ->
                     _uiState.update {
                         it.copy(
@@ -879,6 +947,8 @@ class ConfigViewModel : ViewModel() {
     /** Buka cadangan terkunci dengan kata sandi dialog. */
     fun unlockPendingBackup(password: String) {
         val bytes = pendingBackupBytes ?: return
+        val fileName = _uiState.value.pendingBackupLockedName
+            ?: "cadangan.lwk"
         if (_uiState.value.importRunning) return
         viewModelScope.launch {
             _uiState.update {
@@ -886,7 +956,8 @@ class ConfigViewModel : ViewModel() {
                     importRunning = true,
                     lastImportOk = null,
                     lastMessageShowConnect = false,
-                    lastMessage = "Membuka cadangan terkunci…"
+                    lastMessage = "Membuka cadangan " +
+                        "\"$fileName\"…"
                 )
             }
             try {
@@ -899,8 +970,8 @@ class ConfigViewModel : ViewModel() {
                             lastImportOk = false,
                             lastMessageShowConnect = false,
                             lastMessage = "Kata sandi salah atau " +
-                                "cadangan rusak — daftar tidak " +
-                                "berubah."
+                                "cadangan \"$fileName\" rusak — " +
+                                "daftar tidak berubah."
                         )
                     }
                     return@launch
@@ -909,7 +980,7 @@ class ConfigViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(pendingBackupLockedName = null)
                 }
-                offerRestore(data)
+                offerRestore(data, fileName)
             } finally {
                 _uiState.update { it.copy(importRunning = false) }
             }
@@ -917,28 +988,35 @@ class ConfigViewModel : ViewModel() {
     }
 
     fun cancelPendingBackup() {
+        val fileName = _uiState.value.pendingBackupLockedName
         pendingBackupBytes = null
         _uiState.update {
             it.copy(
                 pendingBackupLockedName = null,
                 lastImportOk = null,
                 lastMessageShowConnect = false,
-                lastMessage = "Pulihkan cadangan dibatalkan — " +
-                    "daftar tidak berubah."
+                lastMessage = "Pulihkan cadangan" +
+                    (fileName?.let { name -> " \"$name\"" }
+                        ?: "") +
+                    " dibatalkan — daftar tidak berubah."
             )
         }
     }
 
-    private fun offerRestore(data: ConfigBackup.BackupData) {
+    private fun offerRestore(
+        data: ConfigBackup.BackupData,
+        fileName: String
+    ) {
         pendingRestore = data
         _uiState.update {
             it.copy(
                 pendingRestoreCount = data.servers.size,
+                pendingRestoreName = fileName,
                 lastImportOk = null,
                 lastMessageShowConnect = false,
-                lastMessage = "Cadangan berisi " +
-                    "${data.servers.size} konfig — pilih " +
-                    "Gabung atau Timpa Semua."
+                lastMessage = "Cadangan \"$fileName\" " +
+                    "berisi ${data.servers.size} konfig — " +
+                    "pilih Gabung atau Timpa Semua."
             )
         }
     }
@@ -952,6 +1030,7 @@ class ConfigViewModel : ViewModel() {
         if (connectionLocked("memulihkan cadangan")) return
         val data = pendingRestore ?: return
         pendingRestore = null
+        val restoreName = _uiState.value.pendingRestoreName
         val current = _uiState.value
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -974,18 +1053,26 @@ class ConfigViewModel : ViewModel() {
                     activeConfigId = result.activeId,
                     activeConfig = active?.config,
                     pendingRestoreCount = null,
+                    pendingRestoreName = null,
                     fastestServerId = null,
                     lastImportOk = true,
                     lastMessageShowConnect = active != null,
                     lastMessage = if (replace) {
-                        "Cadangan dipulihkan: daftar diganti " +
-                            "${result.servers.size} konfig dari " +
-                            "cadangan" +
+                        "Cadangan" +
+                            (restoreName?.let { name ->
+                                " \"$name\""
+                            } ?: "") +
+                            " dipulihkan: daftar diganti " +
+                            "${result.servers.size} konfig" +
                             (active?.let { a ->
                                 ", aktif \"${a.config.name}\""
                             } ?: "") + "."
                     } else {
-                        "Cadangan digabung: ${result.added} " +
+                        "Cadangan" +
+                            (restoreName?.let { name ->
+                                " \"$name\""
+                            } ?: "") +
+                            " digabung: ${result.added} " +
                             "konfig ditambahkan, " +
                             "${result.skippedDuplicates} duplikat " +
                             "dilewati — daftar sekarang " +
@@ -997,14 +1084,18 @@ class ConfigViewModel : ViewModel() {
     }
 
     fun cancelRestore() {
+        val restoreName = _uiState.value.pendingRestoreName
         pendingRestore = null
         _uiState.update {
             it.copy(
                 pendingRestoreCount = null,
+                pendingRestoreName = null,
                 lastImportOk = null,
                 lastMessageShowConnect = false,
-                lastMessage = "Pulihkan cadangan dibatalkan — " +
-                    "daftar tidak berubah."
+                lastMessage = "Pulihkan cadangan" +
+                    (restoreName?.let { name -> " \"$name\"" }
+                        ?: "") +
+                    " dibatalkan — daftar tidak berubah."
             )
         }
     }
@@ -1200,13 +1291,39 @@ class ConfigViewModel : ViewModel() {
                 activeConfig = newActive,
                 fastestServerId = if (it.fastestServerId == id) null else it.fastestServerId,
                 lastImportOk = null,
-                lastMessageShowConnect = false,
-                lastMessage = "Konfig ${entry.config.name} dihapus" +
-                    if (current.activeConfigId == id && newActive != null)
-                        " — konfig aktif sekarang: ${newActive.name}"
-                    else if (current.activeConfigId == id)
-                        " — belum ada konfig aktif"
-                    else ""
+                // Konfig aktif yang terpromosi ditawari
+                // jalan ke Home, sama seperti memilih
+                // konfig aktif manual.
+                lastMessageShowConnect =
+                    current.activeConfigId == id &&
+                        newActive != null,
+                // Sebaiknya batch 5: promosi entri
+                // pertama sesudah hapus aktif dikabarkan
+                // eksplisit (nama + sebabnya), termasuk
+                // peringatan bila yang terpromosi sudah
+                // kedaluwarsa — dulu pindah diam-diam.
+                lastMessage = "Konfig \"${entry.config.name}\" " +
+                    "dihapus" +
+                    if (current.activeConfigId == id &&
+                        newActive != null
+                    ) {
+                        " — karena yang dihapus konfig " +
+                            "aktif, konfig aktif sekarang " +
+                            "\"${newActive.name}\" (entri " +
+                            "pertama daftar)" +
+                            if (newActive.isExpired) {
+                                ". ⚠ Konfig itu sudah " +
+                                    "kedaluwarsa dan tidak " +
+                                    "bisa CONNECT"
+                            } else {
+                                ""
+                            }
+                    } else if (current.activeConfigId == id) {
+                        " — belum ada konfig aktif, pilih " +
+                            "di Daftar Server"
+                    } else {
+                        ""
+                    }
             )
         }
     }
@@ -1330,6 +1447,19 @@ class ConfigViewModel : ViewModel() {
  * jalan keluarnya. Alasan lain sudah spesifik, diteruskan
  * apa adanya. Logika importer tidak diubah.
  */
+/**
+ * Label sumber impor untuk banner/dialog (temuan 11):
+ * nama file apa adanya, kecuali nama sintetis jalur
+ * tempel/QR yang diterjemahkan jadi sumber aslinya —
+ * user tidak pernah memilih file bernama itu.
+ */
+private fun importSourceLabel(fileName: String): String =
+    when (fileName) {
+        "tempel-teks.txt" -> "teks tempelan"
+        "qr-konfig.lwk" -> "QR konfig"
+        else -> "\"$fileName\""
+    }
+
 private fun shortFailureReason(reason: String): String =
     if ("terkunci" in reason || "tersegel" in reason) {
         "Konfig-nya tersegel/terkunci, isinya tidak bisa dibaca " +

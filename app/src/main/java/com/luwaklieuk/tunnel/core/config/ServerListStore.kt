@@ -98,6 +98,21 @@ object ServerListStore {
      */
     private var unreadableRaw: String? = null
 
+    /**
+     * Peringatan daftar tersimpan tidak terbaca (batch 5
+     * kelompok C): terisi bila dekripsi/parse daftar
+     * gagal sehingga daftar tampil kosong PADAHAL ada
+     * data tersimpan — UI wajib menampilkannya, daftar
+     * kosong tanpa peringatan membuat user mengira
+     * konfig-nya hilang begitu saja. Null = daftar
+     * terbaca normal (termasuk memang kosong).
+     * Ditampilkan di Utilitas + Diagnostik; halaman
+     * Daftar Server bisa membaca properti ini juga.
+     */
+    @Volatile
+    var loadWarning: String? = null
+        private set
+
     fun init(context: Context) {
         // Pertahanan 0.1.34: init di jalur startup tidak
         // boleh melempar. Kegagalan baca = daftar kosong di
@@ -106,6 +121,11 @@ object ServerListStore {
             prefs = context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val raw = prefs?.safeString(KEY_SERVERS, "") ?: ""
+            // Init ulang (MainActivity/widget): mulai dari
+            // keadaan bersih, peringatan diisi lagi di
+            // bawah bila memang masih gagal dibaca.
+            loadWarning = null
+            unreadableRaw = null
             when {
                 raw.isBlank() -> {
                     servers = emptyList()
@@ -116,14 +136,30 @@ object ServerListStore {
                     if (plain != null) {
                         servers = fromJson(plain)
                         storageEncrypted = true
+                        if (servers.isEmpty() &&
+                            plain.trim() != "[]"
+                        ) {
+                            unreadableRaw = raw
+                            loadWarning = unreadableWarning(
+                                "isi daftar hasil dekripsi " +
+                                    "tidak terbaca sebagai " +
+                                    "daftar server"
+                            )
+                        }
                     } else {
                         // Dekripsi gagal (kunci hilang/data
                         // rusak): daftar tampil kosong TAPI
                         // nilai mentah dipertahankan untuk
-                        // dicadangkan, tidak ditimpa di sini.
+                        // dicadangkan, tidak ditimpa di sini,
+                        // dan user diberi peringatan jujur
+                        // (bukan daftar kosong diam-diam).
                         servers = emptyList()
                         storageEncrypted = false
                         unreadableRaw = raw
+                        loadWarning = unreadableWarning(
+                            "daftar server tersimpan gagal " +
+                                "didekripsi (kunci/data rusak)"
+                        )
                     }
                 }
                 else -> {
@@ -132,8 +168,18 @@ object ServerListStore {
                     // bila enkripsi terbukti bisa dibaca
                     // balik persis sama.
                     servers = fromJson(raw)
+                    if (servers.isEmpty() &&
+                        raw.trim() != "[]"
+                    ) {
+                        loadWarning = unreadableWarning(
+                            "daftar server tersimpan tidak " +
+                                "terbaca sebagai daftar server"
+                        )
+                        unreadableRaw = raw
+                    }
                     val encrypted = ConfigCrypto.encrypt(raw)
-                    if (encrypted != null &&
+                    if (loadWarning == null &&
+                        encrypted != null &&
                         ConfigCrypto.decrypt(encrypted) == raw
                     ) {
                         prefs?.edit()
@@ -151,6 +197,9 @@ object ServerListStore {
         }.onFailure {
             servers = emptyList()
             activeId = null
+            loadWarning = unreadableWarning(
+                "daftar server tersimpan gagal dibaca"
+            )
         }
         // Id aktif yang tidak ada di daftar (misal entri dihapus)
         // tidak dipakai — pemanggil melihat daftar kosong/null.
@@ -158,6 +207,14 @@ object ServerListStore {
             activeId = null
         }
     }
+
+    private fun unreadableWarning(cause: String): String =
+        "Peringatan: $cause — daftar tampil kosong, " +
+            "tetapi data lama TIDAK dihapus. Data lama " +
+            "dicadangkan sebelum penyimpanan berikutnya " +
+            "menimpa daftar. Jangan hapus data aplikasi; " +
+            "laporkan ke pengembang bila konfig " +
+            "seharusnya masih ada."
 
     /** Daftar sudah terurut: favorit dulu, lalu terbaru dulu. */
     fun load(): List<StoredServer> = sortServers(servers)
@@ -265,6 +322,12 @@ object ServerListStore {
             config.dnsttUdpDnsPort.toString(),
             config.effectiveSlowDnsType.name,
             config.effectiveSlowDnsResolver,
+            // Batch 5 kelompok C: tipe record SlowDNS
+            // mengubah cara CONNECT (AUTO jalan, NULL/TXT
+            // eksplisit gagal jujur) — dulu terlewat dari
+            // dedup, jadi impor yang hanya beda record
+            // bisa menimpa entri lama diam-diam.
+            config.slowDnsRecord.name,
             config.usePayload.toString(),
             config.useEnhanced.toString(),
             config.payloadEnhanced.toString(),
@@ -329,6 +392,16 @@ object ServerListStore {
         unreadableRaw?.let { raw ->
             editor.putString(KEY_SERVERS_BACKUP, raw)
             unreadableRaw = null
+            // Peringatan tidak hilang diam-diam sesudah
+            // backup: user tetap tahu daftar lama tidak
+            // terbaca dan cadangannya tersimpan.
+            loadWarning =
+                "Peringatan: daftar server lama yang " +
+                    "tidak terbaca sudah dicadangkan " +
+                    "sebelum daftar baru disimpan. " +
+                    "Konfig lama belum tentu bisa " +
+                    "dipulihkan — laporkan ke " +
+                    "pengembang bila masih dibutuhkan."
         }
         editor
             .putString(KEY_SERVERS, value)

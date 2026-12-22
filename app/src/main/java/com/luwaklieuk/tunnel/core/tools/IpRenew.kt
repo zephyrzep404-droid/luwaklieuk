@@ -221,6 +221,46 @@ object IpRenewEngine {
         return updated
     }
 
+    /**
+     * Pasang ulang alarm sesudah HP restart / aplikasi
+     * diperbarui (batch 5 kelompok C): AlarmManager
+     * menghapus semua alarm saat reboot, jadi tanpa ini
+     * switch ON tetap tampil ON tetapi percobaan tidak
+     * pernah jalan lagi. Hanya bila switch memang ON.
+     * Jadwal lama yang masih di masa depan dipertahankan
+     * persis; yang sudah lewat selama HP mati digeser
+     * 1 menit sesudah boot (bukan langsung menembak mode
+     * pesawat saat sistem baru menyala, dan bukan
+     * menunggu satu interval penuh lagi).
+     */
+    fun rescheduleAfterBoot(context: Context) {
+        val current = IpRenewStore.read(context)
+        val am = context.getSystemService(AlarmManager::class.java)
+            ?: return
+        if (!current.enabled) {
+            am.cancel(pendingIntent(context))
+            if (current.nextAtMs != 0L) {
+                IpRenewStore.save(
+                    context, current.copy(nextAtMs = 0L)
+                )
+            }
+            return
+        }
+        val now = System.currentTimeMillis()
+        val next = if (current.nextAtMs > now) {
+            current.nextAtMs
+        } else {
+            now + 60_000L
+        }
+        am.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP, next,
+            pendingIntent(context)
+        )
+        IpRenewStore.save(
+            context, current.copy(nextAtMs = next)
+        )
+    }
+
     fun notifyResult(context: Context, result: String) {
         runCatching {
             val nm = context.getSystemService(

@@ -13,8 +13,19 @@ import androidx.compose.ui.text.withStyle
  * Render promo HTML tersanitasi (0.1.48; dipindah ke file
  * sendiri 0.1.84 supaya pratinjau Ekspor dan kolom promo
  * Home memakai render yang sama persis): hanya b/strong,
- * i/em, u, br, font color, span style color. Tag lain
- * dibuang, script tidak pernah dijalankan.
+ * i/em, u, br, p/div/li (baris baru), font color, span
+ * style color. Tag lain dibuang, script tidak pernah
+ * dijalankan.
+ *
+ * Batch 5 (audit ulang v0.2.33): entitas HTML di teks
+ * promo diterjemahkan (&amp; -> &, &lt; -> <, &quot;,
+ * &nbsp;, &#123; / &#x1F600;), dulu tampil mentah
+ * "&amp;" di layar. Dekode HANYA pada token teks
+ * sesudah pemisahan tag, jadi "&lt;b&gt;" tetap teks
+ * literal "<b>", bukan berubah jadi tag tebal.
+ * Entitas tak dikenal / kode tidak valid dibiarkan apa
+ * adanya (jujur, tidak ditebak). Tag ber-atribut
+ * (<b class="x">) sekarang dikenali dari nama tag-nya.
  */
 fun renderPromoHtml(html: String): AnnotatedString {
     val clean = html
@@ -40,30 +51,109 @@ fun renderPromoHtml(html: String): AnnotatedString {
                     color = colors.lastOrNull { it != null }
                         ?: Color.Unspecified
                 )
-                withStyle(style) { append(token) }
+                withStyle(style) {
+                    append(decodeHtmlEntities(token))
+                }
                 continue
             }
             val tag = token.lowercase()
-            when {
-                tag.startsWith("<br") -> append("\n")
-                tag == "<b>" || tag == "<strong>" -> bold++
-                tag == "</b>" || tag == "</strong>" ->
+            // Nama tag tanpa atribut: "<b class=x>" -> "b",
+            // "</strong>" -> "/strong", "<br/>" -> "br".
+            val name = tag.removePrefix("<")
+                .takeWhile { it.isLetterOrDigit() || it == '/' }
+                .trimEnd('/')
+            when (name) {
+                "br" -> append("\n")
+                "b", "strong" -> bold++
+                "/b", "/strong" ->
                     bold = (bold - 1).coerceAtLeast(0)
-                tag == "<i>" || tag == "<em>" -> italic++
-                tag == "</i>" || tag == "</em>" ->
+                "i", "em" -> italic++
+                "/i", "/em" ->
                     italic = (italic - 1).coerceAtLeast(0)
-                tag == "<u>" -> underline++
-                tag == "</u>" ->
+                "u" -> underline++
+                "/u" ->
                     underline = (underline - 1).coerceAtLeast(0)
-                tag.startsWith("<font") || tag.startsWith("<span") ->
+                "font", "span" ->
                     colors.add(parseHtmlColor(tag))
-                tag == "</font>" || tag == "</span>" ->
+                "/font", "/span" ->
                     if (colors.isNotEmpty()) {
                         colors.removeAt(colors.lastIndex)
                     }
+                // Blok promo yang dulu menyatu jadi satu
+                // baris: akhir paragraf/div = baris baru,
+                // item daftar diawali penanda.
+                "/p", "/div" -> append("\n")
+                "li" -> append("\n• ")
             }
         }
     }
+}
+
+private val HTML_ENTITY = Regex(
+    "&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]+);"
+)
+
+private val NAMED_ENTITIES = mapOf(
+    "amp" to "&",
+    "lt" to "<",
+    "gt" to ">",
+    "quot" to "\"",
+    "apos" to "'",
+    "nbsp" to "\u00A0",
+    "copy" to "©",
+    "reg" to "®",
+    "trade" to "™",
+    "hellip" to "…",
+    "mdash" to "—",
+    "ndash" to "–",
+    "laquo" to "«",
+    "raquo" to "»",
+    "bull" to "•",
+    "middot" to "·",
+    "deg" to "°",
+    "plusmn" to "±",
+    "times" to "×",
+    "divide" to "÷",
+    "rarr" to "→",
+    "larr" to "←",
+    "check" to "✓",
+    "cross" to "✗",
+    "star" to "★",
+    "heart" to "♥"
+)
+
+/**
+ * Terjemahkan entitas HTML pada satu token teks.
+ * Numerik desimal/heksa di luar rentang Unicode sah
+ * (atau surrogate) dibiarkan mentah, sama seperti
+ * entitas nama yang tidak dikenal.
+ */
+private fun decodeHtmlEntities(text: String): String {
+    if ('&' !in text) return text
+    return HTML_ENTITY.replace(text) { match ->
+        val body = match.groupValues[1]
+        when {
+            body.startsWith("#x") || body.startsWith("#X") -> {
+                val code = body.drop(2).toIntOrNull(16)
+                codePointOrRaw(code, match.value)
+            }
+            body.startsWith("#") -> {
+                val code = body.drop(1).toIntOrNull()
+                codePointOrRaw(code, match.value)
+            }
+            else -> NAMED_ENTITIES[body.lowercase()]
+                ?: match.value
+        }
+    }
+}
+
+private fun codePointOrRaw(code: Int?, raw: String): String {
+    if (code == null || code <= 0 || code > 0x10FFFF ||
+        code in 0xD800..0xDFFF
+    ) {
+        return raw
+    }
+    return String(Character.toChars(code))
 }
 
 private fun parseHtmlColor(tag: String): Color? {

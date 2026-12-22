@@ -320,7 +320,37 @@ fun ExportScreen(
                         "terkunci. Ketuk baris untuk mengganti."
                 )
             )
-            ExportField.entries.forEachIndexed { index, field ->
+            // Sebaiknya batch 5: baris hanya untuk field
+            // yang BENAR-BENAR terisi di konfig ini.
+            // Dulu konfig V2Ray/Hysteria tetap ditawari
+            // Username/Password/Payload-SNI kosong,
+            // sementara rahasia aslinya (UUID/auth/
+            // kunci) tidak punya baris sama sekali —
+            // pembuat bisa salah kira toggle itu
+            // mengendalikan rahasia konfig-nya.
+            val relevantFields = ExportField.entries
+                .filter { field ->
+                    when (field) {
+                        ExportField.NAME,
+                        ExportField.MODE,
+                        ExportField.PROMO,
+                        ExportField.EXPIRY -> true
+                        ExportField.HOST ->
+                            config.serverHost.isNotBlank()
+                        ExportField.PORT ->
+                            config.serverPort > 0
+                        ExportField.USERNAME ->
+                            config.sshUsername.isNotBlank() ||
+                                config.proxyUsername.isNotBlank()
+                        ExportField.PASSWORD ->
+                            config.sshPassword.isNotBlank() ||
+                                config.proxyPassword.isNotBlank()
+                        ExportField.PAYLOAD_SNI ->
+                            config.payload.isNotBlank() ||
+                                config.sni.isNotBlank()
+                    }
+                }
+            relevantFields.forEachIndexed { index, field ->
                 if (index > 0) {
                     HorizontalDivider(
                         color = LuwakTokens.CardBorder.copy(alpha = 0.5f)
@@ -368,6 +398,25 @@ fun ExportScreen(
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp
             )
+            // Kelengkapan baris rahasia (sebaiknya
+            // batch 5): rahasia di luar ExportField
+            // tidak punya pilihan Tampil — di ekspor
+            // terkunci mereka SELALU di bagian
+            // terenkripsi. Disebut namanya (kategori
+            // saja, bukan nilainya) supaya pembuat
+            // tahu persis apa yang ikut terkunci.
+            val alwaysHidden = alwaysHiddenSecrets(config)
+            if (alwaysHidden.isNotEmpty()) {
+                Caption(
+                    tr(
+                        "Selalu tersembunyi di ekspor/QR " +
+                            "terkunci (tanpa pilihan " +
+                            "Tampil, hanya terbaca sesudah " +
+                            "kata sandi benar):"
+                    ) + " " + alwaysHidden.joinToString(", ") +
+                        "."
+                )
+            }
         }
 
         ExportCard("KATA SANDI KUNCI (OPSIONAL)") {
@@ -810,3 +859,94 @@ private fun expiryFields(epochMs: Long): List<String> {
         two(calendar.get(Calendar.MINUTE))
     )
 }
+
+/**
+ * Kategori rahasia konfig ini yang TIDAK punya baris
+ * Tampil/Tersembunyi (di luar ExportField) dan karena
+ * itu selalu berada di bagian terenkripsi ekspor
+ * terkunci. Hanya nama kategori yang terisi yang
+ * dikembalikan — nilainya tidak pernah ditampilkan.
+ */
+private fun alwaysHiddenSecrets(
+    config: LuwakConfig
+): List<String> = listOfNotNull(
+    if (config.proxyHost.isNotBlank()) {
+        "host proxy"
+    } else {
+        null
+    },
+    if (config.v2rayUuid.isNotBlank()) {
+        "UUID V2Ray"
+    } else {
+        null
+    },
+    if (config.v2rayPassword.isNotBlank()) {
+        "password V2Ray/Shadowsocks"
+    } else {
+        null
+    },
+    if (config.v2rayHost.isNotBlank()) {
+        "host V2Ray"
+    } else {
+        null
+    },
+    if (config.v2rayPath.isNotBlank() ||
+        config.v2rayServiceName.isNotBlank()
+    ) {
+        "path/service V2Ray"
+    } else {
+        null
+    },
+    if (config.v2rayRealityPublicKey.isNotBlank() ||
+        config.v2rayRealityShortId.isNotBlank()
+    ) {
+        "kunci/shortId REALITY"
+    } else {
+        null
+    },
+    if (config.v2rayWireguardPrivateKey.isNotBlank() ||
+        config.v2rayWireguardPresharedKey.isNotBlank() ||
+        config.v2rayWireguardPublicKey.isNotBlank()
+    ) {
+        "kunci WireGuard"
+    } else {
+        null
+    },
+    if (config.dnsttServerName.isNotBlank() ||
+        config.dnsttPublicKey.isNotBlank()
+    ) {
+        "nama/kunci SlowDNS"
+    } else {
+        null
+    },
+    if (config.hysteriaAuth.isNotBlank() ||
+        config.hysteriaObfsPassword.isNotBlank() ||
+        config.hysteriaPinSha256.isNotBlank()
+    ) {
+        "auth/obfs/pin Hysteria2"
+    } else {
+        null
+    },
+    if (config.rawV2rayJson.isNotBlank()) {
+        "JSON mentah"
+    } else {
+        null
+    },
+    if (config.rawOvpnConfig.isNotBlank()) {
+        "profil OpenVPN mentah"
+    } else {
+        null
+    },
+    if (config.psiphonServerEntry.isNotBlank() ||
+        config.psiphonServerEntryJson.isNotBlank()
+    ) {
+        "server entry Psiphon"
+    } else {
+        null
+    },
+    if (config.ssPlugin.isNotBlank()) {
+        "plugin Shadowsocks"
+    } else {
+        null
+    }
+)
