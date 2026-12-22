@@ -80,6 +80,33 @@ object LuwakI18n {
             .matchEntire(text)?.let {
                 return "Next attempt around ${it.groupValues[1]} (may shift for battery)."
             }
+        Regex("^Efektif: (.+)\\.$").matchEntire(text)?.let {
+            return "Effective: ${tr(it.groupValues[1])}."
+        }
+        Regex("^Efektif: (.+) \\(bukan (.+)\\) — Sambung ulang otomatis ON memaksa Auto Ping Agresif\\.$")
+            .matchEntire(text)?.let {
+                return "Effective: ${tr(it.groupValues[1])} (not ${tr(it.groupValues[2])}) — Auto reconnect ON forces Aggressive Auto Ping."
+            }
+        Regex("^Efektif: (.+) \\(bukan (.+)\\) — saklar utama Panel Log Mini ON menimpa Nonaktif jadi Keep-alive\\.$")
+            .matchEntire(text)?.let {
+                return "Effective: ${tr(it.groupValues[1])} (not ${tr(it.groupValues[2])}) — the Mini Log Panel master switch ON overrides Off to Keep-alive."
+            }
+        Regex("^(.+) \\(tersimpan saja untuk (.+)\\)$").matchEntire(text)?.let {
+            return "${it.groupValues[1]} (stored only for ${it.groupValues[2]})"
+        }
+        Regex("^Flow tersimpan tapi tidak dipakai di transport (.+) — hanya RAW yang memakainya\\.$")
+            .matchEntire(text)?.let {
+                return "Flow is stored but not used on ${it.groupValues[1]} transport — only RAW uses it."
+            }
+        Regex("^(.+): DNS saja$").matchEntire(text)?.let {
+            return "${it.groupValues[1]}: DNS only"
+        }
+        if (text.contains(" + ")) {
+            val parts = text.split(" + ").map { tr(it) }
+            if (parts.joinToString(" + ") != text) {
+                return parts.joinToString(" + ")
+            }
+        }
         if (text.startsWith("Ping Semua ")) {
             return text.replaceFirst("Ping Semua", "Ping All")
         }
@@ -522,6 +549,117 @@ object LuwakI18n {
         "belum terhubung" to "not connected yet",
         "Tes DNS gagal" to "DNS test failed",
         "menit" to "minutes",
+        "BAGIKAN" to "SHARE",
+        "BELUM" to "NOT YET",
+        "DIPILIH" to "SELECTED",
+        "CADANGAN" to "BACKUP",
+        "TAMBAH KONFIG" to "ADD CONFIG",
+        "NAMA FILE" to "FILE NAME",
+        "TAMPIL / TERSEMBUNYI" to "VISIBLE / HIDDEN",
+        "Batalkan Hotspot Lokal" to "Cancel Local Hotspot",
+        "Pilih Profil A" to "Choose Profile A",
+        "Pilih Profil B" to "Choose Profile B",
+        "Mengumpulkan data trafik…" to "Collecting traffic data…",
+        "Belum ada trafik — grafik muncul sesudah CONNECTED." to "No traffic yet — the chart appears after CONNECTED.",
+        "Sedang dinyalakan… ketuk lagi untuk membatalkan." to "Turning on… tap again to cancel.",
+        "Internet & tunnel TIDAK dibagikan. Butuh izin Wi-Fi terdekat (Android 13+) atau lokasi (Android 12 ke bawah)." to "Internet & tunnel are NOT shared. Needs nearby Wi-Fi permission (Android 13+) or location (Android 12 and below).",
+        "Ketuk mode sama = edit konfig aktif. Mode beda = buat konfig baru mode itu. UDP Custom & Psiphon belum bisa connect." to "Tap the same mode = edit the active config. A different mode = create a new config of that mode. UDP Custom & Psiphon cannot connect yet.",
+        "Mode terkunci selama menghubungkan/terhubung. UDP Custom & Psiphon belum bisa connect." to "Mode is locked while connecting/connected. UDP Custom & Psiphon cannot connect yet.",
+        "Belum ada konfig aktif — pilihan di bawah belum dipakai. Impor/buat konfig V2Ray dulu; pilihan ini diterapkan saat CONNECT dan tidak tersimpan ke konfig." to "No active config yet — the choices below are not used yet. Import/create a V2Ray config first; these choices apply at CONNECT and are not saved to the config.",
+        "Konfig aktif memakai Raw JSON — opsi di bawah diabaikan saat CONNECT; Jalur Terpilih tetap Raw JSON." to "The active config uses Raw JSON — the options below are ignored at CONNECT; Selected Path stays Raw JSON.",
+        "Pilihan di bawah beda dari konfig tersimpan. Jalur Terpilih sudah mengikuti pilihan sementara ini; diterapkan saat CONNECT dan tidak tersimpan ke konfig." to "The choices below differ from the saved config. Selected Path already follows these temporary choices; they apply at CONNECT and are not saved to the config.",
+        "Pilihan di bawah sama dengan konfig aktif. Mengubahnya hanya berlaku sementara saat CONNECT dan tidak tersimpan ke konfig." to "The choices below match the active config. Changing them only applies temporarily at CONNECT and is not saved to the config.",
+        "Nonaktif di sini saja belum mematikan ping: saklar utama di Panel Log Mini (Beranda) yang menentukan." to "Off here alone does not turn ping off: the master switch in the Mini Log Panel (Home) decides.",
+        "Ping berkala, hasil di log. Mode ini tidak memicu sambung ulang walau ping gagal — koneksi tetap bisa putus karena sebab lain (jaringan/server)." to "Periodic ping, results in the log. This mode does not trigger reconnect even if ping fails — the connection can still drop for other reasons (network/server).",
+        "Gagal mencapai ambang berturut-turut → aplikasi mencoba sambung ulang tunnel; berhasil atau tidak tergantung jaringan/server." to "Reaching the consecutive-failure threshold → the app tries to reconnect the tunnel; success depends on the network/server.",
+        "Seperti Reset, plus mencoba ulang berkala bila sambung ulangnya gagal, sampai batas percobaan." to "Like Reset, plus periodic retries if the reconnect itself fails, up to the attempt limit.",
+        "Saklar utama Panel Log Mini OFF — efektif: Nonaktif. Mode apa pun di sini tidak jalan sampai saklar utama ON." to "Mini Log Panel master switch OFF — effective: Off. No mode here runs until the master switch is ON.",
+        "Tunnel putus tak terduga: internet diblokir, bukan bocor tanpa VPN." to "Unexpected tunnel drop: internet is blocked, not leaked without VPN.",
+        "Tunnel putus / ping gagal beruntun: sambung ulang sendiri (maks 5 kali). ON juga memaksa Auto Ping Agresif (menimpa Nonaktif/Keep-alive di Pengaturan Auto Ping) selama saklar utama Panel Log Mini ON." to "Tunnel drop / repeated ping failures: reconnects by itself (max 5 times). ON also forces Aggressive Auto Ping (overriding Off/Keep-alive in Auto Ping Settings) while the Mini Log Panel master switch is ON.",
+        "Konfig terenkripsi: OFF — Keystore gagal di perangkat ini. Data polos lama (bila ada) tetap seperti sebelumnya dan bisa dibaca aplikasi lain yang punya akses root/file, tapi perubahan baru TIDAK lagi ditulis tanpa enkripsi: simpan ditolak sampai enkripsi bisa lagi. Cadangkan konfig dan laporkan ke pengembang." to "Encrypted config: OFF — Keystore failed on this device. Old plain data (if any) stays as before and can be read by other apps with root/file access, but new changes are NO longer written unencrypted: saving is rejected until encryption works again. Back up your configs and report to the developer.",
+        "Mulai Cepat" to "Quick Start",
+        "Cara kerja proxy SSH" to "How the SSH proxy works",
+        "Resolver SlowDNS" to "SlowDNS Resolver",
+        "Sertifikat: verifikasi OFF (allowInsecure)" to "Certificate: verification OFF (allowInsecure)",
+        "Sertifikat: rantai CA sistem + hostname terverifikasi" to "Certificate: system CA chain + hostname verified",
+        "Sertifikat: rantai CA sistem, hostname TIDAK terverifikasi (peringatan saat CONNECT)" to "Certificate: system CA chain, hostname NOT verified (warning at CONNECT)",
+        "Sertifikat: CA sistem · hostname terverifikasi" to "Certificate: system CA · hostname verified",
+        "Sertifikat: CA sistem · hostname belum terverifikasi" to "Certificate: system CA · hostname not yet verified",
+        "TLS/SNI + Payload otomatis" to "TLS/SNI + automatic Payload",
+        "Kata sandi hanya berisi spasi — kosongkan untuk tanpa kata sandi, atau isi minimal 8 karakter." to "Password contains only spaces — clear it for no password, or enter at least 8 characters.",
+        "Kata sandi minimal 8 karakter (spasi tepi tidak dihitung)." to "Password must be at least 8 characters (edge spaces don't count).",
+        "Belum ada konfig untuk dicadangkan." to "No config to back up yet.",
+        "Asisten digital: Android 10+ diperlukan, HP ini tidak mendukung peran itu." to "Digital assistant: Android 10+ required, this phone does not support that role.",
+        "Asisten digital: Luwaklieuk aktif sebagai asisten." to "Digital assistant: Luwaklieuk is active as assistant.",
+        "Asisten digital: belum aktif — ketuk Aktifkan Asisten Digital." to "Digital assistant: not active yet — tap Enable Digital Assistant.",
+        "ALPN (opsional, TLS)" to "ALPN (optional, TLS)",
+        "ALPN (tersimpan saja)" to "ALPN (stored only)",
+        "ALPN (tersimpan saja, REALITY)" to "ALPN (stored only, REALITY)",
+        "Alamat Server (opsional, tersimpan saja)" to "Server Address (optional, stored only)",
+        "Alamat Server SSH (info akun, opsional)" to "SSH Server Address (account info, optional)",
+        "Fingerprint (tersimpan saja)" to "Fingerprint (stored only)",
+        "Mux (VMess/VLESS tanpa flow)" to "Mux (VMess/VLESS without flow)",
+        "Port (opsional, tersimpan saja)" to "Port (optional, stored only)",
+        "Port Endpoint Peer" to "Peer Endpoint Port",
+        "Port SSH (info akun, opsional)" to "SSH Port (account info, optional)",
+        "Resolver (otomatis dari bentuk)" to "Resolver (automatic from form)",
+        "Hysteria2 — 1. Akun & TLS" to "Hysteria2 — 1. Account & TLS",
+        "Hysteria2 — 2. Obfs (pengaburan QUIC)" to "Hysteria2 — 2. Obfs (QUIC obfuscation)",
+        "Hysteria2 — 3. Bandwidth & Port" to "Hysteria2 — 3. Bandwidth & Port",
+        "Hysteria2 — 4. Keamanan" to "Hysteria2 — 4. Security",
+        "Psiphon — Region & Server Entry" to "Psiphon — Region & Server Entry",
+        "V2Ray — 1. Protokol" to "V2Ray — 1. Protocol",
+        "V2Ray — 2. Kredensial" to "V2Ray — 2. Credentials",
+        "V2Ray — 3. Transport" to "V2Ray — 3. Transport",
+        "V2Ray — 5. JSON Xray Mentah (opsional)" to "V2Ray — 5. Raw Xray JSON (optional)",
+        "SSH: DNS, metode gabungan, proxy jarak jauh, UDPGW" to "SSH: DNS, combined methods, remote proxy, UDPGW",
+        "V2Ray: DNS + metode gabungan (TLS/REALITY di inti)" to "V2Ray: DNS + combined methods (TLS/REALITY in core)",
+        "SlowDNS: DNS, metode di atas DNSTT, UDPGW" to "SlowDNS: DNS, methods over DNSTT, UDPGW",
+        "OpenVPN: DNS + metode tersimpan (TLS dari profil)" to "OpenVPN: DNS + stored methods (TLS from profile)",
+        "UDP Custom: DNS + metode tersimpan" to "UDP Custom: DNS + stored methods",
+        "Psiphon: DNS, metode + proxy tersimpan" to "Psiphon: DNS, stored methods + proxy",
+        "kosong = 8.8.8.8:53 (TCP)" to "empty = 8.8.8.8:53 (TCP)",
+        "kosong = 8.8.8.8:53 (UDP)" to "empty = 8.8.8.8:53 (UDP)",
+        "Alamat endpoint peer WireGuard (host:port)." to "WireGuard peer endpoint address (host:port).",
+        "Cara koneksi dibungkus; pilih sesuai akun (umum WebSocket/RAW)." to "How the connection is wrapped; choose per account (usually WebSocket/RAW).",
+        "Chip Payload sudah otomatis ON untuk mode ini — jangan dimatikan; simpan ditolak bila OFF." to "The Payload chip is already automatically ON for this mode — don't turn it off; saving is rejected if OFF.",
+        "Chip SlowDNS sudah otomatis ON untuk mode ini — jangan dimatikan." to "The SlowDNS chip is already automatically ON for this mode — don't turn it off.",
+        "Cipher enkripsi; harus sama persis dengan server." to "Encryption cipher; must match the server exactly.",
+        "Diambil dari baris remote profil; kolom ini diabaikan bila profil punya remote." to "Taken from the profile's remote line; this field is ignored if the profile has a remote.",
+        "Host akun UDP Custom. Engine belum aktif — tersimpan untuk nanti." to "UDP Custom account host. Engine not active yet — stored for later.",
+        "Inbound JSON diganti SOCKS lokal Luwaklieuk; host/port ringkasan dari outbound utama." to "JSON inbound is replaced by Luwaklieuk's local SOCKS; summary host/port come from the main outbound.",
+        "Info akun saja — tidak dihubungi langsung." to "Account info only — not contacted directly.",
+        "Jalur DNS ke nameserver: UDP biasa, TCP, DoH lewat HTTPS, DoT lewat TLS." to "DNS path to the nameserver: plain UDP, TCP, DoH over HTTPS, DoT over TLS.",
+        "Jenis proxy perantara sebelum server SSH; Auto = tebak dari alamat." to "Type of intermediary proxy before the SSH server; Auto = guess from the address.",
+        "Lapisan tambahan yang bisa digabung; nyalakan hanya yang akunmu pakai." to "Extra layers that can be combined; turn on only what your account uses.",
+        "Mode ini mencoba otomatis sampai 6x: TLS langsung, lalu payload otomatis + Enhanced bila handshake belum dapat. Chip Payload/Enhanced/TLS di sini tidak mematikan percobaan otomatis itu." to "This mode tries automatically up to 6 times: direct TLS, then automatic payload + Enhanced if the handshake isn't obtained yet. The Payload/Enhanced/TLS chips here don't disable that automatic attempt.",
+        "Opsional: pasangan username di atas." to "Optional: pair of the username above.",
+        "Opsional: untuk auth-user-pass bila profil memintanya." to "Optional: for auth-user-pass if the profile asks for it.",
+        "Otomatis = bawaan client DNSTT. NULL/TXT eksplisit tersimpan — client terpin belum punya pilihan record, CONNECT gagal jujur." to "Automatic = DNSTT client default. Explicit NULL/TXT is stored — the pinned client has no record option yet, CONNECT fails honestly.",
+        "Otomatis disarankan; paksa versi hanya bila server menolak." to "Automatic recommended; force a version only if the server rejects it.",
+        "Payload=request HTTP awal; Enhanced=lepas banner SSH; TLS/SNI=bungkus TLS; SlowDNS=lewat DNS." to "Payload=initial HTTP request; Enhanced=strip SSH banner; TLS/SNI=wrap in TLS; SlowDNS=over DNS.",
+        "Pengaburan trafik QUIC; pilih hanya bila server memakainya." to "QUIC traffic obfuscation; choose only if the server uses it.",
+        "Pilih sesuai akun dari penyedia; kolom kredensial di bawah mengikuti pilihan ini." to "Choose per the provider account; the credential fields below follow this choice.",
+        "Preset resolver publik siap pakai — ketuk untuk mengisi jenis + alamat, tetap bisa diubah manual." to "Ready public resolver presets — tap to fill type + address, still editable manually.",
+        "Preset stunnel = mode SSH SSL/TLS + TLS/SNI saja. Sebelum ketuk, ketahui yang berubah: chip Payload/Enhanced/SlowDNS dimatikan, alamat + port proxy dikosongkan, SSH Mode jadi Standard, mode pindah ke SSH SSL/TLS. Teks payload & SNI tetap tersimpan." to "Stunnel preset = SSH SSL/TLS mode + TLS/SNI only. Before tapping, know what changes: Payload/Enhanced/SlowDNS chips are turned off, proxy address + port are cleared, SSH Mode becomes Standard, mode switches to SSH SSL/TLS. Payload & SNI text stays stored.",
+        "Proxy Psiphon (bila chip Payload ON) ada di Lanjutan, di bawah chip Metode Gabungan." to "The Psiphon proxy (if the Payload chip is ON) is in Advanced, under the Combined Methods chips.",
+        "Satu alamat saja, jangan digabung garis miring. Kosong = 8.8.8.8:53." to "One address only, don't combine with slashes. Empty = 8.8.8.8:53.",
+        "Satu alamat saja, jangan digabung garis miring. UDP: angka IP mis. 1.1.1.1 — DoH: alamat https — DoT: host:853. Kosong = UDP 8.8.8.8:53." to "One address only, don't combine with slashes. UDP: IP number e.g. 1.1.1.1 — DoH: https address — DoT: host:853. Empty = UDP 8.8.8.8:53.",
+        "Satu alamat saja, jangan digabung garis miring. Wajib URL https; kosong ditolak saat simpan." to "One address only, don't combine with slashes. HTTPS URL required; empty is rejected on save.",
+        "Satu alamat saja, jangan digabung garis miring. Wajib host:853 — tanpa :853 ditolak saat simpan." to "One address only, don't combine with slashes. host:853 required — without :853 it's rejected on save.",
+        "Satu alamat saja, kosong = 8.8.8.8:53 lewat TCP. Tersimpan — client DNSTT terpin belum mendukung TCP, CONNECT gagal jujur." to "One address only, empty = 8.8.8.8:53 over TCP. Stored — the pinned DNSTT client doesn't support TCP yet, CONNECT fails honestly.",
+        "Satu angka saja, mis. 5300. Info akun saja — tidak menentukan tujuan, server DNSTT yang menentukan." to "One number only, e.g. 5300. Account info only — it doesn't decide the destination, the DNSTT server does.",
+        "Sebelum ketuk chip SlowDNS ON, ketahui yang dihapus/diubah: transport dipaksa WebSocket, TLS/SNI dan REALITY dimatikan, Flow dikosongkan (syarat tempelan SlowDNS V2Ray)." to "Before tapping the SlowDNS chip ON, know what's removed/changed: transport is forced to WebSocket, TLS/SNI and REALITY are turned off, Flow is cleared (SlowDNS+V2Ray requirement).",
+        "Standard = SSH langsung; HCR = lewat HTTP CONNECT dulu." to "Standard = direct SSH; HCR = via HTTP CONNECT first.",
+        "Tanda * = wajib diisi supaya bisa disimpan. Tanpa * = opsional atau tersimpan saja, sesuai keterangan di kolomnya." to "* = required to save. No * = optional or stored only, per the field's note.",
+        "Tidak dipakai Psiphon — inti konfig region + server entry di bawah." to "Not used by Psiphon — the config core is region + server entry below.",
+        "TLS V2Ray diatur di sini saja (satu tempat). Bila TLS dan REALITY dua-duanya ON, REALITY yang menang/dipakai — TLS biasa diabaikan." to "V2Ray TLS is set here only (one place). If TLS and REALITY are both ON, REALITY wins/is used — plain TLS is ignored.",
+        "TLS wajib di mode SSH SSL/TLS. Untuk SSH tanpa TLS pakai mode SSH Direct atau SSH Payload." to "TLS is required in SSH SSL/TLS mode. For SSH without TLS use SSH Direct or SSH Payload mode.",
+        "Wajib: pasangan username auth-user-pass di atas." to "Required: pair of the auth-user-pass username above.",
+        "Wajib: profil ini meminta login auth-user-pass." to "Required: this profile asks for auth-user-pass login.",
+        "Otomatis" to "Automatic",
+        "Payload otomatis" to "automatic Payload",
+        "Tanpa Obfs" to "No Obfs",
         "0/kosong = auto." to "0/empty = auto.",
         "Address lokal (CIDR)" to "Local Address (CIDR)",
         "Alamat Proxy (opsional)" to "Proxy Address (optional)",
