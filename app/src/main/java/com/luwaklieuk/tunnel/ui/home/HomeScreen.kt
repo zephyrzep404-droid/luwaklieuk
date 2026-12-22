@@ -28,8 +28,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.net.Network
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -753,7 +751,14 @@ fun HomeScreen(
                                 "\n\n" + latest.notes
                             } else {
                                 ""
-                            }
+                            } +
+                            // Batch 2 point 11 (audit 20):
+                            // pengingat 3 hari sesudah
+                            // Nanti disebut apa adanya di
+                            // dialog, tidak lagi tersembunyi.
+                            "\n\nNanti = diingatkan lagi " +
+                            "dalam 3 hari. Cek Update " +
+                            "manual tetap bisa kapan saja."
                     )
                 },
                 confirmButton = {
@@ -767,16 +772,14 @@ fun HomeScreen(
                                 homeContext,
                                 latest.versionCode
                             )
-                        runCatching {
-                            homeContext.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(
-                                        latest.downloadUrl
-                                    )
-                                )
-                            )
-                        }
+                        // Batch 2 point 11 (audit 20, 21):
+                        // lewat openDownload supaya gagal
+                        // membuka terlihat (Toast), tidak
+                        // diam seperti runCatching dulu.
+                        UpdateChecker.openDownload(
+                            homeContext,
+                            latest.downloadUrl
+                        )
                         autoUpdate = null
                     }) { Text(tr("Download")) }
                 },

@@ -96,6 +96,11 @@ class OpenVpnImporter : ConfigImporter {
 
         val sanitized = OpenVpn.sanitize(text)
         val notes = mutableListOf(OpenVpn.ENGINE_NOTE)
+        // Ringkasan parse selalu disebut (0.2.40
+        // point 8): proto bawaan apa adanya + CA/auth
+        // yang terbaca, tidak hilang saat proto tidak
+        // ditulis di file.
+        notes.add(OpenVpn.parseSummary(parsed) + ".")
         if (sanitized.removedDirectives.isNotEmpty()) {
             notes.add(
                 "Direktif berbahaya dibuang dari profil tersimpan " +
@@ -115,12 +120,6 @@ class OpenVpnImporter : ConfigImporter {
                     } else {
                         ""
                     }
-            )
-        }
-        if (parsed.proto == null) {
-            notes.add(
-                "Proto tidak ditulis di profil — memakai default " +
-                    "OpenVPN: udp."
             )
         }
         if (parsed.remoteCount > 1) {

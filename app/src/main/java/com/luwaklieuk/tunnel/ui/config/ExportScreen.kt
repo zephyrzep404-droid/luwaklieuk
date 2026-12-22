@@ -592,11 +592,15 @@ fun ExportScreen(
         }
         Caption(
             tr(
-                "QR tanpa kata sandi terbaca siapa pun yang " +
-                    "memindai — kata sandi & pilihan " +
-                    "Tersembunyi di atas diabaikan. QR " +
-                    "terkunci minta kata sandi saat diimpor. " +
-                    "Isi terlalu besar untuk satu QR ditolak " +
+                "QR ini tanpa kata sandi dan berisi " +
+                    "kredensial utuh. Siapa pun yang " +
+                    "memindai bisa memakai konfig ini — " +
+                    "kata sandi & pilihan Tersembunyi di " +
+                    "atas diabaikan untuk QR polos. QR ini " +
+                    "terkunci kata sandi. Penerima harus " +
+                    "tahu kata sandinya. Jangan bagikan " +
+                    "kata sandi di tempat yang sama. Isi " +
+                    "terlalu besar untuk satu QR ditolak " +
                     "jujur — pakai file .lwk."
             )
         )

@@ -483,14 +483,17 @@ fun JalurConfigCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    // Kosong diringkas satu baris penjelas
-                    // (audit v0.2.32), tidak mengulang
-                    // "Belum ada konfig aktif" judul kartu.
+                    // Kosong: penjelas menunjuk tab
+                    // Konfig (0.2.40 point 6) — impor/
+                    // tambah konfig ada di sana, bukan
+                    // drawer garis tiga (drawer hanya
+                    // mode + Tentang).
                     text = state.config?.fileName
                         ?.takeIf { it.isNotBlank() }
                         ?: tr(
-                            "Impor atau buat konfig lewat " +
-                                "drawer garis tiga."
+                            "Belum ada konfig aktif. " +
+                                "Tambah atau impor " +
+                                "konfig di tab Konfig."
                         ),
                     color = LuwakTokens.White,
                     fontSize = 11.5.sp,

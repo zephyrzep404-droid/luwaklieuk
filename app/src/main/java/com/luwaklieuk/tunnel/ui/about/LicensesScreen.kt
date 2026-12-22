@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
+import com.luwaklieuk.tunnel.core.openExternalLink
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
@@ -178,19 +179,15 @@ fun LicensesScreen(
                 fontSize = 13.sp,
                 modifier = Modifier
                     .clickable {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(
-                                    android.content.Intent
-                                        .ACTION_VIEW,
-                                    android.net.Uri.parse(
-                                        "https://github.com/" +
-                                            "zephyrzep404-droid/" +
-                                            "luwaklieuk"
-                                    )
-                                )
-                            )
-                        }
+                        // Batch 2 point 11 (audit 21):
+                        // gagal membuka tidak lagi diam —
+                        // helper menampilkan Toast.
+                        openExternalLink(
+                            context,
+                            "https://github.com/" +
+                                "zephyrzep404-droid/" +
+                                "luwaklieuk"
+                        )
                     }
                     .padding(vertical = 4.dp)
             )

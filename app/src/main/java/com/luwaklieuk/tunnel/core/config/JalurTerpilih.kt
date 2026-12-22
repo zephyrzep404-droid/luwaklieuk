@@ -4,6 +4,7 @@ import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.V2RayTransport
 
 /**
  * Ringkasan "Jalur Terpilih" satu baris (0.1.109, mock
@@ -16,7 +17,13 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
  * sebagai aktif — mis. transport/TLS V2Ray untuk
  * sub-protokol non-stream (SS/WG/SOCKS5/HTTP) tidak
  * disebut, metode gabungan non-SSH tidak disebut.
- * UDP Custom & Psiphon tetap "mesin belum tersedia".
+ * UDP Custom & Psiphon tetap "mesin belum tersedia",
+ * badge-nya pun "belum tersedia" (0.2.40 point 7),
+ * bukan TCP/UDP seolah mesinnya jalan. Badge mengikuti
+ * transport nyata di kabel: V2Ray Hysteria2 (QUIC) dan
+ * transport mKCP itu UDP, WireGuard UDP, Shadowsocks
+ * TCP (UDP lewat UoT di atas TCP), SlowDNS mengikuti
+ * jenis resolver efektif (UDP vs TCP/DoH/DoT).
  */
 data class JalurTerpilih(
     val modeText: String,
@@ -152,10 +159,22 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
                     "V2Ray · ${v2rayProtocol.label}"
                 },
                 layersText = layers.joinToString(" + "),
+                // 0.2.40 point 7: Hysteria2 (QUIC) dan
+                // mKCP berjalan di atas UDP, bukan TCP.
+                // mKCP hanya nyata untuk protokol stream
+                // (transport tersimpan protokol lain tidak
+                // dibangun streamSettings-nya).
                 protocolBadge = if (
-                    v2rayProtocol == V2RayProtocol.WIREGUARD ||
+                    v2rayProtocol ==
+                        V2RayProtocol.WIREGUARD ||
+                    v2rayProtocol ==
+                        V2RayProtocol.HYSTERIA2 ||
+                    (stream &&
+                        v2rayTransport ==
+                            V2RayTransport.MKCP) ||
                     (useSlowDns &&
-                        effectiveSlowDnsType == SlowDnsType.UDP)
+                        effectiveSlowDnsType ==
+                            SlowDnsType.UDP)
                 ) {
                     "UDP"
                 } else {
@@ -181,22 +200,22 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
         // status sertifikat yang sama seperti SSH.
         certText = if (useTls) tlsCertText() else ""
     )
-    TunnelMode.OPEN_VPN -> {
-        val proto = rawOvpnConfig.lineSequence()
-            .map { it.trim().lowercase() }
-            .firstOrNull { it.startsWith("proto ") }
-            ?.removePrefix("proto ")?.trim()
-        JalurTerpilih(
-            modeText = mode.label,
-            layersText = "Profil .ovpn",
-            protocolBadge = if (proto?.startsWith("tcp") == true) {
-                "TCP"
-            } else {
-                "UDP"
-            },
-            engineReady = true
-        )
-    }
+    TunnelMode.OPEN_VPN -> JalurTerpilih(
+        modeText = mode.label,
+        layersText = "Profil .ovpn",
+        // Proto efektif dari parser bersama: baris
+        // proto, token proto di remote, tcp-client
+        // dinormalisasi, tidak ditulis = bawaan udp.
+        protocolBadge = if (
+            OpenVpn.parse(rawOvpnConfig)
+                .effectiveProto == "tcp"
+        ) {
+            "TCP"
+        } else {
+            "UDP"
+        },
+        engineReady = true
+    )
     TunnelMode.SHADOWSOCKS -> JalurTerpilih(
         modeText = mode.label,
         layersText = if (ssPlugin.isNotBlank()) {
@@ -204,7 +223,14 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
         } else {
             v2rayMethod
         },
-        protocolBadge = "TCP",
+        // Tanpa plugin: TCP (UDP lewat UoT). Plugin
+        // SIP003 tidak didukung core -> badge jujur
+        // "belum tersedia", bukan TCP.
+        protocolBadge = if (ssPlugin.isBlank()) {
+            "TCP"
+        } else {
+            "belum tersedia"
+        },
         engineReady = ssPlugin.isBlank()
     )
     TunnelMode.WIREGUARD -> JalurTerpilih(
@@ -228,13 +254,13 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
     TunnelMode.UDP_CUSTOM -> JalurTerpilih(
         modeText = mode.label,
         layersText = "mesin belum tersedia",
-        protocolBadge = "UDP",
+        protocolBadge = "belum tersedia",
         engineReady = false
     )
     TunnelMode.PSIPHON -> JalurTerpilih(
         modeText = mode.label,
         layersText = "mesin belum tersedia",
-        protocolBadge = "TCP",
+        protocolBadge = "belum tersedia",
         engineReady = false
     )
 }

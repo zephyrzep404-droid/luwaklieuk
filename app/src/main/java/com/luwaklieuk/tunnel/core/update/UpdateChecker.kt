@@ -1,14 +1,12 @@
 package com.luwaklieuk.tunnel.core.update
 
 import android.content.Context
-import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.Uri
 import android.os.Build
-import android.widget.Toast
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.openExternalLink
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import java.io.InputStream
@@ -468,38 +466,20 @@ object UpdateChecker {
 
     /**
      * Buka tautan Download update. Mengembalikan
-     * false + pesan terlihat bila tidak ada aplikasi
+     * false + Toast terlihat bila tidak ada aplikasi
      * yang bisa membukanya — dulu startActivity
      * dibungkus runCatching di tiap pemanggil dan
-     * kegagalannya diam saja (temuan 13). Pemanggil
-     * dialog update diarahkan memakai ini.
+     * kegagalannya diam saja (temuan 13; audit ulang
+     * v0.2.38 nomor 20, 21). Batch 2 point 11: semua
+     * dialog update (Home/drawer/Pengaturan) memakai
+     * ini, dan logika buka tautannya satu di
+     * [openExternalLink] supaya teks gagalnya sama
+     * dengan tautan eksternal lain.
      */
     fun openDownload(
         context: Context,
         downloadUrl: String
-    ): Boolean {
-        val opened = runCatching {
-            context.startActivity(
-                Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse(downloadUrl)
-                )
-            )
-        }.isSuccess
-        if (!opened) {
-            runCatching {
-                Toast.makeText(
-                    context,
-                    "Tautan download tidak bisa dibuka " +
-                        "di perangkat ini — coba lagi " +
-                        "lewat Cek Update, atau buka " +
-                        "tautannya manual di browser.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-        return opened
-    }
+    ): Boolean = openExternalLink(context, downloadUrl)
 
     /**
      * Dialog otomatis tampil hanya untuk versi yang

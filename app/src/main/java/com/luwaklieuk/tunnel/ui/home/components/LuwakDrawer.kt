@@ -22,8 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,6 +52,7 @@ import androidx.compose.foundation.layout.heightIn
 import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import androidx.compose.ui.platform.LocalContext
+import com.luwaklieuk.tunnel.core.openExternalLink
 import com.luwaklieuk.tunnel.core.update.UpdateChecker
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import kotlinx.coroutines.Dispatchers
@@ -277,16 +276,13 @@ fun LuwakDrawerContent(
             LuwakIcons.Send,
             "Telegram",
             {
-                runCatching {
-                    updateContext.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(
-                                "https://t.me/LuwaklieukBeta"
-                            )
-                        )
-                    )
-                }
+                // Batch 2 point 11 (audit 21): gagal
+                // membuka tidak lagi diam — helper
+                // menampilkan Toast.
+                openExternalLink(
+                    updateContext,
+                    "https://t.me/LuwaklieukBeta"
+                )
             },
             subtitle = "@LuwaklieukBeta • kabar & tes publik",
             trailing = "›"
@@ -368,16 +364,14 @@ fun LuwakDrawerContent(
                     )
                 ) {
                     TextButton(onClick = {
-                        runCatching {
-                            updateContext.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(
-                                        result.latest.downloadUrl
-                                    )
-                                )
-                            )
-                        }
+                        // Batch 2 point 11 (audit 20, 21):
+                        // lewat openDownload supaya gagal
+                        // membuka terlihat (Toast), tidak
+                        // diam seperti runCatching dulu.
+                        UpdateChecker.openDownload(
+                            updateContext,
+                            result.latest.downloadUrl
+                        )
                         updateResult = null
                     }) { Text(tr("Download")) }
                 } else {

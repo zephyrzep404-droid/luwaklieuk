@@ -114,6 +114,52 @@ object OpenVpn {
             get() = remoteHost.isNotBlank()
     }
 
+    /**
+     * Ringkasan satu baris hasil parse untuk editor +
+     * catatan impor: remote, proto (bawaan disebut apa
+     * adanya bila tidak ditulis di file), CA inline,
+     * auth-user-pass. SELALU menyebut keempatnya
+     * (0.2.40 point 8) — dulu ringkasan editor dirangkai
+     * `+ if (proto == null) ... else ... + CA/auth`,
+     * dan cabang else menelan info CA/auth persis saat
+     * proto bawaan. Dirangkai dari daftar supaya tidak
+     * ada cabang yang bisa menelan potongan lain.
+     */
+    fun parseSummary(parsed: Parsed): String {
+        val remoteText = if (parsed.hasRemote) {
+            "Remote: ${parsed.remoteHost}:" +
+                "${parsed.remotePort}" +
+                if (parsed.remoteCount > 1) {
+                    " (+${parsed.remoteCount - 1} " +
+                        "remote lain)"
+                } else {
+                    ""
+                }
+        } else {
+            "Remote: tidak terbaca (butuh baris " +
+                "remote host port)"
+        }
+        val protoText = if (parsed.proto == null) {
+            "Proto: " +
+                parsed.effectiveProto.uppercase() +
+                " (bawaan, tidak ditulis di file)"
+        } else {
+            "Proto: " + parsed.proto.uppercase()
+        }
+        val caText = if (parsed.hasInlineCa) {
+            "CA inline: terbaca"
+        } else {
+            "CA inline: TIDAK ADA"
+        }
+        val authText = if (parsed.hasAuthUserPass) {
+            "auth-user-pass: terbaca"
+        } else {
+            "auth-user-pass: tidak ada"
+        }
+        return listOf(remoteText, protoText, caText, authText)
+            .joinToString(" • ")
+    }
+
     /** Hasil sanitasi: teks bersih + apa yang dibuang/diubah. */
     data class Sanitized(
         val text: String,

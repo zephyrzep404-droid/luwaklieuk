@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.config
 
+import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -17,7 +18,11 @@ class JalurTerpilihTest {
         v2rayProtocol: V2RayProtocol = V2RayProtocol.VLESS,
         v2rayTransport: V2RayTransport =
             V2RayTransport.WEBSOCKET,
-        v2rayTls: Boolean = true
+        v2rayTls: Boolean = true,
+        useSlowDns: Boolean = false,
+        slowDnsType: SlowDnsType = SlowDnsType.AUTO,
+        ssPlugin: String = "",
+        rawOvpnConfig: String = ""
     ) = LuwakConfig(
         name = "Dummy",
         mode = mode,
@@ -28,6 +33,10 @@ class JalurTerpilihTest {
         v2rayProtocol = v2rayProtocol,
         v2rayTransport = v2rayTransport,
         v2rayTls = v2rayTls,
+        useSlowDns = useSlowDns,
+        slowDnsType = slowDnsType,
+        ssPlugin = ssPlugin,
+        rawOvpnConfig = rawOvpnConfig,
         sourceFormat = ConfigFormat.LUWAK,
         sourceFileName = "dummy.lwk"
     )
@@ -77,7 +86,132 @@ class JalurTerpilihTest {
     fun udpCustomMesinBelumTersedia() {
         val jalur = config(TunnelMode.UDP_CUSTOM).jalurTerpilih()
         assertEquals("mesin belum tersedia", jalur.layersText)
-        assertEquals("UDP", jalur.protocolBadge)
+        // 0.2.40 point 7: badge jujur, bukan UDP.
+        assertEquals("belum tersedia", jalur.protocolBadge)
         assertFalse(jalur.engineReady)
+    }
+
+    @Test
+    fun psiphonBadgeBelumTersediaBukanTcp() {
+        val jalur = config(TunnelMode.PSIPHON).jalurTerpilih()
+        assertEquals("mesin belum tersedia", jalur.layersText)
+        assertEquals("belum tersedia", jalur.protocolBadge)
+        assertFalse(jalur.engineReady)
+    }
+
+    @Test
+    fun v2rayHysteria2BadgeUdp() {
+        val jalur = config(
+            TunnelMode.V2RAY,
+            v2rayProtocol = V2RayProtocol.HYSTERIA2
+        ).jalurTerpilih()
+        assertEquals("UDP", jalur.protocolBadge)
+    }
+
+    @Test
+    fun v2rayMkcpBadgeUdpTransportLainTcp() {
+        val mkcp = config(
+            TunnelMode.V2RAY,
+            v2rayTransport = V2RayTransport.MKCP
+        ).jalurTerpilih()
+        assertEquals("UDP", mkcp.protocolBadge)
+        val ws = config(TunnelMode.V2RAY).jalurTerpilih()
+        assertEquals("TCP", ws.protocolBadge)
+    }
+
+    @Test
+    fun v2rayWireguardUdpShadowsocksTcp() {
+        val wg = config(
+            TunnelMode.V2RAY,
+            v2rayProtocol = V2RayProtocol.WIREGUARD
+        ).jalurTerpilih()
+        assertEquals("UDP", wg.protocolBadge)
+        // Shadowsocks: TCP di kabel, UDP lewat UoT.
+        val ss = config(
+            TunnelMode.V2RAY,
+            v2rayProtocol = V2RayProtocol.SHADOWSOCKS
+        ).jalurTerpilih()
+        assertEquals("TCP", ss.protocolBadge)
+    }
+
+    @Test
+    fun slowDnsBadgeIkutJenisResolver() {
+        val udp = config(
+            TunnelMode.SLOW_DNS,
+            useSlowDns = true,
+            slowDnsType = SlowDnsType.UDP
+        ).jalurTerpilih()
+        assertEquals("UDP", udp.protocolBadge)
+        val tcp = config(
+            TunnelMode.SLOW_DNS,
+            useSlowDns = true,
+            slowDnsType = SlowDnsType.TCP
+        ).jalurTerpilih()
+        assertEquals("TCP", tcp.protocolBadge)
+        val doh = config(
+            TunnelMode.SLOW_DNS,
+            useSlowDns = true,
+            slowDnsType = SlowDnsType.DOH
+        ).jalurTerpilih()
+        assertEquals("TCP", doh.protocolBadge)
+    }
+
+    @Test
+    fun wireguardDanHysteria2StandaloneUdp() {
+        assertEquals(
+            "UDP",
+            config(TunnelMode.WIREGUARD)
+                .jalurTerpilih().protocolBadge
+        )
+        assertEquals(
+            "UDP",
+            config(TunnelMode.HYSTERIA2)
+                .jalurTerpilih().protocolBadge
+        )
+    }
+
+    @Test
+    fun shadowsocksPluginBadgeBelumTersedia() {
+        val polos = config(TunnelMode.SHADOWSOCKS)
+            .jalurTerpilih()
+        assertEquals("TCP", polos.protocolBadge)
+        val plugin = config(
+            TunnelMode.SHADOWSOCKS,
+            ssPlugin = "obfs-local;obfs=http"
+        ).jalurTerpilih()
+        assertEquals("belum tersedia", plugin.protocolBadge)
+        assertFalse(plugin.engineReady)
+    }
+
+    @Test
+    fun openVpnBadgeIkutProtoEfektif() {
+        fun badge(ovpn: String) = config(
+            TunnelMode.OPEN_VPN,
+            rawOvpnConfig = ovpn
+        ).jalurTerpilih().protocolBadge
+        // Proto tidak ditulis = bawaan udp.
+        assertEquals(
+            "UDP",
+            badge("remote server.example.com 1194\n")
+        )
+        assertEquals(
+            "TCP",
+            badge(
+                "proto tcp-client\n" +
+                    "remote server.example.com 443\n"
+            )
+        )
+        // Token proto di baris remote juga nyata.
+        assertEquals(
+            "TCP",
+            badge("remote server.example.com 443 tcp\n")
+        )
+        assertEquals(
+            "UDP",
+            badge(
+                "proto udp\n" +
+                    "remote server.example.com 1194\n"
+            )
+        )
     }
 }

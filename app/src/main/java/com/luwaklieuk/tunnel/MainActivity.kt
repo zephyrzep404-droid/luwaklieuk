@@ -823,6 +823,7 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf<Bitmap?>(null)
                 }
                 var qrTitle by remember { mutableStateOf("") }
+                var qrLocked by remember { mutableStateOf(false) }
                 var qrPngName by remember {
                     mutableStateOf("luwaklieuk-qr.png")
                 }
@@ -838,6 +839,7 @@ class MainActivity : ComponentActivity() {
                         return
                     }
                     qrBitmap = bitmap
+                    qrLocked = locked
                     qrTitle = pending.first.removeSuffix(".lwk") +
                         if (locked) " (terkunci)" else ""
                     qrPngName = pending.first
@@ -1050,9 +1052,20 @@ class MainActivity : ComponentActivity() {
                                     tr(
                                         "Pindai dari halaman Konfig " +
                                             "di HP lain, atau simpan " +
-                                            "PNG-nya. QR tanpa kata " +
-                                            "sandi terbaca siapa pun " +
-                                            "yang memindai."
+                                            "PNG-nya. "
+                                    ) + tr(
+                                        if (qrLocked) {
+                                            "QR ini terkunci kata sandi. " +
+                                                "Penerima harus tahu kata " +
+                                                "sandinya. Jangan bagikan " +
+                                                "kata sandi di tempat " +
+                                                "yang sama."
+                                        } else {
+                                            "QR ini tanpa kata sandi dan " +
+                                                "berisi kredensial utuh. " +
+                                                "Siapa pun yang memindai " +
+                                                "bisa memakai konfig ini."
+                                        }
                                     ),
                                     fontSize = 12.sp
                                 )
@@ -1356,13 +1369,23 @@ class MainActivity : ComponentActivity() {
                                                 " \"$name\"\n"
                                         } ?: "") +
                                     "\n" +
-                                    tr(
-                                        "Hasil ekspor/QR tanpa kata sandi berisi kredensial " +
-                                            "(password/UUID/private key/payload) apa adanya dan terbaca " +
-                                            "siapa pun yang membuka/memindainya. " +
-                                            "Simpan dan bagikan hanya ke orang yang " +
-                                            "kamu percaya. Lanjut?"
-                                    )
+                                    if (pendingPlainIsQr) {
+                                        tr(
+                                            "QR ini tanpa kata sandi dan " +
+                                                "berisi kredensial utuh. " +
+                                                "Siapa pun yang memindai " +
+                                                "bisa memakai konfig ini. " +
+                                                "Lanjut?"
+                                        )
+                                    } else {
+                                        tr(
+                                            "Hasil ekspor tanpa kata sandi berisi kredensial " +
+                                                "(password/UUID/private key/payload) apa adanya dan terbaca " +
+                                                "siapa pun yang membukanya. " +
+                                                "Simpan dan bagikan hanya ke orang yang " +
+                                                "kamu percaya. Lanjut?"
+                                        )
+                                    }
                             )
                         },
                         confirmButton = {

@@ -334,7 +334,8 @@ class TofuHostKeyRepository(
                     "Pin fingerprint host key SSH untuk " +
                         "$displayTarget rusak/tidak terbaca — " +
                         "connect dibatalkan sebelum password " +
-                        "dikirim. Reset fingerprint di drawer > " +
+                        "dikirim. Reset fingerprint di tab " +
+                        "Pengaturan > " +
                         "Keamanan & Koneksi > Host Key SSH, lalu " +
                         "CONNECT lagi (fingerprint baru akan " +
                         "disimpan apa adanya, jadi pastikan " +
@@ -398,7 +399,8 @@ class TofuHostKeyRepository(
                     ) +
                     "). Diterima sekarang: $fingerprint " +
                     "($keyType). Kalau server sah berganti/" +
-                    "reinstall, reset fingerprint di drawer > " +
+                    "reinstall, reset fingerprint di tab " +
+                    "Pengaturan > " +
                     "Keamanan & Koneksi > Host Key SSH, lalu " +
                     "CONNECT lagi. Kalau tidak merasa mengganti " +
                     "server, JANGAN reset — bisa jadi penyadapan " +

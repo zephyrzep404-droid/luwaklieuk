@@ -3881,8 +3881,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 TunnelLogBus.emit(
                     LogLine(
                         "Auto Ping ${settings.summary()} — hasil " +
-                            "ping tampil di log (atur di drawer " +
-                            "PENGATURAN > Auto Ping)",
+                            "ping tampil di log (atur di tab " +
+                            "Pengaturan > Auto Ping)",
                         LogKind.NORMAL
                     )
                 )

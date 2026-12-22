@@ -47,27 +47,39 @@ private data class GuideEntry(
 private val GUIDE_ENTRIES = listOf(
     GuideEntry(
         "Mulai Cepat",
-        "1. Impor konfig atau buat baru di menu Konfig. " +
-            "2. Ketuk konfig itu supaya jadi konfig aktif. " +
-            "3. Di Beranda, ketuk CONNECT dan tunggu " +
-            "tulisan CONNECTED. 4. Cek hasilnya: buka " +
-            "Utilitas > Cek IP Publik — IP yang tampil " +
-            "harus IP server, bukan IP jaringanmu. " +
-            "5. Selesai memakai, ketuk DISCONNECT. " +
-            "Kalau gagal, baca baris terakhir Panel Log " +
-            "Mini: di situ tertulis sebab gagalnya.",
+        "Navigasi bawah: Beranda, Konfig, Utilitas, " +
+            "Pengaturan. Mode dipilih dari menu samping " +
+            "(ikon menu) > MODE TUNNELING — 12 mode: SSH " +
+            "Direct, SSH Websocket, SSH SSL/TLS, SSH " +
+            "Payload, V2Ray, UDP Custom, SlowDNS, " +
+            "OpenVPN, Psiphon, Shadowsocks, WireGuard, " +
+            "Hysteria2. Ketuk mode sama dengan konfig " +
+            "aktif = edit konfig aktif; mode beda = buat " +
+            "konfig baru mode itu. 1. Impor konfig atau " +
+            "buat baru di tab Konfig. 2. Ketuk konfig itu " +
+            "supaya jadi konfig aktif. 3. Di tab Beranda, " +
+            "ketuk CONNECT dan tunggu tulisan CONNECTED. " +
+            "4. Cek hasilnya: buka tab Utilitas > Cek IP " +
+            "Publik — IP yang tampil harus IP server, " +
+            "bukan IP jaringanmu. 5. Selesai memakai, " +
+            "ketuk DISCONNECT di Beranda. Kalau gagal, " +
+            "baca baris terakhir Panel Log Mini di " +
+            "Beranda: di situ tertulis sebab gagalnya. " +
+            "Tab Pengaturan berisi pengaturan aplikasi.",
         null
     ),
     GuideEntry(
         "Metode Gabungan",
         "Payload / Enhanced / TLS/SNI / SlowDNS bisa digabung " +
             "per konfig (editor > Lanjutan > Metode Gabungan). " +
-            "Cari SNI? Ketuk chip SSH TLS/SNI di Home, atau " +
-            "nyalakan metode TLS/SNI di editor — kolom SNI " +
+            "Cari SNI? Pilih mode SSH SSL/TLS dari menu " +
+            "samping > MODE TUNNELING, atau nyalakan " +
+            "metode TLS/SNI di editor konfig (tab Konfig " +
+            "> ketuk konfig) — kolom SNI " +
             "tampil di bagian inti editor bila TLS aktif. SSH " +
             "Mode Standard atau HCR (HTTP CONNECT ke host:port " +
             "akun, lalu TLS opsional). Urutan nyata SSH: " +
-            "SlowDNS/TCP+proxy -> HCR -> TLS/SNI -> Payload -> " +
+            "SlowDNS / TCP+proxy -> HCR -> TLS/SNI -> Payload -> " +
             "Enhanced -> SSH. Enhanced: sesudah payload, " +
             "banner SSH server (SSH-2.0-dropbear/OpenSSH) " +
             "dibaca & dilepas sebelum handshake — centang " +
@@ -157,10 +169,16 @@ private val GUIDE_ENTRIES = listOf(
     ),
     GuideEntry(
         "Resolver SlowDNS",
-        "Jenis Otomatis/UDP/DoH/DoT. Otomatis ditebak dari " +
+        "Jenis SlowDNS di editor: Otomatis, DNS (UDP), " +
+            "DNS (TCP), DoH, DoT. Otomatis ditebak dari " +
             "bentuk: URL https = DoH, akhiran :853 = DoT, " +
-            "selain itu UDP (kosong = 8.8.8.8:53). NS + kunci " +
-            "publik DNSTT wajib.",
+            "selain itu UDP (kosong = 8.8.8.8:53). DNS " +
+            "(TCP) tersimpan di konfig, tapi CONNECT " +
+            "gagal presisi: client DNSTT terpin belum " +
+            "mendukung DNS-over-TCP (hanya UDP/DoH/DoT) " +
+            "— ganti Jenis SlowDNS ke DNS (UDP), DoH, " +
+            "atau DoT untuk connect, tidak diam-diam " +
+            "diganti UDP. NS + kunci publik DNSTT wajib.",
         true
     ),
     GuideEntry(
@@ -205,7 +223,7 @@ fun GuideScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     LuwakIcons.ArrowBack,
-                    contentDescription = tr("Kembali ke Home"),
+                    contentDescription = tr("Kembali"),
                     tint = LuwakTokens.Cyan
                 )
             }

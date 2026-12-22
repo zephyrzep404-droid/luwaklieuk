@@ -1,7 +1,5 @@
 package com.luwaklieuk.tunnel.ui.settings
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
+import com.luwaklieuk.tunnel.core.openExternalLink
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.core.tools.SplitMode
@@ -312,16 +311,13 @@ fun SettingsScreen(
                     "tes publik",
                 value = null,
                 onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse(
-                                    "https://t.me/LuwaklieukBeta"
-                                )
-                            )
-                        )
-                    }
+                    // Batch 2 point 11 (audit 21): gagal
+                    // membuka tidak lagi diam — helper
+                    // menampilkan Toast.
+                    openExternalLink(
+                        context,
+                        "https://t.me/LuwaklieukBeta"
+                    )
                 }
             )
             SettingsDivider()
@@ -507,16 +503,14 @@ fun SettingsScreen(
                     )
                 ) {
                     TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse(
-                                        result.latest.downloadUrl
-                                    )
-                                )
-                            )
-                        }
+                        // Batch 2 point 11 (audit 20, 21):
+                        // lewat openDownload supaya gagal
+                        // membuka terlihat (Toast), tidak
+                        // diam seperti runCatching dulu.
+                        UpdateChecker.openDownload(
+                            context,
+                            result.latest.downloadUrl
+                        )
                         updateResult = null
                     }) { Text(tr("Download")) }
                 } else {

@@ -3825,24 +3825,11 @@ private fun OpenVpnParseInfo(rawOvpnConfig: String) {
         return
     }
     val parsed = OpenVpn.parse(rawOvpnConfig)
-    val remoteText = if (parsed.hasRemote) {
-        "Remote: ${parsed.remoteHost}:${parsed.remotePort}" +
-            if (parsed.remoteCount > 1) {
-                " (+${parsed.remoteCount - 1} remote lain)"
-            } else {
-                ""
-            }
-    } else {
-        "Remote: tidak terbaca (butuh baris remote host port)"
-    }
+    // Ringkasan bersama OpenVpn.parseSummary (0.2.40
+    // point 8): rangkaian `+ if-else +` lama menelan
+    // info CA/auth saat proto bawaan (proto == null).
     Text(
-        remoteText + " • Proto: " +
-            parsed.effectiveProto.uppercase() +
-            if (parsed.proto == null) " (default)" else "" +
-            " • CA inline: " +
-            if (parsed.hasInlineCa) "ada" else "TIDAK ADA" +
-            " • auth-user-pass: " +
-            if (parsed.hasAuthUserPass) "ada" else "tidak ada",
+        OpenVpn.parseSummary(parsed),
         color = LuwakTokens.White,
         fontSize = 12.sp
     )
