@@ -41,6 +41,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.SnackbarHost
@@ -97,6 +100,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.luwaklieuk.tunnel.ui.home.HomeScreen
 import com.luwaklieuk.tunnel.ui.home.components.LuwakDrawerContent
+import com.luwaklieuk.tunnel.ui.home.components.LuwakPanelMode
 import com.luwaklieuk.tunnel.ui.home.components.NebulaBackground
 import com.luwaklieuk.tunnel.ui.home.components.SplashScreen
 import java.text.SimpleDateFormat
@@ -136,7 +140,7 @@ import com.luwaklieuk.tunnel.ui.i18n.tr
  * kembali ke HOME.
  */
 enum class Screen {
-    HOME, CONFIG, CONFIG_EDITOR, TOOLS,
+    HOME, CONFIG, CONFIG_EDITOR, TOOLS, SETTINGS,
     LICENSES, GUIDE, AUTO_PING_SETTINGS, FEEDBACK, SECURITY, EXPORT, LOG_SETTINGS
 }
 
@@ -1403,7 +1407,36 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
-                    snackbarHost = { SnackbarHost(snackbarHostState) }
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    bottomBar = {
+                        NavigationBar(containerColor = LuwakTokens.Card) {
+                            val tabs = listOf(
+                                Triple(Screen.HOME, "Beranda", LuwakIcons.Home),
+                                Triple(Screen.CONFIG, "Konfig", LuwakIcons.List),
+                                Triple(Screen.TOOLS, "Utilitas", LuwakIcons.Apps),
+                                Triple(Screen.SETTINGS, "Pengaturan", LuwakIcons.Tune)
+                            )
+                            tabs.forEach { (target, label, icon) ->
+                                NavigationBarItem(
+                                    selected = screen == target,
+                                    onClick = {
+                                        if (target == Screen.CONFIG) configTitle = "Konfig"
+                                        if (target == Screen.TOOLS) { toolsAction = null; toolsTitle = "Utilitas" }
+                                        screen = target
+                                    },
+                                    icon = { Icon(icon, contentDescription = tr(label)) },
+                                    label = { Text(tr(label), fontSize = 11.sp) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = LuwakTokens.Gold,
+                                        selectedTextColor = LuwakTokens.Gold,
+                                        unselectedIconColor = LuwakTokens.Muted,
+                                        unselectedTextColor = LuwakTokens.Muted,
+                                        indicatorColor = LuwakTokens.InnerCard
+                                    )
+                                )
+                            }
+                        }
+                    }
                 ) { innerPadding ->
                     val modifier = Modifier.padding(innerPadding)
                     when (screen) {
@@ -1640,6 +1673,36 @@ class MainActivity : ComponentActivity() {
                                 onShowAllUtilities = {
                                     toolsTitle = "Utilitas"
                                 }
+                            )
+                        }
+                        Screen.SETTINGS -> Column(modifier = modifier.fillMaxSize()) {
+                            ScreenHeader("Pengaturan", onBackClick = { screen = Screen.HOME }, onMenuClick = ::openDrawer)
+                            LuwakDrawerContent(
+                                panelMode = LuwakPanelMode.SETTINGS,
+                                customDnsEnabled = homeState.customDnsEnabled,
+                                onToggleCustomDns = homeViewModel::toggleCustomDns,
+                                logOverlayEnabled = homeState.logOverlayEnabled,
+                                onToggleLogOverlay = homeViewModel::toggleLogOverlay,
+                                homeCardsHidden = homeState.homeCardsHidden,
+                                onToggleHomeCard = homeViewModel::toggleHomeCard,
+                                autoPingModeLabel = autoPingModeLabel,
+                                onAutoPingSettingsClick = { screen = Screen.AUTO_PING_SETTINGS },
+                                onSecurityClick = { screen = Screen.SECURITY },
+                                onLogSettingsClick = { screen = Screen.LOG_SETTINGS },
+                                onConfigClick = { configTitle = "Konfig"; screen = Screen.CONFIG },
+                                onImportClick = { importLauncher.launch("*/*") },
+                                onExportClick = { exportConfig() },
+                                onPerAppVpnClick = { toolsAction = ToolsAction.PER_APP_VPN; toolsTitle = "Per-app VPN"; screen = Screen.TOOLS },
+                                onHotspotClick = { toolsAction = ToolsAction.HOTSPOT; toolsTitle = "Hotspot Lokal"; screen = Screen.TOOLS },
+                                onCheckIpClick = { toolsAction = ToolsAction.CHECK_IP; toolsTitle = "Cek IP Publik"; screen = Screen.TOOLS },
+                                onAutoPingClick = { configViewModel.autoPing(); configTitle = "Ping Semua Server"; screen = Screen.CONFIG },
+                                onPingClick = { toolsAction = ToolsAction.PING; toolsTitle = "Ping Host"; screen = Screen.TOOLS },
+                                onTestDnsClick = { toolsAction = ToolsAction.TEST_DNS; toolsTitle = "Tes DNS"; screen = Screen.TOOLS },
+                                onClearCacheClick = { toolsAction = ToolsAction.CLEAR_CACHE; toolsTitle = "Utilitas"; screen = Screen.TOOLS },
+                                onLicensesClick = { screen = Screen.LICENSES },
+                                onGuideClick = { screen = Screen.GUIDE },
+                                onFeedbackClick = { screen = Screen.FEEDBACK },
+                                modifier = Modifier.weight(1f)
                             )
                         }
                         // Pengaturan Auto Ping (0.1.31) dari

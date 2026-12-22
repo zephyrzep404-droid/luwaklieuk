@@ -99,8 +99,11 @@ import kotlinx.coroutines.withContext
  * Share Net = hotspot lokal tanpa internet). Setiap baris
  * sekarang satu fungsi unik dengan label jujur.
  */
+enum class LuwakPanelMode { DRAWER, SETTINGS }
+
 @Composable
 fun LuwakDrawerContent(
+    panelMode: LuwakPanelMode = LuwakPanelMode.DRAWER,
     customDnsEnabled: Boolean,
     onToggleCustomDns: () -> Unit,
     logOverlayEnabled: Boolean,
@@ -139,7 +142,7 @@ fun LuwakDrawerContent(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .fillMaxWidth(0.78f)
+            .fillMaxWidth(if (panelMode == LuwakPanelMode.SETTINGS) 1f else 0.78f)
             .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -148,6 +151,7 @@ fun LuwakDrawerContent(
         // logo diperbesar pindah ke KANAN, teks kiri
         // bertingkat rapi + garis pemisah gradien +
         // versi sebagai pil kecil berbingkai emas.
+        if (panelMode == LuwakPanelMode.DRAWER) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -237,45 +241,8 @@ fun LuwakDrawerContent(
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(5.dp))
 
-        DrawerSectionTitle("MENU")
-        DrawerSectionCard {
-        // 0.1.72 (mock disetujui conk): SATU menu Konfig.
-        // Menu kembar Daftar Server / Tempel / Impor /
-        // Ekspor / Buat Baru dihapus dari drawer — semua
-        // aksi itu ada di atas halaman Konfig yang sama,
-        // daftar server di bawahnya. Ping Semua di
-        // UTILITAS tetap beda: langsung MENJALANKAN ping
-        // (ikon grafik emas + penanda ▶) dan hasilnya
-        // tampil di daftar halaman Konfig.
-        DrawerRow(
-            LuwakIcons.List,
-            "Konfig",
-            onConfigClick,
-            subtitle = "Tempel • Daftar • Ping",
-            trailing = "›"
-        )
-        // 0.1.77 (permintaan conk): Impor/Ekspor juga
-        // langsung di drawer biar cepat, ikon panah
-        // bawah = Impor, panah atas = Ekspor (sama
-        // seperti halaman Konfig, tidak tertukar).
-        DrawerRow(
-            LuwakIcons.Download,
-            "Impor Konfig",
-            onImportClick,
-            subtitle = "Pilih file .lwk / JSON / .ovpn",
-            trailing = "›"
-        )
-        DrawerRow(
-            LuwakIcons.Upload,
-            "Ekspor Konfig",
-            onExportClick,
-            subtitle = "Konfig aktif → file .lwk",
-            trailing = "›",
-            divider = false
-        )
         }
-
-        Spacer(Modifier.height(6.dp))
+        if (panelMode == LuwakPanelMode.SETTINGS) {
         DrawerSectionTitle("PENGATURAN")
         DrawerSectionCard {
         // Auto Ping 0.1.31: halaman Pengaturan sendiri
@@ -416,49 +383,7 @@ fun LuwakDrawerContent(
         )
         }
 
-        Spacer(Modifier.height(6.dp))
-        DrawerSectionTitle("UTILITAS")
-        DrawerSectionCard {
-        // Ping Semua Server (0.1.40): aksi sekali jalan di
-        // Daftar Server, BUKAN Auto Ping berkala di
-        // PENGATURAN — namanya dibedakan supaya tidak dobel.
-        DrawerRow(
-            LuwakIcons.ShowChart,
-            "Ping Semua Server",
-            onAutoPingClick,
-            subtitle = "Jalankan ping host • tandai tercepat",
-            trailing = "▶"
-            // Mock 1 (0.1.81): ikon drawer cyan semua,
-            // judul section emas, nama menu putih, merah
-            // hanya aksen penanda ▶ di DrawerRow.
-        )
-        // 0.1.72: tiap utilitas membuka halaman fokusnya
-        // sendiri dengan hasil sendiri — subtitle drawer
-        // menyebut hasil yang akan tampil, bukan generik.
-        DrawerRow(
-            LuwakIcons.Pulse, "Ping Host", onPingClick,
-            subtitle = "Ping 1 host • hasil ms", trailing = "›"
-        )
-        DrawerRow(
-            LuwakIcons.Public, "Cek IP Publik", onCheckIpClick,
-            subtitle = "IP publik + provider saat ini",
-            trailing = "›"
-        )
-        DrawerRow(
-            LuwakIcons.Dns, "Tes DNS", onTestDnsClick,
-            subtitle = "Query DNS nyata • OK/gagal + ms",
-            trailing = "›"
-        )
-        DrawerRow(
-            LuwakIcons.Wifi, "Hotspot Lokal", onHotspotClick,
-            subtitle = "SSID + password jaringan lokal",
-            trailing = "›"
-        )
-        DrawerRow(LuwakIcons.Delete, "Bersihkan Cache Aplikasi", onClearCacheClick, divider = false)
-
-        }
-
-        Spacer(Modifier.height(6.dp))
+        } else {
         DrawerSectionTitle("TENTANG")
         DrawerSectionCard {
         DrawerRow(
@@ -521,6 +446,7 @@ fun LuwakDrawerContent(
             trailing = if (updateNewer) null else "›"
         )
         DrawerRow(LuwakIcons.Info, "Lisensi & Tentang", onLicensesClick, divider = false)
+        }
         }
     }
     updateResult?.let { result ->
