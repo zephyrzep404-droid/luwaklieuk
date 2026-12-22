@@ -36,6 +36,10 @@ object LuwakTokens {
     var GoldSolid by mutableStateOf(Color(0xFFD99A16))
     var Pink by mutableStateOf(Color(0xFFFF1E2D))
     var Danger by mutableStateOf(Color(0xFFFF6B6B))
+    // Amber peringatan masa aktif (point 13): terang di
+    // gelap, cokelat-amber tua terbaca di tema terang
+    // (dulu FBBF24 keras, kontras 1,39:1 di terang).
+    var Warning by mutableStateOf(Color(0xFFFBBF24))
     var Green by mutableStateOf(Color(0xFF4ADE80))
     var Muted by mutableStateOf(Color(0xFF9FB4C8))
     var White by mutableStateOf(Color.White)
@@ -91,7 +95,7 @@ object LuwakTokens {
                 InnerCard = Color(0xE6172A42); CardBorder = Color(0xFF2E6E8E)
                 Cyan = Color(0xFF00E5FF); Gold = Color(0xFFF5C542)
                 GoldSolid = Color(0xFFD99A16); Pink = Color(0xFFFF1E2D)
-                Danger = Color(0xFFFF6B6B); Green = Color(0xFF4ADE80)
+                Danger = Color(0xFFFF6B6B); Warning = Color(0xFFFBBF24); Green = Color(0xFF4ADE80)
                 Muted = Color(0xFF9FB4C8); White = Color.White
                 OnCyan = Color(0xFF04141B); OnPink = Color(0xFF2B0208)
                 LogBackground = Color(0xFF081422)
@@ -116,7 +120,7 @@ object LuwakTokens {
                 InnerCard = Color(0xFFF3EAD2); CardBorder = Color(0xFFD9A521)
                 Cyan = Color(0xFF0E7490); Gold = Color(0xFF8A6108)
                 GoldSolid = Color(0xFFB8860B); Pink = Color(0xFFC40E26)
-                Danger = Color(0xFFB91C1C); Green = Color(0xFF15803D)
+                Danger = Color(0xFFB91C1C); Warning = Color(0xFF92400E); Green = Color(0xFF15803D)
                 Muted = Color(0xFF5B6B7A); White = Color(0xFF16222E)
                 OnCyan = Color.White; OnPink = Color.White
                 LogBackground = Color(0xFFFFFBEB)
@@ -142,7 +146,7 @@ object LuwakTokens {
                 InnerCard = Color(0xFFCDEFF7); CardBorder = Color(0xFFD9A521)
                 Cyan = Color(0xFF0E7490); Gold = Color(0xFF8A6108)
                 GoldSolid = Color(0xFFB8860B); Pink = Color(0xFFC40E26)
-                Danger = Color(0xFFB91C1C); Green = Color(0xFF15803D)
+                Danger = Color(0xFFB91C1C); Warning = Color(0xFF92400E); Green = Color(0xFF15803D)
                 Muted = Color(0xFF40606E); White = Color(0xFF0C2430)
                 OnCyan = Color.White; OnPink = Color.White
                 LogBackground = Color(0xFFEFFAFE)

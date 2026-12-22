@@ -70,6 +70,8 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
+import com.luwaklieuk.tunnel.ui.home.components.AuroraBannerArt
+import com.luwaklieuk.tunnel.ui.home.components.HtmlBannerFrame
 import com.luwaklieuk.tunnel.ui.home.components.CollapseChevron
 import com.luwaklieuk.tunnel.ui.home.components.HomeStatusLine
 import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
@@ -1245,34 +1247,30 @@ private fun PromoBody(config: TunnelConfig?) {
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    "Luwaklieuk",
-                    // 0.1.88 pilihan nomor 2 conk: emas
-                    // pekat satu warna.
-                    color = LuwakTokens.GoldSolid,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                // Kartu kosong berteks penjelas ringkas
-                // (audit v0.2.32).
+                // Point 16: aurora gambar conk transparan
+                // ~45% + teks Luwaklieuk 3D animasi.
+                AuroraBannerArt()
                 Text(
                     tr("Belum ada banner dari konfig aktif."),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
-        else -> Text(
-            renderPromoHtml(config.promoHtml),
-            color = LuwakTokens.White,
-            fontSize = 11.5.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 120.dp)
-                .verticalScroll(rememberScrollState())
-        )
+        else -> HtmlBannerFrame {
+            // Point 17: teks HTML pembuat konfig apa
+            // adanya paling depan; bingkai cahaya +
+            // debu bintang hanya hiasan di belakang.
+            Text(
+                renderPromoHtml(config.promoHtml),
+                color = LuwakTokens.White,
+                fontSize = 11.5.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 120.dp)
+                    .verticalScroll(rememberScrollState())
+            )
+        }
     }
 }

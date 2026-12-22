@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 240
-        versionName = "0.2.40"
+        versionCode = 241
+        versionName = "0.2.41"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -289,7 +289,7 @@ val decodeLogoResources by tasks.registering {
         var decoded = 0
         (logoB64Dir.walkTopDown().toList() +
             soundB64Dir.walkTopDown().toList())
-            .filter { it.isFile && (it.name.endsWith(".png.b64") || it.name.endsWith(".mp3.b64")) }
+            .filter { it.isFile && (it.name.endsWith(".png.b64") || it.name.endsWith(".mp3.b64") || it.name.endsWith(".jpg.b64")) }
             .forEach { b64File ->
                 val baseDir = if (b64File.path.startsWith(soundB64Dir.path)) soundB64Dir else logoB64Dir
                 val relative = b64File.relativeTo(baseDir).path
@@ -315,6 +315,15 @@ val decodeLogoResources by tasks.registering {
                 ) {
                     throw GradleException(
                         "${b64File.path} hasil decode bukan PNG valid"
+                    )
+                }
+                val isJpg = relative.endsWith(".jpg") &&
+                    bytes.size > 2 &&
+                    bytes[0] == 0xFF.toByte() &&
+                    bytes[1] == 0xD8.toByte()
+                if (relative.endsWith(".jpg") && !isJpg) {
+                    throw GradleException(
+                        "${b64File.path} hasil decode bukan JPG valid"
                     )
                 }
                 if (relative.endsWith(".mp3") && !isMp3) {

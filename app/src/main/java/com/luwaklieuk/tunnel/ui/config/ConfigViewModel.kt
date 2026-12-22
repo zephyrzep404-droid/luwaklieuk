@@ -13,7 +13,10 @@ import com.luwaklieuk.tunnel.core.config.StoredServer
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.Ping
+import com.luwaklieuk.tunnel.core.net.PingResultBinding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
@@ -61,6 +64,9 @@ data class ConfigUiState(
     val importRunning: Boolean = false,
     /** True selama Auto Ping berjalan (tombol dinonaktifkan). */
     val autoPingRunning: Boolean = false,
+    /** Progres Ping Semua point 12: selesai dari total. */
+    val autoPingDone: Int = 0,
+    val autoPingTotal: Int = 0,
     /**
      * Id server tercepat hasil Auto Ping terakhir; null kalau
      * belum ada hasil / tidak ada yang merespons. UI MENAWARKAN
@@ -134,6 +140,8 @@ class ConfigViewModel : ViewModel() {
         }
     )
     val uiState: StateFlow<ConfigUiState> = _uiState.asStateFlow()
+
+    private var autoPingJob: Job? = null
 
     /**
      * 0.2.39 point 3: simpan ditolak karena enkripsi
@@ -1408,71 +1416,123 @@ class ConfigViewModel : ViewModel() {
         _uiState.update {
             it.copy(
                 autoPingRunning = true,
+                autoPingDone = 0,
+                autoPingTotal = targets.size,
                 fastestServerId = null,
                 lastImportOk = null,
                 lastMessageShowConnect = false,
                 lastMessage = "Ping Semua Server: mengecek ${targets.size} server (ping host)..."
             )
         }
-        viewModelScope.launch {
-            val semaphore = Semaphore(5)
-            val results: Map<String, Int?> = withContext(Dispatchers.IO) {
-                targets.map { server ->
-                    async {
-                        semaphore.withPermit {
-                            val host = server.config.serverHost
-                            if (host.isBlank()) {
-                                server.id to null
-                            } else {
-                                server.id to Ping.pingHost(host).first
+        autoPingJob = viewModelScope.launch {
+            try {
+                val semaphore = Semaphore(5)
+                // Point 12: hasil diikat ke host saat ping
+                // dimulai (snapshot), bukan id saja.
+                val results: Map<String, Pair<String, Int?>> =
+                    withContext(Dispatchers.IO) {
+                        targets.map { server ->
+                            async {
+                                semaphore.withPermit {
+                                    val host = server.config.serverHost
+                                    val ms = if (host.isBlank()) {
+                                        null
+                                    } else {
+                                        Ping.pingHost(host).first
+                                    }
+                                    _uiState.update {
+                                        it.copy(
+                                            autoPingDone =
+                                                (it.autoPingDone + 1)
+                                                    .coerceAtMost(
+                                                        it.autoPingTotal
+                                                    )
+                                        )
+                                    }
+                                    server.id to (host to ms)
+                                }
                             }
-                        }
+                        }.awaitAll().toMap()
                     }
-                }.awaitAll().toMap()
-            }
-            val now = System.currentTimeMillis()
-            // Baca state TERBARU: daftar bisa berubah selama ping
-            // berjalan (impor/hapus). Entri baru tidak disentuh.
-            val latest = _uiState.value
-            val updated = latest.servers.map { server ->
-                if (results.containsKey(server.id)) {
-                    server.copy(
-                        lastPingMs = results[server.id],
-                        lastPingAtMillis = now
-                    )
-                } else {
-                    server
+                val now = System.currentTimeMillis()
+                // Baca state TERBARU: daftar bisa berubah
+                // selama ping berjalan (impor/hapus/edit).
+                // Entri baru tidak disentuh; baris yang
+                // host-nya berubah hasil lamanya
+                // dikosongkan, tidak menempel ke host baru.
+                val latest = _uiState.value
+                val updated = latest.servers.map { server ->
+                    val result = results[server.id]
+                    when {
+                        result == null -> server
+                        PingResultBinding.shouldApply(
+                            result.first, server.config.serverHost
+                        ) -> server.copy(
+                            lastPingMs = result.second,
+                            lastPingAtMillis = now
+                        )
+                        else -> server.copy(
+                            lastPingMs = null,
+                            lastPingAtMillis = null
+                        )
+                    }
                 }
-            }
-            val fastest = updated
-                .filter { it.lastPingMs != null }
-                .minByOrNull { it.lastPingMs ?: Int.MAX_VALUE }
-            if (!ServerListStore.save(
-                    updated, latest.activeConfigId
-                )
-            ) {
-                saveRejected()
-                return@launch
-            }
-            _uiState.update {
-                it.copy(
-                    servers = updated,
-                    autoPingRunning = false,
-                    fastestServerId = fastest?.id,
-                    // Status ping itu sendiri: ada yang
-                    // merespons = hijau, tidak ada = merah.
-                    // Tombol CONNECT tidak pernah dari ping.
-                    lastImportOk = fastest != null,
-                    lastMessageShowConnect = false,
-                    lastMessage = if (fastest != null) {
-                        "Ping Semua Server selesai • tercepat: ${fastest.config.name} " +
-                            "(${fastest.lastPingMs}ms) — ping host, bukan kecepatan tunnel"
-                    } else {
-                        "Ping Semua Server selesai • tidak ada server yang merespons ping host"
+                val fastest = updated
+                    .filter { it.lastPingMs != null }
+                    .minByOrNull { it.lastPingMs ?: Int.MAX_VALUE }
+                if (!ServerListStore.save(
+                        updated, latest.activeConfigId
+                    )
+                ) {
+                    _uiState.update {
+                        it.copy(
+                            autoPingRunning = false,
+                            autoPingDone = 0,
+                            autoPingTotal = 0
+                        )
                     }
-                )
+                    saveRejected()
+                    return@launch
+                }
+                _uiState.update {
+                    it.copy(
+                        servers = updated,
+                        autoPingRunning = false,
+                        autoPingDone = 0,
+                        autoPingTotal = 0,
+                        fastestServerId = fastest?.id,
+                        lastImportOk = fastest != null,
+                        lastMessageShowConnect = false,
+                        lastMessage = if (fastest != null) {
+                            "Ping Semua Server selesai • tercepat: ${fastest.config.name} " +
+                                "(${fastest.lastPingMs}ms) — ping host, bukan kecepatan tunnel"
+                        } else {
+                            "Ping Semua Server selesai • tidak ada server yang merespons ping host"
+                        }
+                    )
+                }
+            } catch (e: CancellationException) {
+                // Batal oleh user: hasil sebagian TIDAK
+                // disimpan, keadaan kembali bersih.
+                _uiState.update {
+                    it.copy(
+                        autoPingRunning = false,
+                        autoPingDone = 0,
+                        autoPingTotal = 0,
+                        lastImportOk = null,
+                        lastMessageShowConnect = false,
+                        lastMessage = "Ping Semua Server dibatalkan."
+                    )
+                }
+                throw e
             }
         }
+    }
+
+    /** Batalkan Ping Semua yang sedang berjalan (point 12). */
+    fun cancelAutoPing() {
+        autoPingJob?.cancel()
+        autoPingJob = null
     }
 
     private companion object {

@@ -228,7 +228,7 @@ fun JalurConfigCard(
                     TimeZone.getTimeZone("Asia/Jakarta")
                 val whenText = format.format(Date(expiresAt))
                 val soon = remainingMs <= 3L * 86_400_000L
-                if (soon) expiryColor = Color(0xFFFBBF24)
+                if (soon) expiryColor = LuwakTokens.Warning
                 val warn = if (soon) "⚠ " else ""
                 if (english) {
                     warn + "Active until $whenText WIB · " +

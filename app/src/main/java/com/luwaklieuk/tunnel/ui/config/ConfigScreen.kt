@@ -875,9 +875,32 @@ fun ConfigScreen(
                     )
                 ) {
                     Text(
-                        if (state.autoPingRunning) tr("Ping berjalan...") else tr("Ping Semua"),
+                        if (state.autoPingRunning) {
+                            // Point 12: progres n/total.
+                            "${tr("Ping Semua")} ${state.autoPingDone}/${state.autoPingTotal}"
+                        } else {
+                            tr("Ping Semua")
+                        },
                         fontSize = 12.sp, maxLines = 1, softWrap = false
                     )
+                }
+                if (state.autoPingRunning) {
+                    Button(
+                        onClick = { viewModel.cancelAutoPing() },
+                        shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                        border = BorderStroke(1.dp, LuwakTokens.Danger),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent,
+                            contentColor = LuwakTokens.Danger
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.height(44.dp).padding(start = 6.dp)
+                    ) {
+                        Text(
+                            tr("Batal"),
+                            fontSize = 12.sp, maxLines = 1, softWrap = false
+                        )
+                    }
                 }
             }
             // Pencarian daftar (sebaiknya batch 5):
