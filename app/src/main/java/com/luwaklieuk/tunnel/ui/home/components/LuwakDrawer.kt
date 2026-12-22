@@ -471,6 +471,26 @@ fun LuwakDrawerContent(
             "Kritik & Saran",
             onFeedbackClick
         )
+        // Telegram resmi (0.2.27): tautan dari pemilik,
+        // dibuka di aplikasi Telegram/browser.
+        DrawerRow(
+            LuwakIcons.Share,
+            "Telegram",
+            {
+                runCatching {
+                    updateContext.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse(
+                                "https://t.me/LuwaklieukBeta"
+                            )
+                        )
+                    )
+                }
+            },
+            subtitle = "@LuwaklieukBeta • kabar & tes publik",
+            trailing = "›"
+        )
         DrawerRow(
             LuwakIcons.Download,
             "Cek Update",

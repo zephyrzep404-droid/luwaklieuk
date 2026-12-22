@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.SlowDnsRecord
+import com.luwaklieuk.tunnel.core.SlowDnsResolverPresets
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -3116,6 +3117,31 @@ private fun SlowDnsResolverFields(
                 draft.copy(slowDnsType = SlowDnsType.entries[it])
             )
         }
+    )
+    // Preset resolver publik siap pakai (0.2.27):
+    // ketuk mengisi jenis + alamat, tetap bisa diubah
+    // manual di kolom bawah. Preset tidak mengganti
+    // nameserver/kunci pasangan penyedia akun.
+    Caption(
+        "Preset resolver publik siap pakai — ketuk " +
+            "untuk mengisi jenis + alamat, tetap bisa " +
+            "diubah manual."
+    )
+    ChipGrid(
+        labels = SlowDnsResolverPresets.all.map { it.label },
+        selectedIndex = SlowDnsResolverPresets.matchingIndex(
+            draft.slowDnsType, draft.slowDnsResolver
+        ),
+        onSelect = { index ->
+            val preset = SlowDnsResolverPresets.all[index]
+            onDraftChange(
+                draft.copy(
+                    slowDnsType = preset.type,
+                    slowDnsResolver = preset.resolver
+                )
+            )
+        },
+        columns = 4
     )
     EditorField(
         label = when (draft.slowDnsType) {
