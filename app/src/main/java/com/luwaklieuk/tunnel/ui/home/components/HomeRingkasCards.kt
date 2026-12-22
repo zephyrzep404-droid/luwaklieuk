@@ -223,7 +223,10 @@ fun JalurConfigCard(
             // 0.1.115 mock koreksi nomor 1: kartu tanpa
             // garis keliling/latar gelap, sudut emas saja.
             .goldCornerLines()
-            .padding(horizontal = 11.dp, vertical = 9.dp)
+            .padding(
+                horizontal = 11.dp,
+                vertical = if (expanded) 9.dp else 5.dp
+            )
     ) {
         Row(
             modifier = Modifier

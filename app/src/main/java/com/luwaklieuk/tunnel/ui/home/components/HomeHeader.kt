@@ -63,12 +63,6 @@ fun HomeHeader(
     onShareClick: () -> Unit,
     onCopySummaryClick: () -> Unit,
     onClearLogsClick: () -> Unit,
-    // 0.1.86 (B1->C1, mock disetujui conk): Mode
-    // Tunneling pindah dari drawer ke tombol kanan
-    // atas Home ini; ketuk membuka panel 12 chip yang
-    // sama di bawah header (HomeScreen).
-    modeExpanded: Boolean = false,
-    onModeButtonClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -118,9 +112,7 @@ fun HomeHeader(
                     softWrap = false
                 )
             }
-            // 0.1.114: tombol MODE kanan atas pindah
-            // jadi tab kecil tepi kanan Home
-            // (ModeSidePanel), header lebih ringkas.
+            // 0.2.31: kanan atas bersih, mode di drawer.
             if (SHOW_HEADER_ACTIONS) {
                 HeaderIconButton(LuwakIcons.Share, "Share", onShareClick)
                 Box {

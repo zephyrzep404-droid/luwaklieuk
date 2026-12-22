@@ -51,6 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
+import com.luwaklieuk.tunnel.core.TunnelMode
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import androidx.compose.ui.platform.LocalContext
@@ -104,6 +108,11 @@ enum class LuwakPanelMode { DRAWER, SETTINGS }
 @Composable
 fun LuwakDrawerContent(
     panelMode: LuwakPanelMode = LuwakPanelMode.DRAWER,
+    // 0.2.31 (B2 mock conk): 12 mode di drawer garis
+    // tiga, logo MODE melayang Home dihapus.
+    selectedMode: TunnelMode? = null,
+    isConnected: Boolean = false,
+    onModeSelected: (TunnelMode) -> Unit = {},
     customDnsEnabled: Boolean,
     onToggleCustomDns: () -> Unit,
     logOverlayEnabled: Boolean,
@@ -384,6 +393,22 @@ fun LuwakDrawerContent(
         }
 
         } else {
+        DrawerSectionTitle("MODE TUNNELING")
+        Text(tr("SSH"), color = LuwakTokens.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+        DrawerModeGrid(
+            listOf(TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET, TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD),
+            selectedMode, onModeSelected
+        )
+        Text(tr("LAINNYA"), color = LuwakTokens.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 4.dp))
+        DrawerModeGrid(
+            listOf(TunnelMode.V2RAY, TunnelMode.UDP_CUSTOM, TunnelMode.SLOW_DNS, TunnelMode.OPEN_VPN, TunnelMode.PSIPHON, TunnelMode.SHADOWSOCKS, TunnelMode.WIREGUARD, TunnelMode.HYSTERIA2),
+            selectedMode, onModeSelected
+        )
+        Text(
+            tr(if (isConnected) "Mode terkunci saat CONNECTED. UDP Custom & Psiphon belum tersedia." else "Ketuk mode = buka editor mode itu. UDP Custom & Psiphon belum tersedia."),
+            color = LuwakTokens.Muted, fontSize = 10.sp,
+            modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 10.dp)
+        )
         DrawerSectionTitle("TENTANG")
         DrawerSectionCard {
         DrawerRow(
@@ -710,4 +735,92 @@ private fun DrawerToggleRow(
         )
     }
     }
+}
+
+/** Grid 2 kolom chip mode drawer (0.2.31, mock conk). */
+@Composable
+private fun DrawerModeGrid(
+    modes: List<TunnelMode>,
+    selectedMode: TunnelMode?,
+    onModeSelected: (TunnelMode) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        modes.chunked(2).forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                pair.forEach { mode ->
+                    val selected = mode == selectedMode
+                    val unavailable = !mode.engineReady
+                    Row(
+                        modifier = Modifier.weight(1f)
+                            .heightIn(min = 34.dp)
+                            .alpha(if (unavailable) 0.45f else 1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (selected) LuwakTokens.Gold.copy(alpha = 0.16f)
+                                else LuwakTokens.InnerCard
+                            )
+                            .border(
+                                if (selected) 2.dp else 1.dp,
+                                if (selected) LuwakTokens.GoldSolid else LuwakTokens.CardBorder,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { onModeSelected(mode) }
+                            .padding(horizontal = 7.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.luwak_logo),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(18.dp)
+                                .clip(CircleShape)
+                                .border(1.dp, LuwakTokens.Gold, CircleShape)
+                        )
+                        Text(
+                            tr(mode.drawerLabel()),
+                            color = LuwakTokens.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(start = 6.dp)
+                        )
+                        if (selected) {
+                            Text(
+                                tr("AKTIF"),
+                                color = LuwakTokens.Gold,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .border(1.dp, LuwakTokens.GoldSolid, RoundedCornerShape(99.dp))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private fun TunnelMode.drawerLabel(): String = when (this) {
+    TunnelMode.SSH_DIRECT -> "SSH Direct"
+    TunnelMode.SSH_WEBSOCKET -> "SSH Websocket"
+    TunnelMode.SSH_SSL_TLS -> "SSH SSL/TLS"
+    TunnelMode.SSH_PAYLOAD -> "SSH Payload"
+    TunnelMode.V2RAY -> "V2Ray"
+    TunnelMode.UDP_CUSTOM -> "UDP Custom"
+    TunnelMode.SLOW_DNS -> "SlowDNS"
+    TunnelMode.OPEN_VPN -> "OpenVPN"
+    TunnelMode.PSIPHON -> "Psiphon"
+    TunnelMode.SHADOWSOCKS -> "Shadowsocks"
+    TunnelMode.WIREGUARD -> "WireGuard"
+    TunnelMode.HYSTERIA2 -> "Hysteria2"
 }

@@ -77,7 +77,6 @@ import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficRingkasCard
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
-import com.luwaklieuk.tunnel.ui.home.components.ModeSidePanel
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
@@ -141,8 +140,6 @@ fun HomeScreen(
     onHomeCardOrderChange: (List<String>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // Panel 12 chip mode dari tombol kanan atas (0.1.86).
-    var modeExpanded by remember { mutableStateOf(false) }
     // Buka-tutup kolom Trafik/CONNECTED 0.1.54 (persisten).
     val homeContext = LocalContext.current
     var trafficExpanded by remember {
@@ -227,7 +224,10 @@ fun HomeScreen(
         // ada (drawable luwak_logo), tanpa aset/ukuran baru.
         // Kartu di atasnya semi-transparan dan teks tetap
         // terbaca; watermark tidak menerima sentuhan.
-        Box(modifier = Modifier.fillMaxSize()) {
+        // 0.2.31: modifier Scaffold dipakai (padding
+        // bawah navigasi) — dulu diabaikan, isi Home
+        // tertutup bar bawah.
+        Box(modifier = modifier.fillMaxSize()) {
             HomeWatermark()
         Column(
             modifier = Modifier
@@ -240,10 +240,6 @@ fun HomeScreen(
                 onShareClick = onShareClick,
                 onCopySummaryClick = onCopySummaryClick,
                 onClearLogsClick = onClearLogs,
-                modeExpanded = modeExpanded,
-                onModeButtonClick = {
-                    modeExpanded = !modeExpanded
-                }
             )
             // Notice hanya Snackbar (MainActivity) — teks
             // inline lama membuat pesan tampil dobel.
@@ -499,7 +495,7 @@ fun HomeScreen(
                             "beda dari konfig aktif " +
                             "(${activeMode.label}). CONNECT tidak " +
                             "jalan dengan mode lain di atas konfig " +
-                            "ini \u2014 ketuk logo MODE melayang, " +
+                            "ini \u2014 buka drawer garis tiga, " +
                             "ketuk mode " +
                             "${state.selectedMode.label} untuk buat " +
                             "konfig mode itu di editor, atau ketuk " +
@@ -526,18 +522,11 @@ fun HomeScreen(
                         onToggleReality = onToggleReality
                     )
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(12.dp))
             }
         }
-        // 0.1.114: tab MODE tepi kanan + panel mode
-        // transparan geser kiri-kanan (mock conk).
-        ModeSidePanel(
-            selectedMode = state.selectedMode,
-            expanded = modeExpanded,
-            onExpandedChange = { modeExpanded = it },
-            onModeSelected = onModeSelected,
-            isConnected = state.isConnected
-        )
+        // 0.2.31 (B2 mock conk): logo MODE melayang
+        // dihapus; 12 mode pindah ke drawer garis tiga.
         autoUpdate?.let { latest ->
             AlertDialog(
                 onDismissRequest = {
@@ -918,7 +907,10 @@ private fun BannerPromosiCard(
             // 0.1.115 mock koreksi nomor 1: transparan,
             // sudut emas saja.
             .goldCornerLines()
-            .padding(horizontal = 11.dp, vertical = 9.dp)
+            .padding(
+                horizontal = 11.dp,
+                vertical = if (expanded) 9.dp else 5.dp
+            )
     ) {
         // Judul tengah atas dibungkus kolom pil garis
         // emas (0.1.89); panah lipat kanan kayak Trafik.

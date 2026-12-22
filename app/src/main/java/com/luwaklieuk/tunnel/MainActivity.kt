@@ -41,9 +41,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.SnackbarHost
@@ -1284,6 +1289,11 @@ class MainActivity : ComponentActivity() {
                     gesturesEnabled = true,
                     drawerContent = {
                         LuwakDrawerContent(
+                            selectedMode = homeState.selectedMode,
+                            isConnected = homeState.isConnected,
+                            onModeSelected = { mode ->
+                                drawerAction { openModeEditor(mode) }
+                            },
                             customDnsEnabled =
                                 homeState.customDnsEnabled,
                             onToggleCustomDns =
@@ -1409,31 +1419,40 @@ class MainActivity : ComponentActivity() {
                     containerColor = Color.Transparent,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
-                        NavigationBar(containerColor = LuwakTokens.Card) {
-                            val tabs = listOf(
-                                Triple(Screen.HOME, "Beranda", LuwakIcons.Home),
-                                Triple(Screen.CONFIG, "Konfig", LuwakIcons.List),
-                                Triple(Screen.TOOLS, "Utilitas", LuwakIcons.Apps),
-                                Triple(Screen.SETTINGS, "Pengaturan", LuwakIcons.Tune)
-                            )
-                            tabs.forEach { (target, label, icon) ->
-                                NavigationBarItem(
-                                    selected = screen == target,
-                                    onClick = {
-                                        if (target == Screen.CONFIG) configTitle = "Konfig"
-                                        if (target == Screen.TOOLS) { toolsAction = null; toolsTitle = "Utilitas" }
-                                        screen = target
-                                    },
-                                    icon = { Icon(icon, contentDescription = tr(label)) },
-                                    label = { Text(tr(label), fontSize = 11.sp) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = LuwakTokens.Gold,
-                                        selectedTextColor = LuwakTokens.Gold,
-                                        unselectedIconColor = LuwakTokens.Muted,
-                                        unselectedTextColor = LuwakTokens.Muted,
-                                        indicatorColor = LuwakTokens.InnerCard
-                                    )
+                        // 0.2.31 (A1 mock conk): bar ramping
+                        // 58dp, ikon 20dp, label 10,5sp, pil
+                        // aktif 46x26dp — tidak makan tempat.
+                        Column(modifier = Modifier.fillMaxWidth().background(LuwakTokens.Card)) {
+                            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(LuwakTokens.Gold.copy(alpha = 0.35f)))
+                            Row(modifier = Modifier.fillMaxWidth().height(58.dp)) {
+                                val tabs = listOf(
+                                    Triple(Screen.HOME, "Beranda", LuwakIcons.Home),
+                                    Triple(Screen.CONFIG, "Konfig", LuwakIcons.List),
+                                    Triple(Screen.TOOLS, "Utilitas", LuwakIcons.Apps),
+                                    Triple(Screen.SETTINGS, "Pengaturan", LuwakIcons.Tune)
                                 )
+                                tabs.forEach { (target, label, icon) ->
+                                    val selected = screen == target
+                                    Column(
+                                        modifier = Modifier.weight(1f).height(58.dp).clickable {
+                                            if (target == Screen.CONFIG) configTitle = "Konfig"
+                                            if (target == Screen.TOOLS) { toolsAction = null; toolsTitle = "Utilitas" }
+                                            screen = target
+                                        },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.width(46.dp).height(26.dp)
+                                                .clip(RoundedCornerShape(99.dp))
+                                                .background(if (selected) LuwakTokens.InnerCard else Color.Transparent),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(icon, contentDescription = tr(label), tint = if (selected) LuwakTokens.Gold else LuwakTokens.Muted, modifier = Modifier.size(20.dp))
+                                        }
+                                        Text(tr(label), fontSize = 10.5.sp, color = if (selected) LuwakTokens.Gold else LuwakTokens.Muted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+                                    }
+                                }
                             }
                         }
                     }
