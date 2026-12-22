@@ -43,13 +43,18 @@ pemilik repo.
    | `LUWAK_KEY_ALIAS` | `luwaklieuk` |
    | `LUWAK_KEY_PASSWORD` | password key (boleh sama) |
 
-4. `app/build.gradle.kts` (0.1.83) membaca secret itu saat build
-   release di CI. Tanpa secret, build release tidak memakai kunci
-   rilis — jangan distribusikan hasilnya.
+4. `app/build.gradle.kts` membaca secret itu saat build release
+   di CI. Sejak 0.2.42 build yang memaketkan/menandatangani
+   release (`assembleRelease`, `bundleRelease`, `assemble`,
+   `build`) **gagal keras di awal** bila satu saja dari empat
+   secret kosong, dengan pesan menyebut nama secret yang
+   kosong (bukan nilainya) — tidak ada lagi APK release
+   unsigned yang lolos senyap. Build debug (`assembleDebug`)
+   tidak terpengaruh dan tidak butuh secret.
 
-Catatan jujur: workflow CI saat ini hanya membangun debug APK.
-Menambah job release (assembleRelease/bundleRelease) perlu edit
-workflow manual oleh pemilik (API tidak punya izin Workflows).
+Catatan jujur: push ke `main` hanya membangun debug APK;
+job release jalan saat workflow dijalankan manual
+(`workflow_dispatch`) dengan keempat secret di atas.
 APK rilis tidak bisa install-over APK debug (tanda tangan beda):
 pengguna harus uninstall dulu, konfig di HP ikut terhapus —
 umumkan itu sebelum rilis pertama.

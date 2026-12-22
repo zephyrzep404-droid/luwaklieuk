@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 241
-        versionName = "0.2.41"
+        versionCode = 242
+        versionName = "0.2.42"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -73,17 +73,72 @@ android {
     // Signing rilis rahasia (0.1.83): keystore TIDAK pernah
     // di-commit. CI membaca secret LUWAK_KEYSTORE_B64
     // (file .jks dalam Base64) + LUWAK_KEYSTORE_PASSWORD +
-    // LUWAK_KEY_ALIAS + LUWAK_KEY_PASSWORD. Tanpa secret,
-    // build release tidak ditandatangani kunci rilis
-    // (jangan distribusikan). Panduan: docs/SIGNING_RILIS.md.
-    val releaseKeystoreB64 = System.getenv("LUWAK_KEYSTORE_B64")
+    // LUWAK_KEY_ALIAS + LUWAK_KEY_PASSWORD.
+    // 0.2.42 fail-fast (batch 4 point 2): build yang
+    // memaketkan/menandatangani release tanpa keempat
+    // secret lengkap GAGAL KERAS di awal, supaya tidak
+    // pernah lagi menghasilkan APK release unsigned
+    // senyap yang bisa terdistribusi. Build debug dan
+    // task non-paket (test/lint release) tidak terpengaruh.
+    // Panduan: docs/SIGNING_RILIS.md.
+    val releaseSigningEnv = linkedMapOf(
+        "LUWAK_KEYSTORE_B64" to System.getenv("LUWAK_KEYSTORE_B64"),
+        "LUWAK_KEYSTORE_PASSWORD" to
+            System.getenv("LUWAK_KEYSTORE_PASSWORD"),
+        "LUWAK_KEY_ALIAS" to System.getenv("LUWAK_KEY_ALIAS"),
+        "LUWAK_KEY_PASSWORD" to System.getenv("LUWAK_KEY_PASSWORD")
+    )
+    val releaseKeystoreB64 = releaseSigningEnv["LUWAK_KEYSTORE_B64"]
+    val requestedTaskNames = gradle.startParameter.taskNames.map {
+        it.substringAfterLast(':').lowercase()
+    }
+    // assemble/build tanpa varian ikut memaketkan release,
+    // jadi ikut wajib secret. assembleDebug tidak.
+    val releasePackagingRequested = requestedTaskNames.any { task ->
+        task == "assemble" || task == "build" ||
+            (task.endsWith("release") &&
+                (task.startsWith("assemble") ||
+                    task.startsWith("bundle") ||
+                    task.startsWith("package") ||
+                    task.startsWith("sign") ||
+                    task.startsWith("install")))
+    }
+    if (releasePackagingRequested) {
+        val missingSecrets = releaseSigningEnv
+            .filterValues { it.isNullOrBlank() }
+            .keys
+        if (missingSecrets.isNotEmpty()) {
+            throw GradleException(
+                "Build release dibatalkan: secret signing " +
+                    "belum lengkap, yang kosong: " +
+                    missingSecrets.joinToString(", ") +
+                    ". Tanpa secret lengkap APK release " +
+                    "tidak ditandatangani kunci rilis, " +
+                    "jadi build dihentikan supaya tidak " +
+                    "menghasilkan APK unsigned. Isi " +
+                    "keempat secret LUWAK_* (panduan " +
+                    "docs/SIGNING_RILIS.md), atau build " +
+                    "debug saja: assembleDebug."
+            )
+        }
+    }
     val releaseKeystoreFile =
         project.layout.buildDirectory.file("release.keystore").get().asFile
     if (!releaseKeystoreB64.isNullOrBlank()) {
-        releaseKeystoreFile.parentFile.mkdirs()
-        releaseKeystoreFile.writeBytes(
+        val keystoreBytes = try {
             Base64.getDecoder().decode(releaseKeystoreB64.trim())
-        )
+        } catch (e: IllegalArgumentException) {
+            throw GradleException(
+                "Build dibatalkan: LUWAK_KEYSTORE_B64 " +
+                    "bukan Base64 yang valid. Periksa " +
+                    "secret itu (panduan " +
+                    "docs/SIGNING_RILIS.md); nilainya " +
+                    "tidak ditampilkan di log.",
+                e
+            )
+        }
+        releaseKeystoreFile.parentFile.mkdirs()
+        releaseKeystoreFile.writeBytes(keystoreBytes)
     }
 
     signingConfigs {
@@ -91,9 +146,9 @@ android {
             if (!releaseKeystoreB64.isNullOrBlank()) {
                 storeFile = releaseKeystoreFile
                 storePassword =
-                    System.getenv("LUWAK_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("LUWAK_KEY_ALIAS")
-                keyPassword = System.getenv("LUWAK_KEY_PASSWORD")
+                    releaseSigningEnv["LUWAK_KEYSTORE_PASSWORD"]
+                keyAlias = releaseSigningEnv["LUWAK_KEY_ALIAS"]
+                keyPassword = releaseSigningEnv["LUWAK_KEY_PASSWORD"]
             }
         }
         getByName("debug") {
