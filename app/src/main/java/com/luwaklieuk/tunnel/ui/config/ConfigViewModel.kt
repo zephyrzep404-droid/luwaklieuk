@@ -2,6 +2,7 @@ package com.luwaklieuk.tunnel.ui.config
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.luwaklieuk.tunnel.core.config.ConfigBackup
 import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LockedExport
@@ -55,7 +56,18 @@ data class ConfigUiState(
      * perbarui lama atau tambah sebagai konfig baru.
      * Null = tidak ada yang menunggu keputusan.
      */
-    val pendingDuplicateName: String? = null
+    val pendingDuplicateName: String? = null,
+    /**
+     * Cadangan terkunci menunggu kata sandi (0.2.24):
+     * nama file-nya, null = tidak ada yang menunggu.
+     */
+    val pendingBackupLockedName: String? = null,
+    /**
+     * Cadangan terbaca menunggu pilihan gabung/timpa
+     * (0.2.24): jumlah konfig di cadangan, null = tidak
+     * ada yang menunggu keputusan.
+     */
+    val pendingRestoreCount: Int? = null
 )
 
 /**
@@ -326,6 +338,15 @@ class ConfigViewModel : ViewModel() {
                         "tunggu selesai dulu, konfig ini belum diimpor."
                 )
             }
+            return
+        }
+        // File cadangan yang diketuk/diimpor biasa masuk
+        // jalur pulihkan yang sama (0.2.24), bukan parser
+        // konfig tunggal. Batas ukurannya batas cadangan.
+        if (bytes.size <= ConfigBackup.MAX_BACKUP_BYTES &&
+            ConfigBackup.isBackup(bytes)
+        ) {
+            restoreBackupBytes(fileName, bytes)
             return
         }
         if (bytes.size > ConfigDetector.MAX_IMPORT_BYTES) {
@@ -643,6 +664,253 @@ class ConfigViewModel : ViewModel() {
                 lastImportOk = true,
                 lastMessage = headline + extraLine +
                     if (note.isNotBlank()) "\n$note" else ""
+            )
+        }
+    }
+
+    // ---- Cadangkan / pulihkan semua konfig (0.2.24) ----
+
+    private var pendingBackupBytes: ByteArray? = null
+    private var pendingRestore: ConfigBackup.BackupData? = null
+
+    /**
+     * Siapkan isi file cadangan di background (PBKDF2
+     * 600 ribu iterasi tidak boleh di thread UI), lalu
+     * [onReady] dipanggil dengan (nama file usulan, isi)
+     * untuk dialog simpan sistem. Gagal = banner jujur,
+     * onReady tidak dipanggil.
+     */
+    fun prepareBackup(
+        password: String?,
+        onReady: (String, String) -> Unit
+    ) {
+        val current = _uiState.value
+        if (current.servers.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessage = "Belum ada konfig untuk " +
+                        "dicadangkan — impor atau buat konfig dulu."
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    ConfigBackup.create(
+                        current.servers,
+                        current.activeConfigId,
+                        password
+                    )
+                }
+            }
+            result.onSuccess { content ->
+                val stamp = java.text.SimpleDateFormat(
+                    "yyyyMMdd-HHmmss", java.util.Locale.US
+                ).format(java.util.Date())
+                onReady(
+                    "luwaklieuk-cadangan-$stamp.lwk", content
+                )
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        lastImportOk = false,
+                        lastMessage = "Cadangan gagal dibuat: " +
+                            (error.message ?: "sebab tidak dikenal")
+                    )
+                }
+            }
+        }
+    }
+
+    /** Pintu masuk Pulihkan dari file picker. */
+    fun restoreBackupFile(fileName: String, bytes: ByteArray) {
+        if (_uiState.value.importRunning ||
+            _uiState.value.pendingLockedName != null ||
+            _uiState.value.pendingDuplicateName != null ||
+            _uiState.value.pendingBackupLockedName != null ||
+            _uiState.value.pendingRestoreCount != null
+        ) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessage = "Selesaikan dulu proses yang " +
+                        "sedang menunggu — cadangan ini belum " +
+                        "dipulihkan."
+                )
+            }
+            return
+        }
+        if (bytes.size > ConfigBackup.MAX_BACKUP_BYTES) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessage = "File cadangan terlalu besar " +
+                        "(maksimum 10 MB) — pulihkan ditolak " +
+                        "sebelum dibaca."
+                )
+            }
+            return
+        }
+        restoreBackupBytes(fileName, bytes)
+    }
+
+    private fun restoreBackupBytes(
+        fileName: String,
+        bytes: ByteArray
+    ) {
+        viewModelScope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                ConfigBackup.parse(bytes)
+            }
+            when (parsed) {
+                is ConfigBackup.ParseResult.Locked -> {
+                    pendingBackupBytes = bytes
+                    _uiState.update {
+                        it.copy(
+                            pendingBackupLockedName = fileName,
+                            lastImportOk = null,
+                            lastMessage = "Cadangan terkunci — " +
+                                "masukkan kata sandi cadangan."
+                        )
+                    }
+                }
+                is ConfigBackup.ParseResult.Plain ->
+                    offerRestore(parsed.data)
+                is ConfigBackup.ParseResult.Invalid ->
+                    _uiState.update {
+                        it.copy(
+                            lastImportOk = false,
+                            lastMessage = parsed.reason
+                        )
+                    }
+            }
+        }
+    }
+
+    /** Buka cadangan terkunci dengan kata sandi dialog. */
+    fun unlockPendingBackup(password: String) {
+        val bytes = pendingBackupBytes ?: return
+        if (_uiState.value.importRunning) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    importRunning = true,
+                    lastImportOk = null,
+                    lastMessage = "Membuka cadangan terkunci…"
+                )
+            }
+            try {
+                val data = withContext(Dispatchers.IO) {
+                    ConfigBackup.unlock(bytes, password)
+                }
+                if (data == null) {
+                    _uiState.update {
+                        it.copy(
+                            lastImportOk = false,
+                            lastMessage = "Kata sandi salah atau " +
+                                "cadangan rusak — daftar tidak " +
+                                "berubah."
+                        )
+                    }
+                    return@launch
+                }
+                pendingBackupBytes = null
+                _uiState.update {
+                    it.copy(pendingBackupLockedName = null)
+                }
+                offerRestore(data)
+            } finally {
+                _uiState.update { it.copy(importRunning = false) }
+            }
+        }
+    }
+
+    fun cancelPendingBackup() {
+        pendingBackupBytes = null
+        _uiState.update {
+            it.copy(
+                pendingBackupLockedName = null,
+                lastImportOk = null,
+                lastMessage = "Pulihkan cadangan dibatalkan — " +
+                    "daftar tidak berubah."
+            )
+        }
+    }
+
+    private fun offerRestore(data: ConfigBackup.BackupData) {
+        pendingRestore = data
+        _uiState.update {
+            it.copy(
+                pendingRestoreCount = data.servers.size,
+                lastImportOk = null,
+                lastMessage = "Cadangan berisi " +
+                    "${data.servers.size} konfig — pilih " +
+                    "Gabung atau Timpa Semua."
+            )
+        }
+    }
+
+    /**
+     * Keputusan dialog pulihkan: [replace] true = daftar
+     * sekarang diganti isi cadangan; false = gabung
+     * (duplikat dilewati, aktif sekarang dipertahankan).
+     */
+    fun resolveRestore(replace: Boolean) {
+        val data = pendingRestore ?: return
+        pendingRestore = null
+        val current = _uiState.value
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                if (replace) {
+                    ConfigBackup.replace(data)
+                } else {
+                    ConfigBackup.merge(
+                        current.servers,
+                        current.activeConfigId,
+                        data
+                    )
+                }
+            }
+            ServerListStore.save(result.servers, result.activeId)
+            val active = result.servers
+                .firstOrNull { it.id == result.activeId }
+            _uiState.update {
+                it.copy(
+                    servers = result.servers,
+                    activeConfigId = result.activeId,
+                    activeConfig = active?.config,
+                    pendingRestoreCount = null,
+                    fastestServerId = null,
+                    lastImportOk = true,
+                    lastMessage = if (replace) {
+                        "Cadangan dipulihkan: daftar diganti " +
+                            "${result.servers.size} konfig dari " +
+                            "cadangan" +
+                            (active?.let { a ->
+                                ", aktif \"${a.config.name}\""
+                            } ?: "") + "."
+                    } else {
+                        "Cadangan digabung: ${result.added} " +
+                            "konfig ditambahkan, " +
+                            "${result.skippedDuplicates} duplikat " +
+                            "dilewati — daftar sekarang " +
+                            "${result.servers.size} konfig."
+                    }
+                )
+            }
+        }
+    }
+
+    fun cancelRestore() {
+        pendingRestore = null
+        _uiState.update {
+            it.copy(
+                pendingRestoreCount = null,
+                lastImportOk = null,
+                lastMessage = "Pulihkan cadangan dibatalkan — " +
+                    "daftar tidak berubah."
             )
         }
     }

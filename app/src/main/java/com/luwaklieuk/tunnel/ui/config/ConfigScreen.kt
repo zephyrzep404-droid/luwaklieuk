@@ -86,6 +86,8 @@ fun ConfigScreen(
     onExportClick: () -> Unit = {},
     onScanQrClick: () -> Unit = {},
     onQrImageClick: () -> Unit = {},
+    onBackupSaveClick: (String, String) -> Unit = { _, _ -> },
+    onRestoreClick: () -> Unit = {},
     onBackToHome: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ConfigViewModel = viewModel()
@@ -187,6 +189,163 @@ fun ConfigScreen(
                     pasteText = ""
                     showPasteDialog = false
                 }) { Text(tr("Batal")) }
+            }
+        )
+    }
+    // Cadangkan semua (0.2.24): kata sandi opsional.
+    // Kata sandi SENGAJA remember biasa, dikosongkan
+    // begitu dialog ditutup — tidak masuk saved-state.
+    var showBackupDialog by remember { mutableStateOf(false) }
+    var backupPassword by remember { mutableStateOf("") }
+    var backupPasswordRepeat by remember { mutableStateOf("") }
+    if (showBackupDialog) {
+        val passwordOk = backupPassword.isEmpty() ||
+            (backupPassword.trim().length >= 8 &&
+                backupPassword == backupPasswordRepeat)
+        AlertDialog(
+            onDismissRequest = {
+                showBackupDialog = false
+                backupPassword = ""
+                backupPasswordRepeat = ""
+            },
+            title = { Text(tr("Cadangkan Semua Konfig")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        tr("Semua konfig di daftar (termasuk favorit dan konfig aktif) disimpan ke satu file cadangan."),
+                        color = LuwakTokens.Muted,
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = backupPassword,
+                        onValueChange = { backupPassword = it },
+                        label = { Text(tr("Kata sandi (opsional, min. 8)")) },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (backupPassword.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = backupPasswordRepeat,
+                            onValueChange = {
+                                backupPasswordRepeat = it
+                            },
+                            label = { Text(tr("Ulangi kata sandi")) },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Text(
+                        if (backupPassword.isEmpty()) {
+                            tr("Tanpa kata sandi, file berisi kredensial apa adanya — simpan hanya di tempat yang kamu percaya.")
+                        } else {
+                            tr("File terenkripsi kata sandi. Kalau kata sandi lupa, cadangan tidak bisa dibuka lagi.")
+                        },
+                        color = LuwakTokens.Danger,
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val password = backupPassword
+                            .takeIf { it.isNotEmpty() }
+                        showBackupDialog = false
+                        backupPassword = ""
+                        backupPasswordRepeat = ""
+                        viewModel.prepareBackup(password) { name, content ->
+                            onBackupSaveClick(name, content)
+                        }
+                    },
+                    enabled = passwordOk && state.servers.isNotEmpty()
+                ) { Text(tr("Simpan Cadangan")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showBackupDialog = false
+                    backupPassword = ""
+                    backupPasswordRepeat = ""
+                }) { Text(tr("Batal")) }
+            }
+        )
+    }
+    // Pulihkan: cadangan terkunci minta kata sandi.
+    if (state.pendingBackupLockedName != null) {
+        var restorePassword by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelPendingBackup() },
+            title = { Text(tr("Cadangan Terkunci")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        tr("File cadangan ini terkunci kata sandi. Masukkan kata sandi saat cadangan dibuat."),
+                        color = LuwakTokens.Muted,
+                        fontSize = 12.sp
+                    )
+                    OutlinedTextField(
+                        value = restorePassword,
+                        onValueChange = { restorePassword = it },
+                        label = { Text(tr("Kata sandi")) },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.unlockPendingBackup(restorePassword)
+                        restorePassword = ""
+                    },
+                    enabled = restorePassword.isNotEmpty() &&
+                        !state.importRunning
+                ) { Text(tr("Buka Cadangan")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    viewModel.cancelPendingBackup()
+                }) { Text(tr("Batal")) }
+            }
+        )
+    }
+    // Pulihkan: konfirmasi gabung / timpa.
+    state.pendingRestoreCount?.let { backupCount ->
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelRestore() },
+            title = { Text(tr("Pulihkan Cadangan?")) },
+            text = {
+                Text(
+                    tr("Cadangan berisi") + " $backupCount " +
+                        tr("konfig. Daftar sekarang") +
+                        " ${state.servers.size} " + tr("konfig.") +
+                        "\n\n" +
+                        tr("Gabung: konfig cadangan ditambahkan, yang sama persis dilewati, daftar sekarang tidak dihapus.") +
+                        "\n\n" +
+                        tr("Timpa Semua: daftar sekarang diganti isi cadangan.")
+                )
+            },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        viewModel.resolveRestore(replace = false)
+                    }) { Text(tr("Gabung")) }
+                    TextButton(onClick = {
+                        viewModel.resolveRestore(replace = true)
+                    }) {
+                        Text(
+                            tr("Timpa Semua"),
+                            color = LuwakTokens.Danger
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelRestore() }) {
+                    Text(tr("Batal"))
+                }
             }
         )
     }
@@ -312,9 +471,32 @@ fun ConfigScreen(
                 modifier = Modifier.weight(1f).height(40.dp)
             ) { Text(tr("QR dari Gambar"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
+        // 0.2.24 cadangkan/pulihkan semua konfig.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = { showBackupDialog = true },
+                enabled = state.servers.isNotEmpty(),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Cyan),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) { Text(tr("Cadangkan Semua"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = onRestoreClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) { Text(tr("Pulihkan"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+        }
         // 0.1.46: satu baris saja (mock disetujui user).
         Text(
-            tr(".lwk • JSON terbuka • link URI • .ovpn • QR"),
+            tr(".lwk • JSON terbuka • link URI • .ovpn • QR • cadangan"),
             color = LuwakTokens.Muted,
             fontSize = 11.sp
         )

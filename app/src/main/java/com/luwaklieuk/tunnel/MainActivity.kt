@@ -639,6 +639,62 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                // Pulihkan cadangan 0.2.24: pilih file
+                // cadangan (batas 10 MB), bytes diteruskan ke
+                // ConfigViewModel yang memvalidasi penanda,
+                // kata sandi, dan pilihan gabung/timpa.
+                val restoreLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.GetContent()
+                ) { uri ->
+                    if (uri != null) {
+                        val name = runCatching {
+                            context.contentResolver.query(
+                                uri,
+                                arrayOf(OpenableColumns.DISPLAY_NAME),
+                                null, null, null
+                            )?.use { cursor ->
+                                if (cursor.moveToFirst()) {
+                                    cursor.getString(0)
+                                } else {
+                                    null
+                                }
+                            }
+                        }.getOrNull()?.takeIf { it.isNotBlank() }
+                            ?: "cadangan.lwk"
+                        val bytes = runCatching {
+                            context.contentResolver
+                                .openInputStream(uri)?.use { input ->
+                                    val limit =
+                                        com.luwaklieuk.tunnel.core.config.ConfigBackup.MAX_BACKUP_BYTES
+                                    val buffer = ByteArray(limit + 1)
+                                    var total = 0
+                                    while (total <= limit) {
+                                        val read = input.read(
+                                            buffer, total,
+                                            buffer.size - total
+                                        )
+                                        if (read < 0) break
+                                        total += read
+                                    }
+                                    if (total > limit) null
+                                    else buffer.copyOf(total)
+                                }
+                        }.getOrNull()
+                        if (bytes == null) {
+                            configViewModel.reportImportFailure(
+                                "File cadangan terlalu besar " +
+                                    "(maksimum 10 MB) atau tidak " +
+                                    "terbaca — pulihkan ditolak."
+                            )
+                        } else {
+                            configViewModel.restoreBackupFile(
+                                name, bytes
+                            )
+                        }
+                        configTitle = "Konfig"
+                        screen = Screen.CONFIG
+                    }
+                }
                 val scanQrLauncher = rememberLauncherForActivityResult(
                     contract = ScanContract()
                 ) { result ->
@@ -1408,6 +1464,13 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onQrImageClick = {
                                     qrImageLauncher.launch("image/*")
+                                },
+                                onBackupSaveClick = { name, content ->
+                                    pendingExport = name to content
+                                    exportLauncher.launch(name)
+                                },
+                                onRestoreClick = {
+                                    restoreLauncher.launch("*/*")
                                 },
                                 onBackToHome = { screen = Screen.HOME },
                                 modifier = Modifier.weight(1f),
