@@ -16,7 +16,53 @@ import com.luwaklieuk.tunnel.core.ssh.SshWebsocketEngine
  * cukup kirim LuwakConfig, manager yang memilih engine dari
  * config.mode, persis khas Luwaklieuk memilih mode.
  */
+/**
+ * Gerbang sibuk engine (0.2.35): menghitung operasi
+ * start/stop/teardown yang sedang berjalan di engine
+ * singleton. CONNECT baru sesudah batal/DISCONNECT
+ * menunggu gerbang bebas dulu, supaya tidak ada dua
+ * start() (atau start melawan stop) di singleton yang
+ * sama. Kelas murni supaya bisa diuji unit test.
+ */
+internal class EngineBusyGate {
+    private val active = java.util.concurrent.atomic.AtomicInteger(0)
+
+    val isBusy: Boolean get() = active.get() > 0
+
+    fun begin() {
+        active.incrementAndGet()
+    }
+
+    fun end() {
+        active.decrementAndGet()
+    }
+
+    fun <T> run(block: () -> T): T {
+        begin()
+        try {
+            return block()
+        } finally {
+            end()
+        }
+    }
+}
+
 object TunnelEngineManager {
+
+    private val busyGate = EngineBusyGate()
+
+    /** True selama start/stop/teardown engine berjalan. */
+    val isBusy: Boolean get() = busyGate.isBusy
+
+    /**
+     * Tandai teardown asinkron dimulai (dipanggil sinkron
+     * sebelum thread teardown jalan, supaya CONNECT yang
+     * datang sesudahnya melihat gerbang sibuk). Pasangan
+     * wajib [endTeardown] di finally thread teardown.
+     */
+    fun beginTeardown() = busyGate.begin()
+
+    fun endTeardown() = busyGate.end()
 
     private val engines: Map<TunnelMode, TunnelEngine> = mapOf(
         TunnelMode.SSH_DIRECT to SshDirectEngine(),
@@ -55,7 +101,7 @@ object TunnelEngineManager {
         // Beri Context dulu (Hysteria2 + SlowDNS membutuhkannya
         // untuk nativeLibraryDir); engine lain mengabaikannya.
         engine.init(context)
-        return engine.start(config, onLog)
+        return busyGate.run { engine.start(config, onLog) }
     }
 
     /**
@@ -77,7 +123,7 @@ object TunnelEngineManager {
         }
     }
 
-    fun stop(mode: TunnelMode) {
+    fun stop(mode: TunnelMode) = busyGate.run {
         engineFor(mode).stop()
         // SSH + metode SlowDNS jalan di SlowDnsEngine (lihat
         // start) — hentikan juga supaya proses dnstt tidak

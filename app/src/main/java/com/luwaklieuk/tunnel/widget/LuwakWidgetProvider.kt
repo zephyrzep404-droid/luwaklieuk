@@ -56,6 +56,13 @@ class LuwakWidgetProvider : AppWidgetProvider() {
 
     private fun toggle(context: Context) {
         val state = currentState(context)
+        // DISCONNECTING (0.2.35): jangan tawarkan CONNECT
+        // selagi tunnel masih memutus — ketukan membuka
+        // aplikasi supaya user melihat statusnya.
+        if (state == ConnectionState.DISCONNECTING) {
+            openApp(context)
+            return
+        }
         if (state == ConnectionState.CONNECTED ||
             state == ConnectionState.CONNECTING
         ) {
@@ -189,12 +196,12 @@ class LuwakWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_status, statusText)
             views.setTextViewText(
                 R.id.widget_toggle,
-                if (state == ConnectionState.CONNECTED ||
-                    state == ConnectionState.CONNECTING
-                ) {
-                    "DISCONNECT"
-                } else {
-                    "CONNECT"
+                when (state) {
+                    ConnectionState.CONNECTED,
+                    ConnectionState.CONNECTING -> "DISCONNECT"
+                    // 0.2.35: DISCONNECTING bukan CONNECT.
+                    ConnectionState.DISCONNECTING -> "TUNGGU"
+                    ConnectionState.DISCONNECTED -> "CONNECT"
                 }
             )
             val toggleIntent = Intent(context, LuwakWidgetProvider::class.java)

@@ -124,6 +124,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     companion object {
         const val ACTION_STOP = "com.luwaklieuk.tunnel.STOP"
+
+        // Batas menunggu engine sesi sebelumnya berhenti
+        // sebelum CONNECT baru mulai (0.2.35, race
+        // cancel/reconnect): lewat batas ini CONNECT
+        // gagal jujur, bukan start dobel di singleton.
+        private const val ENGINE_FREE_TIMEOUT_MS = 15_000L
         private const val CHANNEL_ID = "luwaklieuk_tunnel"
         private const val NOTIF_ID = 1
 
@@ -764,6 +770,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             stopSelf()
             return Service.START_NOT_STICKY
         }
+        // Mode sesi sebelumnya (0.2.35): teardown-nya bisa
+        // melewatkan stop engine bila CONNECT baru ini
+        // menaikkan generasi duluan — thread connect di
+        // bawah menghentikannya sebelum start baru.
+        val previousMode = currentMode
         val generation = synchronized(stateLock) {
             running = true
             currentMode = config.mode
@@ -828,6 +839,47 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         connectedAtMs = 0L
         Thread {
             try {
+                // Race cancel/reconnect (0.2.35): batal saat
+                // CONNECTING / DISCONNECT meninggalkan
+                // start/stop/teardown engine singleton yang
+                // masih berjalan di latar, sementara status
+                // sudah DISCONNECTED. CONNECT baru menunggu
+                // gerbang engine bebas dulu — tidak ada dua
+                // start() di singleton yang sama. Batal dari
+                // user selama menunggu tetap menang (generasi
+                // naik, isCurrent false).
+                val hadToWait = TunnelEngineManager.isBusy
+                if (!awaitEngineFree(generation)) {
+                    if (isCurrent(generation)) {
+                        failConnect(
+                            generation,
+                            startId,
+                            config.mode,
+                            "Connection failed: engine sesi " +
+                                "sebelumnya belum berhenti — " +
+                                "tunggu sebentar lalu CONNECT lagi"
+                        )
+                    }
+                    return@Thread
+                }
+                if (hadToWait) {
+                    // Teardown sesi sebelumnya bisa melewatkan
+                    // stop engine karena generasi sudah naik
+                    // oleh CONNECT ini. Hentikan engine lama
+                    // (idempoten) sebelum start baru supaya
+                    // singleton bersih.
+                    try {
+                        TunnelEngineManager.stop(previousMode)
+                    } catch (_: Exception) {
+                    }
+                    if (config.mode != previousMode) {
+                        try {
+                            TunnelEngineManager.stop(config.mode)
+                        } catch (_: Exception) {
+                        }
+                    }
+                    if (!isCurrent(generation)) return@Thread
+                }
                 connectInBackground(generation, startId, config, split)
             } catch (e: Throwable) {
                 // Engine/service melempar di luar jalur
@@ -851,6 +903,40 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     /** True selama [generation] masih percobaan connect yang hidup. */
     private fun isCurrent(generation: Int): Boolean =
         running && connectGeneration.get() == generation
+
+    /**
+     * Tunggu start/stop/teardown engine sesi sebelumnya
+     * selesai (0.2.35). True bila gerbang bebas dan
+     * [generation] masih percobaan yang hidup; false bila
+     * user membatalkan di tengah menunggu atau batas
+     * [ENGINE_FREE_TIMEOUT_MS] lewat.
+     */
+    private fun awaitEngineFree(generation: Int): Boolean {
+        if (!TunnelEngineManager.isBusy) {
+            return isCurrent(generation)
+        }
+        TunnelLogBus.emit(
+            LogLine(
+                "Menunggu engine sesi sebelumnya berhenti " +
+                    "sebelum CONNECT baru dimulai...",
+                LogKind.PINK
+            )
+        )
+        val deadline =
+            System.currentTimeMillis() + ENGINE_FREE_TIMEOUT_MS
+        while (TunnelEngineManager.isBusy) {
+            if (!isCurrent(generation)) return false
+            if (System.currentTimeMillis() > deadline) {
+                return false
+            }
+            try {
+                Thread.sleep(200)
+            } catch (_: InterruptedException) {
+                return false
+            }
+        }
+        return isCurrent(generation)
+    }
 
     /**
      * Kegagalan connect: kembali ke DISCONNECTED + log alasan +
@@ -888,12 +974,20 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // singleton per mode, stop basi tidak boleh membunuh
         // percobaan baru. Forwarder/fd adalah objek snapshot
         // milik generasi ini, aman dihentikan kapan pun.
+        // Gerbang sibuk ditandai sinkron sebelum thread
+        // jalan (0.2.35): CONNECT yang datang sesudah ini
+        // menunggu teardown selesai, bukan start dobel.
+        TunnelEngineManager.beginTeardown()
         Thread {
-            if (connectGeneration.get() == generationAfter) {
-                try { TunnelEngineManager.stop(mode) } catch (_: Exception) { }
+            try {
+                if (connectGeneration.get() == generationAfter) {
+                    try { TunnelEngineManager.stop(mode) } catch (_: Exception) { }
+                }
+                try { resources.first?.stop() } catch (_: Exception) { }
+                try { resources.second?.close() } catch (_: Exception) { }
+            } finally {
+                TunnelEngineManager.endTeardown()
             }
-            try { resources.first?.stop() } catch (_: Exception) { }
-            try { resources.second?.close() } catch (_: Exception) { }
         }.apply {
             isDaemon = true
             name = "luwak-teardown"
@@ -3201,7 +3295,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // lambat/macet menahan konfirmasi tanpa batas.
         // Engine singleton hanya dihentikan bila generasi
         // belum diambil alih connect baru.
+        // Gerbang sibuk ditandai sinkron sebelum thread
+        // jalan (0.2.35): CONNECT sesudah batal/DISCONNECT
+        // menunggu teardown ini selesai dulu.
+        TunnelEngineManager.beginTeardown()
         Thread {
+          try {
             try { snapshot.second?.stop() } catch (_: Exception) { }
             try { snapshot.third?.close() } catch (_: Exception) { }
             closeKillSwitchFd()
@@ -3269,6 +3368,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 )
             }
+          } finally {
+            TunnelEngineManager.endTeardown()
+          }
         }.apply {
             isDaemon = true
             name = "luwak-stop"
