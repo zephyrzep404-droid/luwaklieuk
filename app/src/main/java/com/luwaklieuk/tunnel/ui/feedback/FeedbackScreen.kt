@@ -34,6 +34,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -87,13 +89,19 @@ fun FeedbackScreen(
     sensitiveValues: List<String>,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onMenuClick: () -> Unit = {}
+    onMenuClick: () -> Unit = {},
+    // 0.2.36 batch 3 (item 7): draft kritik kotor
+    // dilaporkan; keluar wajib dialog buang dulu.
+    // draftResetKey naik = draft dibuang beneran.
+    onDirtyChanged: (Boolean) -> Unit = {},
+    draftResetKey: Int = 0
 ) {
     val context = LocalContext.current
     // Disimpan sebagai nama String (0.1.34, pola sama
     // dengan Screen di MainActivity): saved state lama
     // yang tidak dikenal jatuh ke SARAN, bukan crash.
     var category by rememberSaveable(
+        draftResetKey,
         stateSaver = Saver<FeedbackCategory, String>(
             save = { it.name },
             restore = { name ->
@@ -103,11 +111,27 @@ fun FeedbackScreen(
             }
         )
     ) { mutableStateOf(FeedbackCategory.SARAN) }
-    var title by rememberSaveable { mutableStateOf("") }
-    var message by rememberSaveable { mutableStateOf("") }
+    var title by rememberSaveable(draftResetKey) { mutableStateOf("") }
+    var message by rememberSaveable(draftResetKey) { mutableStateOf("") }
     // Persetujuan eksplisit info teknis: default OFF.
-    var includeTechnicalInfo by rememberSaveable {
+    var includeTechnicalInfo by rememberSaveable(draftResetKey) {
         mutableStateOf(false)
+    }
+    // Sudah dikirim/disalin tanpa diubah lagi = bersih;
+    // mengubah isian sesudahnya mengotori lagi.
+    var sentClean by rememberSaveable(draftResetKey) {
+        mutableStateOf(false)
+    }
+    val feedbackDirty = !sentClean && (
+        title.isNotBlank() || message.isNotBlank() ||
+            category != FeedbackCategory.SARAN ||
+            includeTechnicalInfo
+        )
+    LaunchedEffect(feedbackDirty) {
+        onDirtyChanged(feedbackDirty)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onDirtyChanged(false) }
     }
     var statusText by rememberSaveable { mutableStateOf<String?>(null) }
     var statusIsError by rememberSaveable { mutableStateOf(false) }
@@ -159,6 +183,7 @@ fun FeedbackScreen(
             )
             putExtra(Intent.EXTRA_TEXT, body)
         }
+        sentClean = true
         try {
             context.startActivity(intent)
             statusText = "Aplikasi email dibuka dengan teks yang " +
@@ -179,6 +204,7 @@ fun FeedbackScreen(
     fun sendViaIssue() {
         val body = validatedBody() ?: return
         val url = feedbackIssueUrl(category, title, body)
+        sentClean = true
         try {
             context.startActivity(
                 Intent(Intent.ACTION_VIEW, Uri.parse(url))
@@ -204,6 +230,7 @@ fun FeedbackScreen(
 
     fun copyText() {
         val body = validatedBody() ?: return
+        sentClean = true
         copyToClipboard(
             body,
             "Untuk: pengembang Luwaklieuk " +
@@ -316,7 +343,7 @@ fun FeedbackScreen(
                                         LuwakTokens.ChipRadius
                                     )
                                 )
-                                .clickable { category = entry }
+                                .clickable { category = entry; sentClean = false }
                                 .padding(
                                     horizontal = 2.dp,
                                     vertical = 10.dp
@@ -328,7 +355,7 @@ fun FeedbackScreen(
 
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = { title = it; sentClean = false },
                     label = { Text(tr("Judul")) },
                     placeholder = {
                         Text(tr("Mis. CONNECT gagal di SSH TLS"))
@@ -341,7 +368,7 @@ fun FeedbackScreen(
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = message,
-                    onValueChange = { message = it },
+                    onValueChange = { message = it; sentClean = false },
                     label = { Text(tr("Isi")) },
                     placeholder = {
                         Text(
@@ -365,7 +392,7 @@ fun FeedbackScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
                         .clickable {
-                            includeTechnicalInfo = !includeTechnicalInfo
+                            includeTechnicalInfo = !includeTechnicalInfo; sentClean = false
                         }
                         .padding(horizontal = 4.dp, vertical = 4.dp)
                 ) {
@@ -373,6 +400,7 @@ fun FeedbackScreen(
                         checked = includeTechnicalInfo,
                         onCheckedChange = {
                             includeTechnicalInfo = it
+                            sentClean = false
                         },
                         colors = CheckboxDefaults.colors(
                             checkedColor = LuwakTokens.Cyan,

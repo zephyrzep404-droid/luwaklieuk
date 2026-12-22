@@ -36,6 +36,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -1356,7 +1357,15 @@ fun ConfigEditorForm(
     onSave: (config: LuwakConfig, makeActive: Boolean) -> Boolean,
     modifier: Modifier = Modifier,
     initialMode: TunnelMode? = null,
-    editorNote: String? = null
+    editorNote: String? = null,
+    // 0.2.36 batch 3 (audit ulang item 7): draft kotor
+    // dilaporkan ke pemanggil supaya keluar lewat
+    // back/header/tab/drawer wajib dialog buang dulu,
+    // tidak hilang diam-diam. draftResetKey naik =
+    // draft dibuang beneran (kunci saveable baru),
+    // bukan cuma layar ditutup lalu draft lama balik.
+    onDirtyChanged: (Boolean) -> Unit = {},
+    draftResetKey: Int = 0
 ) {
     // Back = Batal (lihat KDoc di atas).
     BackHandler { onCancel() }
@@ -1364,7 +1373,8 @@ fun ConfigEditorForm(
         configDraftSaver(initial, initialMode)
     }
     var draft by rememberSaveable(
-        initial, initialMode, stateSaver = draftSaver
+        initial, initialMode, draftResetKey,
+        stateSaver = draftSaver
     ) {
         mutableStateOf(
             when {
@@ -1374,8 +1384,24 @@ fun ConfigEditorForm(
             }
         )
     }
-    var makeActive by rememberSaveable(initial, initialMode) {
+    var makeActive by rememberSaveable(
+        initial, initialMode, draftResetKey
+    ) {
         mutableStateOf(initial == null || initiallyActive)
+    }
+    // Kotor = draft beda dari awal / toggle aktif beda.
+    val freshDraft = remember(initial, initialMode) {
+        when {
+            initial != null -> ConfigDraft.fromConfig(initial)
+            initialMode != null -> ConfigDraft.forMode(initialMode)
+            else -> ConfigDraft()
+        }
+    }
+    val editorDirty = draft != freshDraft ||
+        makeActive != (initial == null || initiallyActive)
+    LaunchedEffect(editorDirty) { onDirtyChanged(editorDirty) }
+    DisposableEffect(Unit) {
+        onDispose { onDirtyChanged(false) }
     }
     var error by rememberSaveable(initial, initialMode) {
         mutableStateOf("")

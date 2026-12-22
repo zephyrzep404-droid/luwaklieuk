@@ -84,7 +84,14 @@ fun ToolsScreen(
     viewModel: ToolsViewModel = viewModel(),
     initialAction: ToolsAction? = null,
     onActionConsumed: () -> Unit = {},
-    onShowAllUtilities: () -> Unit = {}
+    onShowAllUtilities: () -> Unit = {},
+    // 0.2.36 batch 3 (sisa item 15/35 lama): Per-app
+    // dibuka dari Pengaturan, jadi tutup/simpan pulang
+    // ke Pengaturan (bukan mendarat daftar Utilitas
+    // berjudul Per-app VPN); kotornya dilaporkan ke
+    // MainActivity untuk dialog buang header/tab/drawer.
+    onPerAppClosed: () -> Unit = {},
+    onPerAppDirtyChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
@@ -195,12 +202,17 @@ fun ToolsScreen(
         AppPickerScreen(
             modifier = modifier,
             initialSplitMode = state.splitMode,
-            onClose = { showAppPicker = false },
+            onClose = {
+                showAppPicker = false
+                onPerAppClosed()
+            },
             onSaved = {
                 viewModel.refreshSelectedAppCount()
                 viewModel.refreshSplitMode()
                 showAppPicker = false
-            }
+                onPerAppClosed()
+            },
+            onDirtyChanged = onPerAppDirtyChanged
         )
         return
     }

@@ -426,6 +426,35 @@ class MainActivity : ComponentActivity() {
                 var logSettingsDirty by remember {
                     mutableStateOf(false)
                 }
+                // 0.2.36 batch 3 (audit ulang item 7/15 +
+                // sisa 15/35 lama): draft editor (drawer
+                // + internal Konfig), ekspor, feedback,
+                // dan Per-app juga wajib dialog buang
+                // saat keluar lewat back/header/tab/
+                // drawer — dulu hilang diam-diam.
+                var editorDirty by remember {
+                    mutableStateOf(false)
+                }
+                var configEditorDirty by remember {
+                    mutableStateOf(false)
+                }
+                var exportDirty by remember {
+                    mutableStateOf(false)
+                }
+                var feedbackDirty by remember {
+                    mutableStateOf(false)
+                }
+                var perAppDirty by remember {
+                    mutableStateOf(false)
+                }
+                // Naik sesudah Buang: draft saveable lama
+                // tidak balik saat form dibuka lagi.
+                var draftResetSignal by rememberSaveable {
+                    mutableStateOf(0)
+                }
+                var pendingEditorKey by remember {
+                    mutableStateOf<String?>(null)
+                }
                 var pendingDiscardTarget by remember {
                     mutableStateOf<Screen?>(null)
                 }
@@ -469,7 +498,17 @@ class MainActivity : ComponentActivity() {
                     (screen == Screen.AUTO_PING_SETTINGS &&
                         autoPingDirty) ||
                         (screen == Screen.LOG_SETTINGS &&
-                            logSettingsDirty)
+                            logSettingsDirty) ||
+                        (screen == Screen.CONFIG_EDITOR &&
+                            editorDirty) ||
+                        (screen == Screen.CONFIG &&
+                            configEditorDirty) ||
+                        (screen == Screen.EXPORT &&
+                            exportDirty) ||
+                        (screen == Screen.FEEDBACK &&
+                            feedbackDirty) ||
+                        (screen == Screen.TOOLS &&
+                            perAppDirty)
                 fun requestNavigate(
                     target: Screen,
                     origin: Screen
@@ -497,6 +536,20 @@ class MainActivity : ComponentActivity() {
                 fun navigateTab(target: Screen) {
                     requestNavigate(target, Screen.HOME)
                 }
+                // Tutup editor drawer: kotor = dialog
+                // buang (konfirmasi menyinkronkan chip
+                // mode), bersih = langsung pulang+sync.
+                fun closeEditorToHome() {
+                    if (editorDirty) {
+                        requestNavigate(
+                            Screen.HOME, Screen.HOME
+                        )
+                    } else {
+                        homeViewModel
+                            .syncSelectedModeToActive()
+                        screen = Screen.HOME
+                    }
+                }
 
                 // Chip mode -> editor mode itu (0.1.29; chip
                 // pindah ke drawer 0.1.84, pensil Home tetap
@@ -510,7 +563,7 @@ class MainActivity : ComponentActivity() {
                     if (homeViewModel.selectMode(mode)) {
                         val activeId =
                             configState.activeConfigId
-                        editorKey = if (
+                        val newEditorKey = if (
                             configState.activeConfig?.mode ==
                                 mode && activeId != null
                         ) {
@@ -518,6 +571,20 @@ class MainActivity : ComponentActivity() {
                         } else {
                             "new:${mode.name}"
                         }
+                        // Editor kotor + ganti mode dari
+                        // drawer: draft lama wajib dialog
+                        // buang dulu, tidak tertimpa diam.
+                        if (screen == Screen.CONFIG_EDITOR &&
+                            editorDirty &&
+                            newEditorKey != editorKey
+                        ) {
+                            pendingEditorKey = newEditorKey
+                            pendingDiscardTarget =
+                                Screen.CONFIG_EDITOR
+                            pendingDiscardOrigin = Screen.HOME
+                            return
+                        }
+                        editorKey = newEditorKey
                         // Lewat requestNavigate supaya
                         // perubahan belum disimpan di
                         // sub-halaman tidak hilang diam-diam.
@@ -549,6 +616,11 @@ class MainActivity : ComponentActivity() {
                     AlertDialog(
                         onDismissRequest = {
                             pendingDiscardTarget = null
+                            if (pendingEditorKey != null) {
+                                pendingEditorKey = null
+                                homeViewModel
+                                    .syncSelectedModeToActive()
+                            }
                         },
                         title = {
                             Text(tr("Buang perubahan?"))
@@ -566,6 +638,22 @@ class MainActivity : ComponentActivity() {
                         confirmButton = {
                             TextButton(onClick = {
                                 pendingDiscardTarget = null
+                                if (screen ==
+                                    Screen.CONFIG_EDITOR
+                                ) {
+                                    homeViewModel
+                                        .syncSelectedModeToActive()
+                                }
+                                pendingEditorKey?.let {
+                                    editorKey = it
+                                }
+                                pendingEditorKey = null
+                                draftResetSignal++
+                                editorDirty = false
+                                configEditorDirty = false
+                                exportDirty = false
+                                feedbackDirty = false
+                                perAppDirty = false
                                 autoPingDirty = false
                                 logSettingsDirty = false
                                 subParentName =
@@ -581,6 +669,11 @@ class MainActivity : ComponentActivity() {
                         dismissButton = {
                             TextButton(onClick = {
                                 pendingDiscardTarget = null
+                                if (pendingEditorKey != null) {
+                                    pendingEditorKey = null
+                                    homeViewModel
+                                        .syncSelectedModeToActive()
+                                }
                             }) {
                                 Text(tr("Tetap di sini"))
                             }
@@ -1495,8 +1588,16 @@ class MainActivity : ComponentActivity() {
                                     val selected = selectedTab == target
                                     Column(
                                         modifier = Modifier.weight(1f).height(58.dp).clickable {
-                                            if (target == Screen.CONFIG) configTitle = "Konfig"
-                                            if (target == Screen.TOOLS) { toolsAction = null; toolsTitle = "Utilitas" }
+                                            // Judul/aksi hanya
+                                            // direset bila benar
+                                            // pindah; dialog buang
+                                            // yang dibatalkan tidak
+                                            // mengubah judul layar
+                                            // yang masih terbuka.
+                                            if (!isDirtySubScreen()) {
+                                                if (target == Screen.CONFIG) configTitle = "Konfig"
+                                                if (target == Screen.TOOLS) { toolsAction = null; toolsTitle = "Utilitas" }
+                                            }
                                             navigateTab(target)
                                         },
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1585,10 +1686,15 @@ class MainActivity : ComponentActivity() {
                                 onRestoreClick = {
                                     restoreLauncher.launch("*/*")
                                 },
-                                onBackToHome = { screen = Screen.HOME },
+                                onBackToHome = { goBack() },
                                 onEditorOpenChanged = {
                                     configEditorOpen = it
                                 },
+                                onEditorDirtyChanged = {
+                                    configEditorDirty = it
+                                },
+                                draftResetKey =
+                                    draftResetSignal,
                                 modifier = Modifier.weight(1f),
                                 viewModel = configViewModel
                             )
@@ -1632,9 +1738,7 @@ class MainActivity : ComponentActivity() {
                                     else -> "Buat Konfig Baru"
                                 },
                                 onBackClick = {
-                                    homeViewModel
-                                        .syncSelectedModeToActive()
-                                    screen = Screen.HOME
+                                    closeEditorToHome()
                                 },
                                 onMenuClick = ::openDrawer
                             )
@@ -1669,10 +1773,13 @@ class MainActivity : ComponentActivity() {
                                                     "— simpan memperbarui " +
                                                     "entri ini.",
                                             onCancel = {
-                                                homeViewModel
-                                                    .syncSelectedModeToActive()
-                                                screen = Screen.HOME
+                                                closeEditorToHome()
                                             },
+                                            onDirtyChanged = {
+                                                editorDirty = it
+                                            },
+                                            draftResetKey =
+                                                draftResetSignal,
                                             onSave = { config, makeActive ->
                                                 val saved = configViewModel
                                                     .updateConfig(
@@ -1718,10 +1825,13 @@ class MainActivity : ComponentActivity() {
                                             null
                                         },
                                         onCancel = {
-                                            homeViewModel
-                                                .syncSelectedModeToActive()
-                                            screen = Screen.HOME
+                                            closeEditorToHome()
                                         },
+                                        onDirtyChanged = {
+                                            editorDirty = it
+                                        },
+                                        draftResetKey =
+                                            draftResetSignal,
                                         onSave = { config, makeActive ->
                                             val saved = configViewModel
                                                 .addManualConfig(
@@ -1755,6 +1865,20 @@ class MainActivity : ComponentActivity() {
                                 onActionConsumed = { toolsAction = null },
                                 onShowAllUtilities = {
                                     toolsTitle = "Utilitas"
+                                },
+                                // Per-app dari Pengaturan:
+                                // tutup/simpan pulang ke
+                                // Pengaturan, judul benar.
+                                // Bypass dialog: tutup hanya
+                                // sesudah Simpan/dialog buang
+                                // di pemilih sendiri.
+                                onPerAppClosed = {
+                                    perAppDirty = false
+                                    toolsTitle = "Utilitas"
+                                    screen = parentScreen()
+                                },
+                                onPerAppDirtyChanged = {
+                                    perAppDirty = it
                                 }
                             )
                         }
@@ -1820,7 +1944,7 @@ class MainActivity : ComponentActivity() {
                                 // sana (bukan Home).
                                 onBackClick = {
                                     configTitle = "Konfig"
-                                    screen = Screen.CONFIG
+                                    goBack()
                                 },
                                 onMenuClick = ::openDrawer
                             )
@@ -1861,7 +1985,10 @@ class MainActivity : ComponentActivity() {
                                         locked = true
                                     )
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                onDirtyChanged = {
+                                    exportDirty = it
+                                }
                             )
                         }
                         // Pengaturan Log 0.1.50 dari drawer
@@ -1944,7 +2071,11 @@ class MainActivity : ComponentActivity() {
                                 } ?: emptyList(),
                             onBackClick = { goBack() },
                             onMenuClick = ::openDrawer,
-                            modifier = modifier
+                            modifier = modifier,
+                            onDirtyChanged = {
+                                feedbackDirty = it
+                            },
+                            draftResetKey = draftResetSignal
                         )
                     }
                 }

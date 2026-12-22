@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +81,12 @@ fun AppPickerScreen(
     // pilihan di sini disimpan saat tombol Simpan.
     initialSplitMode: SplitMode = SplitMode.ALL,
     onClose: () -> Unit = {},
-    onSaved: () -> Unit = {}
+    onSaved: () -> Unit = {},
+    // 0.2.36 batch 3 (sisa item 15 lama): kotor
+    // dilaporkan ke MainActivity supaya panah header /
+    // tab bawah / drawer juga wajib dialog buang,
+    // bukan cuma back/Batal di layar ini.
+    onDirtyChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
@@ -110,6 +115,10 @@ fun AppPickerScreen(
     // — kembali ke layar asal, bukan Home. Ada perubahan
     // belum disimpan = dialog dulu, tidak hilang diam-diam.
     BackHandler { requestClose() }
+    LaunchedEffect(dirty) { onDirtyChanged(dirty) }
+    DisposableEffect(Unit) {
+        onDispose { onDirtyChanged(false) }
+    }
 
     LaunchedEffect(Unit) {
         val loadedSelected = withContext(Dispatchers.IO) {
@@ -135,202 +144,214 @@ fun AppPickerScreen(
         }
         .orEmpty()
 
+    // 0.2.36 batch 3: satu LazyColumn untuk semua isi
+    // + tombol Simpan/Batal terpaku di bawah. Dulu
+    // kolom tetap (judul+mode+cari+hitung) + daftar
+    // weight: di HP pendek jumlah tetapnya melebihi
+    // layar dan tombol kepotong navigasi bawah
+    // (screenshot conk 21:41). Sekarang yang mengalah
+    // daftarnya, tombol selalu utuh terlihat.
     Column(
         modifier = modifier.fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold)
-        Text(
-            tr(
-                "Pilih mode, lalu centang aplikasi. " +
-                    "Perubahan wajib Simpan — Batal/back " +
-                    "tanpa Simpan membuang perubahan. " +
-                    "Berlaku CONNECT berikutnya."
-            ),
-            color = LuwakTokens.Muted, fontSize = 12.sp
-        )
-        Column(
+        LazyColumn(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-                .background(LuwakTokens.InnerCard)
+                .background(LuwakTokens.Card)
                 .goldCornerLines(LuwakTokens.ChipRadius)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                tr("Mode Per-app VPN"),
-                color = LuwakTokens.Gold, fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-            SplitModeRow(
-                title = tr("Semua aplikasi"),
-                caption = tr("Semua lewat VPN, daftar disimpan tidak dipakai."),
-                selected = splitMode == SplitMode.ALL
-            ) { splitMode = SplitMode.ALL }
-            SplitModeRow(
-                title = tr("Hanya terpilih"),
-                caption = tr("Hanya yang dicentang lewat VPN."),
-                selected = splitMode == SplitMode.ONLY_SELECTED
-            ) { splitMode = SplitMode.ONLY_SELECTED }
-            SplitModeRow(
-                title = tr("Kecualikan terpilih"),
-                caption = tr("Semua lewat VPN kecuali yang dicentang."),
-                selected = splitMode == SplitMode.EXCLUDE_SELECTED
-            ) { splitMode = SplitMode.EXCLUDE_SELECTED }
-        }
-        if (splitMode != SplitMode.ALL && selected.isEmpty()) {
-            Text(
-                tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN."),
-                color = LuwakTokens.Danger, fontSize = 11.sp
-            )
-        }
-        if (splitMode == SplitMode.ALL) {
-            Text(
-                tr(
-                    "Mode Semua aplikasi: daftar di bawah " +
-                        "nonaktif dan pilihan tersimpan " +
-                        "tidak dipakai."
-                ),
-                color = LuwakTokens.Muted, fontSize = 11.sp
-            )
-        }
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text(tr("Cari aplikasi")) },
-            singleLine = true,
-            enabled = splitMode != SplitMode.ALL,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = LuwakTokens.White,
-                unfocusedTextColor = LuwakTokens.White,
-                focusedContainerColor = LuwakTokens.InnerCard,
-                unfocusedContainerColor = LuwakTokens.InnerCard,
-                cursorColor = LuwakTokens.Cyan,
-                focusedBorderColor = LuwakTokens.Cyan,
-                unfocusedBorderColor = LuwakTokens.CardBorder,
-                focusedLabelColor = LuwakTokens.Cyan,
-                unfocusedLabelColor = LuwakTokens.White
-            ),
-            shape = RoundedCornerShape(LuwakTokens.FieldRadius),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                "${selected.size} ${tr("aplikasi dipilih")}",
-                color = LuwakTokens.White, fontSize = 12.sp,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(
-                onClick = { selected = emptySet() },
-                enabled = splitMode != SplitMode.ALL &&
-                    selected.isNotEmpty()
-            ) {
+            item {
+                Column(
+                    verticalArrangement =
+                        Arrangement.spacedBy(8.dp)
+                ) {
+                Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold)
                 Text(
-                    tr("Kosongkan"),
-                    color = if (
-                        splitMode != SplitMode.ALL &&
-                        selected.isNotEmpty()
-                    ) {
-                        LuwakTokens.Gold
-                    } else {
-                        LuwakTokens.Muted
-                    },
-                    fontWeight = FontWeight.Bold
+                    tr(
+                        "Pilih mode, lalu centang aplikasi. " +
+                            "Perubahan wajib Simpan — Batal/back " +
+                            "tanpa Simpan membuang perubahan. " +
+                            "Berlaku CONNECT berikutnya."
+                    ),
+                    color = LuwakTokens.Muted, fontSize = 12.sp
                 )
-            }
-        }
-        if (loadedApps == null) {
-            PickerInfoText(tr("Memuat aplikasi…"))
-        } else if (filtered.isEmpty()) {
-            PickerInfoText(tr("Tidak ada aplikasi yang cocok."))
-        } else {
-            // 0.1.96 (batch 4 ringkas): daftar satu kartu,
-            // garis emas hanya di kartu; baris dipisah garis
-            // tipis, terpilih ditandai tint cyan.
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .alpha(
-                        if (splitMode == SplitMode.ALL) {
-                            0.45f
-                        } else {
-                            1f
-                        }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                        .background(LuwakTokens.InnerCard)
+                        .goldCornerLines(LuwakTokens.ChipRadius)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        tr("Mode Per-app VPN"),
+                        color = LuwakTokens.Gold, fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
                     )
-                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-                    .background(LuwakTokens.Card)
-                    .goldCornerLines(LuwakTokens.ChipRadius)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                itemsIndexed(
-                    filtered,
-                    key = { _, app -> app.packageName }
-                ) { index, app ->
-                    val checked = app.packageName in selected
-                    fun setChecked(isChecked: Boolean) {
-                        selected = if (isChecked) {
-                            selected + app.packageName
-                        } else {
-                            selected - app.packageName
-                        }
-                    }
-                    if (index > 0) {
-                        HorizontalDivider(
-                            color = LuwakTokens.Muted
-                                .copy(alpha = 0.18f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
-                            .background(
-                                if (checked) {
-                                    LuwakTokens.InnerCardTintCyan
-                                } else {
-                                    Color.Transparent
-                                }
-                            )
-                            .clickable(
-                                enabled =
-                                    splitMode != SplitMode.ALL
-                            ) { setChecked(!checked) }
-                            .padding(end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    SplitModeRow(
+                        title = tr("Semua aplikasi"),
+                        caption = tr("Semua lewat VPN, daftar disimpan tidak dipakai."),
+                        selected = splitMode == SplitMode.ALL
+                    ) { splitMode = SplitMode.ALL }
+                    SplitModeRow(
+                        title = tr("Hanya terpilih"),
+                        caption = tr("Hanya yang dicentang lewat VPN."),
+                        selected = splitMode == SplitMode.ONLY_SELECTED
+                    ) { splitMode = SplitMode.ONLY_SELECTED }
+                    SplitModeRow(
+                        title = tr("Kecualikan terpilih"),
+                        caption = tr("Semua lewat VPN kecuali yang dicentang."),
+                        selected = splitMode == SplitMode.EXCLUDE_SELECTED
+                    ) { splitMode = SplitMode.EXCLUDE_SELECTED }
+                }
+                if (splitMode != SplitMode.ALL && selected.isEmpty()) {
+                    Text(
+                        tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN."),
+                        color = LuwakTokens.Danger, fontSize = 11.sp
+                    )
+                }
+                if (splitMode == SplitMode.ALL) {
+                    Text(
+                        tr(
+                            "Mode Semua aplikasi: daftar di bawah " +
+                                "nonaktif dan pilihan tersimpan " +
+                                "tidak dipakai."
+                        ),
+                        color = LuwakTokens.Muted, fontSize = 11.sp
+                    )
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(tr("Cari aplikasi")) },
+                    singleLine = true,
+                    enabled = splitMode != SplitMode.ALL,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = LuwakTokens.White,
+                        unfocusedTextColor = LuwakTokens.White,
+                        focusedContainerColor = LuwakTokens.InnerCard,
+                        unfocusedContainerColor = LuwakTokens.InnerCard,
+                        cursorColor = LuwakTokens.Cyan,
+                        focusedBorderColor = LuwakTokens.Cyan,
+                        unfocusedBorderColor = LuwakTokens.CardBorder,
+                        focusedLabelColor = LuwakTokens.Cyan,
+                        unfocusedLabelColor = LuwakTokens.White
+                    ),
+                    shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "${selected.size} ${tr("aplikasi dipilih")}",
+                        color = LuwakTokens.White, fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { selected = emptySet() },
+                        enabled = splitMode != SplitMode.ALL &&
+                            selected.isNotEmpty()
                     ) {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = { setChecked(it) },
-                            enabled =
-                                splitMode != SplitMode.ALL,
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = LuwakTokens.Cyan,
-                                checkmarkColor = LuwakTokens.OnCyan,
-                                uncheckedColor = LuwakTokens.Muted
-                            )
+                        Text(
+                            tr("Kosongkan"),
+                            color = if (
+                                splitMode != SplitMode.ALL &&
+                                selected.isNotEmpty()
+                            ) {
+                                LuwakTokens.Gold
+                            } else {
+                                LuwakTokens.Muted
+                            },
+                            fontWeight = FontWeight.Bold
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                app.label,
-                                color = LuwakTokens.White,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                app.packageName,
-                                color = LuwakTokens.Muted,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
                 }
+                }
+            }
+            if (loadedApps == null) {
+                item {
+                    PickerInfoText(tr("Memuat aplikasi…"))
+                }
+            } else if (filtered.isEmpty()) {
+                item {
+                    PickerInfoText(
+                        tr("Tidak ada aplikasi yang cocok.")
+                    )
+                }
+            } else {
+            itemsIndexed(
+                filtered,
+                key = { _, app -> app.packageName }
+            ) { index, app ->
+                val checked = app.packageName in selected
+                fun setChecked(isChecked: Boolean) {
+                    selected = if (isChecked) {
+                        selected + app.packageName
+                    } else {
+                        selected - app.packageName
+                    }
+                }
+                if (index > 0) {
+                    HorizontalDivider(
+                        color = LuwakTokens.Muted
+                            .copy(alpha = 0.18f)
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                        .background(
+                            if (checked) {
+                                LuwakTokens.InnerCardTintCyan
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .clickable(
+                            enabled =
+                                splitMode != SplitMode.ALL
+                        ) { setChecked(!checked) }
+                        .padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = checked,
+                        onCheckedChange = { setChecked(it) },
+                        enabled =
+                            splitMode != SplitMode.ALL,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = LuwakTokens.Cyan,
+                            checkmarkColor = LuwakTokens.OnCyan,
+                            uncheckedColor = LuwakTokens.Muted
+                        )
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            app.label,
+                            color = LuwakTokens.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            app.packageName,
+                            color = LuwakTokens.Muted,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
             }
         }
         Row(

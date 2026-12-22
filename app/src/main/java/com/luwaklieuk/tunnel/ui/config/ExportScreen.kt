@@ -28,6 +28,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,7 +108,10 @@ fun ExportScreen(
         visibleFields: Set<ExportField>,
         fileName: String
     ) -> Unit = { _, _, _, _, _ -> },
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // 0.2.36 batch 3 (item 7): isian ekspor kotor
+    // dilaporkan; keluar wajib dialog buang dulu.
+    onDirtyChanged: (Boolean) -> Unit = {}
 ) {
     var promo by remember(config?.promoHtml) {
         mutableStateOf(config?.promoHtml ?: "")
@@ -158,6 +163,36 @@ fun ExportScreen(
             ExportField.PROMO to true,
             ExportField.EXPIRY to true
         )
+    }
+    val initialVisible = remember {
+        mapOf(
+            ExportField.NAME to true,
+            ExportField.MODE to true,
+            ExportField.HOST to false,
+            ExportField.PORT to false,
+            ExportField.USERNAME to false,
+            ExportField.PASSWORD to false,
+            ExportField.PAYLOAD_SNI to false,
+            ExportField.PROMO to true,
+            ExportField.EXPIRY to true
+        )
+    }
+    val exportDirty = config != null && (
+        promo != config.promoHtml ||
+            fileNameInput !=
+                ConfigExporter.suggestedFileName(config) ||
+            day != initialExpiry[0] ||
+            month != initialExpiry[1] ||
+            year != initialExpiry[2] ||
+            hour != initialExpiry[3] ||
+            minute != initialExpiry[4] ||
+            password.isNotEmpty() ||
+            passwordConfirm.isNotEmpty() ||
+            visible.toMap() != initialVisible
+        )
+    LaunchedEffect(exportDirty) { onDirtyChanged(exportDirty) }
+    DisposableEffect(Unit) {
+        onDispose { onDirtyChanged(false) }
     }
 
     Column(

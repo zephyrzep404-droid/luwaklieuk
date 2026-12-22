@@ -97,6 +97,13 @@ fun ConfigScreen(
     // melaporkan terbuka/tertutup supaya MainActivity
     // menyembunyikan bar bawah selama editor terbuka.
     onEditorOpenChanged: (Boolean) -> Unit = {},
+    // 0.2.36 batch 3 (item 7): editor internal kotor
+    // dilaporkan (header/tab/drawer wajib dialog di
+    // MainActivity); draftResetKey naik sesudah Buang
+    // supaya draft lama tidak balik saat editor dibuka
+    // lagi, dan editor internal ikut tertutup.
+    onEditorDirtyChanged: (Boolean) -> Unit = {},
+    draftResetKey: Int = 0,
     modifier: Modifier = Modifier,
     viewModel: ConfigViewModel = viewModel()
 ) {
@@ -124,6 +131,59 @@ fun ConfigScreen(
     }
     DisposableEffect(Unit) {
         onDispose { onEditorOpenChanged(false) }
+    }
+    var editorDirty by remember { mutableStateOf(false) }
+    var showEditorDiscard by remember {
+        mutableStateOf(false)
+    }
+    // Buang dari MainActivity (header/tab/drawer):
+    // kunci reset naik -> tutup editor internal.
+    LaunchedEffect(draftResetKey) {
+        if (draftResetKey > 0) {
+            editorTargetKey = null
+            editorDirty = false
+            onEditorDirtyChanged(false)
+        }
+    }
+    fun requestCloseEditor() {
+        if (editorDirty) {
+            showEditorDiscard = true
+        } else {
+            editorTargetKey = null
+        }
+    }
+    if (showEditorDiscard) {
+        AlertDialog(
+            onDismissRequest = { showEditorDiscard = false },
+            title = { Text(tr("Buang perubahan?")) },
+            text = {
+                Text(
+                    tr(
+                        "Isian editor yang belum disimpan " +
+                            "akan dibuang. Konfig tersimpan " +
+                            "sebelumnya tidak diubah."
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showEditorDiscard = false
+                    editorDirty = false
+                    onEditorDirtyChanged(false)
+                    editorTargetKey = null
+                }) {
+                    Text(
+                        tr("Buang"),
+                        color = LuwakTokens.Danger
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showEditorDiscard = false }
+                ) { Text(tr("Tetap di sini")) }
+            }
+        )
     }
     fun setEditorTarget(value: EditorTarget?) {
         editorTargetKey = when (value) {
@@ -453,7 +513,12 @@ fun ConfigScreen(
                 EditorTarget.New -> ConfigEditorForm(
                     initial = null,
                     initiallyActive = false,
-                    onCancel = { setEditorTarget(null) },
+                    onCancel = { requestCloseEditor() },
+                    onDirtyChanged = {
+                        editorDirty = it
+                        onEditorDirtyChanged(it)
+                    },
+                    draftResetKey = draftResetKey,
                     onSave = { config, makeActive ->
                         val saved = viewModel.addManualConfig(config, makeActive)
                         if (saved) setEditorTarget(null)
@@ -463,7 +528,12 @@ fun ConfigScreen(
                 is EditorTarget.Edit -> ConfigEditorForm(
                     initial = target.server.config,
                     initiallyActive = target.server.id == state.activeConfigId,
-                    onCancel = { setEditorTarget(null) },
+                    onCancel = { requestCloseEditor() },
+                    onDirtyChanged = {
+                        editorDirty = it
+                        onEditorDirtyChanged(it)
+                    },
+                    draftResetKey = draftResetKey,
                     onSave = { config, makeActive ->
                         val saved = viewModel.updateConfig(
                             target.server.id, config, makeActive
