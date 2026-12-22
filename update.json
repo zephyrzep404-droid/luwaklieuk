@@ -1,1 +1,6 @@
-{"downloadUrl": "https://sfile.co/LsX8ncXuTGZ", "notes": "Ringkas: suara notifikasi khas Luwaklieuk saat terhubung dan terputus. Detail: suara operator perempuan lembut berbunyi sekali saat CONNECTED terbukti dan sekali saat DISCONNECTED final, tidak berulang saat reconnect Auto Ping. Bisa dimatikan lewat toggle Suara notifikasi di Pengaturan, dan otomatis diam saat mode senyap/getar atau DND. Download untuk memperbarui, Nanti bila belum mau.", "versionCode": 221, "versionName": "0.2.21"}
+{
+  "versionName": "0.2.30",
+  "versionCode": 230,
+  "downloadUrl": "https://sfile.co/BwXeNO4F5Mr",
+  "notes": "🎉 UPDATE BESAR UNTUK PERBAIKAN DAN TAMBAHAN FITUR BARU 🥳\n\nNavigasi bawah baru, editor lebih jelas, QR config, cadangkan dan pulihkan semua config, SlowDNS buat V2Ray, Mux otomatis, split tunneling 3 mode, Load Balance, Bagikan Tunnel, Diagnostik, preset resolver, link Telegram, dan ganti IP terjadwal. Ketuk Download untuk memperbarui ke v0.2.30."
+}
