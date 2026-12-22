@@ -841,9 +841,18 @@ class HomeViewModel(application: Application) :
                 )
             }
         }
-        pendingInsecureConfig = null
+        // pendingInsecureConfig SENGAJA belum dibersihkan:
+        // toggleConnection mencocokkan sidik jarinya dengan
+        // konfig efektif yang akan jalan, lalu membersihkan.
         _uiState.update { it.copy(insecureConfirmPending = false) }
-        toggleConnection(insecureConfirmed = true)
+        // 0.2.34: lanjutkan profil yang SAMA dengan yang
+        // ditampilkan dialog — pemilihan Load Balance tidak
+        // diulang (Bergantian akan pindah profil dan
+        // persetujuan insecure ikut pindah ke profil lain).
+        toggleConnection(
+            insecureConfirmed = true,
+            resumeAfterInsecure = true
+        )
     }
 
     fun dismissInsecureConfirm() {
@@ -859,7 +868,10 @@ class HomeViewModel(application: Application) :
         )
     }
 
-    fun toggleConnection(insecureConfirmed: Boolean = false) {
+    fun toggleConnection(
+        insecureConfirmed: Boolean = false,
+        resumeAfterInsecure: Boolean = false
+    ) {
         val current = _uiState.value
         when (current.connectionState) {
             ConnectionState.CONNECTED -> {
@@ -895,7 +907,11 @@ class HomeViewModel(application: Application) :
         // disiapkan untuk failover sekali bila utama gagal
         // menghubungkan. Pilihan tidak lengkap = CONNECT
         // biasa memakai konfig aktif, disebut di log.
-        if (lbFailoverConnect) {
+        if (lbFailoverConnect || resumeAfterInsecure) {
+            // Failover: profil kedua sudah dipilih. Resume
+            // sesudah dialog insecure: profil utama + cadangan
+            // sudah dipilih sebelum dialog tampil — jangan
+            // memilih ulang, persetujuan hanya untuk profil itu.
             lbFailoverConnect = false
         } else {
         loadBalanceSecondary = null
@@ -1028,6 +1044,10 @@ class HomeViewModel(application: Application) :
                 v2rayProtocol = current.v2rayProtocol,
                 v2rayTransport = current.v2rayTransport,
                 v2rayTls = current.tlsEnabled,
+                // 0.2.34: useTls lama dari konfig impor tidak
+                // boleh menghidupkan lagi TLS yang dimatikan
+                // toggle Home (engine membaca v2rayTls||useTls).
+                useTls = current.tlsEnabled,
                 v2rayReality = current.realityEnabled
             )
         } else {
@@ -1068,7 +1088,23 @@ class HomeViewModel(application: Application) :
             InsecureApprovalStore.isApproved(
                 getApplication<Application>(), effective
             )
-        if (insecureReasons.isNotEmpty() && !insecureConfirmed &&
+        // 0.2.34: persetujuan dialog hanya berlaku untuk
+        // konfig yang persis ditampilkan dialog itu. Konfig
+        // aktif diganti sesudah dialog tampil = sidik jari
+        // beda = dialog ditampilkan lagi, persetujuan tidak
+        // pindah ke konfig/profil lain.
+        val resumeMatches = if (resumeAfterInsecure) {
+            val pending = pendingInsecureConfig
+            pendingInsecureConfig = null
+            pending != null &&
+                InsecureApprovalStore.fingerprint(pending) ==
+                InsecureApprovalStore.fingerprint(effective)
+        } else {
+            false
+        }
+        val confirmedForThis = insecureConfirmed &&
+            (!resumeAfterInsecure || resumeMatches)
+        if (insecureReasons.isNotEmpty() && !confirmedForThis &&
             !alreadyApproved
         ) {
             pendingInsecureConfig = effective
@@ -1086,7 +1122,7 @@ class HomeViewModel(application: Application) :
             return
         }
         val confirmedEffective = effective.copy(
-            insecureConfirmed = insecureConfirmed || alreadyApproved
+            insecureConfirmed = confirmedForThis || alreadyApproved
         )
         // CONNECTING dicatat SEBELUM request di-emit: ketukan
         // kedua sesudah ini membaca CONNECTING dan menjadi

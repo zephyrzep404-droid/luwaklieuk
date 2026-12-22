@@ -100,7 +100,7 @@ class LoadBalanceShareTest {
     fun `kode akses acak berawalan luwak`() {
         val code = ShareTunnelServer.newAccessCode()
         assertTrue(code.startsWith("luwak-"))
-        assertEquals(12, code.length)
+        assertEquals(14, code.length)
     }
 
     /**
@@ -231,6 +231,43 @@ class LoadBalanceShareTest {
             runCatching { target.close() }
             sessionThread.join(1_000)
             targetThread.join(1_000)
+        }
+    }
+
+    @Test
+    fun `lima kode salah mengunci alamat klien`() {
+        val share = ShareTunnelServer(
+            sessionPort = 9,
+            sessionUser = null,
+            sessionPass = null,
+            accessCode = "luwak-test12"
+        )
+        share.start(0)
+        try {
+            repeat(5) {
+                Socket("127.0.0.1", share.boundPort).use { s ->
+                    s.soTimeout = 5_000
+                    val out = s.getOutputStream()
+                    val inp = s.getInputStream()
+                    out.write(byteArrayOf(5, 1, 2)); out.flush()
+                    assertEquals(5, inp.read())
+                    assertEquals(2, inp.read())
+                    writeAuth(out, "luwak-test12", "salah")
+                    assertEquals(1, inp.read())
+                    assertEquals(1, inp.read())
+                }
+            }
+            // Percobaan berikutnya ditolak sebelum greeting,
+            // walau kodenya benar.
+            Socket("127.0.0.1", share.boundPort).use { s ->
+                s.soTimeout = 5_000
+                val out = s.getOutputStream()
+                val inp = s.getInputStream()
+                out.write(byteArrayOf(5, 1, 2)); out.flush()
+                assertEquals(-1, inp.read())
+            }
+        } finally {
+            share.stop()
         }
     }
 

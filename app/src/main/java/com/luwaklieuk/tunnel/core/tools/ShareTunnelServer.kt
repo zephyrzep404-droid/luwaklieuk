@@ -5,9 +5,11 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -40,6 +42,23 @@ class ShareTunnelServer(
         Thread(r, "luwak-share-tunnel").apply { isDaemon = true }
     }
     val clientCount = AtomicInteger(0)
+
+    /** Soket klien + upstream yang sedang hidup (0.2.34):
+     * stop() menutup semuanya, klien yang sudah terhubung
+     * ikut putus — bukan hanya pendengar baru yang berhenti. */
+    private val activeSockets: MutableSet<Socket> =
+        ConcurrentHashMap.newKeySet()
+
+    /** Percobaan kode gagal per alamat IP klien (0.2.34):
+     * sesudah [MAX_FAILED_ATTEMPTS] kali gagal, alamat itu
+     * ditolak selama [LOCKOUT_MS]. */
+    private val failedAttempts =
+        ConcurrentHashMap<String, FailedAttempt>()
+
+    private data class FailedAttempt(
+        val count: Int,
+        val lockedUntilMs: Long
+    )
 
     /** Port yang benar-benar terikat, 0 bila belum jalan. */
     @Volatile
@@ -74,20 +93,30 @@ class ShareTunnelServer(
         runCatching { serverSocket?.close() }
         serverSocket = null
         boundPort = 0
+        // Putus klien yang SUDAH terhubung juga (0.2.34):
+        // menutup soket membangunkan relay yang terblokir
+        // di read, jadi OFF benar-benar menghentikan
+        // penerusan, bukan hanya menolak klien baru.
+        activeSockets.forEach { runCatching { it.close() } }
+        activeSockets.clear()
+        failedAttempts.clear()
         pool.shutdownNow()
     }
 
     private fun handle(client: Socket) {
         clientCount.incrementAndGet()
+        activeSockets.add(client)
         var upstream: Socket? = null
         try {
+            if (isLockedOut(client)) return
             client.soTimeout = HANDSHAKE_TIMEOUT_MS
             val input = client.getInputStream()
             val output = client.getOutputStream()
-            if (!authenticate(input, output)) return
+            if (!authenticate(client, input, output)) return
             val target = readConnectRequest(input, output)
                 ?: return
             upstream = dialThroughSession(target.first, target.second)
+            upstream?.let { activeSockets.add(it) }
             if (upstream == null) {
                 writeReply(output, REP_GENERAL_FAILURE)
                 return
@@ -101,6 +130,8 @@ class ShareTunnelServer(
             // tidak ada status palsu yang dilaporkan.
         } finally {
             clientCount.decrementAndGet()
+            upstream?.let { activeSockets.remove(it) }
+            activeSockets.remove(client)
             runCatching { upstream?.close() }
             runCatching { client.close() }
         }
@@ -108,7 +139,47 @@ class ShareTunnelServer(
 
     /** SOCKS5 greeting + username/password auth (RFC 1928/1929).
      * Hanya metode auth yang diterima; kode harus persis. */
+    private fun clientKey(client: Socket): String =
+        client.inetAddress?.hostAddress ?: "tidak-diketahui"
+
+    private fun isLockedOut(client: Socket): Boolean {
+        val attempt = failedAttempts[clientKey(client)]
+            ?: return false
+        return System.currentTimeMillis() <
+            attempt.lockedUntilMs
+    }
+
+    private fun recordAuthResult(client: Socket, ok: Boolean) {
+        val key = clientKey(client)
+        if (ok) {
+            failedAttempts.remove(key)
+            return
+        }
+        val now = System.currentTimeMillis()
+        failedAttempts.compute(key) { _, old ->
+            val count = if (old == null ||
+                now >= old.lockedUntilMs &&
+                old.count >= MAX_FAILED_ATTEMPTS
+            ) {
+                1
+            } else {
+                (old?.count ?: 0) + 1
+            }
+            FailedAttempt(
+                count = count,
+                lockedUntilMs = if (count >=
+                    MAX_FAILED_ATTEMPTS
+                ) {
+                    now + LOCKOUT_MS
+                } else {
+                    0L
+                }
+            )
+        }
+    }
+
     private fun authenticate(
+        client: Socket,
         input: InputStream,
         output: OutputStream
     ): Boolean {
@@ -140,6 +211,7 @@ class ShareTunnelServer(
             String(pass, Charsets.UTF_8),
             accessCode
         )
+        recordAuthResult(client, ok)
         output.write(byteArrayOf(1, if (ok) 0 else 1))
         output.flush()
         return ok
@@ -330,6 +402,8 @@ class ShareTunnelServer(
 
     companion object {
         const val DEFAULT_PORT = 10808
+        private const val MAX_FAILED_ATTEMPTS = 5
+        private const val LOCKOUT_MS = 5 * 60 * 1000L
         private const val HANDSHAKE_TIMEOUT_MS = 15_000
         private const val METHOD_NONE = 0xFF
         private const val METHOD_USER_PASS = 0x02
@@ -342,11 +416,12 @@ class ShareTunnelServer(
         private const val REP_COMMAND_NOT_SUPPORTED = 0x07
         private const val REP_ATYP_NOT_SUPPORTED = 0x08
 
-        /** Kode akses acak 8 karakter, mudah dibaca/diketik. */
+        /** Kode akses acak, mudah dibaca/diketik (0.2.34:
+         * 8 karakter acak, dulu 6). */
         fun newAccessCode(): String {
             val alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
             val random = SecureRandom()
-            return "luwak-" + (1..6).map {
+            return "luwak-" + (1..8).map {
                 alphabet[random.nextInt(alphabet.length)]
             }.joinToString("")
         }
@@ -357,7 +432,16 @@ class ShareTunnelServer(
             username: String,
             password: String,
             accessCode: String
-        ): Boolean = accessCode.isNotBlank() &&
-            username == accessCode && password == accessCode
+        ): Boolean {
+            if (accessCode.isBlank()) return false
+            val code = accessCode.toByteArray(Charsets.UTF_8)
+            // Perbandingan waktu-tetap: tebakan tidak bisa
+            // membaca panjang awalan yang benar dari timing.
+            return MessageDigest.isEqual(
+                username.toByteArray(Charsets.UTF_8), code
+            ) && MessageDigest.isEqual(
+                password.toByteArray(Charsets.UTF_8), code
+            )
+        }
     }
 }

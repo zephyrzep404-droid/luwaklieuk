@@ -2909,13 +2909,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     @Volatile
     private var lastPostedNotificationText: String? = null
 
+    // 0.2.34: host server TIDAK ditampilkan di notifikasi
+    // (terlihat di layar kunci / screenshot). Mode saja.
     private fun connectedNotificationText(config: LuwakConfig): String =
-        "Terhubung • ${config.mode.label}" +
-            if (config.serverHost.isNotBlank()) {
-                " • ${config.serverHost}"
-            } else {
-                ""
-            }
+        "Terhubung • ${config.mode.label}"
 
     private fun buildNotification(text: String): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -2937,6 +2934,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
+        // Aksi DISCONNECT langsung dari notifikasi (0.2.34):
+        // jalur ACTION_STOP yang sama dengan tombol di app.
+        val stopIntent = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, LuwakVpnService::class.java).apply {
+                action = ACTION_STOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_IMMUTABLE
+        )
         return builder
             .setContentTitle("Luwaklieuk Tunnel")
             .setContentText(text)
@@ -2944,16 +2952,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                "DISCONNECT",
+                stopIntent
+            )
             .build()
     }
 
     private fun startForegroundWithNotification(config: LuwakConfig) {
-        val text = "Menghubungkan ${config.mode.label}" +
-            if (config.serverHost.isNotBlank()) {
-                " • ${config.serverHost}"
-            } else {
-                ""
-            }
+        val text = "Menghubungkan ${config.mode.label}"
         notificationBaseText = text
         lastPostedNotificationText = text
         val notification = buildNotification(text)

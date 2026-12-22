@@ -10,6 +10,8 @@ import com.luwaklieuk.tunnel.core.config.QrConfigCodec
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.config.StoredServer
+import com.luwaklieuk.tunnel.core.mode.ConnectionState
+import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.Ping
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -119,6 +121,32 @@ class ConfigViewModel : ViewModel() {
         }
     )
     val uiState: StateFlow<ConfigUiState> = _uiState.asStateFlow()
+
+    /**
+     * Kunci konfig aktif selama tunnel menghubungkan/
+     * terhubung/memutus (0.2.34): mengganti, mengedit,
+     * menghapus, mengimpor, atau memulihkan konfig di
+     * tengah sesi membuat Home menampilkan konfig baru
+     * padahal tunnel yang jalan masih sesi lama.
+     * Mengembalikan true kalau aksi harus ditolak.
+     */
+    private fun connectionLocked(action: String): Boolean {
+        if (TunnelLogBus.connectionState.value ==
+            ConnectionState.DISCONNECTED
+        ) {
+            return false
+        }
+        _uiState.update {
+            it.copy(
+                lastImportOk = false,
+                lastMessageShowConnect = false,
+                lastMessage = "Tunnel sedang aktif — putuskan " +
+                    "dulu untuk $action. Konfig sesi yang " +
+                    "jalan tidak diubah di tengah jalan."
+            )
+        }
+        return true
+    }
 
     fun importFile(fileName: String, bytes: ByteArray) {
         importBytes(fileName, bytes)
@@ -344,6 +372,7 @@ class ConfigViewModel : ViewModel() {
      * (antrean 5).
      */
     private fun importBytes(fileName: String, bytes: ByteArray) {
+        if (connectionLocked("mengimpor konfig")) return
         if (_uiState.value.pendingLockedName != null ||
             _uiState.value.pendingDuplicateName != null
         ) {
@@ -560,6 +589,9 @@ class ConfigViewModel : ViewModel() {
         updateExtraExisting: Boolean,
         existingByKey: Map<String, String>
     ) {
+        // CONNECT bisa mulai saat parse impor berjalan:
+        // hasil impor tidak disimpan menimpa sesi aktif.
+        if (connectionLocked("mengimpor konfig")) return
         val current = _uiState.value
         val now = System.currentTimeMillis()
         val mainUpdated = existingId != null &&
@@ -917,6 +949,7 @@ class ConfigViewModel : ViewModel() {
      * (duplikat dilewati, aktif sekarang dipertahankan).
      */
     fun resolveRestore(replace: Boolean) {
+        if (connectionLocked("memulihkan cadangan")) return
         val data = pendingRestore ?: return
         pendingRestore = null
         val current = _uiState.value
@@ -992,6 +1025,11 @@ class ConfigViewModel : ViewModel() {
      * pesan jelas). Dulu toggle OFF diam-diam dipaksa aktif.
      */
     fun addManualConfig(config: LuwakConfig, makeActive: Boolean): Boolean {
+        if (makeActive &&
+            connectionLocked("menjadikan konfig baru aktif")
+        ) {
+            return false
+        }
         val current = _uiState.value
         val entry = StoredServer(
             id = ServerListStore.newId(),
@@ -1027,6 +1065,12 @@ class ConfigViewModel : ViewModel() {
      * tersimpan.
      */
     fun updateConfig(id: String, config: LuwakConfig, makeActive: Boolean): Boolean {
+        if ((makeActive ||
+                _uiState.value.activeConfigId == id) &&
+            connectionLocked("mengedit konfig aktif")
+        ) {
+            return false
+        }
         val current = _uiState.value
         if (current.servers.none { it.id == id }) {
             _uiState.update {
@@ -1093,6 +1137,11 @@ class ConfigViewModel : ViewModel() {
 
     /** Jadikan satu entri sebagai config aktif. */
     fun selectConfig(id: String) {
+        if (id != _uiState.value.activeConfigId &&
+            connectionLocked("mengganti konfig aktif")
+        ) {
+            return
+        }
         val current = _uiState.value
         val entry = current.servers.firstOrNull { it.id == id } ?: return
         ServerListStore.save(current.servers, id)
@@ -1129,6 +1178,11 @@ class ConfigViewModel : ViewModel() {
      * (favorit dulu, lalu terbaru); kalau daftar jadi kosong,
      * aktif = null. */
     fun deleteConfig(id: String) {
+        if (id == _uiState.value.activeConfigId &&
+            connectionLocked("menghapus konfig aktif")
+        ) {
+            return
+        }
         val current = _uiState.value
         val entry = current.servers.firstOrNull { it.id == id } ?: return
         val remaining = ServerListStore.sortServers(current.servers.filterNot { it.id == id })
