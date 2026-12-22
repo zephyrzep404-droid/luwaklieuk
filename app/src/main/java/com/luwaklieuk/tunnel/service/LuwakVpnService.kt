@@ -45,6 +45,8 @@ import com.luwaklieuk.tunnel.core.sound.NotificationSound
 import com.luwaklieuk.tunnel.core.settings.AutoPingMethod
 import com.luwaklieuk.tunnel.core.settings.AutoPingMode
 import com.luwaklieuk.tunnel.core.settings.AutoPingSettings
+import com.luwaklieuk.tunnel.core.tools.SplitMode
+import com.luwaklieuk.tunnel.core.tools.SplitSelection
 import com.luwaklieuk.tunnel.core.history.ConnectionHistoryEntry
 import com.luwaklieuk.tunnel.core.history.ConnectionHistoryStore
 import com.luwaklieuk.tunnel.widget.LuwakWidgetProvider
@@ -392,7 +394,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     // tun_builder_establish dipanggil core).
     @Volatile private var currentGeneration: Int = 0
     @Volatile private var currentStartId: Int = 0
-    @Volatile private var currentAllowedApps: List<String> = emptyList()
+    @Volatile private var currentSplit: SplitSelection = SplitSelection()
     private var forwarder: TunForwarder? = null
     @Volatile private var running = false
     // Sesi SOCKS lokal (0.1.83): port acak + kredensial
@@ -478,7 +480,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * tidak melawan user.
      */
     @Volatile private var sessionConfig: LuwakConfig? = null
-    @Volatile private var sessionAllowedApps: List<String> = emptyList()
+    @Volatile private var sessionSplit: SplitSelection = SplitSelection()
     @Volatile private var sessionStartId: Int = 0
     @Volatile private var connectedAtMs: Long = 0L
     @Volatile private var killSwitchFd: ParcelFileDescriptor? = null
@@ -545,6 +547,69 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * sambung ulang menggantikan interface ini saat
      * establish; fd lama ditutup di [markConnected].
      */
+
+    /**
+     * Terapkan split tunneling sesi ke Builder (0.2.26):
+     * ALL = semua lewat VPN kecuali app sendiri;
+     * ONLY_SELECTED = hanya terpilih; EXCLUDE_SELECTED =
+     * semua kecuali terpilih + app sendiri. Satu package
+     * gagal (mis. sudah di-uninstall) dilewati, TUN tetap naik.
+     */
+    private fun applySplitToBuilder(
+        builder: Builder,
+        split: SplitSelection,
+        onLog: (LogLine) -> Unit = { TunnelLogBus.emit(it) }
+    ) {
+        val (allowed, disallowed) = split.builderLists(packageName)
+        for (pkg in allowed) {
+            try {
+                builder.addAllowedApplication(pkg)
+            } catch (e: Exception) {
+                onLog(
+                    LogLine(
+                        "Per-app VPN: lewati $pkg (${e.message})",
+                        LogKind.PINK
+                    )
+                )
+            }
+        }
+        for (pkg in disallowed) {
+            try {
+                builder.addDisallowedApplication(pkg)
+            } catch (e: Exception) {
+                onLog(
+                    LogLine(
+                        if (pkg == packageName) {
+                            "Pengecualian app sendiri dari TUN " +
+                                "gagal (${e.message}) — core " +
+                                "native bisa loop"
+                        } else {
+                            "Per-app VPN: lewati $pkg " +
+                                "(${e.message})"
+                        },
+                        LogKind.PINK
+                    )
+                )
+            }
+        }
+        if (split.mode != SplitMode.ALL) {
+            onLog(
+                LogLine(
+                    "Per-app VPN: " + when (split.mode) {
+                        SplitMode.ONLY_SELECTED ->
+                            "hanya ${allowed.size} aplikasi " +
+                                "terpilih lewat VPN"
+                        SplitMode.EXCLUDE_SELECTED ->
+                            "${split.packages.size} aplikasi " +
+                                "dikecualikan dari VPN"
+                        SplitMode.ALL -> "semua aplikasi lewat VPN"
+                    },
+                    LogKind.NORMAL
+                )
+            )
+        }
+    }
+
     private fun establishKillSwitch() {
         if (killSwitchFd != null) return
         try {
@@ -557,10 +622,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 .addDnsServer("1.1.1.1")
                 .setMtu(1500)
                 .setBlocking(true)
-            try {
-                builder.addDisallowedApplication(packageName)
-            } catch (_: Exception) {
-            }
+            // Kill switch menghormati split sesi yang sama:
+            // aplikasi dikecualikan / bukan terpilih tetap
+            // online selama sambung ulang, bukan ikut diblokir.
+            applySplitToBuilder(builder, sessionSplit)
             val fd = builder.establish()
             if (fd != null) {
                 killSwitchFd = fd
@@ -722,19 +787,48 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             )
             return Service.START_NOT_STICKY
         }
-        val allowedApps =
-            intent.getStringArrayListExtra("allowedApps") ?: emptyList<String>()
+        // Snapshot split tunneling sesi ini (0.2.26):
+        // mode + daftar dari intent CONNECT; perubahan
+        // pilihan sesudahnya berlaku CONNECT berikutnya.
+        // Extra lama allowedApps tetap diterima.
+        val splitPackages =
+            intent.getStringArrayListExtra("splitApps")
+                ?: intent.getStringArrayListExtra("allowedApps")
+                ?: emptyList<String>()
+        val split = SplitSelection(
+            mode = runCatching {
+                SplitMode.valueOf(
+                    intent.getStringExtra("splitMode") ?: ""
+                )
+            }.getOrElse {
+                if (splitPackages.isNotEmpty()) {
+                    SplitMode.ONLY_SELECTED
+                } else {
+                    SplitMode.ALL
+                }
+            },
+            packages = splitPackages
+        )
+        if (split.emptySelectionFallsBackToAll) {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Per-app VPN: mode terpilih tapi daftar " +
+                        "kosong — semua aplikasi lewat VPN",
+                    LogKind.PINK
+                )
+            )
+        }
         // Untuk callback OpenVPN pasca-connect + host TUN-nya.
         currentGeneration = generation
         currentStartId = startId
-        currentAllowedApps = allowedApps
+        currentSplit = split
         sessionConfig = config
-        sessionAllowedApps = allowedApps
+        sessionSplit = split
         sessionStartId = startId
         connectedAtMs = 0L
         Thread {
             try {
-                connectInBackground(generation, startId, config, allowedApps)
+                connectInBackground(generation, startId, config, split)
             } catch (e: Throwable) {
                 // Engine/service melempar di luar jalur
                 // EngineResult.Failed: tetap kembali ke
@@ -864,10 +958,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             return killSwitchFd != null
         }
         val token = dropToken.incrementAndGet()
-        val allowedApps = sessionAllowedApps
+        val split = sessionSplit
         val startId = sessionStartId
         Thread {
-            dropReconnectLoop(token, config, allowedApps, startId)
+            dropReconnectLoop(token, config, split, startId)
         }.apply {
             isDaemon = true
             name = "luwak-drop-reconnect"
@@ -878,7 +972,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     private fun dropReconnectLoop(
         token: Int,
         config: LuwakConfig,
-        allowedApps: List<String>,
+        split: SplitSelection,
         startId: Int
     ) {
         val maxAttempts = 5
@@ -949,7 +1043,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             }
             currentGeneration = generation
             currentStartId = startId
-            currentAllowedApps = allowedApps
+            currentSplit = split
             sessionConfig = config
             connectedAtMs = 0L
             // Tahan failConnect dari stopSelf selama
@@ -981,7 +1075,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     !autoPingUserStop.get()
                 ) {
                     connectInBackground(
-                        generation, startId, config, allowedApps
+                        generation, startId, config, split
                     )
                 }
             } catch (e: Throwable) {
@@ -1038,7 +1132,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         generation: Int,
         startId: Int,
         config: LuwakConfig,
-        allowedApps: List<String>,
+        split: SplitSelection,
         fromAutoPingRestart: Boolean = false
     ) {
         if (!isCurrent(generation)) return
@@ -1254,7 +1348,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                     return
                 }
-                val fd = establishTun(effectiveConfig, allowedApps, excludedServerIps)
+                val fd = establishTun(effectiveConfig, split, excludedServerIps)
                 if (fd == null) {
                     // failConnect menghentikan engine juga —
                     // tidak ada SOCKS zombie tanpa TUN.
@@ -1331,7 +1425,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     // Hysteria2/SlowDNS) supaya sambung ulang
                     // me-resolusi ulang seperti CONNECT manual.
                     if (!fromAutoPingRestart) {
-                        startAutoPing(generation, startId, config, allowedApps)
+                        startAutoPing(generation, startId, config, split)
                     }
                 } else {
                     try { TunnelEngineManager.stop(effectiveConfig.mode) } catch (_: Exception) { }
@@ -1407,7 +1501,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     if (!fromAutoPingRestart) {
                         startAutoPing(
                             generation, startId, config,
-                            currentAllowedApps
+                            currentSplit
                         )
                     }
                 } else {
@@ -1442,7 +1536,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         fallbackDns: List<String>,
         onLog: (LogLine) -> Unit
     ): OpenVpnTunHost = OpenVpnTunHostImpl(
-        allowedApps = currentAllowedApps,
+        split = currentSplit,
         customDnsEnabled = customDnsEnabled,
         fallbackDns = fallbackDns,
         onLog = onLog
@@ -1540,7 +1634,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      *   1.1.1.1 supaya DNS tidak pernah kosong.
      */
     private inner class OpenVpnTunHostImpl(
-        private val allowedApps: List<String>,
+        private val split: SplitSelection,
         private val customDnsEnabled: Boolean,
         private val fallbackDns: List<String>,
         private val onLog: (LogLine) -> Unit
@@ -1996,18 +2090,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 if (snapshot.mtu > 0) builder.setMtu(snapshot.mtu)
                 applyAllowFamily(builder, snapshot)
                 applyProxy(builder, snapshot)
-                for (pkg in allowedApps) {
-                    try {
-                        builder.addAllowedApplication(pkg)
-                    } catch (e: Exception) {
-                        onLog(
-                            LogLine(
-                                "Per-app VPN: lewati $pkg (${e.message})",
-                                LogKind.PINK
-                            )
-                        )
-                    }
-                }
+                applySplitToBuilder(builder, split, onLog)
                 // Blocking TIDAK diaktifkan: fd TUN non-blocking
                 // (default Builder) yang diharapkan loop async
                 // core OpenVPN3.
@@ -2381,15 +2464,14 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     /**
-     * Per-app VPN: kalau [allowedApps] tidak kosong, hanya aplikasi
-     * itu yang lewat VPN (addAllowedApplication per package).
-     * Daftar kosong = semua aplikasi lewat VPN (perilaku lama).
+     * Per-app VPN 3 mode lewat [split] (lihat
+     * applySplitToBuilder); daftar kosong efektif semua.
      * DNS tidak pernah kosong: blank -> 1.1.1.1 (addDnsServer
      * dengan string kosong akan melempar dan menggagalkan TUN).
      */
     private fun establishTun(
         config: LuwakConfig,
-        allowedApps: List<String> = emptyList(),
+        split: SplitSelection = SplitSelection(),
         excludedServerIps: List<String> = emptyList()
     ): ParcelFileDescriptor? {
         return try {
@@ -2463,7 +2545,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.NORMAL
                     )
                 )
-                if (allowedApps.isNotEmpty()) {
+                if (split.mode != SplitMode.ALL) {
                     // Per-app VPN + pengecualian route: route
                     // hanya berlaku untuk aplikasi terpilih,
                     // dan trafik mereka ke IP terlarang itu
@@ -2472,59 +2554,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     TunnelLogBus.emit(
                         LogLine(
                             "Per-app VPN aktif: pengecualian $excludedWhat " +
-                                "berlaku untuk aplikasi terpilih — trafik " +
+                                "berlaku sesuai mode Per-app VPN — trafik " +
                                 "mereka ke IP itu tidak lewat VPN",
                             LogKind.NORMAL
                         )
                     )
                 }
             }
-            if (allowedApps.isEmpty()) {
-                // App sendiri DI LUAR TUN (0.1.30, pola
-                // v2rayNG): socket outbound core native
-                // (Xray/Hysteria2/dnstt) tidak bisa di-protect
-                // satu per satu; tanpa ini trafik mereka masuk
-                // TUN sendiri -> hev -> SOCKS -> core lagi
-                // (loop, internet mati). Socket SSH tetap
-                // di-protect() juga. Konsekuensi jujur: alat
-                // internal app (Cek IP/Test DNS) tidak lagi
-                // otomatis lewat tunnel — Tools mengarahkannya
-                // lewat SOCKS lokal saat terhubung.
-                try {
-                    builder.addDisallowedApplication(packageName)
-                } catch (e: Exception) {
-                    TunnelLogBus.emit(
-                        LogLine(
-                            "Pengecualian app sendiri dari TUN gagal " +
-                                "(${e.message}) — core native bisa loop",
-                            LogKind.PINK
-                        )
-                    )
-                }
-            }
-            for (pkg in allowedApps) {
-                if (pkg == packageName) {
-                    // Per-app VPN: app sendiri tidak boleh ikut
-                    // (loop core native, lihat di atas).
-                    TunnelLogBus.emit(
-                        LogLine(
-                            "Per-app VPN: Luwaklieuk sendiri dilewati " +
-                                "(anti-loop core)",
-                            LogKind.NORMAL
-                        )
-                    )
-                    continue
-                }
-                try {
-                    builder.addAllowedApplication(pkg)
-                } catch (e: Exception) {
-                    // Satu package gagal (mis. sudah di-uninstall)
-                    // dilewati saja, jangan gagalkan seluruh TUN.
-                    TunnelLogBus.emit(
-                        LogLine("Per-app VPN: lewati $pkg (${e.message})", LogKind.PINK)
-                    )
-                }
-            }
+            // App sendiri selalu DI LUAR TUN (anti-loop core
+            // native, lihat SplitSelection.builderLists).
+            applySplitToBuilder(builder, split)
             builder.establish()
         } catch (e: Exception) {
             TunnelLogBus.emit(LogLine("Connection failed: TUN error ${e.message}", LogKind.PINK))
@@ -3259,11 +3298,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         generation: Int,
         startId: Int,
         config: LuwakConfig,
-        allowedApps: List<String>
+        split: SplitSelection
     ) {
         val token = autoPingToken.incrementAndGet()
         Thread {
-            autoPingLoop(token, generation, startId, config, allowedApps)
+            autoPingLoop(token, generation, startId, config, split)
         }.apply {
             isDaemon = true
             name = "luwak-auto-ping"
@@ -3694,7 +3733,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         startGeneration: Int,
         startId: Int,
         config: LuwakConfig,
-        allowedApps: List<String>
+        split: SplitSelection
     ) {
         var generation = startGeneration
         var failStreak = 0
@@ -3847,7 +3886,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 generation = generation,
                 startId = startId,
                 config = config,
-                allowedApps = allowedApps,
+                split = split,
                 aggressive = cycle.mode == AutoPingMode.AGGRESSIVE,
                 retryDelaySec = cycle.retryDelaySec,
                 attempt = reconnectAttempts
@@ -3886,7 +3925,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     token = token,
                     startId = startId,
                     config = config,
-                    allowedApps = allowedApps,
+                    split = split,
                     aggressive = true
                 ) ?: return
                 if (isCurrent(generation) &&
@@ -3941,7 +3980,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         generation: Int,
         startId: Int,
         config: LuwakConfig,
-        allowedApps: List<String>,
+        split: SplitSelection,
         aggressive: Boolean,
         retryDelaySec: Int,
         attempt: Int
@@ -4033,7 +4072,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             token = token,
             startId = startId,
             config = config,
-            allowedApps = allowedApps,
+            split = split,
             aggressive = aggressive
         )
     }
@@ -4050,7 +4089,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         token: Int,
         startId: Int,
         config: LuwakConfig,
-        allowedApps: List<String>,
+        split: SplitSelection,
         aggressive: Boolean
     ): Int? {
         // Expiry lewat di tengah jeda restart: berhenti
@@ -4081,7 +4120,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         }
         currentGeneration = generation
         currentStartId = startId
-        currentAllowedApps = allowedApps
+        currentSplit = split
         // Agresif menahan failConnect dari stopSelf selama
         // percobaan ini, supaya jeda + coba ulang berikutnya
         // masih punya service foreground. Reset tidak:
@@ -4123,7 +4162,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 return generation
             }
             connectInBackground(
-                generation, startId, config, allowedApps,
+                generation, startId, config, split,
                 fromAutoPingRestart = true
             )
         } catch (e: Throwable) {

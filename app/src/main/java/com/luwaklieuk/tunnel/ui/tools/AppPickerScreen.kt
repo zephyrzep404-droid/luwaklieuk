@@ -26,8 +26,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
+import com.luwaklieuk.tunnel.core.tools.SplitMode
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 import kotlinx.coroutines.Dispatchers
@@ -75,12 +74,9 @@ data class AppInfo(val label: String, val packageName: String)
 @Composable
 fun AppPickerScreen(
     modifier: Modifier = Modifier,
-    // Toggle Per-app VPN ikut di sini (0.1.67): drawer
-    // langsung membuka picker ini, jadi ON/OFF tidak perlu
-    // balik ke Utilitas. State milik ToolsViewModel yang
-    // sama dengan toggle Utilitas — tidak ada dua sumber.
-    perAppVpnEnabled: Boolean = false,
-    onTogglePerAppVpn: () -> Unit = {},
+    // Mode split tunneling awal dari ToolsViewModel;
+    // pilihan di sini disimpan saat tombol Simpan.
+    initialSplitMode: SplitMode = SplitMode.ALL,
     onClose: () -> Unit = {},
     onSaved: () -> Unit = {}
 ) {
@@ -91,11 +87,16 @@ fun AppPickerScreen(
     BackHandler { onClose() }
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var splitMode by remember { mutableStateOf(initialSplitMode) }
     var query by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         selected = withContext(Dispatchers.IO) {
-            PerAppVpnStore.readSelectedPackages(context)
+            PerAppVpnStore.readSelectedPackages(context) -
+                context.packageName
+        }
+        splitMode = withContext(Dispatchers.IO) {
+            PerAppVpnStore.readMode(context)
         }
         apps = withContext(Dispatchers.IO) { loadLaunchableApps(context) }
     }
@@ -115,60 +116,40 @@ fun AppPickerScreen(
     ) {
         Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold)
         Text(
-            tr("Hanya yang dicentang lewat VPN saat ON. Kosong = semua aplikasi lewat VPN."),
+            tr("Pilih mode, lalu centang aplikasi. Berlaku CONNECT berikutnya."),
             color = LuwakTokens.Muted, fontSize = 12.sp
         )
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                 .background(LuwakTokens.InnerCard)
                 .goldCornerLines(LuwakTokens.ChipRadius)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "Per-app VPN",
-                    color = LuwakTokens.White, fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    tr(
-                        if (perAppVpnEnabled) {
-                            "Daftar di bawah dipakai saat ON."
-                        } else {
-                            "OFF — daftar di bawah diabaikan."
-                        }
-                    ),
-                    color = LuwakTokens.Muted, fontSize = 11.sp,
-                    maxLines = 2, softWrap = true
-                )
-            }
             Text(
-                if (perAppVpnEnabled) "ON" else "OFF",
-                color = if (perAppVpnEnabled) {
-                    LuwakTokens.Cyan
-                } else {
-                    LuwakTokens.Muted
-                },
-                fontSize = 11.sp, fontWeight = FontWeight.Bold
+                tr("Mode Per-app VPN"),
+                color = LuwakTokens.Gold, fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
             )
-            Switch(
-                checked = perAppVpnEnabled,
-                onCheckedChange = { onTogglePerAppVpn() },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = LuwakTokens.White,
-                    checkedTrackColor = LuwakTokens.Cyan,
-                    uncheckedThumbColor = LuwakTokens.Muted,
-                    uncheckedTrackColor = LuwakTokens.Card,
-                    uncheckedBorderColor = LuwakTokens.CardBorder
-                )
-            )
+            SplitModeRow(
+                title = tr("Semua aplikasi"),
+                caption = tr("Semua lewat VPN, daftar disimpan tidak dipakai."),
+                selected = splitMode == SplitMode.ALL
+            ) { splitMode = SplitMode.ALL }
+            SplitModeRow(
+                title = tr("Hanya terpilih"),
+                caption = tr("Hanya yang dicentang lewat VPN."),
+                selected = splitMode == SplitMode.ONLY_SELECTED
+            ) { splitMode = SplitMode.ONLY_SELECTED }
+            SplitModeRow(
+                title = tr("Kecualikan terpilih"),
+                caption = tr("Semua lewat VPN kecuali yang dicentang."),
+                selected = splitMode == SplitMode.EXCLUDE_SELECTED
+            ) { splitMode = SplitMode.EXCLUDE_SELECTED }
         }
-        if (perAppVpnEnabled && selected.isEmpty()) {
+        if (splitMode != SplitMode.ALL && selected.isEmpty()) {
             Text(
                 tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN."),
                 color = LuwakTokens.Danger, fontSize = 11.sp
@@ -281,7 +262,10 @@ fun AppPickerScreen(
         ) {
             Button(
                 onClick = {
-                    PerAppVpnStore.saveSelectedPackages(context, selected)
+                    PerAppVpnStore.saveMode(context, splitMode)
+                    PerAppVpnStore.saveSelectedPackages(
+                        context, selected - context.packageName
+                    )
                     onSaved()
                 },
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
@@ -313,6 +297,52 @@ fun AppPickerScreen(
     }
 }
 
+/** Satu baris pilihan mode split tunneling. */
+@Composable
+private fun SplitModeRow(
+    title: String,
+    caption: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .background(
+                if (selected) {
+                    LuwakTokens.InnerCardTintCyan
+                } else {
+                    Color.Transparent
+                }
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            if (selected) "◉" else "○",
+            color = if (selected) {
+                LuwakTokens.Cyan
+            } else {
+                LuwakTokens.Muted
+            },
+            fontSize = 15.sp
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title, color = LuwakTokens.White,
+                fontSize = 13.sp, fontWeight = FontWeight.Medium
+            )
+            Text(
+                caption, color = LuwakTokens.Muted,
+                fontSize = 11.sp, softWrap = true
+            )
+        }
+    }
+}
+
 /** Teks info pemilih (memuat/kosong) sebagai kartu garis emas. */
 @Composable
 private fun PickerInfoText(text: String) {
@@ -334,7 +364,10 @@ private fun PickerInfoText(text: String) {
 private fun loadLaunchableApps(context: Context): List<AppInfo> {
     val pm: PackageManager = context.packageManager
     return pm.getInstalledApplications(0)
-        .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
+        .filter {
+            it.packageName != context.packageName &&
+                pm.getLaunchIntentForPackage(it.packageName) != null
+        }
         .map { AppInfo(pm.getApplicationLabel(it).toString(), it.packageName) }
         .sortedBy { it.label.lowercase() }
 }

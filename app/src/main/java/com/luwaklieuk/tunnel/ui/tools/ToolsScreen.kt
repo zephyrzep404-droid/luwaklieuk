@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.luwaklieuk.tunnel.core.tools.SplitMode
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
@@ -136,11 +137,11 @@ fun ToolsScreen(
     if (showAppPicker) {
         AppPickerScreen(
             modifier = modifier,
-            perAppVpnEnabled = state.perAppVpnEnabled,
-            onTogglePerAppVpn = viewModel::togglePerAppVpn,
+            initialSplitMode = state.splitMode,
             onClose = { showAppPicker = false },
             onSaved = {
                 viewModel.refreshSelectedAppCount()
+                viewModel.refreshSplitMode()
                 showAppPicker = false
             }
         )
@@ -216,15 +217,23 @@ fun ToolsScreen(
         // kanan. Garis emas hanya di kartu.
         ToolsSectionTitle("PER-APP VPN")
         ToolsGroupCard {
-            ToolSwitchRow(
+            ToolActionRow(
                 label = "Per-app VPN",
-                caption = if (state.perAppVpnEnabled) {
-                    "Hanya aplikasi terpilih lewat VPN."
-                } else {
-                    "OFF — daftar diabaikan, semua lewat VPN."
+                caption = when (state.splitMode) {
+                    SplitMode.ALL ->
+                        "Semua aplikasi lewat VPN."
+                    SplitMode.ONLY_SELECTED ->
+                        "Hanya aplikasi terpilih lewat VPN."
+                    SplitMode.EXCLUDE_SELECTED ->
+                        "Semua lewat VPN kecuali terpilih."
                 },
-                checked = state.perAppVpnEnabled,
-                onToggle = viewModel::togglePerAppVpn
+                value = when (state.splitMode) {
+                    SplitMode.ALL -> tr("Semua")
+                    SplitMode.ONLY_SELECTED -> tr("Hanya terpilih")
+                    SplitMode.EXCLUDE_SELECTED ->
+                        tr("Kecualikan terpilih")
+                },
+                onClick = { showAppPicker = true }
             )
             ToolRowDivider()
             ToolActionRow(
@@ -233,10 +242,10 @@ fun ToolsScreen(
                 value = "${state.selectedAppCount} ${tr("dipilih")}",
                 onClick = { showAppPicker = true }
             )
-            if (state.perAppVpnEnabled &&
+            if (state.splitMode != SplitMode.ALL &&
                 state.selectedAppCount == 0
             ) {
-                // ON tapi kosong membingungkan: semua tetap
+                // Mode terpilih tapi kosong: semua tetap
                 // lewat VPN — peringatan jujur tetap tampil.
                 Text(
                     tr("⚠ Belum ada aplikasi dipilih — semua aplikasi lewat VPN."),

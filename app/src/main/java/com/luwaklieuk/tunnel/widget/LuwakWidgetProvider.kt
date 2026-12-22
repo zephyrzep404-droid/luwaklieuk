@@ -96,14 +96,11 @@ class LuwakWidgetProvider : AppWidgetProvider() {
                 config
             }
         )
-        if (PerAppVpnStore.readEnabled(context)) {
-            val packages = PerAppVpnStore.readSelectedPackages(context)
-            if (packages.isNotEmpty()) {
-                intent.putStringArrayListExtra(
-                    "allowedApps", ArrayList(packages)
-                )
-            }
-        }
+        val split = PerAppVpnStore.readSelection(context)
+        intent.putExtra("splitMode", split.mode.name)
+        intent.putStringArrayListExtra(
+            "splitApps", ArrayList(split.packages)
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.startForegroundService(intent)
         } else {

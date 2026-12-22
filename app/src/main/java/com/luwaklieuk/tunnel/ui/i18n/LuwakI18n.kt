@@ -437,6 +437,15 @@ object LuwakI18n {
         "Daftar di bawah dipakai saat ON." to "The list below is used while ON.",
         "OFF — daftar di bawah diabaikan." to "OFF — the list below is ignored.",
         "aplikasi dipilih" to "apps selected",
+        "Pilih mode, lalu centang aplikasi. Berlaku CONNECT berikutnya." to "Pick a mode, then check apps. Applies on next CONNECT.",
+        "Mode Per-app VPN" to "Per-app VPN mode",
+        "Semua aplikasi" to "All apps",
+        "Semua lewat VPN, daftar disimpan tidak dipakai." to "All use the VPN; the saved list is not used.",
+        "Hanya terpilih" to "Only selected",
+        "Hanya yang dicentang lewat VPN." to "Only checked apps use the VPN.",
+        "Kecualikan terpilih" to "Exclude selected",
+        "Semua lewat VPN kecuali yang dicentang." to "All use the VPN except checked apps.",
+        "Semua" to "All",
     )
 }
 

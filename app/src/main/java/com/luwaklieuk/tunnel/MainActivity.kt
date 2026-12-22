@@ -1829,15 +1829,13 @@ class MainActivity : ComponentActivity() {
 
     private fun startVpnService(config: LuwakConfig) {
         val intent = LuwakVpnService.intent(this, config)
-        // Per-app VPN: daftar aplikasi hanya diteruskan kalau
-        // toggle-nya ON (status tersimpan di SharedPreferences).
-        // Toggle OFF atau daftar kosong = semua aplikasi lewat VPN.
-        if (PerAppVpnStore.readEnabled(this)) {
-            val packages = PerAppVpnStore.readSelectedPackages(this)
-            if (packages.isNotEmpty()) {
-                intent.putStringArrayListExtra("allowedApps", ArrayList(packages))
-            }
-        }
+        // Per-app VPN 3 mode: snapshot mode + daftar
+        // diteruskan ke service; berlaku sesi CONNECT ini.
+        val split = PerAppVpnStore.readSelection(this)
+        intent.putExtra("splitMode", split.mode.name)
+        intent.putStringArrayListExtra(
+            "splitApps", ArrayList(split.packages)
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent)
         } else {

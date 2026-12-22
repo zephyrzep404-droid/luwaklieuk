@@ -18,6 +18,7 @@ import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.tools.DnsClient
 import com.luwaklieuk.tunnel.core.tools.DnsResult
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
+import com.luwaklieuk.tunnel.core.tools.SplitMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +30,7 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 
 data class ToolsUiState(
-    val perAppVpnEnabled: Boolean = false,
+    val splitMode: SplitMode = SplitMode.ALL,
     val hotspotEnabled: Boolean = false,
     val lastPingMs: Int? = null,
     val lastIp: String = "—",
@@ -49,7 +50,7 @@ data class ToolsUiState(
     /** SSID + password asli hotspot lokal (null kalau hotspot mati). */
     val hotspotSsid: String? = null,
     val hotspotPassword: String? = null,
-    /** Jumlah aplikasi yang dipilih untuk Per-app VPN (0 = semua aplikasi). */
+    /** Jumlah aplikasi yang dipilih untuk Per-app VPN. */
     val selectedAppCount: Int = 0
 )
 
@@ -86,10 +87,8 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
         // komposisi pertama MainActivity — kegagalan baca
         // prefs tidak boleh menjatuhkan startup.
         runCatching {
-            val enabled = PerAppVpnStore.readEnabled(getApplication())
-            if (enabled) {
-                _uiState.update { it.copy(perAppVpnEnabled = true) }
-            }
+            val mode = PerAppVpnStore.readMode(getApplication())
+            _uiState.update { it.copy(splitMode = mode) }
             refreshSelectedAppCount()
         }
     }
@@ -110,21 +109,33 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(selectedAppCount = count) }
     }
 
-    fun togglePerAppVpn() {
-        val on = !_uiState.value.perAppVpnEnabled
-        // Simpan status toggle supaya MainActivity bisa membaca
-        // saat CONNECT dan meneruskannya ke LuwakVpnService.
-        PerAppVpnStore.saveEnabled(getApplication(), on)
+    /** Simpan mode split tunneling; berlaku CONNECT berikutnya. */
+    fun setSplitMode(mode: SplitMode) {
+        PerAppVpnStore.saveMode(getApplication(), mode)
         _uiState.update {
             it.copy(
-                perAppVpnEnabled = on,
-                notice = if (on) {
-                    "Per-app VPN: ON — hanya ${it.selectedAppCount} aplikasi terpilih lewat VPN (0 = semua aplikasi)"
-                } else {
-                    "Per-app VPN: OFF — daftar aplikasi dipilih diabaikan, semua aplikasi lewat VPN"
+                splitMode = mode,
+                notice = when (mode) {
+                    SplitMode.ALL ->
+                        "Per-app VPN: semua aplikasi lewat VPN " +
+                            "(berlaku CONNECT berikutnya)"
+                    SplitMode.ONLY_SELECTED ->
+                        "Per-app VPN: hanya ${it.selectedAppCount} " +
+                            "aplikasi terpilih lewat VPN " +
+                            "(berlaku CONNECT berikutnya)"
+                    SplitMode.EXCLUDE_SELECTED ->
+                        "Per-app VPN: ${it.selectedAppCount} " +
+                            "aplikasi dikecualikan dari VPN " +
+                            "(berlaku CONNECT berikutnya)"
                 }
             )
         }
+    }
+
+    /** Baca ulang mode tersimpan (sesudah picker Simpan). */
+    fun refreshSplitMode() {
+        val mode = PerAppVpnStore.readMode(getApplication())
+        _uiState.update { it.copy(splitMode = mode) }
     }
 
     /** Dipanggil saat drawer Home membuka Tools dengan satu alat
