@@ -76,6 +76,9 @@ fun SecurityConnectionScreen(
     var pendingApprovalReset by remember {
         mutableStateOf(false)
     }
+    var pendingHistoryClear by remember {
+        mutableStateOf(false)
+    }
 
     fun update(next: ConnectionSettings) {
         settings = next
@@ -104,21 +107,34 @@ fun SecurityConnectionScreen(
             )
             ToggleRow(
                 label = "Sambung ulang otomatis",
+                // 0.2.32 item 16: efek sampingnya ditulis
+                // jujur, tidak disembunyikan.
                 detail = "Tunnel putus / ping gagal beruntun: " +
-                    "sambung ulang sendiri (maks 5 kali).",
+                    "sambung ulang sendiri (maks 5 kali). " +
+                    "ON juga memaksa Auto Ping Agresif " +
+                    "(menimpa Nonaktif/Keep-alive di " +
+                    "Pengaturan Auto Ping) selama saklar " +
+                    "utama Panel Log Mini ON.",
                 checked = settings.autoReconnect,
                 onCheckedChange = {
                     update(settings.copy(autoReconnect = it))
                 }
             )
-            ToggleRow(
-                label = "Keep-alive",
-                detail = "Ping berkala supaya koneksi tidak " +
-                    "tidur. Metode/interval di Auto Ping.",
-                checked = settings.keepAlive,
-                onCheckedChange = {
-                    update(settings.copy(keepAlive = it))
-                }
+            // 0.2.32 item 3: toggle Keep-alive lama di sini
+            // mati total (tidak ada konsumen di service) —
+            // dihapus, diganti teks jujur. Nilai tersimpan
+            // lama tidak disentuh/dihapus.
+            Text(
+                tr(
+                    "Keep-alive diatur di Pengaturan Auto " +
+                        "Ping (mode/metode/interval), dan " +
+                        "saklar utama di Panel Log Mini " +
+                        "(Beranda) yang menentukan ping " +
+                        "jalan atau tidak. Tidak ada toggle " +
+                        "Keep-alive terpisah di sini."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp
             )
             Text(
                 tr(
@@ -211,9 +227,9 @@ fun SecurityConnectionScreen(
             Text(
                 tr(
                     if (showHostKeyDetail) {
-                        "Tutup detail ▴"
+                        "Tutup rincian ▴"
                     } else {
-                        "Baca detail ▾"
+                        "Baca rincian ▾"
                     }
                 ),
                 color = LuwakTokens.Cyan,
@@ -270,10 +286,7 @@ fun SecurityConnectionScreen(
                 // emas di tengah, keterangan widget di
                 // dalam kartu riwayat.
                 TextButton(
-                    onClick = {
-                        ConnectionHistoryStore.clear(context)
-                        history = emptyList()
-                    },
+                    onClick = { pendingHistoryClear = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -283,9 +296,14 @@ fun SecurityConnectionScreen(
                     )
                 }
             }
+        }
+
+        // 0.2.32 item 36: teks Widget kartu sendiri,
+        // tidak lagi menumpang kartu Riwayat.
+        SecurityCard(title = "WIDGET") {
             Text(
                 tr(
-                    "Widget: tekan lama layar utama > Widget > " +
+                    "Tekan lama layar utama > Widget > " +
                         "Luwaklieuk — tombol CONNECT/DISCONNECT " +
                         "cepat + status."
                 ),
@@ -293,6 +311,41 @@ fun SecurityConnectionScreen(
                 fontSize = 11.sp
             )
         }
+    }
+
+    if (pendingHistoryClear) {
+        AlertDialog(
+            onDismissRequest = { pendingHistoryClear = false },
+            title = { Text(tr("Hapus riwayat koneksi?")) },
+            text = {
+                Text(
+                    tr(
+                        "Semua riwayat koneksi yang tampil " +
+                            "di halaman ini akan dihapus dan " +
+                            "tidak bisa dikembalikan. Konfig " +
+                            "dan koneksi yang sedang jalan " +
+                            "tidak diubah."
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ConnectionHistoryStore.clear(context)
+                    history = emptyList()
+                    pendingHistoryClear = false
+                }) {
+                    Text(
+                        tr("Hapus"),
+                        color = LuwakTokens.Danger
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingHistoryClear = false }
+                ) { Text(tr("Batal")) }
+            }
+        )
     }
 
     if (pendingApprovalReset) {

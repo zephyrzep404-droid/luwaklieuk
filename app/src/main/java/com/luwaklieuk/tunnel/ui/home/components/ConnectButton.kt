@@ -50,9 +50,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * ber-shadow di gradien yang digelapkan (emas di ujung
  * cyan hanya 1,46:1); emas tetap garis melingkarinya.
  *
- * Teks panjang status proses ("MENGHUBUNGKAN...") memakai
- * font lebih kecil supaya utuh muat di separuh lebar layar
- * 360dp, bukan terpotong ellipsis.
+ * Audit v0.2.32: status proses tampil "CONNECTING…
+ * (ketuk = batal)" supaya arti ketukan jelas, font proses
+ * 13sp. Pemetaan teks di sini saja; perilaku ketuk
+ * (batal saat CONNECTING) tidak berubah.
  */
 @Composable
 fun ConnectButton(
@@ -112,12 +113,19 @@ fun ConnectButton(
                     )
                 }
                 Text(
-                    tr(buttonText),
+                    tr(
+                        when (state) {
+                            ConnectionState.CONNECTING ->
+                                "CONNECTING\u2026 (ketuk = batal)"
+                            ConnectionState.DISCONNECTING ->
+                                "DISCONNECTING\u2026"
+                            else -> buttonText
+                        }
+                    ),
                     fontWeight = FontWeight.Bold,
-                    // CONNECT/DISCONNECT 15sp seperti pill
-                    // status; teks proses yang panjang turun
-                    // ke 11sp supaya tidak terpotong.
-                    fontSize = if (buttonText.length > 10) 11.sp else 15.sp,
+                    // CONNECT/DISCONNECT 15sp; teks proses
+                    // 13sp (audit v0.2.32, dulu 11sp).
+                    fontSize = if (busy) 13.sp else 15.sp,
                     maxLines = 1,
                     softWrap = false,
                     color = LuwakTokens.White,

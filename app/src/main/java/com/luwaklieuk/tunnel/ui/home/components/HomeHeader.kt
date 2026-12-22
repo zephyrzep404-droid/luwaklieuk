@@ -165,8 +165,8 @@ fun HomeHeader(
     }
 }
 
-/** Ikon header 36dp — IconButton bawaan Material3 memaksa 48dp
- * dan membuat baris header meluber di layar 360dp.
+/** Ikon header: area ketuk 44dp (audit v0.2.32, dulu
+ * 36dp terlalu kecil); ikon visual tetap 22dp.
  * Badge jumlah belum dibaca dihapus 0.1.67 bersama halaman
  * Notifikasi yatim. */
 @Composable
@@ -178,7 +178,7 @@ private fun HeaderIconButton(
 ) {
     Box(
         modifier = modifier
-            .size(36.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center

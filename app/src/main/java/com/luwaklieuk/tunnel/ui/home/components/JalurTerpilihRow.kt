@@ -65,7 +65,7 @@ fun JalurTerpilihRow(
         Text(
             tr("JALUR\nTERPILIH"),
             color = LuwakTokens.Gold,
-            fontSize = 9.5.sp,
+            fontSize = 10.5.sp,
             lineHeight = 11.sp,
             fontWeight = FontWeight.Black
         )

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -27,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -81,23 +84,45 @@ fun AppPickerScreen(
     onSaved: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    // Back = Batal: handler ini terdaftar sesudah handler
-    // MainActivity (komposisi anak), jadi dialah yang jalan
-    // — kembali ke Tools, bukan Home.
-    BackHandler { onClose() }
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var splitMode by remember { mutableStateOf(initialSplitMode) }
     var query by rememberSaveable { mutableStateOf("") }
+    // Snapshot tersimpan saat halaman dibuka, untuk
+    // dialog buang-perubahan (0.2.32 item 39). Null =
+    // belum selesai dimuat, belum bisa kotor.
+    var savedMode by remember { mutableStateOf<SplitMode?>(null) }
+    var savedSelected by remember {
+        mutableStateOf<Set<String>?>(null)
+    }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    val dirty = savedMode != null &&
+        (splitMode != savedMode || selected != savedSelected)
+    fun requestClose() {
+        if (dirty) {
+            showDiscardDialog = true
+        } else {
+            onClose()
+        }
+    }
+    // Back = Batal: handler ini terdaftar sesudah handler
+    // MainActivity (komposisi anak), jadi dialah yang jalan
+    // — kembali ke layar asal, bukan Home. Ada perubahan
+    // belum disimpan = dialog dulu, tidak hilang diam-diam.
+    BackHandler { requestClose() }
 
     LaunchedEffect(Unit) {
-        selected = withContext(Dispatchers.IO) {
+        val loadedSelected = withContext(Dispatchers.IO) {
             PerAppVpnStore.readSelectedPackages(context) -
                 context.packageName
         }
-        splitMode = withContext(Dispatchers.IO) {
+        val loadedMode = withContext(Dispatchers.IO) {
             PerAppVpnStore.readMode(context)
         }
+        selected = loadedSelected
+        splitMode = loadedMode
+        savedSelected = loadedSelected
+        savedMode = loadedMode
         apps = withContext(Dispatchers.IO) { loadLaunchableApps(context) }
     }
 
@@ -116,7 +141,12 @@ fun AppPickerScreen(
     ) {
         Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold)
         Text(
-            tr("Pilih mode, lalu centang aplikasi. Berlaku CONNECT berikutnya."),
+            tr(
+                "Pilih mode, lalu centang aplikasi. " +
+                    "Perubahan wajib Simpan — Batal/back " +
+                    "tanpa Simpan membuang perubahan. " +
+                    "Berlaku CONNECT berikutnya."
+            ),
             color = LuwakTokens.Muted, fontSize = 12.sp
         )
         Column(
@@ -155,11 +185,22 @@ fun AppPickerScreen(
                 color = LuwakTokens.Danger, fontSize = 11.sp
             )
         }
+        if (splitMode == SplitMode.ALL) {
+            Text(
+                tr(
+                    "Mode Semua aplikasi: daftar di bawah " +
+                        "nonaktif dan pilihan tersimpan " +
+                        "tidak dipakai."
+                ),
+                color = LuwakTokens.Muted, fontSize = 11.sp
+            )
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             label = { Text(tr("Cari aplikasi")) },
             singleLine = true,
+            enabled = splitMode != SplitMode.ALL,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = LuwakTokens.White,
                 unfocusedTextColor = LuwakTokens.White,
@@ -174,10 +215,34 @@ fun AppPickerScreen(
             shape = RoundedCornerShape(LuwakTokens.FieldRadius),
             modifier = Modifier.fillMaxWidth()
         )
-        Text(
-            "${selected.size} ${tr("aplikasi dipilih")}",
-            color = LuwakTokens.White, fontSize = 12.sp
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                "${selected.size} ${tr("aplikasi dipilih")}",
+                color = LuwakTokens.White, fontSize = 12.sp,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = { selected = emptySet() },
+                enabled = splitMode != SplitMode.ALL &&
+                    selected.isNotEmpty()
+            ) {
+                Text(
+                    tr("Kosongkan"),
+                    color = if (
+                        splitMode != SplitMode.ALL &&
+                        selected.isNotEmpty()
+                    ) {
+                        LuwakTokens.Gold
+                    } else {
+                        LuwakTokens.Muted
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         if (loadedApps == null) {
             PickerInfoText(tr("Memuat aplikasi…"))
         } else if (filtered.isEmpty()) {
@@ -189,6 +254,13 @@ fun AppPickerScreen(
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
+                    .alpha(
+                        if (splitMode == SplitMode.ALL) {
+                            0.45f
+                        } else {
+                            1f
+                        }
+                    )
                     .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                     .background(LuwakTokens.Card)
                     .goldCornerLines(LuwakTokens.ChipRadius)
@@ -223,13 +295,18 @@ fun AppPickerScreen(
                                     Color.Transparent
                                 }
                             )
-                            .clickable { setChecked(!checked) }
+                            .clickable(
+                                enabled =
+                                    splitMode != SplitMode.ALL
+                            ) { setChecked(!checked) }
                             .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
                             checked = checked,
                             onCheckedChange = { setChecked(it) },
+                            enabled =
+                                splitMode != SplitMode.ALL,
                             colors = CheckboxDefaults.colors(
                                 checkedColor = LuwakTokens.Cyan,
                                 checkmarkColor = LuwakTokens.OnCyan,
@@ -266,6 +343,9 @@ fun AppPickerScreen(
                     PerAppVpnStore.saveSelectedPackages(
                         context, selected - context.packageName
                     )
+                    savedMode = splitMode
+                    savedSelected =
+                        selected - context.packageName
                     onSaved()
                 },
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
@@ -283,7 +363,7 @@ fun AppPickerScreen(
                 Text(tr("Simpan"), fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
-                onClick = onClose,
+                onClick = { requestClose() },
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -294,6 +374,38 @@ fun AppPickerScreen(
                 Text(tr("Batal"))
             }
         }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text(tr("Buang perubahan?")) },
+            text = {
+                Text(
+                    tr(
+                        "Mode/centang Per-app VPN yang belum " +
+                            "disimpan akan dibuang. Pilihan " +
+                            "tersimpan sebelumnya tidak diubah."
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardDialog = false
+                    onClose()
+                }) {
+                    Text(
+                        tr("Buang"),
+                        color = LuwakTokens.Danger
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDiscardDialog = false }
+                ) { Text(tr("Tetap di sini")) }
+            }
+        )
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -90,16 +91,36 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
         // 0.2.1 (mock koreksi v0.2.0): pil "Status OK"
         // dihilangkan atas minta conk; status cukup
         // titik warna + teks CONNECTED/DISCONNECTED.
-        Text(
-            text = state.statusText,
-            color = LuwakTokens.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Black,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = state.statusText,
+                color = LuwakTokens.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            // Legenda titik emas (audit v0.2.32): teks
+            // CONNECTED tetap polos; subteks ini yang
+            // menjelaskan emas = internet belum terbukti
+            // (hijau hanya sesudah terbukti).
+            if (state.connectionState ==
+                    ConnectionState.CONNECTED &&
+                state.internetProof != InternetProof.VERIFIED
+            ) {
+                Text(
+                    text = tr(
+                        "titik emas: internet belum terbukti"
+                    ),
+                    color = LuwakTokens.Gold,
+                    fontSize = 10.5.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -141,7 +162,7 @@ fun JalurConfigCard(
     // aktif, masing-masing akurat dari jalurnya sendiri.
     val tunnelIpLine = when {
         !state.isConnected ->
-            tr("IP tunnel: — (belum connect)")
+            tr("IP tunnel: — (belum terhubung)")
         state.tunnelIp == null -> tr("IP tunnel: mengecek…")
         state.tunnelIp.isEmpty() ->
             tr("IP tunnel: gagal dicek") +
@@ -171,13 +192,17 @@ fun JalurConfigCard(
     // (expiredInDays) dari impor lain tidak pernah dibaca.
     val expiresAt = state.config?.expiresAtEpochMs ?: 0L
     val expiredInDays = state.config?.expiredInDays
-    val expiryIsWarning: Boolean
+    // Audit v0.2.32: sisa >3 hari netral tanpa ⚠ (dulu
+    // "⚠ Kedaluwarsa … sisa 30 hari" terbaca sudah habis),
+    // ⚠ kuning hanya sisa <=3 hari, merah hanya sudah
+    // lewat.
+    var expiryColor = LuwakTokens.Muted
     val expiryText: String = when {
         expiresAt > 0L -> {
-            expiryIsWarning = true
             val remainingMs = expiresAt - nowMs
             if (remainingMs <= 0L) {
-                tr("⚠ Sudah kedaluwarsa")
+                expiryColor = LuwakTokens.Danger
+                tr("Sudah kedaluwarsa")
             } else {
                 val days = remainingMs / 86_400_000L
                 val hours =
@@ -194,28 +219,38 @@ fun JalurConfigCard(
                 format.timeZone =
                     TimeZone.getTimeZone("Asia/Jakarta")
                 val whenText = format.format(Date(expiresAt))
+                val soon = remainingMs <= 3L * 86_400_000L
+                if (soon) expiryColor = Color(0xFFFBBF24)
+                val warn = if (soon) "⚠ " else ""
                 if (english) {
-                    "⚠ Expires $whenText WIB · " +
+                    warn + "Active until $whenText WIB · " +
                         "${days}d ${hours}h left"
                 } else {
-                    "⚠ Kedaluwarsa $whenText WIB · sisa " +
-                        "${days} hari ${hours} jam"
+                    warn + "Masa aktif s.d. $whenText WIB · " +
+                        "sisa ${days} hari ${hours} jam"
                 }
             }
         }
         expiredInDays != null -> {
-            expiryIsWarning = true
-            if (expiredInDays <= 0) {
-                tr("⚠ Masa aktif sudah habis")
-            } else {
-                "⚠ " + tr("Masa aktif: sisa") +
-                    " $expiredInDays " + tr("hari")
+            when {
+                expiredInDays <= 0 -> {
+                    expiryColor = LuwakTokens.Danger
+                    tr("Masa aktif sudah habis")
+                }
+                expiredInDays <= 3 -> {
+                    expiryColor = Color(0xFFFBBF24)
+                    "⚠ " + tr("Masa aktif: sisa") +
+                        " $expiredInDays " + tr("hari")
+                }
+                else ->
+                    tr("Masa aktif: sisa") +
+                        " $expiredInDays " + tr("hari")
             }
         }
-        else -> {
-            expiryIsWarning = false
+        state.config == null ->
+            tr("Masa aktif: — (belum ada konfig)")
+        else ->
             tr("Masa aktif: tidak diatur di konfig ini")
-        }
     }
     Column(
         modifier = modifier
@@ -231,6 +266,7 @@ fun JalurConfigCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 44.dp)
                 .clickable { onToggleExpanded() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -239,7 +275,7 @@ fun JalurConfigCard(
                 Text(
                     tr("JALUR TERPILIH"),
                     color = LuwakTokens.Gold,
-                    fontSize = 9.5.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false
@@ -342,7 +378,7 @@ fun JalurConfigCard(
                     Text(
                         text = tr(certShort),
                         color = LuwakTokens.White,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         // 0.2.17: ekor pembeda keamanan
                         // tidak boleh hilang kepotong.
                         maxLines = 2,
@@ -352,15 +388,18 @@ fun JalurConfigCard(
                     Text(
                         text = tr("detail"),
                         color = LuwakTokens.Cyan,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier
+                            .heightIn(min = 40.dp)
                             .clickable {
                                 certDetailOpen = !certDetailOpen
                             }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                            .padding(
+                                horizontal = 8.dp, vertical = 11.dp
+                            )
                     )
                 }
                 if (certDetailOpen) {
@@ -368,7 +407,7 @@ fun JalurConfigCard(
                     Text(
                         text = tr(jalur.certText),
                         color = LuwakTokens.Muted,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         softWrap = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -404,14 +443,22 @@ fun JalurConfigCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
+                    // Kosong diringkas satu baris penjelas
+                    // (audit v0.2.32), tidak mengulang
+                    // "Belum ada konfig aktif" judul kartu.
                     text = state.config?.fileName
                         ?.takeIf { it.isNotBlank() }
-                        ?: tr("Belum ada konfig aktif"),
+                        ?: tr(
+                            "Impor atau buat konfig lewat " +
+                                "drawer garis tiga."
+                        ),
                     color = LuwakTokens.White,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false,
+                    // Nama file panjang membungkus 2 baris,
+                    // bukan kepotong ellipsis satu baris.
+                    maxLines = 2,
+                    softWrap = true,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
@@ -426,23 +473,21 @@ fun JalurConfigCard(
                     },
                     tint = LuwakTokens.Cyan,
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(44.dp)
                         .clickable { onEditClick() }
-                        .padding(2.dp)
+                        .padding(12.dp)
                 )
             }
             Text(
                 text = expiryText,
-                color = if (expiryIsWarning) {
-                    Color(0xFFFBBF24)
-                } else {
-                    LuwakTokens.Muted
-                },
-                fontSize = 10.sp,
-                fontWeight = if (expiryIsWarning) {
-                    FontWeight.Bold
-                } else {
+                color = expiryColor,
+                fontSize = 11.sp,
+                fontWeight = if (
+                    expiryColor == LuwakTokens.Muted
+                ) {
                     FontWeight.Normal
+                } else {
+                    FontWeight.Bold
                 },
                 // 0.2.17: sisa masa aktif terbaca penuh.
                 maxLines = 2,
@@ -452,7 +497,7 @@ fun JalurConfigCard(
             Text(
                 text = tunnelIpLine,
                 color = LuwakTokens.White,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 softWrap = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -463,7 +508,7 @@ fun JalurConfigCard(
                 Text(
                     text = providerIpLine,
                     color = LuwakTokens.White,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     softWrap = true,
                     modifier = Modifier
                         .weight(1f)
@@ -475,18 +520,21 @@ fun JalurConfigCard(
                     text = if (refreshing) {
                         tr("↻ Mengecek…")
                     } else {
-                        tr("↻ Refresh IP")
+                        tr("↻ Perbarui IP")
                     },
                     color = LuwakTokens.Cyan,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
+                        .heightIn(min = 40.dp)
                         // Refresh selalu bisa dipaksa
                         // (0.2.16), membatalkan cek berjalan.
                         .clickable { onRefreshIp() }
-                        .padding(vertical = 4.dp)
+                        .padding(
+                            horizontal = 8.dp, vertical = 11.dp
+                        )
                 )
             }
         }
@@ -551,6 +599,7 @@ fun TrafficRingkasCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 44.dp)
                 .clickable { onToggleExpanded() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -566,7 +615,7 @@ fun TrafficRingkasCard(
             Text(
                 text = "$pingText · $durationText",
                 color = LuwakTokens.Muted,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -576,6 +625,7 @@ fun TrafficRingkasCard(
         }
         if (expanded) {
             Spacer(Modifier.height(4.dp))
+            Box(modifier = Modifier.fillMaxWidth()) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -613,6 +663,22 @@ fun TrafficRingkasCard(
                 }
                 drawLine(downHistory, LuwakTokens.Cyan)
                 drawLine(upHistory, LuwakTokens.Pink)
+            }
+            if (downHistory.size < 2) {
+                Text(
+                    text = tr(
+                        if (state.isConnected) {
+                            "Mengumpulkan data trafik…"
+                        } else {
+                            "Belum ada trafik — grafik " +
+                                "muncul sesudah CONNECTED."
+                        }
+                    ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            }
             }
             Spacer(Modifier.height(6.dp))
             Row(
@@ -679,7 +745,7 @@ private fun RateColumn(
             Text(
                 text = label,
                 color = accent,
-                fontSize = 7.5.sp,
+                fontSize = 9.5.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1,
                 softWrap = false
@@ -687,7 +753,7 @@ private fun RateColumn(
             Text(
                 text = value,
                 color = accent,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
@@ -697,7 +763,7 @@ private fun RateColumn(
         Text(
             text = session,
             color = LuwakTokens.Muted,
-            fontSize = 8.5.sp,
+            fontSize = 10.sp,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis

@@ -6,8 +6,10 @@ package com.luwaklieuk.tunnel.core
  * username konfig. Yang disalin atau diekspor ke file
  * disamarkan dulu — status, mode, sebab gagal, ping, dan
  * kecepatan tetap terbaca untuk diagnosa, identitas
- * server + kredensial tidak ikut tersebar. Log di layar
- * tidak diubah.
+ * server + kredensial tidak ikut tersebar. Panel Log
+ * Mini di layar memakai [sanitizeForDisplay] supaya
+ * alamat server tidak ikut ke screenshot yang dibagikan;
+ * port tetap boleh tampil.
  *
  * Yang disamarkan: link konfig utuh (vmess/vless/trojan/
  * ss/hysteria2/dll), userinfo URL, Authorization Bearer/
@@ -74,6 +76,67 @@ object LogSanitizer {
     private val longToken = Regex(
         """\b(?=[A-Za-z0-9+/=_-]{32,}\b)(?=[A-Za-z0-9+/=_-]*\d)(?=[A-Za-z0-9+/=_-]*[A-Za-z])[A-Za-z0-9+/=_-]{32,}\b"""
     )
+
+    // Nama file konfig .lwk bukan alamat server: mock
+    // audit v0.2.31 mempertahankannya di log layar
+    // ("Konfig aktif: contoh.lwk"), jadi dilindungi
+    // sebelum aturan hostname menyamarkannya.
+    private val configFileName = Regex(
+        """(?i)\b[\w-]+(?:\.[\w-]+)*\.lwk\b"""
+    )
+    // Host satu label tanpa titik + port ("serverku:443",
+    // "x.x.x.x:443" sesudah sanitasi IP): aturan hostname
+    // utama butuh titik, jadi bentuk ini disamarkan di
+    // sini. Port dipertahankan untuk diagnosa.
+    // Lookahead huruf wajib: tanpa itu jam log
+    // "12:34:56" ikut tersamar jadi host.
+    private val hostPort = Regex(
+        """(?i)\b(?:x\.x\.x\.x|(?=[a-z0-9-]*[a-z])[a-z0-9][a-z0-9-]{1,}):(\d{2,5})\b"""
+    )
+    // Host satu label sesudah kata penanda ("SNI: bugku",
+    // "connect to serverku (443)", "endpoint serverku").
+    private val keywordHost = Regex(
+        """(?i)\b(connect to|connect ke|menghubungkan ke|sni|host|server|endpoint|resolver)(\s*[:=]?\s+["']?)([a-z0-9][a-z0-9.-]*[a-z0-9])"""
+    )
+    private val notHostWords = setOf(
+        "ssh", "di", "ke", "dari", "belum", "tidak",
+        "otomatis", "lokal", "konfig", "aktif", "mode",
+        "untuk", "yang", "ini", "itu", "baru", "lama",
+        "tersamar", "host-tersamar", "x", "port", "server"
+    )
+
+    /**
+     * Sanitasi khusus TAMPILAN Panel Log Mini: sama ketat
+     * dengan salin/ekspor ([sanitize]) ditambah host satu
+     * label, tetapi nama file .lwk tetap terbaca dan port
+     * server tetap tampil. Log mentah di state tidak
+     * diubah, jadi salin/ekspor tetap lewat [sanitize]
+     * seperti sebelumnya.
+     */
+    fun sanitizeForDisplay(text: String): String {
+        val fileNames = mutableListOf<String>()
+        var out = configFileName.replace(text) { m ->
+            fileNames += m.value
+            "\uE000${fileNames.lastIndex}\uE001"
+        }
+        out = sanitize(out)
+        out = hostPort.replace(out) { m ->
+            "host-tersamar:${m.groupValues[1]}"
+        }
+        out = keywordHost.replace(out) { m ->
+            val token = m.groupValues[3]
+            if (token.lowercase() in notHostWords) {
+                m.value
+            } else {
+                m.groupValues[1] + m.groupValues[2] +
+                    "host-tersamar"
+            }
+        }
+        fileNames.forEachIndexed { index, name ->
+            out = out.replace("\uE000$index\uE001", name)
+        }
+        return out
+    }
 
     fun sanitize(text: String): String {
         var out = configUri.replace(text, "link-tersamar")

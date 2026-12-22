@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.ui.config
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -106,7 +108,9 @@ fun ExportScreen(
     ) -> Unit = { _, _, _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
-    var promo by remember { mutableStateOf(config?.promoHtml ?: "") }
+    var promo by remember(config?.promoHtml) {
+        mutableStateOf(config?.promoHtml ?: "")
+    }
     // 0.1.76 A3: nama file manual, default dari nama
     // konfig; hasil sanitasi ditampilkan apa adanya dan
     // dipakai ekspor polos maupun terkunci.
@@ -116,11 +120,29 @@ fun ExportScreen(
                 ?: ""
         )
     }
-    var day by remember { mutableStateOf("") }
-    var month by remember { mutableStateOf("") }
-    var year by remember { mutableStateOf("") }
-    var hour by remember { mutableStateOf("") }
-    var minute by remember { mutableStateOf("") }
+    // 0.2.32 (item 24): masa berlaku lama konfig dimuat
+    // ulang saat ekspor ulang — dulu kolom selalu kosong,
+    // ekspor ulang diam-diam menghilangkan batasnya.
+    // Nilai lampau tetap dimuat apa adanya lalu
+    // diperingatkan/ditolak di bawah, bukan dibuang diam.
+    val initialExpiry = remember(config?.expiresAtEpochMs) {
+        expiryFields(config?.expiresAtEpochMs ?: 0L)
+    }
+    var day by remember(config?.expiresAtEpochMs) {
+        mutableStateOf(initialExpiry[0])
+    }
+    var month by remember(config?.expiresAtEpochMs) {
+        mutableStateOf(initialExpiry[1])
+    }
+    var year by remember(config?.expiresAtEpochMs) {
+        mutableStateOf(initialExpiry[2])
+    }
+    var hour by remember(config?.expiresAtEpochMs) {
+        mutableStateOf(initialExpiry[3])
+    }
+    var minute by remember(config?.expiresAtEpochMs) {
+        mutableStateOf(initialExpiry[4])
+    }
     var password by remember { mutableStateOf("") }
     var passwordConfirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -231,12 +253,38 @@ fun ExportScreen(
             Caption(
                 tr(
                     "Kosong = tanpa batas. Lewat waktu, " +
-                        "konfig tidak bisa connect."
+                        "konfig tidak bisa connect. Nilai " +
+                        "lama konfig dimuat ulang di sini."
                 )
             )
+            val expiryNow = parseExpiry(day, month, year, hour, minute)
+            if (expiryNow != null && expiryNow in 1..System.currentTimeMillis()) {
+                Text(
+                    tr(
+                        "⚠ Masa berlaku ini sudah lewat — " +
+                            "konfig hasil ekspor langsung tidak " +
+                            "bisa connect. Ekspor/QR ditolak " +
+                            "sampai tanggal diganti sesudah " +
+                            "sekarang, atau dikosongkan semua " +
+                            "untuk tanpa batas."
+                    ),
+                    color = LuwakTokens.Danger,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+            }
         }
 
-        ExportCard("TAMPIL / PRIVATE") {
+        ExportCard("TAMPIL / TERSEMBUNYI") {
+            Caption(
+                tr(
+                    "Tampil = terlihat sebelum kata sandi " +
+                        "dimasukkan. Tersembunyi = baru " +
+                        "terlihat sesudah kata sandi benar. " +
+                        "Hanya berlaku untuk ekspor/QR " +
+                        "terkunci. Ketuk baris untuk mengganti."
+                )
+            )
             ExportField.entries.forEachIndexed { index, field ->
                 if (index > 0) {
                     HorizontalDivider(
@@ -246,7 +294,11 @@ fun ExportScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(32.dp),
+                        .height(44.dp)
+                        .clickable {
+                            visible[field] = visible[field] != true
+                        }
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -256,7 +308,7 @@ fun ExportScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        if (visible[field] == true) tr("Tampil") else "Private",
+                        if (visible[field] == true) tr("Tampil") else tr("Tersembunyi"),
                         color = if (visible[field] == true) {
                             LuwakTokens.Green
                         } else {
@@ -273,13 +325,13 @@ fun ExportScreen(
             }
             Text(
                 tr(
-                    "⚠ Private hanya terkunci bila pakai " +
+                    "⚠ Tersembunyi hanya terkunci bila pakai " +
                         "kata sandi. Tanpa kata sandi, semua " +
                         "isi file terbaca."
                 ),
                 color = LuwakTokens.Danger,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp
+                fontSize = 12.sp
             )
         }
 
@@ -297,155 +349,222 @@ fun ExportScreen(
             Caption(
                 tr(
                     "Min. 8 karakter (12+ / frasa lebih " +
-                        "aman). Ketuk mata untuk lihat isi. " +
+                        "aman). Spasi di awal/akhir diabaikan " +
+                        "(dipotong), sama seperti cadangan. " +
+                        "Ketuk mata untuk lihat isi. " +
                         "Kosong = tanpa kunci."
                 )
             )
         }
 
         if (error.isNotBlank()) {
-            Text(error, color = LuwakTokens.Danger)
+            Text(error, color = LuwakTokens.Danger, fontSize = 13.sp)
         }
-        // 0.1.74: ekspor file .lwk TANPA kata sandi adalah
-        // jalur utama (permintaan user); kata sandi hanya
-        // opsional untuk yang mau mengunci.
-        Button(
-            onClick = {
-                val expiry = parseExpiry(day, month, year, hour, minute)
-                error = if (expiry == null) {
-                    "Tanggal/jam masa berlaku tidak valid — " +
-                        "periksa lagi, atau kosongkan semua."
-                } else {
-                    ""
-                }
-                if (error.isBlank() && expiry != null) {
-                    onExportPlain(
-                        promo, expiry,
-                        ConfigExporter.sanitizeFileName(
-                            fileNameInput, config
-                        )
+        // 0.2.32 (item 2): kata sandi terisi = tombol
+        // TERKUNCI jadi utama (gradasi, di atas) untuk
+        // ekspor maupun QR. Dulu tombol utama selalu
+        // tanpa kata sandi, jadi kata sandi + pilihan
+        // Tersembunyi yang sudah diatur terabaikan
+        // diam-diam. Jalur tanpa kunci tetap ada,
+        // berlabel jelas + caption pengabaian itu.
+        // Masa berlaku lampau ditolak di semua jalur
+        // (item 24) lewat expiryError().
+        val hasPassword = password.isNotEmpty()
+        val exportPlain: () -> Unit = {
+            val expiry = parseExpiry(day, month, year, hour, minute)
+            error = expiryError(expiry)
+            if (error.isBlank() && expiry != null) {
+                onExportPlain(
+                    promo, expiry,
+                    ConfigExporter.sanitizeFileName(
+                        fileNameInput, config
                     )
-                }
-            },
-            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            // 0.1.82: gradasi merah-cyan kayak CONNECT +
-            // outline emas + teks putih.
-            border = BorderStroke(1.dp, LuwakTokens.Gold),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.Transparent,
-                contentColor = LuwakTokens.White
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    LuwakTokens.ConnectGradient,
-                    RoundedCornerShape(LuwakTokens.ButtonRadius)
                 )
-        ) {
-            Text(
-                tr("Ekspor .lwk (tanpa kata sandi)"),
-                fontWeight = FontWeight.Bold
-            )
+            }
         }
-        Caption(tr("File .lwk, bisa diimpor balik."))
-        OutlinedButton(
-            onClick = {
-                val expiry = parseExpiry(day, month, year, hour, minute)
-                error = when {
-                    password.trim().length < 8 ->
-                        "Kata sandi minimal 8 karakter."
-                    password.trim() != passwordConfirm.trim() ->
-                        "Kata sandi tidak sama."
-                    expiry == null ->
-                        "Tanggal/jam masa berlaku tidak valid — " +
-                            "periksa lagi, atau kosongkan semua."
-                    else -> ""
-                }
-                if (error.isBlank() && expiry != null) {
-                    onExportLocked(
-                        password.trim(),
-                        promo,
-                        expiry,
-                        visible.filterValues { it }.keys,
-                        ConfigExporter.sanitizeFileName(
-                            fileNameInput, config
-                        )
+        val exportLocked: () -> Unit = {
+            val expiry = parseExpiry(day, month, year, hour, minute)
+            error = when {
+                password.trim().length < 8 ->
+                    "Kata sandi minimal 8 karakter " +
+                        "(spasi tepi tidak dihitung)."
+                password.trim() != passwordConfirm.trim() ->
+                    "Kata sandi tidak sama."
+                else -> expiryError(expiry)
+            }
+            if (error.isBlank() && expiry != null) {
+                onExportLocked(
+                    password.trim(),
+                    promo,
+                    expiry,
+                    visible.filterValues { it }.keys,
+                    ConfigExporter.sanitizeFileName(
+                        fileNameInput, config
                     )
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                tr("Ekspor Terkunci (kata sandi)"),
-                color = LuwakTokens.Gold
+                )
+            }
+        }
+        val qrPlain: () -> Unit = {
+            val expiry = parseExpiry(day, month, year, hour, minute)
+            error = expiryError(expiry)
+            if (error.isBlank() && expiry != null) {
+                onQrPlain(
+                    promo, expiry,
+                    ConfigExporter.sanitizeFileName(
+                        fileNameInput, config
+                    )
+                )
+            }
+        }
+        val qrLocked: () -> Unit = {
+            val expiry = parseExpiry(day, month, year, hour, minute)
+            error = when {
+                password.trim().length < 8 ->
+                    "Kata sandi minimal 8 karakter " +
+                        "(spasi tepi tidak dihitung)."
+                password.trim() != passwordConfirm.trim() ->
+                    "Kata sandi tidak sama."
+                else -> expiryError(expiry)
+            }
+            if (error.isBlank() && expiry != null) {
+                onQrLocked(
+                    password.trim(),
+                    promo,
+                    expiry,
+                    visible.filterValues { it }.keys,
+                    ConfigExporter.sanitizeFileName(
+                        fileNameInput, config
+                    )
+                )
+            }
+        }
+        if (hasPassword) {
+            ExportActionButton(
+                label = "Ekspor .lwk Terkunci (kata sandi)",
+                primary = true,
+                onClick = exportLocked,
+                modifier = Modifier.fillMaxWidth()
+            )
+            ExportActionButton(
+                label = "Ekspor .lwk (tanpa kata sandi)",
+                primary = false,
+                onClick = exportPlain,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            ExportActionButton(
+                label = "Ekspor .lwk (tanpa kata sandi)",
+                primary = true,
+                onClick = exportPlain,
+                modifier = Modifier.fillMaxWidth()
+            )
+            ExportActionButton(
+                label = "Ekspor .lwk Terkunci (kata sandi)",
+                primary = false,
+                onClick = exportLocked,
+                modifier = Modifier.fillMaxWidth()
             )
         }
+        Caption(
+            tr(
+                "Tanpa kunci: kata sandi & pilihan " +
+                    "Tersembunyi di atas diabaikan, semua " +
+                    "isi terbaca. File .lwk bisa diimpor balik."
+            )
+        )
         // 0.2.23 QR konfig: isi sama dengan ekspor .lwk
         // (promo + masa berlaku ikut), bisa disimpan PNG.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(
-                onClick = {
-                    val expiry = parseExpiry(day, month, year, hour, minute)
-                    error = if (expiry == null) {
-                        "Tanggal/jam masa berlaku tidak valid — " +
-                            "periksa lagi, atau kosongkan semua."
-                    } else {
-                        ""
-                    }
-                    if (error.isBlank() && expiry != null) {
-                        onQrPlain(
-                            promo, expiry,
-                            ConfigExporter.sanitizeFileName(
-                                fileNameInput, config
-                            )
-                        )
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(tr("Buat QR"), color = LuwakTokens.Cyan)
-            }
-            OutlinedButton(
-                onClick = {
-                    val expiry = parseExpiry(day, month, year, hour, minute)
-                    error = when {
-                        password.trim().length < 8 ->
-                            "Kata sandi minimal 8 karakter."
-                        password.trim() != passwordConfirm.trim() ->
-                            "Kata sandi tidak sama."
-                        expiry == null ->
-                            "Tanggal/jam masa berlaku tidak valid — " +
-                                "periksa lagi, atau kosongkan semua."
-                        else -> ""
-                    }
-                    if (error.isBlank() && expiry != null) {
-                        onQrLocked(
-                            password.trim(),
-                            promo,
-                            expiry,
-                            visible.filterValues { it }.keys,
-                            ConfigExporter.sanitizeFileName(
-                                fileNameInput, config
-                            )
-                        )
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(tr("Buat QR Terkunci"), color = LuwakTokens.Gold)
+            if (hasPassword) {
+                ExportActionButton(
+                    label = "Buat QR Terkunci (kata sandi)",
+                    primary = true,
+                    onClick = qrLocked,
+                    modifier = Modifier.weight(1f)
+                )
+                ExportActionButton(
+                    label = "Buat QR (tanpa kata sandi)",
+                    primary = false,
+                    onClick = qrPlain,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                ExportActionButton(
+                    label = "Buat QR (tanpa kata sandi)",
+                    primary = false,
+                    onClick = qrPlain,
+                    modifier = Modifier.weight(1f)
+                )
+                ExportActionButton(
+                    label = "Buat QR Terkunci (kata sandi)",
+                    primary = false,
+                    onClick = qrLocked,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
         Caption(
             tr(
                 "QR tanpa kata sandi terbaca siapa pun yang " +
-                    "memindai. QR terkunci minta kata sandi " +
-                    "saat diimpor. Isi terlalu besar untuk " +
-                    "satu QR ditolak jujur — pakai file .lwk."
+                    "memindai — kata sandi & pilihan " +
+                    "Tersembunyi di atas diabaikan. QR " +
+                    "terkunci minta kata sandi saat diimpor. " +
+                    "Isi terlalu besar untuk satu QR ditolak " +
+                    "jujur — pakai file .lwk."
             )
         )
+    }
+}
+
+/**
+ * Tombol aksi ekspor/QR (0.2.32): utama = gradasi
+ * merah-cyan + outline emas (pola CONNECT), sekunder =
+ * outline. Tinggi minimum 48dp (item 25).
+ */
+@Composable
+private fun ExportActionButton(
+    label: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (primary) {
+        Button(
+            onClick = onClick,
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            border = BorderStroke(1.dp, LuwakTokens.Gold),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.Transparent,
+                contentColor = LuwakTokens.White
+            ),
+            modifier = modifier
+                .heightIn(min = 48.dp)
+                .background(
+                    LuwakTokens.ConnectGradient,
+                    RoundedCornerShape(LuwakTokens.ButtonRadius)
+                )
+        ) {
+            Text(
+                tr(label),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            modifier = modifier.heightIn(min = 48.dp)
+        ) {
+            Text(
+                tr(label),
+                color = LuwakTokens.Gold,
+                fontSize = 13.sp
+            )
+        }
     }
 }
 
@@ -510,7 +629,7 @@ private fun FieldLabel(text: String) {
     Text(
         tr(text),
         color = LuwakTokens.Gold,
-        fontSize = 10.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,
@@ -521,7 +640,7 @@ private fun FieldLabel(text: String) {
 /** Keterangan satu baris abu-abu (0.1.93). */
 @Composable
 private fun Caption(text: String) {
-    Text(text, color = LuwakTokens.Muted, fontSize = 11.sp)
+    Text(text, color = LuwakTokens.Muted, fontSize = 12.sp)
 }
 
 /**
@@ -551,7 +670,10 @@ private fun PasswordExportField(
             keyboardType = KeyboardType.Password
         ),
         trailingIcon = {
-            IconButton(onClick = { visible = !visible }) {
+            IconButton(
+                onClick = { visible = !visible },
+                modifier = Modifier.size(44.dp)
+            ) {
                 Icon(
                     imageVector = if (visible) {
                         LuwakIcons.VisibilityOff
@@ -612,4 +734,44 @@ private fun parseExpiry(
         calendar.set(Calendar.MILLISECOND, 0)
         calendar.timeInMillis
     }.getOrNull()
+}
+
+/**
+ * Error masa berlaku untuk semua jalur ekspor/QR
+ * (0.2.32 item 24): kosong "" = sah (termasuk 0 =
+ * tanpa batas). Tanggal lampau DITOLAK — dulu diterima
+ * dan konfig hasil ekspor langsung mati/tidak bisa
+ * connect tanpa peringatan.
+ */
+private fun expiryError(expiry: Long?): String = when {
+    expiry == null ->
+        "Tanggal/jam masa berlaku tidak valid — " +
+            "periksa lagi, atau kosongkan semua."
+    expiry in 1..System.currentTimeMillis() ->
+        "Masa berlaku sudah lewat — konfig hasil ekspor " +
+            "langsung tidak bisa connect. Pilih tanggal " +
+            "sesudah sekarang, atau kosongkan semua " +
+            "untuk tanpa batas."
+    else -> ""
+}
+
+/**
+ * Pecah masa berlaku lama konfig jadi kolom
+ * Tgl/Bln/Tahun/Jam/Mnt zona WIB (Asia/Jakarta), sama
+ * dengan parseExpiry. 0/negatif = semua kosong.
+ */
+private fun expiryFields(epochMs: Long): List<String> {
+    if (epochMs <= 0L) return listOf("", "", "", "", "")
+    val calendar = Calendar.getInstance(
+        TimeZone.getTimeZone("Asia/Jakarta")
+    )
+    calendar.timeInMillis = epochMs
+    fun two(value: Int): String = value.toString().padStart(2, '0')
+    return listOf(
+        two(calendar.get(Calendar.DAY_OF_MONTH)),
+        two(calendar.get(Calendar.MONTH) + 1),
+        calendar.get(Calendar.YEAR).toString(),
+        two(calendar.get(Calendar.HOUR_OF_DAY)),
+        two(calendar.get(Calendar.MINUTE))
+    )
 }

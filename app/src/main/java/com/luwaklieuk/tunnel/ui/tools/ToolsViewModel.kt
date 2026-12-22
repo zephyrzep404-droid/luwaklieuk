@@ -204,6 +204,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Ping BENARAN: jalankan binary `ping -c 3` dan parse rata-rata rtt. */
     fun runPing() {
+        if (_uiState.value.pingRunning) return
         val host = serverHost ?: "1.1.1.1"
         _uiState.update {
             it.copy(pingRunning = true, pingResult = "Mengeping $host…")
@@ -269,6 +270,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
      * PublicIpInfo): HTTPS ipwho/ipinfo/ipapi/ipify,
      * IPv4+IPv6, lewat SOCKS tunnel bila terhubung. */
     fun checkIp() {
+        if (_uiState.value.ipRunning) return
         _uiState.update {
             it.copy(ipRunning = true, ipResult = "Mengecek IP publik…")
         }
@@ -341,6 +343,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
      * tunnel bila terhubung (jalur DNS sistem yang sama),
      * langsung via DnsClient bila tidak. */
     fun testDns() {
+        if (_uiState.value.dnsRunning) return
         val server = dnsServer ?: "1.1.1.1"
         _uiState.update {
             it.copy(
@@ -355,7 +358,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                         dnsRunning = false,
                         dnsResult = "Tes DNS gagal: sesi SOCKS " +
                             "tunnel tidak tersedia",
-                        notice = "Test DNS gagal: sesi SOCKS " +
+                        notice = "Tes DNS gagal: sesi SOCKS " +
                             "tunnel tidak tersedia"
                     )
                 }
@@ -376,7 +379,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                         lastDns = text, dnsRunning = false,
                         dnsResult = if (ok) text
                         else "Tes DNS gagal: $detail (via tunnel)",
-                        notice = if (ok) text else "Test DNS gagal: $detail"
+                        notice = if (ok) text else "Tes DNS gagal: $detail"
                     )
                 }
                 return@launch
@@ -397,7 +400,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                             lastDns = "DNS $server — Gagal: ${result.reason}",
                             dnsRunning = false,
                             dnsResult = "Tes DNS gagal: DNS $server — ${result.reason}",
-                            notice = "Test DNS gagal: ${result.reason}"
+                            notice = "Tes DNS gagal: ${result.reason}"
                         )
                     }
                 }
@@ -409,6 +412,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Hapus isi cacheDir aplikasi secara rekursif, laporkan byte yang dibebaskan. */
     fun clearCache() {
+        if (_uiState.value.cacheRunning) return
         _uiState.update {
             it.copy(cacheRunning = true, cacheResult = "Membersihkan cache…")
         }
@@ -591,9 +595,21 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                     "Load Balance ON — pilih Profil A dan B " +
                         "yang berbeda dulu"
                 } else if (enabled) {
-                    "Load Balance ON — CONNECT memakai " +
-                        "profil utama, gagal dicoba profil " +
-                        "kedua sekali"
+                    when (next.strategy) {
+                        LoadBalanceStrategy.FAILOVER ->
+                            "Load Balance ON — Profil A " +
+                                "dulu, gagal dicoba Profil " +
+                                "B sekali"
+                        LoadBalanceStrategy.FASTEST ->
+                            "Load Balance ON — ping " +
+                                "terakhir lebih kecil " +
+                                "dicoba dulu, gagal dicoba " +
+                                "profil lain sekali"
+                        LoadBalanceStrategy.ALTERNATE ->
+                            "Load Balance ON — giliran " +
+                                "A/B tiap CONNECT, gagal " +
+                                "dicoba profil lain sekali"
+                    }
                 } else {
                     "Load Balance OFF"
                 }
@@ -603,6 +619,21 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setLoadBalanceProfile(isA: Boolean, id: String) {
         val current = _uiState.value.loadBalance
+        val otherId = if (isA) {
+            current.profileBId
+        } else {
+            current.profileAId
+        }
+        if (id == otherId) {
+            _uiState.update {
+                it.copy(
+                    notice = "Profil yang sama tidak bisa " +
+                        "jadi A dan B — konfig itu sudah " +
+                        if (isA) "Profil B" else "Profil A"
+                )
+            }
+            return
+        }
         val next = if (isA) {
             current.copy(profileAId = id)
         } else {
@@ -780,6 +811,7 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun runDiagnostics() {
+        if (_uiState.value.diagnosticsRunning) return
         _uiState.update {
             it.copy(
                 diagnosticsRunning = true,

@@ -27,7 +27,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,10 +68,44 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * Agresif dibatasi [AUTO_PING_MAX_RECONNECT_ATTEMPTS] kali
  * berturut-turut tanpa ping sukses.
  */
+/**
+ * Mode Auto Ping efektif yang BENAR-BENAR jalan di
+ * service, cermin persis
+ * LuwakVpnService.effectiveAutoPingSettings (0.2.32
+ * item 3 — kalau logika service berubah, cermin ini
+ * wajib ikut): saklar utama Panel Log Mini OFF =
+ * Nonaktif sungguhan; saklar utama ON + Sambung ulang
+ * otomatis ON menimpa Nonaktif/Keep-alive jadi Agresif;
+ * saklar utama ON + mode Nonaktif saja = Keep-alive.
+ */
+internal fun effectiveAutoPingMode(
+    context: Context,
+    storedMode: AutoPingMode
+): AutoPingMode {
+    if (!AppSettingsStore.readAutoPingMasterEnabled(context)) {
+        return AutoPingMode.OFF
+    }
+    val connection =
+        AppSettingsStore.readConnectionSettings(context)
+    return when {
+        connection.autoReconnect &&
+            (storedMode == AutoPingMode.OFF ||
+                storedMode == AutoPingMode.KEEP_ALIVE) ->
+            AutoPingMode.AGGRESSIVE
+        storedMode == AutoPingMode.OFF ->
+            AutoPingMode.KEEP_ALIVE
+        else -> storedMode
+    }
+}
+
 @Composable
 fun AutoPingSettingsScreen(
     onSaved: (AutoPingSettings) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // 0.2.32 item 15: MainActivity memakai ini untuk
+    // dialog "perubahan belum disimpan" saat back/header
+    // kembali ditekan. Default no-op = pemanggil lama aman.
+    onDirtyChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     var settings by remember {
@@ -92,6 +128,31 @@ fun AutoPingSettingsScreen(
     }
     var notice by remember { mutableStateOf<String?>(null) }
     var noticeIsError by remember { mutableStateOf(false) }
+    // Snapshot tersimpan terakhir untuk deteksi
+    // perubahan belum-disimpan (item 15).
+    var savedSettings by remember { mutableStateOf(settings) }
+    val candidate = settings.copy(
+        stunPort = stunPortText.toIntOrNull() ?: -1,
+        intervalSec = intervalText.toIntOrNull() ?: -1,
+        timeoutSec = timeoutText.toIntOrNull() ?: -1,
+        failThreshold = thresholdText.toIntOrNull() ?: -1,
+        retryDelaySec = retryDelayText.toIntOrNull() ?: -1
+    )
+    val dirty = candidate != savedSettings
+    LaunchedEffect(dirty) { onDirtyChanged(dirty) }
+    // Keadaan penimpa mode (item 3), dibaca sekali saat
+    // halaman dibuka: saklar utama Panel Log Mini +
+    // Sambung ulang otomatis.
+    val masterEnabled = remember {
+        AppSettingsStore.readAutoPingMasterEnabled(context)
+    }
+    val autoReconnect = remember {
+        AppSettingsStore.readConnectionSettings(context)
+            .autoReconnect
+    }
+    val effectiveMode = effectiveAutoPingMode(
+        context, settings.mode
+    )
 
     fun applySettings(next: AutoPingSettings) {
         settings = next
@@ -115,7 +176,10 @@ fun AutoPingSettingsScreen(
         Text(
             tr(
                 "Ping berkala lewat tunnel, hasil tampil di log " +
-                    "Home. Berlaku langsung walau terhubung."
+                    "Home. Perubahan di halaman ini wajib " +
+                    "Simpan — keluar tanpa Simpan, perubahan " +
+                    "dibuang. Sesudah Simpan berlaku langsung " +
+                    "walau terhubung."
             ),
             color = LuwakTokens.Muted,
             fontSize = 11.sp
@@ -146,8 +210,10 @@ fun AutoPingSettingsScreen(
                 tr(
                     when (settings.mode) {
                         AutoPingMode.OFF ->
-                            "Tidak ada ping otomatis. Tunnel " +
-                                "dibiarkan apa adanya."
+                            "Nonaktif di sini saja belum " +
+                                "mematikan ping: saklar utama " +
+                                "di Panel Log Mini (Beranda) " +
+                                "yang menentukan."
                         AutoPingMode.KEEP_ALIVE ->
                             "Ping berkala, hasil di log. Koneksi " +
                                 "tidak disentuh walau ping gagal."
@@ -161,6 +227,39 @@ fun AutoPingSettingsScreen(
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr(
+                    when {
+                        !masterEnabled ->
+                            "Saklar utama Panel Log Mini OFF " +
+                                "— efektif: Nonaktif. Mode " +
+                                "apa pun di sini tidak jalan " +
+                                "sampai saklar utama ON."
+                        effectiveMode != settings.mode &&
+                            autoReconnect ->
+                            "Efektif: ${effectiveMode.label} " +
+                                "(bukan ${settings.mode.label}) " +
+                                "— Sambung ulang otomatis ON " +
+                                "memaksa Auto Ping Agresif."
+                        effectiveMode != settings.mode ->
+                            "Efektif: ${effectiveMode.label} " +
+                                "(bukan ${settings.mode.label}) " +
+                                "— saklar utama Panel Log " +
+                                "Mini ON menimpa Nonaktif " +
+                                "jadi Keep-alive."
+                        else ->
+                            "Efektif: ${effectiveMode.label}."
+                    }
+                ),
+                color = if (effectiveMode != settings.mode) {
+                    LuwakTokens.Gold
+                } else {
+                    LuwakTokens.Muted
+                },
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
             )
         }
 
@@ -416,6 +515,7 @@ fun AutoPingSettingsScreen(
                     } else {
                         val safe = candidate.sanitized()
                         AppSettingsStore.saveAutoPingSettings(context, safe)
+                        savedSettings = safe
                         applySettings(safe)
                         notice = "Auto Ping tersimpan: ${safe.summary()}"
                         noticeIsError = false

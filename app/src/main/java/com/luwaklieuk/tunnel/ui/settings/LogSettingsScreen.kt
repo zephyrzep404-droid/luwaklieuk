@@ -24,6 +24,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +55,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 @Composable
 fun LogSettingsScreen(
     onSaved: (LogSettings) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // 0.2.32 item 15: dialog belum-disimpan di
+    // MainActivity saat back/header kembali ditekan.
+    onDirtyChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val stored = remember { AppSettingsStore.readLogSettings(context) }
@@ -67,6 +71,12 @@ fun LogSettingsScreen(
     }
     var message by remember { mutableStateOf<String?>(null) }
     var messageIsError by remember { mutableStateOf(false) }
+    // Snapshot tersimpan terakhir (item 15).
+    var savedLog by remember { mutableStateOf(stored) }
+    val dirty = autoDelete != savedLog.autoDelete ||
+        maxLinesText != savedLog.maxLines.toString() ||
+        maxAgeText != savedLog.maxAgeHours.toString()
+    LaunchedEffect(dirty) { onDirtyChanged(dirty) }
 
     Column(
         modifier = modifier
@@ -78,6 +88,14 @@ fun LogSettingsScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Text(
+            tr(
+                "Perubahan di halaman ini wajib Simpan — " +
+                    "keluar tanpa Simpan, perubahan dibuang."
+            ),
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -203,6 +221,13 @@ fun LogSettingsScreen(
                         AppSettingsStore.saveLogSettings(
                             context, saved
                         )
+                        savedLog = saved
+                        // Samakan teks kolom ke nilai
+                        // tersimpan (sanitized) supaya
+                        // status belum-disimpan bersih.
+                        maxLinesText = saved.maxLines.toString()
+                        maxAgeText =
+                            saved.maxAgeHours.toString()
                         onSaved(saved)
                         messageIsError = false
                         message = if (saved.autoDelete) {

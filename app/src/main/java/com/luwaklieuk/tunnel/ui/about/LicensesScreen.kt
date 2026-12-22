@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.ui.about
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -95,9 +97,11 @@ private val LICENSE_ENTRIES = listOf(
         note = "Meneruskan paket TUN ke SOCKS lokal engine."
     ),
     LicenseEntry(
-        name = "JSch (fork mwiede, engine SSH)",
-        license = "Lisensi BSD JSch — lihat repo upstream",
-        note = "Client SSH untuk 4 mode SSH + SlowDNS."
+        name = "JSch 0.2.18 (fork mwiede, engine SSH)",
+        license = "Lisensi BSD JSch (teks lengkap di " +
+            "repo upstream mwiede/jsch)",
+        note = "Client SSH untuk 4 mode SSH + SlowDNS. " +
+            "Versi persis yang masuk APK: 0.2.18."
     ),
     LicenseEntry(
         name = "ZXing + ZXing Android Embedded (QR konfig)",
@@ -144,13 +148,62 @@ fun LicensesScreen(
                 color = LuwakTokens.Gold
             )
         }
-        Text(
-            "Luwaklieuk Tunnel VPN v${BuildConfig.VERSION_NAME} " +
-                "(${BuildConfig.VERSION_CODE})\n2026 © aconk&bhod team",
-            color = LuwakTokens.White,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
+        val context = LocalContext.current
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(LuwakTokens.Card)
+                .goldCornerLines(12.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                tr("Tentang"),
+                color = LuwakTokens.Gold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Luwaklieuk Tunnel VPN " +
+                    "v${BuildConfig.VERSION_NAME} " +
+                    "(${BuildConfig.VERSION_CODE})\n" +
+                    "2026 © aconk&bhod team",
+                color = LuwakTokens.White,
+                fontSize = 14.sp
+            )
+            Text(
+                "github.com/zephyrzep404-droid/luwaklieuk",
+                color = LuwakTokens.Cyan,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .clickable {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent
+                                        .ACTION_VIEW,
+                                    android.net.Uri.parse(
+                                        "https://github.com/" +
+                                            "zephyrzep404-droid/" +
+                                            "luwaklieuk"
+                                    )
+                                )
+                            )
+                        }
+                    }
+                    .padding(vertical = 4.dp)
+            )
+            Text(
+                tr(
+                    "Kode sumber dan laporan masalah " +
+                        "ada di repo itu. Lisensi " +
+                        "komponen pihak ketiga di bawah."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 12.sp
+            )
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(LICENSE_ENTRIES) { entry ->
                 Column(

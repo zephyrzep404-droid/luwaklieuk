@@ -112,6 +112,11 @@ fun LuwakDrawerContent(
     // tiga, logo MODE melayang Home dihapus.
     selectedMode: TunnelMode? = null,
     isConnected: Boolean = false,
+    // Audit v0.2.32: mode terkunci juga selama
+    // menghubungkan/memutus, bukan hanya CONNECTED.
+    // Pemanggil meneruskan modeLocked = status bukan
+    // DISCONNECTED; default mengikuti isConnected lama.
+    modeLocked: Boolean = isConnected,
     onModeSelected: (TunnelMode) -> Unit = {},
     customDnsEnabled: Boolean,
     onToggleCustomDns: () -> Unit,
@@ -278,7 +283,7 @@ fun LuwakDrawerContent(
         // Pengaturan Log 0.1.50: hapus log otomatis menurut
         // batas baris + umur jam yang diisi sendiri.
         DrawerRow(
-            LuwakIcons.Tune,
+            LuwakIcons.Terminal,
             "Pengaturan Log",
             onLogSettingsClick
         )
@@ -309,7 +314,9 @@ fun LuwakDrawerContent(
         // Terang Krem -> Terang Cyan, persisten, langsung
         // berlaku ke Home/panel/drawer (token warna).
         DrawerRow(
-            LuwakIcons.Tune,
+            // Ikon dibedakan (audit v0.2.32): Tema = mata
+            // (tampilan), Tune khusus Pengaturan Log.
+            LuwakIcons.Palette,
             "Tema",
             {
                 val next = when (LuwakThemeState.choice) {
@@ -353,7 +360,9 @@ fun LuwakDrawerContent(
             )
         }
         DrawerToggleRow(
-            icon = LuwakIcons.Feedback,
+            // Pulse = gelombang suara; Feedback khusus
+            // Kritik & Saran.
+            icon = LuwakIcons.Notifications,
             label = "Suara notifikasi",
             checked = soundOn,
             onToggle = {
@@ -366,7 +375,7 @@ fun LuwakDrawerContent(
         // Kartu Home 0.2.16: tampil/sembunyi sinkron geser
         // samping di Home, urutan terakhir dipertahankan.
         DrawerToggleRow(
-            icon = LuwakIcons.List,
+            icon = LuwakIcons.Home,
             label = "Kartu Jalur Terpilih",
             checked = "JALUR" !in homeCardsHidden,
             onToggle = { onToggleHomeCard("JALUR") }
@@ -378,13 +387,13 @@ fun LuwakDrawerContent(
             onToggle = { onToggleHomeCard("TRAFIK") }
         )
         DrawerToggleRow(
-            icon = LuwakIcons.Description,
+            icon = LuwakIcons.Image,
             label = "Kartu Banner Promosi",
             checked = "BANNER" !in homeCardsHidden,
             onToggle = { onToggleHomeCard("BANNER") }
         )
         DrawerToggleRow(
-            icon = LuwakIcons.Description,
+            icon = LuwakIcons.Terminal,
             label = "Panel Log Mini",
             checked = logOverlayEnabled,
             onToggle = onToggleLogOverlay,
@@ -397,16 +406,33 @@ fun LuwakDrawerContent(
         Text(tr("SSH"), color = LuwakTokens.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
         DrawerModeGrid(
             listOf(TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET, TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD),
-            selectedMode, onModeSelected
+            selectedMode, modeLocked, onModeSelected
         )
         Text(tr("LAINNYA"), color = LuwakTokens.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 4.dp))
         DrawerModeGrid(
             listOf(TunnelMode.V2RAY, TunnelMode.UDP_CUSTOM, TunnelMode.SLOW_DNS, TunnelMode.OPEN_VPN, TunnelMode.PSIPHON, TunnelMode.SHADOWSOCKS, TunnelMode.WIREGUARD, TunnelMode.HYSTERIA2),
-            selectedMode, onModeSelected
+            selectedMode, modeLocked, onModeSelected
         )
         Text(
-            tr(if (isConnected) "Mode terkunci saat CONNECTED. UDP Custom & Psiphon belum tersedia." else "Ketuk mode = buka editor mode itu. UDP Custom & Psiphon belum tersedia."),
-            color = LuwakTokens.Muted, fontSize = 10.sp,
+            // Helper jujur (audit v0.2.32): mode sama
+            // dengan konfig aktif = edit konfig aktif,
+            // mode beda = buat konfig baru; UDP Custom &
+            // Psiphon belum bisa connect (badge BELUM).
+            tr(
+                if (modeLocked) {
+                    "Mode terkunci selama " +
+                        "menghubungkan/terhubung. " +
+                        "UDP Custom & Psiphon belum " +
+                        "bisa connect."
+                } else {
+                    "Ketuk mode sama = edit konfig " +
+                        "aktif. Mode beda = buat " +
+                        "konfig baru mode itu. " +
+                        "UDP Custom & Psiphon belum " +
+                        "bisa connect."
+                }
+            ),
+            color = LuwakTokens.Muted, fontSize = 11.sp,
             modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 10.dp)
         )
         DrawerSectionTitle("TENTANG")
@@ -424,7 +450,9 @@ fun LuwakDrawerContent(
         // Telegram resmi (0.2.27): tautan dari pemilik,
         // dibuka di aplikasi Telegram/browser.
         DrawerRow(
-            LuwakIcons.Share,
+            // Public = kanal publik; Share bukan lagi
+            // ikon Telegram.
+            LuwakIcons.Send,
             "Telegram",
             {
                 runCatching {
@@ -611,6 +639,7 @@ private fun DrawerRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 44.dp)
                 .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
                 .clickable(onClick = onClick)
                 .padding(horizontal = 2.dp, vertical = 5.dp)
@@ -632,7 +661,7 @@ private fun DrawerRow(
                     Text(
                         tr(subtitle),
                         color = LuwakTokens.Muted,
-                        fontSize = 9.5.sp,
+                        fontSize = 11.sp,
                         maxLines = subtitleMaxLines,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -701,6 +730,7 @@ private fun DrawerToggleRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
             .clickable(onClick = onToggle)
             .padding(horizontal = 2.dp, vertical = 2.dp)
@@ -742,6 +772,7 @@ private fun DrawerToggleRow(
 private fun DrawerModeGrid(
     modes: List<TunnelMode>,
     selectedMode: TunnelMode?,
+    modeLocked: Boolean,
     onModeSelected: (TunnelMode) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -755,8 +786,17 @@ private fun DrawerModeGrid(
                     val unavailable = !mode.engineReady
                     Row(
                         modifier = Modifier.weight(1f)
-                            .heightIn(min = 34.dp)
-                            .alpha(if (unavailable) 0.45f else 1f)
+                            // Area ketuk chip 40dp (audit
+                            // v0.2.32); font/logo/padding
+                            // mengikuti mock chip drawer.
+                            .heightIn(min = 40.dp)
+                            .alpha(
+                                when {
+                                    unavailable -> 0.45f
+                                    modeLocked -> 0.55f
+                                    else -> 1f
+                                }
+                            )
                             .clip(RoundedCornerShape(10.dp))
                             .background(
                                 if (selected) LuwakTokens.Gold.copy(alpha = 0.16f)
@@ -767,40 +807,51 @@ private fun DrawerModeGrid(
                                 if (selected) LuwakTokens.GoldSolid else LuwakTokens.CardBorder,
                                 RoundedCornerShape(10.dp)
                             )
-                            .clickable { onModeSelected(mode) }
-                            .padding(horizontal = 7.dp, vertical = 6.dp),
+                            .clickable(enabled = !modeLocked) {
+                                onModeSelected(mode)
+                            }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Image(
                             painter = painterResource(R.drawable.luwak_logo),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                                 .clip(CircleShape)
                                 .border(1.dp, LuwakTokens.Gold, CircleShape)
                         )
                         Text(
+                            // Nama penuh satu baris (mock
+                            // chip): font 10sp + logo 16dp +
+                            // padding 6dp; ellipsis hanya
+                            // pengaman HP sangat sempit.
                             tr(mode.drawerLabel()),
                             color = LuwakTokens.White,
-                            fontSize = 11.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(start = 6.dp)
+                            modifier = Modifier.weight(1f).padding(start = 5.dp)
                         )
-                        if (selected) {
-                            Text(
-                                tr("AKTIF"),
-                                color = LuwakTokens.Gold,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .border(1.dp, LuwakTokens.GoldSolid, RoundedCornerShape(99.dp))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
+                        // Badge DIPILIH (dulu AKTIF yang
+                        // menyesatkan: menandai mode
+                        // terpilih, bukan konfig aktif) dan
+                        // BELUM untuk mode tanpa engine.
+                        if (selected || unavailable) {
+                            Column(
+                                horizontalAlignment =
+                                    Alignment.End,
+                                verticalArrangement =
+                                    Arrangement.spacedBy(2.dp)
+                            ) {
+                                if (selected) {
+                                    DrawerModeBadge("DIPILIH")
+                                }
+                                if (unavailable) {
+                                    DrawerModeBadge("BELUM")
+                                }
+                            }
                         }
                     }
                 }
@@ -808,6 +859,25 @@ private fun DrawerModeGrid(
             }
         }
     }
+}
+
+@Composable
+private fun DrawerModeBadge(label: String) {
+    Text(
+        tr(label),
+        color = LuwakTokens.Gold,
+        fontSize = 7.5.sp,
+        fontWeight = FontWeight.ExtraBold,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .border(
+                1.dp, LuwakTokens.GoldSolid,
+                RoundedCornerShape(99.dp)
+            )
+            .padding(horizontal = 3.dp, vertical = 1.dp)
+    )
 }
 
 private fun TunnelMode.drawerLabel(): String = when (this) {

@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -199,9 +201,29 @@ fun ConfigScreen(
     var backupPassword by remember { mutableStateOf("") }
     var backupPasswordRepeat by remember { mutableStateOf("") }
     if (showBackupDialog) {
-        val passwordOk = backupPassword.isEmpty() ||
-            (backupPassword.trim().length >= 8 &&
-                backupPassword == backupPasswordRepeat)
+        // 0.2.32 (item 19): aturan spasi tepi SAMA dengan
+        // ekspor terkunci — dipotong (trim) sebelum
+        // dihitung, dibandingkan, dan dipakai. Dulu
+        // validasi trim tapi ulangan dibandingkan apa
+        // adanya, jadi " kata1234 " vs "kata1234" ditolak
+        // padahal kata sandi efektifnya sama.
+        val trimmedPassword = backupPassword.trim()
+        val passwordReason = when {
+            backupPassword.isEmpty() -> ""
+            trimmedPassword.isEmpty() ->
+                "Kata sandi hanya berisi spasi — kosongkan " +
+                    "untuk tanpa kata sandi, atau isi " +
+                    "minimal 8 karakter."
+            trimmedPassword.length < 8 ->
+                "Kata sandi minimal 8 karakter " +
+                    "(spasi tepi tidak dihitung)."
+            trimmedPassword != backupPasswordRepeat.trim() ->
+                "Ulangi kata sandi belum sama."
+            state.servers.isEmpty() ->
+                "Belum ada konfig untuk dicadangkan."
+            else -> ""
+        }
+        val passwordOk = passwordReason.isEmpty()
         AlertDialog(
             onDismissRequest = {
                 showBackupDialog = false
@@ -216,28 +238,40 @@ fun ConfigScreen(
                         color = LuwakTokens.Muted,
                         fontSize = 12.sp
                     )
-                    OutlinedTextField(
+                    BackupPasswordField(
+                        label = "Kata sandi (opsional, min. 8)",
                         value = backupPassword,
-                        onValueChange = { backupPassword = it },
-                        label = { Text(tr("Kata sandi (opsional, min. 8)")) },
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        onValueChange = { backupPassword = it }
                     )
                     if (backupPassword.isNotEmpty()) {
-                        OutlinedTextField(
+                        BackupPasswordField(
+                            label = "Ulangi kata sandi",
                             value = backupPasswordRepeat,
                             onValueChange = {
                                 backupPasswordRepeat = it
-                            },
-                            label = { Text(tr("Ulangi kata sandi")) },
-                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            }
                         )
                     }
                     Text(
-                        if (backupPassword.isEmpty()) {
+                        tr(
+                            "Spasi di awal/akhir kata sandi " +
+                                "diabaikan (dipotong), sama " +
+                                "seperti ekspor terkunci."
+                        ),
+                        color = LuwakTokens.Muted,
+                        fontSize = 12.sp
+                    )
+                    if (passwordReason.isNotEmpty()) {
+                        // Alasan tombol mati ditulis, bukan
+                        // tombol abu-abu tanpa penjelasan.
+                        Text(
+                            tr(passwordReason),
+                            color = LuwakTokens.Danger,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Text(
+                        if (trimmedPassword.isEmpty()) {
                             tr("Tanpa kata sandi, file berisi kredensial apa adanya — simpan hanya di tempat yang kamu percaya.")
                         } else {
                             tr("File terenkripsi kata sandi. Kalau kata sandi lupa, cadangan tidak bisa dibuka lagi.")
@@ -250,7 +284,7 @@ fun ConfigScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val password = backupPassword
+                        val password = trimmedPassword
                             .takeIf { it.isNotEmpty() }
                         showBackupDialog = false
                         backupPassword = ""
@@ -274,6 +308,9 @@ fun ConfigScreen(
     // Pulihkan: cadangan terkunci minta kata sandi.
     if (state.pendingBackupLockedName != null) {
         var restorePassword by remember { mutableStateOf("") }
+        var restorePasswordVisible by remember {
+            mutableStateOf(false)
+        }
         AlertDialog(
             onDismissRequest = { viewModel.cancelPendingBackup() },
             title = { Text(tr("Cadangan Terkunci")) },
@@ -288,19 +325,63 @@ fun ConfigScreen(
                         value = restorePassword,
                         onValueChange = { restorePassword = it },
                         label = { Text(tr("Kata sandi")) },
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        visualTransformation = if (
+                            restorePasswordVisible
+                        ) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = {
+                                    restorePasswordVisible =
+                                        !restorePasswordVisible
+                                },
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (
+                                        restorePasswordVisible
+                                    ) {
+                                        LuwakIcons.VisibilityOff
+                                    } else {
+                                        LuwakIcons.Visibility
+                                    },
+                                    contentDescription = if (
+                                        restorePasswordVisible
+                                    ) {
+                                        tr("Sembunyikan kata sandi")
+                                    } else {
+                                        tr("Lihat kata sandi")
+                                    },
+                                    tint = LuwakTokens.Muted
+                                )
+                            }
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        tr(
+                            "Spasi di awal/akhir diabaikan " +
+                                "(dipotong), sama seperti " +
+                                "saat cadangan dibuat."
+                        ),
+                        color = LuwakTokens.Muted,
+                        fontSize = 12.sp
                     )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.unlockPendingBackup(restorePassword)
+                        viewModel.unlockPendingBackup(
+                            restorePassword.trim()
+                        )
                         restorePassword = ""
                     },
-                    enabled = restorePassword.isNotEmpty() &&
+                    enabled = restorePassword.trim().isNotEmpty() &&
                         !state.importRunning
                 ) { Text(tr("Buka Cadangan")) }
             },
@@ -388,11 +469,13 @@ fun ConfigScreen(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 0.1.94 batch 2 ringkas: tombol pendek sebaris,
-        // garis emas hanya di kartu daftar server. (mock disetujui
-        // conk): tombol Tempel Link/Akun, Impor, Ekspor
-        // di ATAS, daftar server + Ping Semua di bawah.
-        // Judul "Konfig" ada di header MainActivity.
+        // 0.2.32 (item 17): tombol berkelompok —
+        // TAMBAH KONFIG / BAGIKAN / CADANGAN. Dulu 7
+        // tombol datar dan tidak tertulis bahwa Ekspor
+        // hanya untuk konfig aktif. Judul "Konfig" ada
+        // di header MainActivity. Tinggi tombol 44dp
+        // (item 25, dulu 40dp).
+        ConfigGroupLabel("TAMBAH KONFIG")
         Button(
             onClick = { showPasteDialog = true },
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
@@ -406,7 +489,7 @@ fun ConfigScreen(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp)
+                .height(44.dp)
                 .background(
                     LuwakTokens.ConnectGradient,
                     RoundedCornerShape(LuwakTokens.ButtonRadius)
@@ -429,23 +512,15 @@ fun ConfigScreen(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Pink),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(40.dp)
+                modifier = Modifier.weight(1f).height(44.dp)
             ) { Text(tr("Impor"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(
-                onClick = onExportClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                border = BorderStroke(1.dp, LuwakTokens.Cyan),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(40.dp)
-            ) { Text(tr("Ekspor"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = { setEditorTarget(EditorTarget.New) },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(40.dp)
+                modifier = Modifier.weight(1f).height(44.dp)
             ) { Text(tr("Manual"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
         // 0.2.23 QR konfig: pindai kamera / QR dari
@@ -460,7 +535,7 @@ fun ConfigScreen(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(40.dp)
+                modifier = Modifier.weight(1f).height(44.dp)
             ) { Text(tr("Pindai QR"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onQrImageClick,
@@ -468,9 +543,28 @@ fun ConfigScreen(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(40.dp)
+                modifier = Modifier.weight(1f).height(44.dp)
             ) { Text(tr("QR dari Gambar"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
+        ConfigGroupLabel("BAGIKAN")
+        OutlinedButton(
+            onClick = onExportClick,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+            border = BorderStroke(1.dp, LuwakTokens.Cyan),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+            modifier = Modifier.fillMaxWidth().height(44.dp)
+        ) { Text(tr("Ekspor / Buat QR"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+        Text(
+            tr(
+                "Ekspor & QR hanya untuk konfig aktif " +
+                    "(tanda Aktif di Daftar Server), " +
+                    "bukan semua konfig."
+            ),
+            color = LuwakTokens.Muted,
+            fontSize = 12.sp
+        )
+        ConfigGroupLabel("CADANGAN")
         // 0.2.24 cadangkan/pulihkan semua konfig.
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -483,7 +577,7 @@ fun ConfigScreen(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(40.dp)
+                modifier = Modifier.weight(1f).height(44.dp)
             ) { Text(tr("Cadangkan Semua"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onRestoreClick,
@@ -491,21 +585,25 @@ fun ConfigScreen(
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(40.dp)
+                modifier = Modifier.weight(1f).height(44.dp)
             ) { Text(tr("Pulihkan"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
-        // 0.1.46: satu baris saja (mock disetujui user).
         Text(
-            tr(".lwk • JSON terbuka • link URI • .ovpn • QR • cadangan"),
+            tr(
+                "Cadangan berisi semua konfig di daftar. " +
+                    "Format: .lwk • JSON terbuka • link " +
+                    "URI • .ovpn • QR • cadangan."
+            ),
             color = LuwakTokens.Muted,
-            fontSize = 11.sp
+            fontSize = 12.sp
         )
-        // Banner hasil aksi terakhir (impor/manual/edit):
-        // berhasil = border cyan + jalan jelas ke Home untuk
-        // CONNECT; gagal = border merah + alasan ringkas.
-        // Border status itu dipertahankan (0.1.65) karena
-        // warnanya membawa arti; garis emas sudut ditambah
-        // seperti kartu lain, keadaan netral hanya garis emas.
+        // Banner hasil aksi terakhir (0.2.32 item 18):
+        // status ditulis ulang per aksi di ViewModel —
+        // berhasil aksi itu = hijau, gagal = merah,
+        // netral/berjalan = emas. Tombol Ke Home —
+        // CONNECT hanya bila aksi itu baru menjadikan
+        // konfig aktif (lastMessageShowConnect); ping
+        // gagal tidak hijau dan tidak ada tombol itu.
         // Bisa ditutup, tidak menempel selamanya.
         if (state.lastMessage.isNotBlank()) {
             val ok = state.lastImportOk
@@ -514,35 +612,44 @@ fun ConfigScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                     .background(LuwakTokens.InnerCard)
-                    .then(
-                        if (ok == null) {
-                            Modifier
-                        } else {
-                            Modifier.border(
-                                1.dp,
-                                if (ok) {
-                                    LuwakTokens.Cyan
-                                } else {
-                                    LuwakTokens.Danger
-                                },
-                                RoundedCornerShape(
-                                    LuwakTokens.ChipRadius
-                                )
-                            )
-                        }
+                    .border(
+                        1.dp,
+                        when (ok) {
+                            true -> LuwakTokens.Green
+                            false -> LuwakTokens.Danger
+                            null -> LuwakTokens.Gold
+                        },
+                        RoundedCornerShape(LuwakTokens.ChipRadius)
                     )
                     .goldCornerLines(LuwakTokens.ChipRadius)
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Text(
+                    when (ok) {
+                        true -> tr("✓ Berhasil")
+                        false -> tr("⚠ Gagal")
+                        null -> tr("Info")
+                    },
+                    color = when (ok) {
+                        true -> LuwakTokens.Green
+                        false -> LuwakTokens.Danger
+                        null -> LuwakTokens.Gold
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
                 Row(verticalAlignment = Alignment.Top) {
                     Text(
                         state.lastMessage,
                         color = LuwakTokens.White,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = { viewModel.clearMessage() }) {
+                    IconButton(
+                        onClick = { viewModel.clearMessage() },
+                        modifier = Modifier.size(44.dp)
+                    ) {
                         Icon(
                             imageVector = LuwakIcons.Close,
                             contentDescription = tr("Tutup pesan"),
@@ -550,7 +657,7 @@ fun ConfigScreen(
                         )
                     }
                 }
-                if (ok == true) {
+                if (state.lastMessageShowConnect) {
                     Button(
                         onClick = onBackToHome,
                         shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
@@ -561,7 +668,7 @@ fun ConfigScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
+                            .height(44.dp)
                             .background(
                                 LuwakTokens.ConnectGradient,
                                 RoundedCornerShape(LuwakTokens.ButtonRadius)
@@ -580,7 +687,7 @@ fun ConfigScreen(
             Text(
                 tr("Belum ada konfig — impor file atau buat manual di atas."),
                 color = LuwakTokens.Muted,
-                fontSize = 12.sp
+                fontSize = 13.sp
             )
         } else {
             Row(
@@ -606,7 +713,7 @@ fun ConfigScreen(
                         disabledContentColor = LuwakTokens.White
                     ),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier.height(36.dp).then(
+                    modifier = Modifier.height(44.dp).then(
                         if (state.autoPingRunning) {
                             Modifier.background(LuwakTokens.InnerCard, RoundedCornerShape(LuwakTokens.ButtonRadius))
                         } else {
@@ -643,7 +750,7 @@ fun ConfigScreen(
             Text(
                 tr("Ketuk baris = jadikan aktif. Ping Semua = ping host tiap server, bukan kecepatan tunnel."),
                 color = LuwakTokens.Muted,
-                fontSize = 11.sp
+                fontSize = 12.sp
             )
             val fastest = state.servers.firstOrNull { it.id == state.fastestServerId }
             if (fastest != null && fastest.id != state.activeConfigId) {
@@ -654,7 +761,7 @@ fun ConfigScreen(
                         containerColor = LuwakTokens.Pink,
                         contentColor = LuwakTokens.OnPink
                     ),
-                    modifier = Modifier.fillMaxWidth().height(40.dp)
+                    modifier = Modifier.fillMaxWidth().height(44.dp)
                 ) {
                     Text("${tr("Pakai yang tercepat")}: ${fastest.config.name} (${fastest.lastPingMs}ms)", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -711,7 +818,7 @@ private fun ServerRow(
                 }
             )
             .clickable(onClick = onSelect)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -727,9 +834,11 @@ private fun ServerRow(
                     // 0.1.76 A1: nama konfig emas di latar
                     // kartu gelap (kontras ~8,95:1).
                     color = LuwakTokens.Gold,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    // Nama panjang membungkus 2 baris,
+                    // bukan kepotong ellipsis (item 29).
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
@@ -762,57 +871,124 @@ private fun ServerRow(
                     )
                 }
             }
-            // 0.1.46 kartu ringkas: mode + port satu baris,
-            // hasil ping ditempel bila sudah pernah dicek.
+            // 0.2.32 (item 29): mode · host:port · ping.
+            // Host di daftar konfig sendiri boleh tampil
+            // (ini bukan log yang dibagikan). Ping yang
+            // tidak merespons ditulis apa adanya.
             Text(
                 text = buildString {
                     append(config.mode.label)
-                    if (config.serverPort > 0) append(" · ${config.serverPort}")
+                    if (config.serverHost.isNotBlank()) {
+                        append(" · ${config.serverHost}")
+                        if (config.serverPort > 0) {
+                            append(":${config.serverPort}")
+                        }
+                    } else if (config.serverPort > 0) {
+                        append(" · port ${config.serverPort}")
+                    }
                     when {
                         server.lastPingMs != null ->
                             append(" · ping ${server.lastPingMs}ms")
                         server.lastPingAtMillis != null &&
                             config.serverHost.isNotBlank() ->
-                            append(" · ping timeout")
+                            append(" · ping tidak merespons")
                     }
                 },
                 color = LuwakTokens.Muted,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 maxLines = 2
             )
             if (config.sourceFileName.isNotBlank()) {
                 Text(
                     tr("File: ") + config.sourceFileName,
                     color = LuwakTokens.Muted,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onEdit, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = LuwakIcons.Edit,
                 contentDescription = "${tr("Edit konfig")} ${config.name}",
                 tint = LuwakTokens.Cyan,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
-        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onToggleFavorite, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = if (server.favorite) LuwakIcons.Star else LuwakIcons.StarBorder,
                 contentDescription = if (server.favorite) tr("Hapus dari favorit") else tr("Jadikan favorit"),
                 tint = if (server.favorite) LuwakTokens.Cyan else LuwakTokens.Muted,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
-        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = LuwakIcons.Delete,
                 contentDescription = "${tr("Hapus konfig")} ${config.name}",
                 tint = LuwakTokens.Danger,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
     }
+}
+
+/** Label grup tombol Konfig (0.2.32 item 17). */
+@Composable
+private fun ConfigGroupLabel(text: String) {
+    Text(
+        tr(text),
+        color = LuwakTokens.Gold,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 6.dp)
+    )
+}
+
+/**
+ * Kolom kata sandi cadangan + ikon mata (0.2.32
+ * item 19), pola sama ekspor/editor. Area ketuk
+ * mata 44dp (item 25).
+ */
+@Composable
+private fun BackupPasswordField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(tr(label)) },
+        visualTransformation = if (visible) {
+            VisualTransformation.None
+        } else {
+            PasswordVisualTransformation()
+        },
+        trailingIcon = {
+            IconButton(
+                onClick = { visible = !visible },
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    imageVector = if (visible) {
+                        LuwakIcons.VisibilityOff
+                    } else {
+                        LuwakIcons.Visibility
+                    },
+                    contentDescription = if (visible) {
+                        "${tr("Sembunyikan")} ${tr(label)}"
+                    } else {
+                        "${tr("Lihat")} ${tr(label)}"
+                    },
+                    tint = LuwakTokens.Muted
+                )
+            }
+        },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
 }

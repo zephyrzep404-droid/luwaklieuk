@@ -134,8 +134,12 @@ fun FeedbackScreen(
         return feedbackBody(category, title, message, technicalInfo)
     }
 
-    fun copyToClipboard(body: String) {
-        val text = "Untuk: $FEEDBACK_EMAIL\n" +
+    fun copyToClipboard(
+        body: String,
+        destinationLabel: String =
+            "Untuk: $FEEDBACK_EMAIL"
+    ) {
+        val text = destinationLabel + "\n" +
             "Subjek: ${feedbackSubject(category, title)}\n\n" + body
         val clipboard = context.getSystemService(
             Context.CLIPBOARD_SERVICE
@@ -187,7 +191,10 @@ fun FeedbackScreen(
                 "Luwaklieuk tidak mengirim apa pun sendiri."
             statusIsError = false
         } catch (e: ActivityNotFoundException) {
-            copyToClipboard(body)
+            copyToClipboard(
+                body,
+                "Untuk: Issue repo Luwaklieuk (publik)"
+            )
             statusText = "Tidak ada browser di perangkat ini. " +
                 "Teks sudah disalin ke clipboard — tempel " +
                 "manual ke Issue repo atau email."
@@ -197,7 +204,11 @@ fun FeedbackScreen(
 
     fun copyText() {
         val body = validatedBody() ?: return
-        copyToClipboard(body)
+        copyToClipboard(
+            body,
+            "Untuk: pengembang Luwaklieuk " +
+                "(email $FEEDBACK_EMAIL / Issue repo)"
+        )
         statusText = "Teks tersalin ke clipboard — tempel ke " +
             "email atau chat, kirim ke $FEEDBACK_EMAIL."
         statusIsError = false
@@ -246,7 +257,7 @@ fun FeedbackScreen(
                     .padding(LuwakTokens.CardPadding)
             ) {
                 Text(
-                    tr("Dua pilihan kirim: email ke pengembang (pribadi, lewat aplikasi email perangkatmu) atau Issue repo (publik, terbaca siapa saja, perlu akun GitHub, bisa dicek pengembang berdua). Teks sudah terisi; kamu tetap menekan kirim/Submit sendiri. Jangan tulis password atau kredensial di mana pun."),
+                    tr("Email (pribadi) atau Issue repo (publik). Kamu yang menekan kirim/Submit. Jangan tulis password/kredensial."),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp
                 )
@@ -271,8 +282,8 @@ fun FeedbackScreen(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false,
+                            maxLines = 2,
+                            softWrap = true,
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(
@@ -320,7 +331,7 @@ fun FeedbackScreen(
                     onValueChange = { title = it },
                     label = { Text(tr("Judul")) },
                     placeholder = {
-                        Text(tr("Ringkasan singkat, mis. CONNECT gagal di mode SSH TLS"))
+                        Text(tr("Mis. CONNECT gagal di SSH TLS"))
                     },
                     singleLine = true,
                     colors = feedbackFieldColors(),
@@ -335,8 +346,7 @@ fun FeedbackScreen(
                     placeholder = {
                         Text(
                             tr(
-                                "Ceritakan kritik/saranmu, atau untuk " +
-                                    "bug: langkahnya, yang terjadi, dan " +
+                                "Langkah, yang terjadi, " +
                                     "yang diharapkan."
                             )
                         )

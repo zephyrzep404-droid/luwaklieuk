@@ -1,6 +1,8 @@
 package com.luwaklieuk.tunnel.ui.config
 
+import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.V2RayProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -126,6 +128,67 @@ class ConfigEditorValidationTest {
             )
         )
         assertEquals("dns", error?.fieldKey)
+    }
+
+    @Test
+    fun openVpnProfilKosongDitolak() {
+        val error = validateDraftDetailed(
+            ConfigDraft(
+                name = "Dummy OpenVPN kosong",
+                mode = TunnelMode.OPEN_VPN,
+                serverHost = "vpn.example.com",
+                serverPort = "1194",
+                rawOvpnConfig = ""
+            )
+        )
+        assertEquals("rawOvpn", error?.fieldKey)
+    }
+
+    @Test
+    fun slowDnsDotTanpa853Ditolak() {
+        val error = validateDraftDetailed(
+            ConfigDraft(
+                name = "Dummy SlowDNS DoT",
+                mode = TunnelMode.SLOW_DNS,
+                sshUsername = "dummy",
+                sshPassword = "dummy",
+                dnsttServerName = "t.example.com",
+                dnsttPublicKey = "a".repeat(64),
+                slowDnsType = SlowDnsType.DOT,
+                slowDnsResolver = "dns.example"
+            )
+        )
+        assertEquals("slowDnsResolver", error?.fieldKey)
+    }
+
+    @Test
+    fun uuidBentukSalahDitolak() {
+        val error = validateDraftDetailed(
+            ConfigDraft(
+                name = "Dummy VLESS",
+                mode = TunnelMode.V2RAY,
+                serverHost = "vless.example.com",
+                serverPort = "443",
+                v2rayProtocol = V2RayProtocol.VLESS,
+                v2rayUuid = "bukan-uuid"
+            )
+        )
+        assertEquals("uuid", error?.fieldKey)
+    }
+
+    @Test
+    fun pinHysteriaBentukSalahDitolak() {
+        val error = validateDraftDetailed(
+            ConfigDraft(
+                name = "Dummy Hysteria2",
+                mode = TunnelMode.HYSTERIA2,
+                serverHost = "hy.example.com",
+                serverPort = "443",
+                hysteriaAuth = "dummy",
+                hysteriaPinSha256 = "abc123"
+            )
+        )
+        assertEquals("hysteriaPin", error?.fieldKey)
     }
 
     @Test

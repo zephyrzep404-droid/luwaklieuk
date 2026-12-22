@@ -34,22 +34,36 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 /**
  * Panduan Token Payload & Remote Proxy (drawer > TENTANG),
  * gaya Luwaklieuk. Isi jujur: yang didukung engine SSH
- * ditandai jalan; yang belum terverifikasi semantiknya
+ * ditandai didukung; yang belum jalan
  * ditandai belum, bukan dikarang.
  */
 private data class GuideEntry(
     val title: String,
     val body: String,
-    val supported: Boolean
+    // null = tanpa tanda (mis. Mulai Cepat).
+    val supported: Boolean?
 )
 
 private val GUIDE_ENTRIES = listOf(
+    GuideEntry(
+        "Mulai Cepat",
+        "1. Impor konfig atau buat baru di menu Konfig. " +
+            "2. Ketuk konfig itu supaya jadi konfig aktif. " +
+            "3. Di Beranda, ketuk CONNECT dan tunggu " +
+            "tulisan CONNECTED. 4. Cek hasilnya: buka " +
+            "Utilitas > Cek IP Publik — IP yang tampil " +
+            "harus IP server, bukan IP jaringanmu. " +
+            "5. Selesai memakai, ketuk DISCONNECT. " +
+            "Kalau gagal, baca baris terakhir Panel Log " +
+            "Mini: di situ tertulis sebab gagalnya.",
+        null
+    ),
     GuideEntry(
         "Metode Gabungan",
         "Payload / Enhanced / TLS/SNI / SlowDNS bisa digabung " +
             "per konfig (editor > Lanjutan > Metode Gabungan). " +
             "Cari SNI? Ketuk chip SSH TLS/SNI di Home, atau " +
-            "nyalakan metode TLS/SNI di editor — field SNI " +
+            "nyalakan metode TLS/SNI di editor — kolom SNI " +
             "tampil di bagian inti editor bila TLS aktif. SSH " +
             "Mode Standard atau HCR (HTTP CONNECT ke host:port " +
             "akun, lalu TLS opsional). Urutan nyata SSH: " +
@@ -61,7 +75,7 @@ private val GUIDE_ENTRIES = listOf(
             "SSH diteruskan via UDPGW/BadVPN bila server " +
             "menjalankan badvpn-udpgw (editor > Lanjutan, " +
             "default 127.0.0.1:7300 di server); itu bukan " +
-            "protokol UDP Custom dan akun UDP Custom tidak " +
+            "jalur UDP Custom dan akun UDP Custom tidak " +
             "kompatibel dengannya.",
         true
     ),
@@ -100,24 +114,25 @@ private val GUIDE_ENTRIES = listOf(
     ),
     GuideEntry(
         "Token belum didukung",
-        "[raw] [real_raw] [realData] [netData]: semantiknya " +
-            "belum terverifikasi di Luwaklieuk, jadi kosong + " +
-            "catatan log. Token tak dikenal dibiarkan apa " +
+        "[raw] [real_raw] [realData] [netData]: belum " +
+            "didukung di Luwaklieuk, jadi kosong + catatan " +
+            "di log. Token tak dikenal dibiarkan apa " +
             "adanya + catatan.",
         false
     ),
     GuideEntry(
         "Pecah kiriman (split/delay)",
         "[split] [splitNoDelay] [instant_split] memecah " +
-            "kiriman socket tanpa jeda. [delay] " +
+            "kiriman tanpa jeda. [delay] " +
             "[delay_split] [split_delay] jeda 1 detik sebelum " +
-            "potongan berikutnya. Benar-benar write terpisah.",
+            "potongan berikutnya. Tiap potongan benar-benar " +
+            "dikirim terpisah.",
         true
     ),
     GuideEntry(
         "Rotasi varian",
         "[rotate=a;b;c] memilih varian berurutan tiap " +
-            "percobaan connect (indeks tercatat di log). " +
+            "percobaan connect (pilihan tercatat di log). " +
             "[random=a;b;c] memilih acak. Untuk host/proxy/" +
             "SNI/payload, mis. Host: [rotate=a.com;b.com]. " +
             "[rotate]/[random] tanpa daftar = kosong + log.",
@@ -132,7 +147,7 @@ private val GUIDE_ENTRIES = listOf(
         true
     ),
     GuideEntry(
-        "Engine proxy SSH",
+        "Cara kerja proxy SSH",
         "http = HTTP CONNECT (+auth), https = TLS ke proxy " +
             "lalu CONNECT, socks5 = handshake SOCKS5 (+auth), " +
             "socks4/socks4a = handshake SOCKS4/4a. Skema lain " +
@@ -141,7 +156,7 @@ private val GUIDE_ENTRIES = listOf(
         true
     ),
     GuideEntry(
-        "SlowDNS resolver",
+        "Resolver SlowDNS",
         "Jenis Otomatis/UDP/DoH/DoT. Otomatis ditebak dari " +
             "bentuk: URL https = DoH, akhiran :853 = DoT, " +
             "selain itu UDP (kosong = 8.8.8.8:53). NS + kunci " +
@@ -153,10 +168,15 @@ private val GUIDE_ENTRIES = listOf(
         "V2Ray: TLS/SNI/allowInsecure/REALITY nyata lewat " +
             "Xray hanya untuk VMess/VLESS/Trojan; sub-protokol " +
             "Shadowsocks/WireGuard/SOCKS5/HTTP menyimpannya " +
-            "saja (diabaikan saat connect). " +
-            "Payload/SlowDNS di atas Xray belum dipakai. " +
+            "saja (diabaikan saat connect). SlowDNS + " +
+            "V2Ray sudah jalan sejak v0.2.25 untuk " +
+            "VMess/VLESS/Trojan transport WebSocket tanpa " +
+            "TLS/REALITY/flow; gabungan di luar itu " +
+            "ditolak dengan pesan jelas saat CONNECT. " +
+            "Payload di atas V2Ray belum dipakai. " +
             "OpenVPN memakai TLS profil .ovpn-nya. Psiphon & " +
-            "UDP Custom: metode tersimpan, engine belum ada. " +
+            "UDP Custom: metode tersimpan, belum bisa " +
+            "connect. " +
             "SNI UDP kosong = otomatis pakai host.",
         false
     )
@@ -205,7 +225,7 @@ fun GuideScreen(
                 .padding(bottom = 16.dp)
         ) {
             Text(
-                tr("Ketuk judul untuk membuka isi. Semua penjelasan lama tetap lengkap di dalam lipatan."),
+                tr("Ketuk judul untuk membuka isinya."),
                 color = LuwakTokens.Muted, fontSize = 11.sp,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
@@ -228,8 +248,16 @@ fun GuideScreen(
                             .padding(vertical = 10.dp)
                     ) {
                         Text(
-                            tr(entry.title) + if (entry.supported) tr(" • didukung") else tr(" • belum"),
-                            color = if (entry.supported) LuwakTokens.Gold else LuwakTokens.Danger,
+                            tr(entry.title) + when (entry.supported) {
+                                true -> tr(" • didukung")
+                                false -> tr(" • belum")
+                                null -> ""
+                            },
+                            color = if (entry.supported == false) {
+                                LuwakTokens.Danger
+                            } else {
+                                LuwakTokens.Gold
+                            },
                             fontSize = 13.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -102,6 +103,7 @@ fun StatusConnectRow(
                         )
                         .border(1.dp, Color.White, CircleShape)
                 )
+                Column {
                 Text(
                     text = state.statusText,
                     color = LuwakTokens.White,
@@ -120,6 +122,24 @@ fun StatusConnectRow(
                     softWrap = false,
                     modifier = Modifier.padding(start = 7.dp)
                 )
+                // Legenda titik emas (audit v0.2.32): teks
+                // CONNECTED tetap polos, subteks kecil yang
+                // menjelaskan internet belum terbukti.
+                if (state.connectionState ==
+                        ConnectionState.CONNECTED &&
+                    state.internetProof !=
+                        InternetProof.VERIFIED
+                ) {
+                    Text(
+                        text = "internet belum terbukti",
+                        color = LuwakTokens.Gold,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(start = 7.dp)
+                    )
+                }
+                }
             }
         }
         ConnectButton(

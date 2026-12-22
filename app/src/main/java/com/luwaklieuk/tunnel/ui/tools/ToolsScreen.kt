@@ -3,6 +3,9 @@ package com.luwaklieuk.tunnel.ui.tools
 import com.luwaklieuk.tunnel.ui.i18n.tr
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +33,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +47,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -92,6 +100,39 @@ fun ToolsScreen(
     var focusedAction by remember {
         mutableStateOf<ToolsAction?>(null)
     }
+    // 0.2.32: rahasia tampil tersamar dulu (item 40),
+    // detail Ganti IP dilipat (item 34), notice hasil
+    // alat auto-scroll + jam + ✕ (item 14).
+    var showHotspotPassword by remember { mutableStateOf(false) }
+    var showShareCode by remember { mutableStateOf(false) }
+    var showIpRenewDetail by remember { mutableStateOf(false) }
+    val toolsScrollState = rememberScrollState()
+    var noticeTime by remember { mutableStateOf<String?>(null) }
+    // Balik dari Pengaturan/role asisten = status Asisten
+    // Digital + Load Balance dibaca ulang (item 34).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshIpRenew()
+                viewModel.refreshLoadBalance()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    LaunchedEffect(state.notice) {
+        if (state.notice != null) {
+            noticeTime = java.text.SimpleDateFormat(
+                "HH:mm:ss", java.util.Locale.getDefault()
+            ).format(java.util.Date())
+            toolsScrollState.animateScrollTo(0)
+        } else {
+            noticeTime = null
+        }
+    }
 
     // Izin runtime hotspot — wajib untuk startLocalOnlyHotspot
     // (SSID/password info sensitif). Android 13+ (API 33):
@@ -131,6 +172,8 @@ fun ToolsScreen(
     }
 
     LaunchedEffect(Unit) {
+        // Hasil lama dibersihkan saat masuk halaman.
+        viewModel.clearNotice()
         viewModel.refreshLoadBalance()
         viewModel.refreshIpRenew()
     }
@@ -200,7 +243,7 @@ fun ToolsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(toolsScrollState)
             .padding(
                 start = 12.dp, end = 12.dp,
                 top = 12.dp, bottom = 20.dp
@@ -211,18 +254,40 @@ fun ToolsScreen(
         // Hasil rinci tiap alat tampil sekali di kartu notice
         // ini; tombolnya cukup label + hasil ringkas (0.1.68:
         // "ketuk untuk cek" yang berulang dihapus).
-        state.notice?.let {
-            Text(
-                it,
-                color = LuwakTokens.White,
-                fontSize = 12.sp,
+        state.notice?.let { notice ->
+            Row(
+                verticalAlignment = Alignment.Top,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
                     .background(LuwakTokens.InnerCardTintCyan)
                     .goldCornerLines(LuwakTokens.ChipRadius)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        notice,
+                        color = LuwakTokens.White,
+                        fontSize = 12.sp
+                    )
+                    noticeTime?.let { jam ->
+                        Text(
+                            jam,
+                            color = LuwakTokens.Muted,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+                Text(
+                    "✕",
+                    color = LuwakTokens.Cyan,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clickable { viewModel.clearNotice() }
+                        .padding(start = 8.dp)
+                )
+            }
         }
 
         // ------------------------------------------------------- Per-app VPN ---
@@ -280,18 +345,24 @@ fun ToolsScreen(
             ToolActionRow(
                 label = "Ping Host",
                 caption = "ICMP ke host aktif / 1.1.1.1.",
-                value = state.lastPingMs?.let { "${it}ms" },
+                value = if (state.pingRunning) {
+                    "berjalan…"
+                } else {
+                    state.lastPingMs?.let { "${it}ms" }
+                },
+                enabled = !state.pingRunning,
                 onClick = viewModel::runPing
             )
             ToolRowDivider()
             ToolActionRow(
                 label = "Cek IP Publik",
                 caption = "IP + provider terlihat kini.",
-                value = if (state.lastIp == "—") {
-                    tr("Cek")
-                } else {
-                    state.lastIp
+                value = when {
+                    state.ipRunning -> "berjalan…"
+                    state.lastIp == "—" -> tr("Cek")
+                    else -> state.lastIp
                 },
+                enabled = !state.ipRunning,
                 onClick = viewModel::checkIp
             )
             ToolRowDivider()
@@ -301,12 +372,14 @@ fun ToolsScreen(
                 // lastDns rinci tampil di notice; baris cukup
                 // OK/Gagal supaya tidak dobel.
                 value = when {
+                    state.dnsRunning -> "berjalan…"
                     state.lastDns == "—" -> null
                     state.lastDns.contains(
                         "gagal", ignoreCase = true
                     ) -> "Gagal"
                     else -> "OK"
                 },
+                enabled = !state.dnsRunning,
                 onClick = viewModel::testDns
             )
         }
@@ -321,7 +394,9 @@ fun ToolsScreen(
                 // dibagikan. Di daftar cukup baris inti ini;
                 // teks penuhnya tetap di halaman fokus
                 // Hotspot (drawer langsung ke sana).
-                caption = "Internet & tunnel TIDAK dibagikan.",
+                caption = "Internet & tunnel TIDAK dibagikan. " +
+                    "Butuh izin Wi-Fi terdekat (Android 13+) " +
+                    "atau lokasi (Android 12 ke bawah).",
                 checked = state.hotspotEnabled,
                 onToggle = {
                     if (state.hotspotEnabled) {
@@ -340,11 +415,15 @@ fun ToolsScreen(
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                state.hotspotPassword?.let {
-                    Text(
-                        tr("Password: $it"),
-                        color = LuwakTokens.White,
-                        fontSize = 12.sp
+                state.hotspotPassword?.let { password ->
+                    SecretRow(
+                        label = "Password",
+                        value = password,
+                        visible = showHotspotPassword,
+                        onToggleVisible = {
+                            showHotspotPassword =
+                                !showHotspotPassword
+                        }
                     )
                 }
             }
@@ -356,8 +435,19 @@ fun ToolsScreen(
         ToolsGroupCard {
             ToolSwitchRow(
                 label = "Load Balance",
-                caption = "Dua profil: utama gagal, " +
-                    "cadangan otomatis dicoba sekali.",
+                caption = when (state.loadBalance.strategy) {
+                    LoadBalanceStrategy.FAILOVER ->
+                        "Failover A→B: Profil A dulu, " +
+                            "gagal → Profil B sekali."
+                    LoadBalanceStrategy.FASTEST ->
+                        "Tercepat dulu: ping terakhir " +
+                            "lebih kecil dicoba dulu, " +
+                            "gagal → profil lain sekali."
+                    LoadBalanceStrategy.ALTERNATE ->
+                        "Bergantian: giliran A/B tiap " +
+                            "CONNECT, gagal → profil " +
+                            "lain sekali."
+                },
                 checked = state.loadBalance.enabled,
                 onToggle = {
                     viewModel.setLoadBalanceEnabled(
@@ -390,9 +480,9 @@ fun ToolsScreen(
             Text(
                 tr(
                     "Jujur: dua profil tidak jalan " +
-                        "bersamaan — CONNECT memakai " +
-                        "profil utama, gagal dicoba " +
-                        "profil kedua sekali."
+                        "bersamaan — satu dicoba dulu " +
+                        "sesuai strategi di atas, gagal " +
+                        "baru profil lain dicoba sekali."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
@@ -410,6 +500,18 @@ fun ToolsScreen(
                 checked = state.shareEnabled,
                 onToggle = viewModel::toggleShareTunnel
             )
+            Text(
+                tr(
+                    "Butuh CONNECTED dulu (OpenVPN tidak " +
+                        "bisa). Siapa pun di jaringan yang " +
+                        "sama yang tahu kode ini bisa " +
+                        "memakai tunnel dan kuota akunmu — " +
+                        "matikan sesudah dipakai."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
             if (state.shareEnabled) {
                 Text(
                     tr(
@@ -421,35 +523,16 @@ fun ToolsScreen(
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 4.dp)
                 )
-                Text(
-                    tr(
-                        "Username & password: " +
-                            "${state.shareCode ?: "—"}"
-                    ),
-                    color = LuwakTokens.Cyan,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    tr(
-                        "Hanya perangkat di jaringan " +
-                            "yang sama. Matikan sesudah " +
-                            "dipakai."
-                    ),
-                    color = LuwakTokens.Muted,
-                    fontSize = 11.sp
-                )
-            } else {
-                Text(
-                    tr(
-                        "Butuh CONNECTED dulu. Perangkat " +
-                            "lain memakai tunnel lo lewat " +
-                            "proxy ini."
-                    ),
-                    color = LuwakTokens.Muted,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                state.shareCode?.let { code ->
+                    SecretRow(
+                        label = "Username & password",
+                        value = code,
+                        visible = showShareCode,
+                        onToggleVisible = {
+                            showShareCode = !showShareCode
+                        }
+                    )
+                }
             }
         }
 
@@ -465,6 +548,7 @@ fun ToolsScreen(
                 } else {
                     "Jalankan"
                 },
+                enabled = !state.diagnosticsRunning,
                 onClick = viewModel::runDiagnostics
             )
             state.diagnosticsLines.forEach { line ->
@@ -529,12 +613,78 @@ fun ToolsScreen(
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
+            Text(
+                tr(
+                    "Ringkas: butuh peran Asisten Digital " +
+                        "agar bisa mencoba mode pesawat " +
+                        "sesaat. Koneksi putus sesaat dan " +
+                        "IP baru tidak dijamin berbeda."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Text(
+                tr(
+                    if (showIpRenewDetail) "Tutup rincian"
+                    else "Baca rincian"
+                ),
+                color = LuwakTokens.Cyan,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clickable {
+                        showIpRenewDetail = !showIpRenewDetail
+                    }
+                    .padding(vertical = 4.dp)
+            )
+            if (showIpRenewDetail) {
+                Text(
+                    tr(
+                        "Penjelasan izin: Android tidak " +
+                            "mengizinkan aplikasi biasa " +
+                            "mengubah mode pesawat. Fitur " +
+                            "ini meminta peran asisten " +
+                            "digital, mencoba menyalakan " +
+                            "mode pesawat sesaat lalu " +
+                            "mematikannya, dan memeriksa " +
+                            "nilai sistem sesudahnya. Bila " +
+                            "HP menolak, hasilnya disebut " +
+                            "gagal jujur dan lo diarahkan " +
+                            "ke pengaturan manual — tidak " +
+                            "pura-pura berhasil. Selama " +
+                            "mode pesawat menyala koneksi " +
+                            "putus sesaat dan tunnel bisa " +
+                            "reconnect. IP baru tidak " +
+                            "dijamin berbeda, tergantung " +
+                            "operator."
+                    ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp
+                )
+            }
             ToolRowDivider()
             ToolActionRow(
                 label = "Aktifkan Asisten Digital",
-                caption = "Android meminta peran asisten " +
-                    "untuk fitur ini.",
-                value = "Aktifkan",
+                caption = when {
+                    state.ipRenewAssistant.contains(
+                        "aktif sebagai"
+                    ) -> "Sudah aktif sebagai asisten digital."
+                    state.ipRenewAssistant.contains(
+                        "tidak mendukung"
+                    ) -> "HP ini tidak mendukung peran itu."
+                    else -> "Android meminta peran asisten " +
+                        "untuk fitur ini."
+                },
+                value = when {
+                    state.ipRenewAssistant.contains(
+                        "aktif sebagai"
+                    ) -> "Aktif"
+                    state.ipRenewAssistant.contains(
+                        "tidak mendukung"
+                    ) -> "Tidak didukung"
+                    else -> "Aktifkan"
+                },
                 onClick = {
                     val intent = IpRenewEngine
                         .requestAssistantIntent(context)
@@ -559,6 +709,7 @@ fun ToolsScreen(
                 } else {
                     "Jalankan"
                 },
+                enabled = !state.ipRenewRunning,
                 onClick = viewModel::renewIpNow
             )
             ToolRowDivider()
@@ -576,28 +727,6 @@ fun ToolsScreen(
                     }
                 }
             )
-            Text(
-                tr(
-                    "Penjelasan izin: Android tidak " +
-                        "mengizinkan aplikasi biasa " +
-                        "mengubah mode pesawat. Fitur ini " +
-                        "meminta peran asisten digital, " +
-                        "mencoba menyalakan mode pesawat " +
-                        "sesaat lalu mematikannya, dan " +
-                        "memeriksa nilai sistem sesudahnya. " +
-                        "Bila HP menolak, hasilnya disebut " +
-                        "gagal jujur dan lo diarahkan ke " +
-                        "pengaturan manual — tidak " +
-                        "pura-pura berhasil. Selama mode " +
-                        "pesawat menyala koneksi putus " +
-                        "sesaat dan tunnel bisa reconnect. " +
-                        "IP baru tidak dijamin berbeda, " +
-                        "tergantung operator."
-                ),
-                color = LuwakTokens.Muted,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 6.dp)
-            )
         }
 
         // ---------------------------------------------------------- Cache ---
@@ -606,7 +735,12 @@ fun ToolsScreen(
             ToolActionRow(
                 label = "Bersihkan Cache",
                 caption = "Cache Luwaklieuk saja, hasil KB.",
-                value = tr("Bersihkan"),
+                value = if (state.cacheRunning) {
+                    "berjalan…"
+                } else {
+                    tr("Bersihkan")
+                },
+                enabled = !state.cacheRunning,
                 onClick = viewModel::clearCache
             )
         }
@@ -641,13 +775,37 @@ fun ToolsScreen(
                     state.profileNames.entries
                         .sortedBy { it.value }
                         .forEach { (id, name) ->
+                            val otherId = if (forA) {
+                                state.loadBalance.profileBId
+                            } else {
+                                state.loadBalance.profileAId
+                            }
+                            val currentId = if (forA) {
+                                state.loadBalance.profileAId
+                            } else {
+                                state.loadBalance.profileBId
+                            }
+                            val isOther = id == otherId
+                            val suffix = when {
+                                isOther && forA ->
+                                    " (sudah Profil B)"
+                                isOther ->
+                                    " (sudah Profil A)"
+                                id == currentId ->
+                                    " (terpilih)"
+                                else -> ""
+                            }
                             Text(
-                                name,
-                                color = LuwakTokens.White,
+                                name + suffix,
+                                color = if (isOther) {
+                                    LuwakTokens.Muted
+                                } else {
+                                    LuwakTokens.White
+                                },
                                 fontSize = 14.sp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .clickable(enabled = !isOther) {
                                         viewModel
                                             .setLoadBalanceProfile(
                                                 forA, id
@@ -729,7 +887,7 @@ private fun ToolRowTexts(
             color = LuwakTokens.Muted,
             fontSize = 11.sp,
             // 0.2.17: caption keselamatan terbaca penuh.
-            maxLines = 2,
+            maxLines = 3,
             softWrap = true
         )
     }
@@ -789,13 +947,14 @@ private fun ToolActionRow(
     label: String,
     caption: String,
     value: String?,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clickable { onClick() }
+            .clickable(enabled = enabled) { onClick() }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -807,11 +966,17 @@ private fun ToolActionRow(
         if (value != null) {
             Text(
                 value,
-                color = LuwakTokens.Cyan,
+                color = if (enabled) {
+                    LuwakTokens.Cyan
+                } else {
+                    LuwakTokens.Muted
+                },
                 fontSize = 12.sp,
                 maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.padding(end = 4.dp)
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .widthIn(max = 110.dp)
+                    .padding(end = 4.dp)
             )
         }
         Text(
@@ -867,6 +1032,7 @@ private fun FocusedToolContent(
                 "Hasilnya berapa KB yang dibebaskan."
         ToolsAction.PER_APP_VPN -> ""
     }
+    var showPassword by remember { mutableStateOf(false) }
     val running = when (action) {
         ToolsAction.PING -> state.pingRunning
         ToolsAction.CHECK_IP -> state.ipRunning
@@ -928,11 +1094,14 @@ private fun FocusedToolContent(
                     fontSize = 14.sp
                 )
             }
-            state.hotspotPassword?.let {
-                Text(
-                    tr("Password: $it"),
-                    color = LuwakTokens.White,
-                    fontSize = 14.sp
+            state.hotspotPassword?.let { password ->
+                SecretRow(
+                    label = "Password",
+                    value = password,
+                    visible = showPassword,
+                    onToggleVisible = {
+                        showPassword = !showPassword
+                    }
                 )
             }
         }
@@ -1020,6 +1189,7 @@ private fun StrategyChips(
                 tr(strategy.label),
                 color = LuwakTokens.White,
                 fontSize = 11.sp,
+                softWrap = true,
                 fontWeight = if (isSelected) {
                     FontWeight.Bold
                 } else {
@@ -1079,6 +1249,7 @@ private fun IntervalChips(
                 tr("$minutes mnt"),
                 color = LuwakTokens.White,
                 fontSize = 11.sp,
+                softWrap = true,
                 fontWeight = if (isSelected) {
                     FontWeight.Bold
                 } else {
@@ -1118,5 +1289,59 @@ private fun IntervalChips(
                     )
             )
         }
+    }
+}
+
+/** Rahasia (password hotspot / kode Bagikan Tunnel):
+ * tersamar •••••• dulu, ketuk Lihat untuk tampil,
+ * Salin menyalin nilai aslinya (item 40). */
+@Composable
+private fun SecretRow(
+    label: String,
+    value: String,
+    visible: Boolean,
+    onToggleVisible: () -> Unit
+) {
+    val context = LocalContext.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+    ) {
+        Text(
+            tr(label) + ": " +
+                if (visible) value else "••••••",
+            color = LuwakTokens.White,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            tr(if (visible) "Sembunyikan" else "Lihat"),
+            color = LuwakTokens.Cyan,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clickable { onToggleVisible() }
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+        )
+        Text(
+            tr("Salin"),
+            color = LuwakTokens.Cyan,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clickable {
+                    val clipboard = context.getSystemService(
+                        Context.CLIPBOARD_SERVICE
+                    ) as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText(label, value)
+                    )
+                }
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+        )
     }
 }

@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.LogKind
+import com.luwaklieuk.tunnel.core.LogSanitizer
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
@@ -82,6 +83,7 @@ import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.update.UpdateChecker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
@@ -163,6 +165,38 @@ fun HomeScreen(
         mutableStateOf(
             AppSettingsStore.readHomeLogExpanded(homeContext)
         )
+    }
+    // Petunjuk seret kartu sekali tampil (audit v0.2.32):
+    // tampil sesi pertama saja, lalu ditandai sudah
+    // dilihat di prefs yang sama dengan pengaturan Home.
+    var showDragHint by remember {
+        mutableStateOf(
+            !homeContext.getSharedPreferences(
+                AppSettingsStore.PREFS_NAME,
+                Context.MODE_PRIVATE
+            ).getBoolean("home_card_drag_hint_shown_v1", false)
+        )
+    }
+    LaunchedEffect(Unit) {
+        if (showDragHint) {
+            homeContext.getSharedPreferences(
+                AppSettingsStore.PREFS_NAME,
+                Context.MODE_PRIVATE
+            ).edit()
+                .putBoolean("home_card_drag_hint_shown_v1", true)
+                .apply()
+        }
+    }
+    // Snackbar Urungkan sesudah kartu disembunyikan
+    // dengan seret samping (audit v0.2.32).
+    var hiddenCardUndo by remember {
+        mutableStateOf<String?>(null)
+    }
+    LaunchedEffect(hiddenCardUndo) {
+        if (hiddenCardUndo != null) {
+            delay(5_000L)
+            hiddenCardUndo = null
+        }
     }
     // IP otomatis (0.1.68): Home tampil = cek IP sekarang
     // (provider sebelum connect, config sesudah connect);
@@ -257,6 +291,75 @@ fun HomeScreen(
                 onClick = onToggleConnection,
                 modifier = Modifier.fillMaxWidth()
             )
+            // Peringatan mode-beda tepat di bawah CONNECT
+            // (audit v0.2.32; dulu terkubur di bawah
+            // tumpukan kartu), teks dipersingkat.
+            val activeModeWarning = state.config?.mode
+            if (activeModeWarning != null &&
+                state.selectedMode != activeModeWarning
+            ) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr(
+                        "Mode dipilih " +
+                            "${state.selectedMode.label} beda " +
+                            "dari konfig aktif " +
+                            "(${activeModeWarning.label}). " +
+                            "CONNECT ditolak \u2014 ketuk mode " +
+                            "${state.selectedMode.label} di " +
+                            "drawer untuk buat konfig baru, " +
+                            "atau mode " +
+                            "${activeModeWarning.label} " +
+                            "untuk edit konfig aktif."
+                    ),
+                    color = LuwakTokens.Danger,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            LuwakTokens.CardTintPink,
+                            RoundedCornerShape(
+                                LuwakTokens.CardRadius
+                            )
+                        )
+                        .goldCornerLines()
+                        .padding(LuwakTokens.CardPadding)
+                )
+            }
+            if (showDragHint) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        tr(
+                            "Tekan lama kartu lalu seret " +
+                                "naik/turun untuk tukar " +
+                                "urutan; seret samping " +
+                                "untuk menyembunyikan."
+                        ),
+                        color = LuwakTokens.Muted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        tr("Mengerti"),
+                        color = LuwakTokens.Cyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .clickable { showDragHint = false }
+                            .padding(
+                                horizontal = 8.dp,
+                                vertical = 11.dp
+                            )
+                    )
+                }
+            }
             Spacer(Modifier.height(4.dp))
             // Kartu Home 0.2.16: Jalur/Trafik/Banner/Panel
             // Log satu tumpukan di bawah CONNECT. Tekan
@@ -347,6 +450,7 @@ fun HomeScreen(
                                         dragOffsetY = 0f
                                         if (dismiss) {
                                             onHideHomeCard(cardId)
+                                            hiddenCardUndo = cardId
                                         }
                                     },
                                     onDragCancel = {
@@ -486,33 +590,6 @@ fun HomeScreen(
                         }
                     }
                 }
-                val activeMode = state.config?.mode
-                if (activeMode != null &&
-                    state.selectedMode != activeMode
-                ) {
-                    Text(
-                        "Mode terpilih ${state.selectedMode.label} " +
-                            "beda dari konfig aktif " +
-                            "(${activeMode.label}). CONNECT tidak " +
-                            "jalan dengan mode lain di atas konfig " +
-                            "ini \u2014 buka drawer garis tiga, " +
-                            "ketuk mode " +
-                            "${state.selectedMode.label} untuk buat " +
-                            "konfig mode itu di editor, atau ketuk " +
-                            "mode ${activeMode.label} untuk " +
-                            "edit/memakai konfig aktif.",
-                        color = LuwakTokens.Danger,
-                        fontSize = 12.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                LuwakTokens.CardTintPink,
-                                RoundedCornerShape(LuwakTokens.CardRadius)
-                            )
-                            .goldCornerLines()
-                            .padding(LuwakTokens.CardPadding)
-                    )
-                }
                 if (state.selectedMode == TunnelMode.V2RAY) {
                     V2RayOptions(
                         state = state,
@@ -523,6 +600,47 @@ fun HomeScreen(
                     )
                 }
                 Spacer(Modifier.height(12.dp))
+            }
+        }
+        // Snackbar Urungkan (audit v0.2.32): overlay
+        // bawah Home, hilang sendiri 5 detik; Urungkan
+        // menampilkan lagi kartu yang baru disembunyikan
+        // lewat toggle yang sama dengan drawer.
+        hiddenCardUndo?.let { cardId ->
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .background(
+                        LuwakTokens.InnerCard,
+                        RoundedCornerShape(12.dp)
+                    )
+                    .border(
+                        1.dp, LuwakTokens.Gold,
+                        RoundedCornerShape(12.dp)
+                    )
+                    .padding(start = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    tr("Kartu disembunyikan"),
+                    color = LuwakTokens.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                TextButton(
+                    onClick = {
+                        onToggleHomeCard(cardId)
+                        hiddenCardUndo = null
+                    },
+                    modifier = Modifier.heightIn(min = 44.dp)
+                ) {
+                    Text(
+                        tr("Urungkan"),
+                        color = LuwakTokens.Cyan,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
         // 0.2.31 (B2 mock conk): logo MODE melayang
@@ -689,6 +807,7 @@ private fun LogOverlayPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 44.dp)
                 .clickable { onToggleExpanded() },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -709,13 +828,14 @@ private fun LogOverlayPanel(
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
+                    .heightIn(min = 40.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .border(
                         1.dp, LuwakTokens.Cyan,
                         RoundedCornerShape(999.dp)
                     )
                     .clickable { countOpen = !countOpen }
-                    .padding(horizontal = 9.dp, vertical = 3.dp)
+                    .padding(horizontal = 9.dp, vertical = 11.dp)
             )
             CollapseChevron(
                 expanded = expanded,
@@ -771,6 +891,7 @@ private fun LogOverlayPanel(
                                 },
                                 RoundedCornerShape(999.dp)
                             )
+                            .heightIn(min = 40.dp)
                             .clickable {
                                 count = option
                                 countOpen = false
@@ -780,7 +901,7 @@ private fun LogOverlayPanel(
                                     )
                             }
                             .padding(
-                                horizontal = 12.dp, vertical = 3.dp
+                                horizontal = 12.dp, vertical = 10.dp
                             )
                     )
                 }
@@ -789,9 +910,12 @@ private fun LogOverlayPanel(
         Spacer(Modifier.height(8.dp))
         if (lastLogs.isEmpty()) {
             Text(
-                text = tr("Belum ada log"),
-                color = LuwakTokens.White,
-                fontSize = 12.sp
+                text = tr(
+                    "Belum ada log \u2014 aktivitas " +
+                        "koneksi akan tampil di sini."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.5.sp
             )
         } else {
             Column(
@@ -808,7 +932,13 @@ private fun LogOverlayPanel(
                         LogKind.GREEN -> LuwakTokens.Green
                     }
                     Text(
-                        line.displayText,
+                        // Audit v0.2.32: alamat server tidak
+                        // tampil mentah di layar (screenshot
+                        // aman); port tetap tampil. Salin/
+                        // ekspor tetap sanitasi penuh lama.
+                        LogSanitizer.sanitizeForDisplay(
+                            line.displayText
+                        ),
                         color = color,
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace
@@ -822,7 +952,7 @@ private fun LogOverlayPanel(
         Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(
@@ -838,19 +968,33 @@ private fun LogOverlayPanel(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
+                        .heightIn(min = 40.dp)
                         .clickable { action() }
-                        .padding(vertical = 4.dp)
+                        .padding(
+                            horizontal = 6.dp, vertical = 11.dp
+                        )
                 )
             }
             Spacer(Modifier.weight(1f))
-            Text(
-                text = "Auto Ping",
-                color = LuwakTokens.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false
-            )
+            Column {
+                Text(
+                    text = "Auto Ping",
+                    color = LuwakTokens.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                // Subtitle saklar utama (audit v0.2.32):
+                // switch ini yang menentukan ping jalan.
+                Text(
+                    text = tr("saklar utama"),
+                    color = LuwakTokens.Muted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
             Switch(
                 checked = autoPingOn,
                 onCheckedChange = { enabled ->
@@ -918,7 +1062,7 @@ private fun BannerPromosiCard(
             Text(
                 tr("BANNER PROMOSI"),
                 color = LuwakTokens.Gold,
-                fontSize = 8.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
@@ -929,14 +1073,16 @@ private fun BannerPromosiCard(
                         1.dp, LuwakTokens.Gold,
                         RoundedCornerShape(999.dp)
                     )
+                    .heightIn(min = 40.dp)
                     .clickable { onToggleExpanded() }
-                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                    .padding(horizontal = 10.dp, vertical = 11.dp)
             )
             CollapseChevron(
                 expanded = expanded,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .clickable { onToggleExpanded() }
+                    .padding(12.dp)
             )
         }
         if (expanded) {
@@ -977,20 +1123,33 @@ private fun PromoBody(config: TunnelConfig?) {
                 .fillMaxWidth()
                 .padding(vertical = 10.dp)
         )
-        config == null || config.promoHtml.isBlank() -> Text(
-            "Luwaklieuk",
-            // 0.1.88 pilihan nomor 2 conk: emas pekat satu
-            // warna, bukan gradien emas-putih-cyan.
-            color = LuwakTokens.GoldSolid,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 10.dp)
-        )
+        config == null || config.promoHtml.isBlank() ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Luwaklieuk",
+                    // 0.1.88 pilihan nomor 2 conk: emas
+                    // pekat satu warna.
+                    color = LuwakTokens.GoldSolid,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                // Kartu kosong berteks penjelas ringkas
+                // (audit v0.2.32).
+                Text(
+                    tr("Belum ada banner dari konfig aktif."),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
         else -> Text(
             renderPromoHtml(config.promoHtml),
             color = LuwakTokens.White,

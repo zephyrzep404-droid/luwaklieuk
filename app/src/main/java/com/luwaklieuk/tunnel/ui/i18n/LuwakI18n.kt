@@ -27,8 +27,21 @@ object LuwakI18n {
                 Locale.getDefault().language == "en"
         }
 
-    fun tr(text: String): String =
-        if (isEnglish) EN[text] ?: text else text
+    fun tr(text: String): String {
+        if (!isEnglish) return text
+        EN[text]?.let { return it }
+        // v0.2.32 (audit UI item 41): teks dinamis "<angka> mnt"
+        // / "<angka> menit" tidak bisa jadi kunci kamus persis,
+        // jadi diterjemahkan polanya di sini ("15 mnt" -> "15
+        // min" di Inggris; Indonesia tetap apa adanya di atas).
+        if (text.endsWith(" mnt") || text.endsWith(" menit")) {
+            val angka = text.substringBefore(' ')
+            if (angka.isNotEmpty() && angka.all { it.isDigit() }) {
+                return "$angka min"
+            }
+        }
+        return text
+    }
 
     private val EN: Map<String, String> = mapOf(
         "Ping berkala lewat tunnel; hasil di log Home, perubahan langsung berlaku." to "Periodic ping through the tunnel; results in the Home log, changes apply immediately.",
@@ -446,6 +459,25 @@ object LuwakI18n {
         "Kecualikan terpilih" to "Exclude selected",
         "Semua lewat VPN kecuali yang dicentang." to "All use the VPN except checked apps.",
         "Semua" to "All",
+        // --- v0.2.32 audit UI item 41: campur Indonesia-Inggris
+        // disamakan. Kunci baru = bentuk Indonesia yang dipakai
+        // UI ("Perbarui IP", "rincian", "belum terhubung",
+        // "Tes DNS" sudah ada di atas); kunci lama ("↻ Refresh
+        // IP", "Baca detail ▾", dst) sengaja TIDAK dihapus
+        // supaya teks lama yang belum diganti tetap terjemah.
+        // Istilah teknis umum (CONNECT, tunnel, allowInsecure,
+        // payload, host) tetap apa adanya.
+        "↻ Perbarui IP" to "↻ Refresh IP",
+        "Perbarui IP" to "Refresh IP",
+        "rincian" to "detail",
+        "Rincian" to "Detail",
+        "Baca rincian ▾" to "Read detail ▾",
+        "Tutup rincian ▴" to "Close detail ▴",
+        "IP tunnel: — (belum terhubung)" to "Tunnel IP: — (not connected yet)",
+        "IP tunnel: — (belum connect)" to "Tunnel IP: — (not connected yet)",
+        "belum terhubung" to "not connected yet",
+        "Tes DNS gagal" to "DNS test failed",
+        "menit" to "minutes",
     )
 }
 

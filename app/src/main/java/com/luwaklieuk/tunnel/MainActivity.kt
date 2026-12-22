@@ -95,6 +95,7 @@ import com.luwaklieuk.tunnel.ui.feedback.FeedbackScreen
 import com.luwaklieuk.tunnel.ui.settings.AutoPingSettingsScreen
 import com.luwaklieuk.tunnel.ui.settings.SecurityConnectionScreen
 import com.luwaklieuk.tunnel.ui.settings.LogSettingsScreen
+import com.luwaklieuk.tunnel.ui.settings.SettingsScreen
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.tools.ToolsViewModel
@@ -105,7 +106,6 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.luwaklieuk.tunnel.ui.home.HomeScreen
 import com.luwaklieuk.tunnel.ui.home.components.LuwakDrawerContent
-import com.luwaklieuk.tunnel.ui.home.components.LuwakPanelMode
 import com.luwaklieuk.tunnel.ui.home.components.NebulaBackground
 import com.luwaklieuk.tunnel.ui.home.components.SplashScreen
 import java.text.SimpleDateFormat
@@ -412,6 +412,100 @@ class MainActivity : ComponentActivity() {
                     action()
                 }
 
+                // Navigasi induk 0.2.32 (mock audit item
+                // 5/6/15): back ke layar induk/asal, bukan
+                // selalu Beranda. subParentName = layar asal
+                // sub-halaman terakhir dibuka (drawer dari
+                // Beranda = HOME, dari Pengaturan =
+                // SETTINGS, Per-app dari Pengaturan =
+                // SETTINGS). Layar tab akar induknya tetap
+                // HOME; Ekspor induknya Konfig; editor
+                // induknya Beranda (dibuka chip/drawer).
+                var subParentName by rememberSaveable {
+                    mutableStateOf(Screen.HOME.name)
+                }
+                // Perubahan belum disimpan di sub-halaman
+                // wajib-Simpan (Auto Ping / Log) dilaporkan
+                // layarnya sendiri; back/tab/drawer keluar
+                // dari sana wajib dialog dulu (item 15).
+                var autoPingDirty by remember {
+                    mutableStateOf(false)
+                }
+                var logSettingsDirty by remember {
+                    mutableStateOf(false)
+                }
+                var pendingDiscardTarget by remember {
+                    mutableStateOf<Screen?>(null)
+                }
+                var pendingDiscardOrigin by remember {
+                    mutableStateOf(Screen.HOME)
+                }
+                fun parentScreen(): Screen {
+                    val origin = Screen.entries.firstOrNull {
+                        it.name == subParentName
+                    } ?: Screen.HOME
+                    val originIsTabRoot = origin == Screen.HOME ||
+                        origin == Screen.CONFIG ||
+                        origin == Screen.TOOLS ||
+                        origin == Screen.SETTINGS
+                    return when (screen) {
+                        Screen.HOME -> Screen.HOME
+                        Screen.CONFIG, Screen.SETTINGS,
+                        Screen.CONFIG_EDITOR -> Screen.HOME
+                        Screen.EXPORT -> Screen.CONFIG
+                        Screen.TOOLS ->
+                            if (originIsTabRoot &&
+                                origin != Screen.TOOLS
+                            ) {
+                                origin
+                            } else {
+                                Screen.HOME
+                            }
+                        Screen.AUTO_PING_SETTINGS,
+                        Screen.SECURITY,
+                        Screen.LOG_SETTINGS,
+                        Screen.LICENSES, Screen.GUIDE,
+                        Screen.FEEDBACK ->
+                            if (originIsTabRoot) {
+                                origin
+                            } else {
+                                Screen.SETTINGS
+                            }
+                    }
+                }
+                fun isDirtySubScreen(): Boolean =
+                    (screen == Screen.AUTO_PING_SETTINGS &&
+                        autoPingDirty) ||
+                        (screen == Screen.LOG_SETTINGS &&
+                            logSettingsDirty)
+                fun requestNavigate(
+                    target: Screen,
+                    origin: Screen
+                ) {
+                    if (target == screen) return
+                    if (isDirtySubScreen()) {
+                        pendingDiscardTarget = target
+                        pendingDiscardOrigin = origin
+                    } else {
+                        subParentName = origin.name
+                        screen = target
+                    }
+                }
+                // Buka sub-halaman: asal = layar sekarang.
+                fun navigateSub(target: Screen) {
+                    requestNavigate(target, screen)
+                }
+                // Back/header kembali: ke induk, bukan
+                // selalu Beranda.
+                fun goBack() {
+                    val parent = parentScreen()
+                    requestNavigate(parent, parent)
+                }
+                // Ketuk tab bawah: akar baru, asal direset.
+                fun navigateTab(target: Screen) {
+                    requestNavigate(target, Screen.HOME)
+                }
+
                 // Chip mode -> editor mode itu (0.1.29; chip
                 // pindah ke drawer 0.1.84, pensil Home tetap
                 // jalur ini). selectMode false = terkunci
@@ -432,14 +526,19 @@ class MainActivity : ComponentActivity() {
                         } else {
                             "new:${mode.name}"
                         }
-                        screen = Screen.CONFIG_EDITOR
+                        // Lewat requestNavigate supaya
+                        // perubahan belum disimpan di
+                        // sub-halaman tidak hilang diam-diam.
+                        navigateSub(Screen.CONFIG_EDITOR)
                     }
                 }
 
                 // Back Android: drawer terbuka = tutup drawer
-                // dulu; layar selain Home kembali ke Home
-                // (bukan keluar aplikasi). Di Home sendiri
-                // back berperilaku bawaan (keluar).
+                // dulu; layar lain kembali ke induknya
+                // (0.2.32 item 6, bukan selalu Beranda).
+                // Di Home sendiri back berperilaku bawaan
+                // (keluar). Editor/AppPicker punya
+                // BackHandler anak sendiri yang jalan duluan.
                 BackHandler(
                     enabled = drawerState.isOpen ||
                         screen != Screen.HOME
@@ -447,8 +546,54 @@ class MainActivity : ComponentActivity() {
                     if (drawerState.isOpen) {
                         scope.launch { drawerState.close() }
                     } else {
-                        screen = Screen.HOME
+                        goBack()
                     }
+                }
+
+                // Dialog buang perubahan belum disimpan
+                // (item 15): back/tab/drawer keluar dari
+                // Auto Ping / Pengaturan Log yang kotor.
+                pendingDiscardTarget?.let { target ->
+                    AlertDialog(
+                        onDismissRequest = {
+                            pendingDiscardTarget = null
+                        },
+                        title = {
+                            Text(tr("Buang perubahan?"))
+                        },
+                        text = {
+                            Text(
+                                tr(
+                                    "Perubahan yang belum " +
+                                        "disimpan akan dibuang. " +
+                                        "Nilai tersimpan " +
+                                        "sebelumnya tidak diubah."
+                                )
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                pendingDiscardTarget = null
+                                autoPingDirty = false
+                                logSettingsDirty = false
+                                subParentName =
+                                    pendingDiscardOrigin.name
+                                screen = target
+                            }) {
+                                Text(
+                                    tr("Buang"),
+                                    color = LuwakTokens.Danger
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                pendingDiscardTarget = null
+                            }) {
+                                Text(tr("Tetap di sini"))
+                            }
+                        }
+                    )
                 }
 
                 // Share BENARAN: teks dari HomeViewModel.shareText()
@@ -917,7 +1062,7 @@ class MainActivity : ComponentActivity() {
                 var pendingPlainIsQr by remember {
                     mutableStateOf(false)
                 }
-                fun exportConfig() { screen = Screen.EXPORT }
+                fun exportConfig() { navigateSub(Screen.EXPORT) }
                 if (homeState.insecureConfirmPending) {
                     // Dialog sertifikat tampil-sekali (0.2.6,
                     // mock disetujui conk): keterangan panjang
@@ -1277,7 +1422,7 @@ class MainActivity : ComponentActivity() {
                 // sebelum splash neon (splash dobel 0.1.29).
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(1400)
+                    delay(900)
                     showSplash = false
                 }
                 if (showSplash) {
@@ -1310,24 +1455,23 @@ class MainActivity : ComponentActivity() {
                                 autoPingModeLabel,
                             onAutoPingSettingsClick = {
                                 drawerAction {
-                                    screen =
-                                        Screen.AUTO_PING_SETTINGS
+                                    navigateSub(Screen.AUTO_PING_SETTINGS)
                                 }
                             },
                             onSecurityClick = {
                                 drawerAction {
-                                    screen = Screen.SECURITY
+                                    navigateSub(Screen.SECURITY)
                                 }
                             },
                             onLogSettingsClick = {
                                 drawerAction {
-                                    screen = Screen.LOG_SETTINGS
+                                    navigateSub(Screen.LOG_SETTINGS)
                                 }
                             },
                             onConfigClick = {
                                 drawerAction {
                                     configTitle = "Konfig"
-                                    screen = Screen.CONFIG
+                                    navigateSub(Screen.CONFIG)
                                 }
                             },
                             // Impor/Ekspor langsung dari drawer
@@ -1347,14 +1491,14 @@ class MainActivity : ComponentActivity() {
                                     toolsAction =
                                         ToolsAction.PER_APP_VPN
                                     toolsTitle = "Per-app VPN"
-                                    screen = Screen.TOOLS
+                                    navigateSub(Screen.TOOLS)
                                 }
                             },
                             onHotspotClick = {
                                 drawerAction {
                                     toolsAction = ToolsAction.HOTSPOT
                                     toolsTitle = "Hotspot Lokal"
-                                    screen = Screen.TOOLS
+                                    navigateSub(Screen.TOOLS)
                                 }
                             },
                             onCheckIpClick = {
@@ -1362,7 +1506,7 @@ class MainActivity : ComponentActivity() {
                                     toolsAction =
                                         ToolsAction.CHECK_IP
                                     toolsTitle = "Cek IP Publik"
-                                    screen = Screen.TOOLS
+                                    navigateSub(Screen.TOOLS)
                                 }
                             },
                             onAutoPingClick = {
@@ -1370,14 +1514,14 @@ class MainActivity : ComponentActivity() {
                                     configViewModel.autoPing()
                                     configTitle =
                                         "Ping Semua Server"
-                                    screen = Screen.CONFIG
+                                    navigateSub(Screen.CONFIG)
                                 }
                             },
                             onPingClick = {
                                 drawerAction {
                                     toolsAction = ToolsAction.PING
                                     toolsTitle = "Ping Host"
-                                    screen = Screen.TOOLS
+                                    navigateSub(Screen.TOOLS)
                                 }
                             },
                             onTestDnsClick = {
@@ -1385,7 +1529,7 @@ class MainActivity : ComponentActivity() {
                                     toolsAction =
                                         ToolsAction.TEST_DNS
                                     toolsTitle = "Tes DNS"
-                                    screen = Screen.TOOLS
+                                    navigateSub(Screen.TOOLS)
                                 }
                             },
                             onClearCacheClick = {
@@ -1393,22 +1537,22 @@ class MainActivity : ComponentActivity() {
                                     toolsAction =
                                         ToolsAction.CLEAR_CACHE
                                     toolsTitle = "Utilitas"
-                                    screen = Screen.TOOLS
+                                    navigateSub(Screen.TOOLS)
                                 }
                             },
                             onLicensesClick = {
                                 drawerAction {
-                                    screen = Screen.LICENSES
+                                    navigateSub(Screen.LICENSES)
                                 }
                             },
                             onGuideClick = {
                                 drawerAction {
-                                    screen = Screen.GUIDE
+                                    navigateSub(Screen.GUIDE)
                                 }
                             },
                             onFeedbackClick = {
                                 drawerAction {
-                                    screen = Screen.FEEDBACK
+                                    navigateSub(Screen.FEEDBACK)
                                 }
                             }
                         )
@@ -1419,6 +1563,11 @@ class MainActivity : ComponentActivity() {
                     containerColor = Color.Transparent,
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     bottomBar = {
+                        // 0.2.32 item 5: bar bawah sembunyi
+                        // di editor (ketuk tab tidak lagi
+                        // membuang isian editor diam-diam);
+                        // di sub-halaman tab induknya menyala.
+                        if (screen != Screen.CONFIG_EDITOR) {
                         // 0.2.31 (A1 mock conk): bar ramping
                         // 58dp, ikon 20dp, label 10,5sp, pil
                         // aktif 46x26dp — tidak makan tempat.
@@ -1431,13 +1580,26 @@ class MainActivity : ComponentActivity() {
                                     Triple(Screen.TOOLS, "Utilitas", LuwakIcons.Apps),
                                     Triple(Screen.SETTINGS, "Pengaturan", LuwakIcons.Tune)
                                 )
+                                val selectedTab = when (screen) {
+                                    Screen.HOME, Screen.CONFIG,
+                                    Screen.TOOLS, Screen.SETTINGS ->
+                                        screen
+                                    Screen.CONFIG_EDITOR,
+                                    Screen.EXPORT -> Screen.CONFIG
+                                    else -> parentScreen().takeIf {
+                                        it == Screen.HOME ||
+                                            it == Screen.CONFIG ||
+                                            it == Screen.TOOLS ||
+                                            it == Screen.SETTINGS
+                                    } ?: Screen.SETTINGS
+                                }
                                 tabs.forEach { (target, label, icon) ->
-                                    val selected = screen == target
+                                    val selected = selectedTab == target
                                     Column(
                                         modifier = Modifier.weight(1f).height(58.dp).clickable {
                                             if (target == Screen.CONFIG) configTitle = "Konfig"
                                             if (target == Screen.TOOLS) { toolsAction = null; toolsTitle = "Utilitas" }
-                                            screen = target
+                                            navigateTab(target)
                                         },
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
@@ -1454,6 +1616,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 ) { innerPadding ->
@@ -1497,7 +1660,7 @@ class MainActivity : ComponentActivity() {
                         // user harus selalu punya jalan pulang ke
                         // Home selain tombol back Android).
                         Screen.CONFIG -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader(configTitle, onBackClick = { screen = Screen.HOME }, onMenuClick = ::openDrawer)
+                            ScreenHeader(configTitle, onBackClick = { goBack() }, onMenuClick = ::openDrawer)
                             ConfigScreen(
                                 onImportClick = { importLauncher.launch("*/*") },
                                 onExportClick = ::exportConfig,
@@ -1684,7 +1847,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         Screen.TOOLS -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader(toolsTitle, onBackClick = { screen = Screen.HOME }, onMenuClick = ::openDrawer)
+                            ScreenHeader(toolsTitle, onBackClick = { goBack() }, onMenuClick = ::openDrawer)
                             ToolsScreen(
                                 modifier = Modifier.weight(1f),
                                 initialAction = toolsAction,
@@ -1694,33 +1857,31 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
+                        // Pengaturan berkelompok 0.2.32
+                        // (item 4): KONEKSI/TAMPILAN/LOG &
+                        // NOTIFIKASI/TENTANG di SettingsScreen;
+                        // sub-halaman lewat callback yang sama
+                        // dengan drawer, asal tercatat supaya
+                        // back pulang ke Pengaturan (item 6).
                         Screen.SETTINGS -> Column(modifier = modifier.fillMaxSize()) {
-                            ScreenHeader("Pengaturan", onBackClick = { screen = Screen.HOME }, onMenuClick = ::openDrawer)
-                            LuwakDrawerContent(
-                                panelMode = LuwakPanelMode.SETTINGS,
+                            ScreenHeader("Pengaturan", onBackClick = { goBack() }, onMenuClick = ::openDrawer)
+                            SettingsScreen(
                                 customDnsEnabled = homeState.customDnsEnabled,
                                 onToggleCustomDns = homeViewModel::toggleCustomDns,
                                 logOverlayEnabled = homeState.logOverlayEnabled,
                                 onToggleLogOverlay = homeViewModel::toggleLogOverlay,
                                 homeCardsHidden = homeState.homeCardsHidden,
                                 onToggleHomeCard = homeViewModel::toggleHomeCard,
-                                autoPingModeLabel = autoPingModeLabel,
-                                onAutoPingSettingsClick = { screen = Screen.AUTO_PING_SETTINGS },
-                                onSecurityClick = { screen = Screen.SECURITY },
-                                onLogSettingsClick = { screen = Screen.LOG_SETTINGS },
-                                onConfigClick = { configTitle = "Konfig"; screen = Screen.CONFIG },
-                                onImportClick = { importLauncher.launch("*/*") },
-                                onExportClick = { exportConfig() },
-                                onPerAppVpnClick = { toolsAction = ToolsAction.PER_APP_VPN; toolsTitle = "Per-app VPN"; screen = Screen.TOOLS },
-                                onHotspotClick = { toolsAction = ToolsAction.HOTSPOT; toolsTitle = "Hotspot Lokal"; screen = Screen.TOOLS },
-                                onCheckIpClick = { toolsAction = ToolsAction.CHECK_IP; toolsTitle = "Cek IP Publik"; screen = Screen.TOOLS },
-                                onAutoPingClick = { configViewModel.autoPing(); configTitle = "Ping Semua Server"; screen = Screen.CONFIG },
-                                onPingClick = { toolsAction = ToolsAction.PING; toolsTitle = "Ping Host"; screen = Screen.TOOLS },
-                                onTestDnsClick = { toolsAction = ToolsAction.TEST_DNS; toolsTitle = "Tes DNS"; screen = Screen.TOOLS },
-                                onClearCacheClick = { toolsAction = ToolsAction.CLEAR_CACHE; toolsTitle = "Utilitas"; screen = Screen.TOOLS },
-                                onLicensesClick = { screen = Screen.LICENSES },
-                                onGuideClick = { screen = Screen.GUIDE },
-                                onFeedbackClick = { screen = Screen.FEEDBACK },
+                                onAutoPingSettingsClick = { navigateSub(Screen.AUTO_PING_SETTINGS) },
+                                onSecurityClick = { navigateSub(Screen.SECURITY) },
+                                onLogSettingsClick = { navigateSub(Screen.LOG_SETTINGS) },
+                                // Per-app satu pintu utama dari
+                                // Pengaturan (item 35); back dari
+                                // Utilitas pulang ke Pengaturan.
+                                onPerAppVpnClick = { toolsAction = ToolsAction.PER_APP_VPN; toolsTitle = "Per-app VPN"; navigateSub(Screen.TOOLS) },
+                                onLicensesClick = { navigateSub(Screen.LICENSES) },
+                                onGuideClick = { navigateSub(Screen.GUIDE) },
+                                onFeedbackClick = { navigateSub(Screen.FEEDBACK) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1731,14 +1892,17 @@ class MainActivity : ComponentActivity() {
                         ) {
                             ScreenHeader(
                                 "Auto Ping",
-                                onBackClick = { screen = Screen.HOME },
+                                onBackClick = { goBack() },
                                 onMenuClick = ::openDrawer
                             )
                             AutoPingSettingsScreen(
                                 onSaved = { saved ->
                                     autoPingModeLabel = saved.mode.label
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                onDirtyChanged = {
+                                    autoPingDirty = it
+                                }
                             )
                         }
                         // Keamanan & Koneksi 0.1.47 dari drawer
@@ -1808,14 +1972,17 @@ class MainActivity : ComponentActivity() {
                         ) {
                             ScreenHeader(
                                 "Pengaturan Log",
-                                onBackClick = { screen = Screen.HOME },
+                                onBackClick = { goBack() },
                                 onMenuClick = ::openDrawer
                             )
                             LogSettingsScreen(
                                 onSaved = { saved ->
                                     homeViewModel.setLogSettings(saved)
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                onDirtyChanged = {
+                                    logSettingsDirty = it
+                                }
                             )
                         }
                         Screen.SECURITY -> Column(
@@ -1823,7 +1990,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             ScreenHeader(
                                 "Keamanan & Koneksi",
-                                onBackClick = { screen = Screen.HOME },
+                                onBackClick = { goBack() },
                                 onMenuClick = ::openDrawer
                             )
                             SecurityConnectionScreen(
@@ -1833,12 +2000,12 @@ class MainActivity : ComponentActivity() {
                         // Lisensi & Tentang dari drawer TENTANG
                         // (atribusi OpenVPN3 MPL-2.0 dll).
                         Screen.LICENSES -> LicensesScreen(
-                            onBackClick = { screen = Screen.HOME },
+                            onBackClick = { goBack() },
                             onMenuClick = ::openDrawer,
                             modifier = modifier
                         )
                         Screen.GUIDE -> GuideScreen(
-                            onBackClick = { screen = Screen.HOME },
+                            onBackClick = { goBack() },
                             onMenuClick = ::openDrawer,
                             modifier = modifier
                         )
@@ -1876,7 +2043,7 @@ class MainActivity : ComponentActivity() {
                                         cfg.hysteriaObfsPassword
                                     )
                                 } ?: emptyList(),
-                            onBackClick = { screen = Screen.HOME },
+                            onBackClick = { goBack() },
                             onMenuClick = ::openDrawer,
                             modifier = modifier
                         )

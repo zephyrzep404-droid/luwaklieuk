@@ -270,7 +270,7 @@ fun StatusDetailCard(
                 text = if (state.ipRefreshing) {
                     tr("↻ Mengecek…")
                 } else {
-                    tr("↻ Refresh IP")
+                    tr("↻ Perbarui IP")
                 },
                 color = LuwakTokens.Cyan,
                 fontSize = 10.sp,

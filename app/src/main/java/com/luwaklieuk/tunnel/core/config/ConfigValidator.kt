@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.config
 
+import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
@@ -52,6 +53,55 @@ object ConfigValidator {
         ) {
             return "Port server ${config.serverPort} tidak valid " +
                 "untuk mode ${config.mode.label} — harus 1-65535"
+        }
+        // SlowDNS DoT wajib host:853 (23) — sama dengan
+        // editor; konfig impor lama tanpa :853 gagal presisi
+        // di sini, bukan diam-diam jadi UDP.
+        val slowDnsActive = config.mode == TunnelMode.SLOW_DNS ||
+            config.useSlowDns
+        if (slowDnsActive &&
+            config.slowDnsType == SlowDnsType.DOT
+        ) {
+            val resolver = config.slowDnsResolver.trim()
+            if (!(resolver.endsWith(":853") &&
+                    resolver.removeSuffix(":853").isNotBlank() &&
+                    '/' !in resolver)
+            ) {
+                return "SlowDNS DoT: resolver wajib host:853 " +
+                    "(mis. dns.example:853) — perbaiki di editor " +
+                    "atau pilih Otomatis/UDP"
+            }
+        }
+        // UUID bentuk 8-4-4-4-12 hex (34) untuk jalur field
+        // VMess/VLESS; JSON mentah divalidasi engine sendiri.
+        if (config.mode == TunnelMode.V2RAY &&
+            config.rawV2rayJson.isBlank() &&
+            config.v2rayProtocol in setOf(
+                V2RayProtocol.VMESS, V2RayProtocol.VLESS
+            ) && config.v2rayUuid.isNotBlank() &&
+            !Regex(
+                "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-" +
+                    "[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-" +
+                    "[0-9a-fA-F]{12}"
+            ).matches(config.v2rayUuid.trim())
+        ) {
+            return "UUID ${config.v2rayProtocol.label} bentuknya " +
+                "salah — harus 8-4-4-4-12 hex, perbaiki di editor"
+        }
+        // Pin SHA256 Hysteria2 hex 64 (34).
+        if (config.mode == TunnelMode.HYSTERIA2) {
+            val pin = config.hysteriaPinSha256
+                .replace(":", "").trim()
+            if (pin.isNotEmpty() &&
+                !(pin.length == 64 && pin.all {
+                    it.isDigit() || it in 'a'..'f' ||
+                        it in 'A'..'F'
+                })
+            ) {
+                return "Pin SHA256 Hysteria2 harus hex 64 " +
+                    "karakter (boleh dipisah ':') atau " +
+                    "kosongkan di editor"
+            }
         }
         return when (config.mode) {
             TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,

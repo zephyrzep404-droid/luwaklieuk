@@ -32,8 +32,25 @@ data class ConfigUiState(
      * HomeViewModel + ToolsViewModel — HARUS tetap ada. */
     val activeConfig: LuwakConfig? = null,
     val lastMessage: String = "",
-    /** Hasil impor terakhir: true berhasil, false gagal, null netral. */
+    /**
+     * Status banner UNTUK AKSI TERAKHIR saja (0.2.32):
+     * true = aksi itu berhasil (hijau), false = aksi itu
+     * gagal (merah), null = netral/berjalan. Setiap aksi
+     * yang menulis [lastMessage] WAJIB menulis field ini
+     * juga — jangan mewarisi status aksi sebelumnya
+     * (dulu ping gagal bisa hijau warisan impor sukses,
+     * simpan manual non-aktif bisa merah).
+     */
     val lastImportOk: Boolean? = null,
+    /**
+     * Tombol "Ke Home — CONNECT" di banner hanya untuk
+     * aksi yang baru saja menjadikan sebuah konfig aktif
+     * (impor/manual/edit/pilih/pulihkan). Aksi lain —
+     * termasuk Ping Semua, berhasil maupun gagal —
+     * false, supaya tombol CONNECT tidak menyesatkan.
+     * Sama seperti [lastImportOk]: ditulis ulang tiap aksi.
+     */
+    val lastMessageShowConnect: Boolean = false,
     /**
      * True selama parse/unlock impor berjalan di background
      * (antrean 5). Impor kedua ditolak jujur selama ini,
@@ -143,7 +160,11 @@ class ConfigViewModel : ViewModel() {
     /** Pesan gagal impor jujur dari jalur QR gambar/kamera. */
     fun reportImportFailure(message: String) {
         _uiState.update {
-            it.copy(lastImportOk = false, lastMessage = message)
+            it.copy(
+                lastImportOk = false,
+                lastMessageShowConnect = false,
+                lastMessage = message
+            )
         }
     }
 
@@ -152,6 +173,7 @@ class ConfigViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     lastImportOk = false,
+                    lastMessageShowConnect = false,
                     lastMessage = "Tempel teks kosong — tempel link/akun/" +
                         "JSON konfig dulu."
                 )
@@ -167,6 +189,7 @@ class ConfigViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     lastImportOk = false,
+                    lastMessageShowConnect = false,
                     lastMessage = "Tempel teks terlalu besar " +
                         "(maksimum 2 MB) — impor ditolak sebelum " +
                         "dibaca. Tempel per bagian yang lebih kecil."
@@ -206,6 +229,7 @@ class ConfigViewModel : ViewModel() {
                 it.copy(
                     importRunning = true,
                     lastImportOk = null,
+                    lastMessageShowConnect = false,
                     lastMessage = "Membuka konfig terkunci…"
                 )
             }
@@ -221,6 +245,7 @@ class ConfigViewModel : ViewModel() {
                     _uiState.update {
                         it.copy(
                             lastImportOk = false,
+                            lastMessageShowConnect = false,
                             lastMessage = "Kata sandi salah atau file " +
                                 "terkunci rusak — konfig tidak diimpor." +
                                 if (version == 1) {
@@ -254,6 +279,7 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 pendingLockedName = null,
                 lastImportOk = null,
+                lastMessageShowConnect = false,
                 lastMessage = "Impor file terkunci dibatalkan."
             )
         }
@@ -303,6 +329,7 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 pendingDuplicateName = null,
                 lastImportOk = null,
+                lastMessageShowConnect = false,
                 lastMessage = "Impor \"${pending.config.name}\" " +
                     "dibatalkan — daftar tidak berubah."
             )
@@ -323,6 +350,7 @@ class ConfigViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     lastImportOk = false,
+                    lastMessageShowConnect = false,
                     lastMessage = "Selesaikan dulu impor yang " +
                         "menunggu kata sandi/keputusan duplikat — " +
                         "konfig ini belum diimpor."
@@ -334,6 +362,7 @@ class ConfigViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     lastImportOk = false,
+                    lastMessageShowConnect = false,
                     lastMessage = "Impor sebelumnya masih berjalan — " +
                         "tunggu selesai dulu, konfig ini belum diimpor."
                 )
@@ -353,6 +382,7 @@ class ConfigViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     lastImportOk = false,
+                    lastMessageShowConnect = false,
                     lastMessage = "Konfig terlalu besar " +
                         "(maksimum 2 MB) — impor ditolak sebelum " +
                         "dibaca. Kecilkan file/teks-nya atau impor " +
@@ -383,6 +413,7 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 importRunning = true,
                 lastImportOk = null,
+                lastMessageShowConnect = false,
                 lastMessage = "Mengimpor konfig…"
             )
         }
@@ -398,6 +429,7 @@ class ConfigViewModel : ViewModel() {
                     it.copy(
                         pendingLockedName = fileName,
                         lastImportOk = null,
+                        lastMessageShowConnect = false,
                         lastMessage = "File konfig terkunci — " +
                             "masukkan kata sandi untuk membuka." +
                             if (lockedVersion == 1) {
@@ -465,6 +497,7 @@ class ConfigViewModel : ViewModel() {
                             it.copy(
                                 pendingDuplicateName = config.name,
                                 lastImportOk = null,
+                                lastMessageShowConnect = false,
                                 lastMessage = "Konfig ini sama dengan " +
                                     "\"${existing.config.name}\" yang " +
                                     "sudah ada — pilih perbarui lama " +
@@ -489,6 +522,7 @@ class ConfigViewModel : ViewModel() {
                     _uiState.update {
                         it.copy(
                             lastImportOk = false,
+                            lastMessageShowConnect = false,
                             lastMessage = "Gagal impor ${result.fileName}. " +
                                 shortFailureReason(result.reason)
                         )
@@ -662,6 +696,7 @@ class ConfigViewModel : ViewModel() {
                 activeConfigId = activeId,
                 activeConfig = config,
                 lastImportOk = true,
+                lastMessageShowConnect = true,
                 lastMessage = headline + extraLine +
                     if (note.isNotBlank()) "\n$note" else ""
             )
@@ -689,6 +724,7 @@ class ConfigViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     lastImportOk = false,
+                    lastMessageShowConnect = false,
                     lastMessage = "Belum ada konfig untuk " +
                         "dicadangkan — impor atau buat konfig dulu."
                 )
@@ -701,11 +737,25 @@ class ConfigViewModel : ViewModel() {
                     ConfigBackup.create(
                         current.servers,
                         current.activeConfigId,
-                        password
+                        // Aturan spasi tepi sama dengan
+                        // ekspor terkunci: dipotong (trim).
+                        // ConfigBackup.create juga memotong
+                        // sebagai pengaman kedua.
+                        password?.trim()?.takeIf { it.isNotEmpty() }
                     )
                 }
             }
             result.onSuccess { content ->
+                _uiState.update {
+                    it.copy(
+                        lastImportOk = null,
+                        lastMessageShowConnect = false,
+                        lastMessage = "Cadangan disiapkan — " +
+                            "pilih lokasi simpan untuk " +
+                            "menyelesaikan. Belum tersimpan " +
+                            "sebelum dialog simpan selesai."
+                    )
+                }
                 val stamp = java.text.SimpleDateFormat(
                     "yyyyMMdd-HHmmss", java.util.Locale.US
                 ).format(java.util.Date())
@@ -716,6 +766,7 @@ class ConfigViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(
                         lastImportOk = false,
+                        lastMessageShowConnect = false,
                         lastMessage = "Cadangan gagal dibuat: " +
                             (error.message ?: "sebab tidak dikenal")
                     )
@@ -735,6 +786,7 @@ class ConfigViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     lastImportOk = false,
+                    lastMessageShowConnect = false,
                     lastMessage = "Selesaikan dulu proses yang " +
                         "sedang menunggu — cadangan ini belum " +
                         "dipulihkan."
@@ -746,6 +798,7 @@ class ConfigViewModel : ViewModel() {
             _uiState.update {
                 it.copy(
                     lastImportOk = false,
+                    lastMessageShowConnect = false,
                     lastMessage = "File cadangan terlalu besar " +
                         "(maksimum 10 MB) — pulihkan ditolak " +
                         "sebelum dibaca."
@@ -771,6 +824,7 @@ class ConfigViewModel : ViewModel() {
                         it.copy(
                             pendingBackupLockedName = fileName,
                             lastImportOk = null,
+                            lastMessageShowConnect = false,
                             lastMessage = "Cadangan terkunci — " +
                                 "masukkan kata sandi cadangan."
                         )
@@ -782,6 +836,7 @@ class ConfigViewModel : ViewModel() {
                     _uiState.update {
                         it.copy(
                             lastImportOk = false,
+                            lastMessageShowConnect = false,
                             lastMessage = parsed.reason
                         )
                     }
@@ -798,6 +853,7 @@ class ConfigViewModel : ViewModel() {
                 it.copy(
                     importRunning = true,
                     lastImportOk = null,
+                    lastMessageShowConnect = false,
                     lastMessage = "Membuka cadangan terkunci…"
                 )
             }
@@ -809,6 +865,7 @@ class ConfigViewModel : ViewModel() {
                     _uiState.update {
                         it.copy(
                             lastImportOk = false,
+                            lastMessageShowConnect = false,
                             lastMessage = "Kata sandi salah atau " +
                                 "cadangan rusak — daftar tidak " +
                                 "berubah."
@@ -833,6 +890,7 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 pendingBackupLockedName = null,
                 lastImportOk = null,
+                lastMessageShowConnect = false,
                 lastMessage = "Pulihkan cadangan dibatalkan — " +
                     "daftar tidak berubah."
             )
@@ -845,6 +903,7 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 pendingRestoreCount = data.servers.size,
                 lastImportOk = null,
+                lastMessageShowConnect = false,
                 lastMessage = "Cadangan berisi " +
                     "${data.servers.size} konfig — pilih " +
                     "Gabung atau Timpa Semua."
@@ -884,6 +943,7 @@ class ConfigViewModel : ViewModel() {
                     pendingRestoreCount = null,
                     fastestServerId = null,
                     lastImportOk = true,
+                    lastMessageShowConnect = active != null,
                     lastMessage = if (replace) {
                         "Cadangan dipulihkan: daftar diganti " +
                             "${result.servers.size} konfig dari " +
@@ -909,6 +969,7 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 pendingRestoreCount = null,
                 lastImportOk = null,
+                lastMessageShowConnect = false,
                 lastMessage = "Pulihkan cadangan dibatalkan — " +
                     "daftar tidak berubah."
             )
@@ -947,7 +1008,8 @@ class ConfigViewModel : ViewModel() {
                 servers = updated,
                 activeConfigId = activeId,
                 activeConfig = if (becameActive) config else it.activeConfig,
-                lastImportOk = becameActive,
+                lastImportOk = true,
+                lastMessageShowConnect = becameActive,
                 lastMessage = "Konfig manual \"${config.name}\" " +
                     "(${config.mode.label}) ditambahkan ke daftar server" +
                     if (becameActive) " dan jadi aktif" else ""
@@ -968,7 +1030,11 @@ class ConfigViewModel : ViewModel() {
         val current = _uiState.value
         if (current.servers.none { it.id == id }) {
             _uiState.update {
-                it.copy(lastMessage = "Gagal menyimpan: konfig sudah tidak ada di daftar")
+                it.copy(
+                    lastImportOk = false,
+                    lastMessageShowConnect = false,
+                    lastMessage = "Gagal menyimpan: konfig sudah tidak ada di daftar"
+                )
             }
             return false
         }
@@ -1010,7 +1076,8 @@ class ConfigViewModel : ViewModel() {
                 } else {
                     it.fastestServerId
                 },
-                lastImportOk = activeId == id,
+                lastImportOk = true,
+                lastMessageShowConnect = activeId == id,
                 lastMessage = "Konfig \"${config.name}\" (${config.mode.label}) diperbarui" +
                     when {
                         activeId == id -> " dan jadi aktif"
@@ -1034,6 +1101,7 @@ class ConfigViewModel : ViewModel() {
                 activeConfigId = id,
                 activeConfig = entry.config,
                 lastImportOk = true,
+                lastMessageShowConnect = true,
                 lastMessage = "Konfig aktif: ${entry.config.name} (${entry.config.mode.label})"
             )
         }
@@ -1046,7 +1114,14 @@ class ConfigViewModel : ViewModel() {
             current.servers.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }
         )
         ServerListStore.save(updated, current.activeConfigId)
-        _uiState.update { it.copy(servers = updated) }
+        _uiState.update {
+            it.copy(
+                servers = updated,
+                lastMessage = "",
+                lastImportOk = null,
+                lastMessageShowConnect = false
+            )
+        }
     }
 
     /** Hapus satu entri. Kalau yang dihapus adalah config aktif,
@@ -1071,6 +1146,7 @@ class ConfigViewModel : ViewModel() {
                 activeConfig = newActive,
                 fastestServerId = if (it.fastestServerId == id) null else it.fastestServerId,
                 lastImportOk = null,
+                lastMessageShowConnect = false,
                 lastMessage = "Konfig ${entry.config.name} dihapus" +
                     if (current.activeConfigId == id && newActive != null)
                         " — konfig aktif sekarang: ${newActive.name}"
@@ -1083,7 +1159,7 @@ class ConfigViewModel : ViewModel() {
 
     /** Tutup banner pesan terakhir. */
     fun clearMessage() {
-        _uiState.update { it.copy(lastMessage = "", lastImportOk = null) }
+        _uiState.update { it.copy(lastMessage = "", lastImportOk = null, lastMessageShowConnect = false) }
     }
 
     /**
@@ -1101,7 +1177,13 @@ class ConfigViewModel : ViewModel() {
         val current = _uiState.value
         if (current.autoPingRunning) return
         if (current.servers.isEmpty()) {
-            _uiState.update { it.copy(lastMessage = "Ping Semua Server: belum ada server di daftar") }
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessageShowConnect = false,
+                    lastMessage = "Ping Semua Server: belum ada server di daftar"
+                )
+            }
             return
         }
         val targets = current.servers
@@ -1109,6 +1191,8 @@ class ConfigViewModel : ViewModel() {
             it.copy(
                 autoPingRunning = true,
                 fastestServerId = null,
+                lastImportOk = null,
+                lastMessageShowConnect = false,
                 lastMessage = "Ping Semua Server: mengecek ${targets.size} server (ping host)..."
             )
         }
@@ -1151,6 +1235,11 @@ class ConfigViewModel : ViewModel() {
                     servers = updated,
                     autoPingRunning = false,
                     fastestServerId = fastest?.id,
+                    // Status ping itu sendiri: ada yang
+                    // merespons = hijau, tidak ada = merah.
+                    // Tombol CONNECT tidak pernah dari ping.
+                    lastImportOk = fastest != null,
+                    lastMessageShowConnect = false,
                     lastMessage = if (fastest != null) {
                         "Ping Semua Server selesai • tercepat: ${fastest.config.name} " +
                             "(${fastest.lastPingMs}ms) — ping host, bukan kecepatan tunnel"

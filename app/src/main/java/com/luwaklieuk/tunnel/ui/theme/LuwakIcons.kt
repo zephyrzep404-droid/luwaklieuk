@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
 /**
- * Ikon vektor sendiri (0.1.49 diet ukuran): hanya 31 ikon yang
+ * Ikon vektor sendiri (0.1.49 diet ukuran): hanya 36 ikon yang
  * benar-benar dipakai, menggantikan material-icons-extended
  * (semua gaya ikon, dex puluhan MB). Path dari Material Symbols
  * (Apache-2.0, Google), viewport 960 dengan translasi Y +960
@@ -52,6 +52,21 @@ object LuwakIcons {
     // Language.
     val Tune: ImageVector by lazy { icon("Tune", "M140-240h680v-80H140v80Zm0-240h680v-80H140v80Zm0-240h680v-80H140v80ZM260-200h120v-160H260v160Zm300-240h120v-160H560v160ZM340-680h120v-160H340v160Z") }
     val Pulse: ImageVector by lazy { icon("Pulse", "M60-480h220l70-140 110 280 70-140h370v80H580l-50 100-110-280-50 100H60v-80Z") }
+
+    // v0.2.32 (audit UI item 27): ikon dibedakan supaya arti
+    // tidak tertukar — Notifications (lonceng) untuk suara
+    // notifikasi, Palette (palet) untuk tema, Terminal untuk
+    // log, Image (gambar/gunung) untuk banner, Send (pesawat
+    // kertas menghadap kanan) untuk Telegram. Path Material
+    // Symbols outlined asli, arah sama seperti aslinya:
+    // lonceng kubah di atas + bandul di bawah, palet lubang
+    // jempol di bawah, terminal chevron ">" + garis bawah,
+    // gambar puncak gunung menghadap atas.
+    val Notifications: ImageVector by lazy { icon("Notifications", "M160-200v-60h80v-304q0-84 49.5-150.5T420-798v-22q0-25 17.5-42.5T480-880q25 0 42.5 17.5T540-820v22q81 17 130.5 83.5T720-564v304h80v60H160Zm320-302Zm0 422q-33 0-56.5-23.5T400-160h160q0 33-23.5 56.5T480-80ZM300-260h360v-304q0-75-52.5-127.5T480-744q-75 0-127.5 52.5T300-564v304Z") }
+    val Palette: ImageVector by lazy { icon("Palette", "M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-85 32-158t87.5-127q55.5-54 130-84.5T489-880q79 0 150 26.5T763.5-780q53.5 47 85 111.5T880-527q0 108-63 170.5T650-294h-75q-18 0-31 14t-13 31q0 27 14.5 46t14.5 44q0 38-21 58.5T480-80Zm0-400Zm-198 11q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm126-170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm214 0q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15Zm131 170q15-15 15-35t-15-35q-15-15-35-15t-35 15q-15 15-15 35t15 35q15 15 35 15t35-15ZM480-140q11 0 15.5-4.5T500-159q0-14-14.5-26T471-238q0-46 30-81t76-35h73q76 0 123-44.5T820-527q0-132-100-212.5T489-820q-146 0-247.5 98.5T140-480q0 141 99.5 240.5T480-140Z") }
+    val Terminal: ImageVector by lazy { icon("Terminal", "M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H140Zm0-60h680v-436H140v436Zm160-72-42-42 103-104-104-104 43-42 146 146-146 146Zm190 4v-60h220v60H490Z") }
+    val Image: ImageVector by lazy { icon("Image", "M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-600H180v600Zm56-97h489L578-473 446-302l-93-127-117 152Zm-56 97v-600 600Z") }
+    val Send: ImageVector by lazy { icon("Send", "M120-160v-640l760 320-760 320Zm60-93 544-227-544-230v168l242 62-242 60v167Zm0 0v-457 457Z") }
 
     private fun icon(name: String, pathData: String): ImageVector =
         ImageVector.Builder(
