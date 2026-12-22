@@ -136,6 +136,26 @@ class ConfigViewModel : ViewModel() {
     val uiState: StateFlow<ConfigUiState> = _uiState.asStateFlow()
 
     /**
+     * 0.2.39 point 3: simpan ditolak karena enkripsi
+     * gagal — kabari jujur, keadaan UI tidak diubah
+     * seolah tersimpan.
+     */
+    private fun saveRejected() {
+        _uiState.update {
+            it.copy(
+                importRunning = false,
+                autoPingRunning = false,
+                pendingRestoreCount = null,
+                pendingRestoreName = null,
+                lastImportOk = false,
+                lastMessageShowConnect = false,
+                lastMessage =
+                    ServerListStore.SAVE_REJECTED_MESSAGE
+            )
+        }
+    }
+
+    /**
      * Kunci konfig aktif selama tunnel menghubungkan/
      * terhubung/memutus (0.2.34): mengganti, mengedit,
      * menghapus, mengimpor, atau memulihkan konfig di
@@ -704,7 +724,10 @@ class ConfigViewModel : ViewModel() {
             }
         }
         val finalServers = ServerListStore.sortServers(allServers)
-        ServerListStore.save(finalServers, activeId)
+        if (!ServerListStore.save(finalServers, activeId)) {
+            saveRejected()
+            return
+        }
         val totalImported = 1 + extraAdded + extraUpdated
         val verb = if (mainUpdated && extraAdded == 0) {
             "diperbarui — jumlah daftar tetap " +
@@ -1044,7 +1067,13 @@ class ConfigViewModel : ViewModel() {
                     )
                 }
             }
-            ServerListStore.save(result.servers, result.activeId)
+            if (!ServerListStore.save(
+                    result.servers, result.activeId
+                )
+            ) {
+                saveRejected()
+                return@launch
+            }
             val active = result.servers
                 .firstOrNull { it.id == result.activeId }
             _uiState.update {
@@ -1131,7 +1160,10 @@ class ConfigViewModel : ViewModel() {
         val updated = ServerListStore.sortServers(current.servers + entry)
         val becameActive = makeActive
         val activeId = if (becameActive) entry.id else current.activeConfigId
-        ServerListStore.save(updated, activeId)
+        if (!ServerListStore.save(updated, activeId)) {
+            saveRejected()
+            return false
+        }
         _uiState.update {
             it.copy(
                 servers = updated,
@@ -1196,7 +1228,10 @@ class ConfigViewModel : ViewModel() {
             wasActive -> null
             else -> current.activeConfigId
         }
-        ServerListStore.save(updated, activeId)
+        if (!ServerListStore.save(updated, activeId)) {
+            saveRejected()
+            return false
+        }
         _uiState.update {
             it.copy(
                 servers = updated,
@@ -1235,7 +1270,10 @@ class ConfigViewModel : ViewModel() {
         }
         val current = _uiState.value
         val entry = current.servers.firstOrNull { it.id == id } ?: return
-        ServerListStore.save(current.servers, id)
+        if (!ServerListStore.save(current.servers, id)) {
+            saveRejected()
+            return
+        }
         _uiState.update {
             it.copy(
                 activeConfigId = id,
@@ -1253,7 +1291,13 @@ class ConfigViewModel : ViewModel() {
         val updated = ServerListStore.sortServers(
             current.servers.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }
         )
-        ServerListStore.save(updated, current.activeConfigId)
+        if (!ServerListStore.save(
+                updated, current.activeConfigId
+            )
+        ) {
+            saveRejected()
+            return
+        }
         _uiState.update {
             it.copy(
                 servers = updated,
@@ -1283,7 +1327,10 @@ class ConfigViewModel : ViewModel() {
             current.activeConfigId
         }
         val newActive = remaining.firstOrNull { it.id == newActiveId }?.config
-        ServerListStore.save(remaining, newActiveId)
+        if (!ServerListStore.save(remaining, newActiveId)) {
+            saveRejected()
+            return
+        }
         _uiState.update {
             it.copy(
                 servers = remaining,
@@ -1400,7 +1447,13 @@ class ConfigViewModel : ViewModel() {
             val fastest = updated
                 .filter { it.lastPingMs != null }
                 .minByOrNull { it.lastPingMs ?: Int.MAX_VALUE }
-            ServerListStore.save(updated, latest.activeConfigId)
+            if (!ServerListStore.save(
+                    updated, latest.activeConfigId
+                )
+            ) {
+                saveRejected()
+                return@launch
+            }
             _uiState.update {
                 it.copy(
                     servers = updated,

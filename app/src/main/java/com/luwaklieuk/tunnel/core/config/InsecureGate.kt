@@ -4,6 +4,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import org.json.JSONArray
 import org.json.JSONObject
+import javax.net.ssl.SNIHostName
 
 /**
  * Gerbang insecure TUNGGAL (0.1.100). Satu predikat untuk
@@ -211,8 +212,13 @@ object InsecureGate {
         }
         val host = config.serverHost.trim()
         val sni = config.sni.trim().ifBlank { host }
+        // 0.2.39 point 5: SNI tidak valid sebagai
+        // hostname TIDAK terverifikasi walau sama dengan
+        // host — wrapTls tidak bisa memasang SNI itu,
+        // jadi dialog wajib tampil, bukan diam-diam
+        // tanpa verifikasi hostname.
         val verified = sni.equals(host, ignoreCase = true) &&
-            !isIpLiteral(host)
+            !isIpLiteral(host) && isValidSniHostname(sni)
         return !verified
     }
 
@@ -241,7 +247,21 @@ object InsecureGate {
         val host = config.serverHost.trim()
         val sni = config.sni.trim().ifBlank { host }
         return !(sni.equals(host, ignoreCase = true) &&
-            !isIpLiteral(host))
+            !isIpLiteral(host) && isValidSniHostname(sni))
+    }
+
+    /**
+     * Satu aturan validitas hostname SNI bersama
+     * (0.2.39 point 5) untuk gerbang ini, teks
+     * sertifikat Jalur Terpilih, dan wrapTls: persis
+     * yang diterima [SNIHostName] — hostname LDH valid,
+     * bukan literal IP, bukan kosong. SNI di luar itu
+     * diperlakukan seperti SNI beda nama.
+     */
+    fun isValidSniHostname(sni: String): Boolean {
+        val value = sni.trim()
+        if (value.isEmpty() || isIpLiteral(value)) return false
+        return runCatching { SNIHostName(value) }.isSuccess
     }
 
     /** Host literal IP (v4 titik / v6 titik-dua), bukan domain. */

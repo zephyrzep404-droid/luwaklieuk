@@ -28,6 +28,28 @@ data class JalurTerpilih(
     val certText: String = ""
 )
 
+/** Teks sertifikat TLS SSH; cermin wrapTls+InsecureGate. */
+private fun LuwakConfig.tlsCertText(): String {
+    val host = serverHost.trim()
+    val sniEfektif = sni.trim().ifBlank { host }
+    return when {
+        allowInsecure ->
+            "Sertifikat: verifikasi OFF (allowInsecure)"
+        sniEfektif.equals(host, ignoreCase = true) &&
+            !host.contains(':') &&
+            !host.matches(
+                Regex("\\d{1,3}(\\.\\d{1,3}){3}")
+            ) &&
+            InsecureGate.isValidSniHostname(sniEfektif) ->
+            "Sertifikat: rantai CA sistem + " +
+                "hostname terverifikasi"
+        else ->
+            "Sertifikat: rantai CA sistem, hostname " +
+                "TIDAK terverifikasi (peringatan saat " +
+                "CONNECT)"
+    }
+}
+
 fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
     TunnelMode.SSH_DIRECT,
     TunnelMode.SSH_WEBSOCKET,
@@ -83,28 +105,7 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
             certText = if (useTls ||
                 mode == TunnelMode.SSH_SSL_TLS
             ) {
-                // Cermin wrapTls + InsecureGate (keamanan A):
-                // hostname terverifikasi hanya SNI == host
-                // domain; selain itu dialog gerbang saat
-                // CONNECT.
-                val host = serverHost.trim()
-                val sniEfektif = sni.trim().ifBlank { host }
-                when {
-                    allowInsecure ->
-                        "Sertifikat: verifikasi OFF " +
-                            "(allowInsecure)"
-                    sniEfektif.equals(host, ignoreCase = true) &&
-                        !host.contains(':') &&
-                        !host.matches(
-                            Regex("\\d{1,3}(\\.\\d{1,3}){3}")
-                        ) ->
-                        "Sertifikat: rantai CA sistem + " +
-                            "hostname terverifikasi"
-                    else ->
-                        "Sertifikat: rantai CA sistem, " +
-                            "hostname TIDAK terverifikasi " +
-                            "(peringatan saat CONNECT)"
-                }
+                tlsCertText()
             } else {
                 ""
             }
@@ -175,7 +176,10 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
         } else {
             "TCP"
         },
-        engineReady = true
+        engineReady = true,
+        // 0.2.39 point 5: SlowDNS+TLS menampilkan
+        // status sertifikat yang sama seperti SSH.
+        certText = if (useTls) tlsCertText() else ""
     )
     TunnelMode.OPEN_VPN -> {
         val proto = rawOvpnConfig.lineSequence()

@@ -332,7 +332,12 @@ data class ConfigDraft(
             psiphonUseSlowDns = config.psiphonUseSlowDns,
             usePayload = config.usePayload,
             useEnhanced = config.useEnhanced,
-            useTls = config.useTls,
+            // 0.2.39 point 1: mode SSH SSL/TLS selalu TLS
+            // (engine memaksa) — draft lama/importer yang
+            // tersimpan OFF dinormalisasi ON saat dibuka,
+            // chip tidak lagi menyesatkan.
+            useTls = config.useTls ||
+                config.mode == TunnelMode.SSH_SSL_TLS,
             useSlowDns = config.useSlowDns,
             sshMode = config.sshMode,
             sniVersion = config.sniVersion,
@@ -1068,16 +1073,19 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         // Field psiphonUse* lama disinkronkan dari metode
         // gabungan supaya pembaca lama tetap cocok.
         psiphonUsePayload = draft.usePayload,
-        psiphonUseTls = draft.useTls,
+        psiphonUseTls = draft.useTls ||
+            draft.mode == TunnelMode.SSH_SSL_TLS,
         psiphonUseSlowDns = draft.useSlowDns ||
             draft.mode == TunnelMode.SLOW_DNS,
         usePayload = draft.usePayload,
         useEnhanced = draft.useEnhanced,
         payloadEnhanced = draft.useEnhanced,
-        useTls = if (draft.mode == TunnelMode.V2RAY) {
-            draft.useTls || draft.v2rayTls
-        } else {
-            draft.useTls
+        // 0.2.39 point 1: SSH SSL/TLS disimpan selalu
+        // TLS ON, sama seperti yang engine jalankan.
+        useTls = when (draft.mode) {
+            TunnelMode.SSH_SSL_TLS -> true
+            TunnelMode.V2RAY -> draft.useTls || draft.v2rayTls
+            else -> draft.useTls
         },
         useSlowDns = draft.useSlowDns ||
             draft.mode == TunnelMode.SLOW_DNS,
@@ -2941,7 +2949,16 @@ private fun MethodSection(
             )
         }
         if (showTlsChip) {
-        MethodChip("TLS/SNI", draft.useTls, Modifier.weight(1f)) {
+        MethodChip(
+            "TLS/SNI",
+            // 0.2.39 point 1: terkunci ON di SSH SSL/TLS.
+            draft.useTls ||
+                draft.mode == TunnelMode.SSH_SSL_TLS,
+            Modifier.weight(1f)
+        ) {
+            // Ketuk di SSH SSL/TLS tidak mematikan TLS:
+            // mode itu memang hidup dari TLS.
+            if (draft.mode != TunnelMode.SSH_SSL_TLS) {
             onDraftChange(
                 draft.copy(
                     useTls = it,
@@ -2953,6 +2970,7 @@ private fun MethodSection(
                     }
                 )
             )
+            }
         }
         }
         MethodChip("SlowDNS", draft.useSlowDns, Modifier.weight(1f)) {
@@ -2989,7 +3007,9 @@ private fun MethodSection(
                 "jangan dimatikan; simpan ditolak bila OFF."
         )
         draft.mode == TunnelMode.SSH_SSL_TLS -> Caption(
-            "Chip TLS/SNI sudah otomatis ON untuk mode ini."
+            "TLS wajib di mode SSH SSL/TLS. Untuk SSH " +
+                "tanpa TLS pakai mode SSH Direct atau " +
+                "SSH Payload."
         )
         draft.mode == TunnelMode.SLOW_DNS -> Caption(
             "Chip SlowDNS sudah otomatis ON untuk mode ini — " +
@@ -3047,7 +3067,9 @@ private fun MethodSection(
             fontSize = 12.sp
         )
     }
-    if (draft.useTls) {
+    if (draft.useTls ||
+        draft.mode == TunnelMode.SSH_SSL_TLS
+    ) {
         if (showSniField) {
             EditorField(
                 label = "SNI / Bug Host (opsional)",

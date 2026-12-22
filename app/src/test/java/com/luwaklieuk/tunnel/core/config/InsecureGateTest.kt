@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.core.config
 
+import com.luwaklieuk.tunnel.core.SlowDnsRecord
+import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import org.junit.Assert.assertEquals
@@ -261,6 +263,62 @@ class InsecureGateTest {
             InsecureApprovalStore.fingerprint(base) !=
                 InsecureApprovalStore.fingerprint(otherHost)
         )
+    }
+
+    @Test
+    fun sidikJariBerubahSaatCustomIpAtauSlowDnsDiedit() {
+        // 0.2.39 point 4: tiap field tujuan baru
+        // mengubah sidik jari persetujuan.
+        val base = config(
+            TunnelMode.SSH_SSL_TLS, useTls = true,
+            sni = "bug.example.net"
+        )
+        val variants = listOf(
+            base.copy(customIp = "203.0.113.7"),
+            base.copy(useSlowDns = true),
+            base.copy(dnsttServerName = "t.example.com"),
+            base.copy(slowDnsResolver = "1.1.1.1"),
+            base.copy(slowDnsType = SlowDnsType.DOH),
+            base.copy(slowDnsRecord = SlowDnsRecord.NULL),
+            base.copy(dnsttPublicKey = "a".repeat(64))
+        )
+        val basePrint = InsecureApprovalStore.fingerprint(base)
+        variants.forEach { variant ->
+            assertTrue(
+                InsecureApprovalStore.fingerprint(variant) !=
+                    basePrint
+            )
+        }
+    }
+
+    @Test
+    fun sniTidakValidSamaHostTetapDigerbang() {
+        // 0.2.39 point 5: SNI = host tapi bukan
+        // hostname valid -> tidak terverifikasi.
+        val invalid = config(
+            TunnelMode.SSH_SSL_TLS, useTls = true,
+            host = "server_host.example.com",
+            sni = "server_host.example.com"
+        )
+        assertTrue(InsecureGate.assess(invalid).isNotEmpty())
+        assertTrue(
+            !InsecureGate.isValidSniHostname(
+                "server_host.example.com"
+            )
+        )
+        assertTrue(
+            !InsecureGate.isValidSniHostname("203.0.113.7")
+        )
+        assertTrue(
+            InsecureGate.isValidSniHostname(
+                "server.example.com"
+            )
+        )
+        val valid = config(
+            TunnelMode.SSH_SSL_TLS, useTls = true,
+            sni = "server.example.com"
+        )
+        assertTrue(InsecureGate.assess(valid).isEmpty())
     }
 
     @Test

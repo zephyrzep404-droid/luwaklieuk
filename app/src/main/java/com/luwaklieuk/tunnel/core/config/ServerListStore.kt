@@ -221,11 +221,35 @@ object ServerListStore {
 
     fun loadActiveId(): String? = activeId
 
-    fun save(servers: List<StoredServer>, activeId: String?) {
+    /**
+     * Simpan daftar; true = benar-benar tersimpan
+     * terenkripsi. 0.2.39 point 3: enkripsi gagal =
+     * simpan DITOLAK (false) — keadaan di memori dan
+     * nilai tersimpan lama tidak ditimpa, dan daftar
+     * baru TIDAK ditulis polos. Pemanggil wajib
+     * memeriksa hasil ini dan mengabari user; jangan
+     * menampilkan keadaan baru seolah tersimpan.
+     * Data polos versi lama yang sudah ada tidak
+     * disentuh di sini.
+     */
+    fun save(
+        servers: List<StoredServer>,
+        activeId: String?
+    ): Boolean {
+        if (!persist(servers, activeId)) return false
         this.servers = servers
         this.activeId = activeId
-        persist()
+        return true
     }
+
+    /** Pesan jujur bila simpan ditolak enkripsi. */
+    const val SAVE_REJECTED_MESSAGE: String =
+        "Gagal menyimpan: enkripsi daftar server gagal " +
+            "di perangkat ini, jadi perubahan TIDAK " +
+            "disimpan dan tidak ditulis tanpa enkripsi. " +
+            "Daftar lama tetap seperti sebelumnya. " +
+            "Coba lagi; bila tetap gagal, cadangkan " +
+            "konfig dan laporkan ke pengembang." 
 
     /**
      * Kunci dedup (0.1.24 diperhalus, antrean 5 diperluas):
@@ -369,24 +393,31 @@ object ServerListStore {
 
     fun newId(): String = UUID.randomUUID().toString()
 
-    private fun persist() {
-        val plain = toJson(servers)
-        // Enkripsi bila bisa; verifikasi bolak-balik
-        // sebelum menulis supaya tidak pernah menyimpan
-        // ciphertext yang tidak terbaca. Gagal = tulis
-        // polos (konfig tidak hilang), status jujur.
+    private fun persist(
+        newServers: List<StoredServer>,
+        newActiveId: String?
+    ): Boolean {
+        // Sebelum init: keadaan di memori saja (komentar
+        // kelas) — belum ada prefs untuk ditulis.
+        val editor = prefs?.edit() ?: return true
+        val plain = toJson(newServers)
+        // Enkripsi + verifikasi bolak-balik sebelum
+        // menulis. 0.2.39 point 3: gagal = tolak simpan,
+        // JANGAN turun menulis polos dan jangan timpa
+        // nilai lama.
         val encrypted = ConfigCrypto.encrypt(plain)
-        val value: String
-        if (encrypted != null &&
-            ConfigCrypto.decrypt(encrypted) == plain
+        if (encrypted == null ||
+            ConfigCrypto.decrypt(encrypted) != plain
         ) {
-            value = encrypted
-            storageEncrypted = true
-        } else {
-            value = plain
             storageEncrypted = false
+            loadWarning = SAVE_REJECTED_MESSAGE
+            return false
         }
-        val editor = prefs?.edit() ?: return
+        val value = encrypted
+        storageEncrypted = true
+        if (loadWarning == SAVE_REJECTED_MESSAGE) {
+            loadWarning = null
+        }
         // Cadangkan dulu nilai lama yang tidak terbaca
         // sebelum key utama ditimpa (0.1.47).
         unreadableRaw?.let { raw ->
@@ -405,8 +436,9 @@ object ServerListStore {
         }
         editor
             .putString(KEY_SERVERS, value)
-            .putString(KEY_ACTIVE_ID, activeId)
+            .putString(KEY_ACTIVE_ID, newActiveId)
             .apply()
+        return true
     }
 
     fun toJson(servers: List<StoredServer>): String {

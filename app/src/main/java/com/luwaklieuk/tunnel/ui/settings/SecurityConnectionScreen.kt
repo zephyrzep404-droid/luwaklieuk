@@ -144,14 +144,16 @@ fun SecurityConnectionScreen(
                                 "Keystore), password/UUID tidak polos."
                     } else {
                         "Konfig terenkripsi: OFF — Keystore " +
-                            "gagal di perangkat ini, daftar " +
-                            "server tersimpan TANPA enkripsi " +
-                            "(teks polos) di penyimpanan lokal " +
-                            "aplikasi. Password/UUID bisa " +
+                            "gagal di perangkat ini. Data " +
+                            "polos lama (bila ada) tetap " +
+                            "seperti sebelumnya dan bisa " +
                             "dibaca aplikasi lain yang punya " +
-                            "akses root/file. Konfig tidak " +
-                            "hilang, tapi jangan simpan akun " +
-                            "penting sebelum enkripsi aktif."
+                            "akses root/file, tapi perubahan " +
+                            "baru TIDAK lagi ditulis tanpa " +
+                            "enkripsi: simpan ditolak sampai " +
+                            "enkripsi bisa lagi. Cadangkan " +
+                            "konfig dan laporkan ke " +
+                            "pengembang."
                     }
                 ),
                 color = if (ServerListStore.storageEncrypted) {

@@ -5,6 +5,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -207,5 +208,22 @@ class ConfigEditorValidationTest {
             )
         )
         assertEquals("username", error?.fieldKey)
+    }
+
+    @Test
+    fun sshSslTlsDraftTlsOffDinormalisasiOn() {
+        // 0.2.39 point 1: draft lama OFF dibuka dan
+        // disimpan sebagai TLS ON, engine memang
+        // selalu TLS di mode ini.
+        val draft = ConfigDraft(
+            name = "Dummy",
+            mode = TunnelMode.SSH_SSL_TLS,
+            serverHost = "ssh.example.com",
+            serverPort = "443",
+            sshUsername = "dummy",
+            sshPassword = "dummy",
+            useTls = false
+        )
+        assertTrue(draftToConfig(draft, null).useTls)
     }
 }

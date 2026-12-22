@@ -6,6 +6,7 @@ import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.config.InsecureGate
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import java.io.IOException
 import java.io.InputStream
@@ -217,7 +218,7 @@ internal fun wrapTls(
     port: Int,
     onLog: (LogLine) -> Unit
 ): Socket {
-    val sni = config.sni.ifBlank { host }
+    val sni = config.sni.trim().ifBlank { host.trim() }
     val sniSource = if (config.sni.isBlank()) {
         "SNI kosong di konfig, pakai host"
     } else {
@@ -267,21 +268,46 @@ internal fun wrapTls(
             )
         }
     }
-    val verifyHostname = !config.allowInsecure &&
+    // 0.2.39 point 5: aturan validitas SNI yang sama
+    // dengan InsecureGate/JalurTerpilih. SNI tidak
+    // valid = hostname tidak terverifikasi dan sudah
+    // digerbang dialog sebelum CONNECT.
+    val sniValid = InsecureGate.isValidSniHostname(sni)
+    val verifyHostname = !config.allowInsecure && sniValid &&
         sni.equals(host, ignoreCase = true) &&
         !host.contains(':') &&
         !host.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))
-    try {
+    // Endpoint identification dipasang TERPISAH dan
+    // lebih dulu: kegagalan memasang SNI tidak boleh
+    // lagi menghilangkan verifikasi hostname diam-diam
+    // (dulu satu try untuk keduanya).
+    if (verifyHostname) {
         val params = ssl.sslParameters
-        params.serverNames = listOf(SNIHostName(sni))
-        if (verifyHostname) {
-            params.endpointIdentificationAlgorithm = "HTTPS"
-        }
+        params.endpointIdentificationAlgorithm = "HTTPS"
         ssl.sslParameters = params
-    } catch (e: IllegalArgumentException) {
+    }
+    if (sniValid) {
+        try {
+            val params = ssl.sslParameters
+            params.serverNames = listOf(SNIHostName(sni))
+            ssl.sslParameters = params
+        } catch (e: IllegalArgumentException) {
+            onLog(
+                LogLine(
+                    "SNI bukan hostname valid — handshake " +
+                        "TLS tanpa SNI; verifikasi hostname " +
+                        "tetap sesuai gerbang keamanan",
+                    LogKind.PINK
+                )
+            )
+        }
+    } else {
         onLog(
             LogLine(
-                "SNI '$sni' bukan hostname valid — handshake TLS tanpa SNI",
+                "SNI bukan hostname valid — handshake TLS " +
+                    "tanpa SNI dan tanpa verifikasi " +
+                    "hostname (sudah diperingatkan gerbang " +
+                    "keamanan sebelum CONNECT)",
                 LogKind.PINK
             )
         )

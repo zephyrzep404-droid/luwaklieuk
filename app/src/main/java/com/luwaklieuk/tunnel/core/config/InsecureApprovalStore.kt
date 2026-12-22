@@ -14,8 +14,13 @@ import java.security.MessageDigest
  *
  * Kunci persetujuan = SHA-256 dari sidik jari field
  * KEAMANAN konfig saja (mode, host, port, SNI, TLS,
- * allowInsecure, parameter V2Ray TLS, Hysteria2
- * insecure/pin, isi raw JSON). Tidak ada kredensial
+ * allowInsecure, Custom IP, SlowDNS nameserver/resolver
+ * efektif/jenis/record/public key, parameter V2Ray TLS,
+ * Hysteria2 insecure/pin, isi raw JSON). 0.2.39 point 4:
+ * Custom IP + SlowDNS ikut terikat — mengubahnya sesudah
+ * persetujuan membuat dialog tampil lagi. Akibatnya
+ * persetujuan lama tidak cocok lagi dan dialog muncul
+ * sekali lagi; itu konsekuensi pengikatan baru. Tidak ada kredensial
  * mentah (password/UUID/private key) yang disimpan di
  * tempat baru ini — hanya hash heksadesimalnya.
  * Mengedit host/SNI/mode/field keamanan mengubah sidik
@@ -47,6 +52,17 @@ object InsecureApprovalStore {
             config.hysteriaInsecure.toString(),
             config.hysteriaPinSha256.trim().lowercase()
                 .replace(":", ""),
+            // 0.2.39 point 4: tujuan nyata koneksi ikut
+            // terikat persetujuan.
+            config.customIp.trim().removePrefix("[")
+                .removeSuffix("]").lowercase(),
+            config.useSlowDns.toString(),
+            config.dnsttServerName.trim().lowercase()
+                .removeSuffix("."),
+            config.effectiveSlowDnsResolver.trim().lowercase(),
+            config.effectiveSlowDnsType.name,
+            config.slowDnsRecord.name,
+            config.dnsttPublicKey.trim().lowercase(),
             config.rawV2rayJson.trim()
         )
         val digest = MessageDigest.getInstance("SHA-256")
