@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 222
-        versionName = "0.2.22"
+        versionCode = 223
+        versionName = "0.2.23"
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -1079,6 +1079,10 @@ dependencies {
     // JSch: com.jcraft:jsch:0.2.18 does NOT exist on Maven Central (404);
     // 0.2.x lives under the maintained mwiede fork, same com.jcraft.jsch API.
     implementation("com.github.mwiede:jsch:0.2.18")
+    // 0.2.23 QR konfig: pindai kamera + buat/baca QR.
+    // minSdk library 24 = minSdk aplikasi; lisensi Apache-2.0
+    // dicatat di halaman Lisensi.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // libv2ray (Xray-core, engine V2Ray) — diunduh task downloadLibV2ray
     // di atas ke build/libs/libv2ray.aar; file() mentolerir file yang
     // belum ada saat konfigurasi, dan preBuild memastikan file itu

@@ -100,6 +100,12 @@ private val LICENSE_ENTRIES = listOf(
         note = "Client SSH untuk 4 mode SSH + SlowDNS."
     ),
     LicenseEntry(
+        name = "ZXing + ZXing Android Embedded (QR konfig)",
+        license = "Apache-2.0",
+        note = "Pindai QR kamera, baca QR dari gambar, " +
+            "dan buat gambar QR konfig."
+    ),
+    LicenseEntry(
         name = "AndroidX / Jetpack Compose",
         license = "Apache-2.0",
         note = "UI dan library Android Jetpack."

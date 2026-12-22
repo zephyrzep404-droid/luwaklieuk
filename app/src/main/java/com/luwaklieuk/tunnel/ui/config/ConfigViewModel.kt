@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LockedExport
+import com.luwaklieuk.tunnel.core.config.QrConfigCodec
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.config.StoredServer
@@ -103,6 +104,37 @@ class ConfigViewModel : ViewModel() {
      * tidak pernah di-log / masuk notifikasi; yang dicatat
      * hanya nama sumber + mode + jumlah berhasil/gagal.
      */
+    /**
+     * Impor hasil pindai QR / QR dari gambar (0.2.23).
+     * QR Luwaklieuk dibuka codec-nya lalu masuk jalur
+     * impor file yang sama (terkunci tetap minta kata
+     * sandi); QR link URI / JSON terbuka masuk jalur
+     * tempel yang sama. Isi QR tidak pernah di-log.
+     */
+    fun importQrText(text: String) {
+        if (QrConfigCodec.isQrConfig(text)) {
+            val bytes = QrConfigCodec.decode(text)
+            if (bytes == null) {
+                reportImportFailure(
+                    "QR Luwaklieuk rusak / tidak terbaca utuh " +
+                        "— pindai ulang gambar yang lebih jelas, " +
+                        "atau minta file .lwk-nya."
+                )
+                return
+            }
+            importBytes("qr-konfig.lwk", bytes)
+            return
+        }
+        importPastedText(text)
+    }
+
+    /** Pesan gagal impor jujur dari jalur QR gambar/kamera. */
+    fun reportImportFailure(message: String) {
+        _uiState.update {
+            it.copy(lastImportOk = false, lastMessage = message)
+        }
+    }
+
     fun importPastedText(text: String) {
         if (text.isBlank()) {
             _uiState.update {

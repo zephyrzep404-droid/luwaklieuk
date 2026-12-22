@@ -7,6 +7,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 0.2.23 pindai QR konfig: kamera hanya saat user
+         mengetuk Pindai QR, izin runtime diminta sistem.
+         uses-feature tidak wajib: HP tanpa kamera tetap
+         bisa install, QR dari gambar tetap jalan. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
     <!-- Hotspot lokal (WifiManager.startLocalOnlyHotspot) +
          CHANGE_WIFI_STATE. Aplikasi target API 33+: izin runtime-nya
          NEARBY_WIFI_DEVICES (Android 13+), BUKAN lokasi lagi;

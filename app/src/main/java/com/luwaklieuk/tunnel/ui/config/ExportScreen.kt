@@ -90,6 +90,20 @@ fun ExportScreen(
         expiresAtEpochMs: Long,
         fileName: String
     ) -> Unit,
+    // 0.2.23 QR konfig: promo/masa berlaku/Tampil-Private/
+    // kata sandi yang sama dengan ekspor file di atas.
+    onQrPlain: (
+        promoHtml: String,
+        expiresAtEpochMs: Long,
+        fileName: String
+    ) -> Unit = { _, _, _ -> },
+    onQrLocked: (
+        password: String,
+        promoHtml: String,
+        expiresAtEpochMs: Long,
+        visibleFields: Set<ExportField>,
+        fileName: String
+    ) -> Unit = { _, _, _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var promo by remember { mutableStateOf(config?.promoHtml ?: "") }
@@ -366,6 +380,72 @@ fun ExportScreen(
                 color = LuwakTokens.Gold
             )
         }
+        // 0.2.23 QR konfig: isi sama dengan ekspor .lwk
+        // (promo + masa berlaku ikut), bisa disimpan PNG.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    val expiry = parseExpiry(day, month, year, hour, minute)
+                    error = if (expiry == null) {
+                        "Tanggal/jam masa berlaku tidak valid — " +
+                            "periksa lagi, atau kosongkan semua."
+                    } else {
+                        ""
+                    }
+                    if (error.isBlank() && expiry != null) {
+                        onQrPlain(
+                            promo, expiry,
+                            ConfigExporter.sanitizeFileName(
+                                fileNameInput, config
+                            )
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(tr("Buat QR"), color = LuwakTokens.Cyan)
+            }
+            OutlinedButton(
+                onClick = {
+                    val expiry = parseExpiry(day, month, year, hour, minute)
+                    error = when {
+                        password.trim().length < 8 ->
+                            "Kata sandi minimal 8 karakter."
+                        password.trim() != passwordConfirm.trim() ->
+                            "Kata sandi tidak sama."
+                        expiry == null ->
+                            "Tanggal/jam masa berlaku tidak valid — " +
+                                "periksa lagi, atau kosongkan semua."
+                        else -> ""
+                    }
+                    if (error.isBlank() && expiry != null) {
+                        onQrLocked(
+                            password.trim(),
+                            promo,
+                            expiry,
+                            visible.filterValues { it }.keys,
+                            ConfigExporter.sanitizeFileName(
+                                fileNameInput, config
+                            )
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(tr("Buat QR Terkunci"), color = LuwakTokens.Gold)
+            }
+        }
+        Caption(
+            tr(
+                "QR tanpa kata sandi terbaca siapa pun yang " +
+                    "memindai. QR terkunci minta kata sandi " +
+                    "saat diimpor. Isi terlalu besar untuk " +
+                    "satu QR ditolak jujur — pakai file .lwk."
+            )
+        )
     }
 }
 

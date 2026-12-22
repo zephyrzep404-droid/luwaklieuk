@@ -13,6 +13,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +27,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -87,6 +91,10 @@ import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.service.LuwakVpnService
 import com.luwaklieuk.tunnel.ui.tools.ToolsViewModel
 import com.luwaklieuk.tunnel.ui.config.ConfigViewModel
+import com.luwaklieuk.tunnel.ui.config.QrBitmap
+import com.luwaklieuk.tunnel.core.config.QrConfigCodec
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.luwaklieuk.tunnel.ui.home.HomeScreen
 import com.luwaklieuk.tunnel.ui.home.components.LuwakDrawerContent
 import com.luwaklieuk.tunnel.ui.home.components.NebulaBackground
@@ -582,6 +590,168 @@ class MainActivity : ComponentActivity() {
                     if (uri != null) importFromUri(uri)
                 }
 
+                // QR konfig 0.2.23: pindai kamera / QR dari
+                // gambar masuk jalur impor yang sama; buat QR
+                // dari ekspor .lwk polos/terkunci yang sama,
+                // simpan PNG lewat dialog simpan sistem.
+                var qrBitmap by remember {
+                    mutableStateOf<Bitmap?>(null)
+                }
+                var qrTitle by remember { mutableStateOf("") }
+                var qrPngName by remember {
+                    mutableStateOf("luwaklieuk-qr.png")
+                }
+                var qrError by remember { mutableStateOf("") }
+                fun showQr(pending: Pair<String, String>?, locked: Boolean) {
+                    if (pending == null) return
+                    val content = QrConfigCodec.encode(pending.second)
+                    val bitmap = content?.let { QrBitmap.make(it) }
+                    if (content == null || bitmap == null) {
+                        qrError = "Isi konfig terlalu besar untuk " +
+                            "satu QR — pakai ekspor file .lwk, " +
+                            "atau pendekkan teks promo lalu coba lagi."
+                        return
+                    }
+                    qrBitmap = bitmap
+                    qrTitle = pending.first.removeSuffix(".lwk") +
+                        if (locked) " (terkunci)" else ""
+                    qrPngName = pending.first
+                        .removeSuffix(".lwk") + "-qr.png"
+                }
+                val qrPngLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.CreateDocument(
+                        "image/png"
+                    )
+                ) { uri ->
+                    val bitmap = qrBitmap
+                    if (uri != null && bitmap != null) {
+                        val written = runCatching {
+                            context.contentResolver
+                                .openOutputStream(uri, "wt")?.use { out ->
+                                    bitmap.compress(
+                                        Bitmap.CompressFormat.PNG,
+                                        100, out
+                                    )
+                                } ?: error("output stream kosong")
+                        }.isSuccess
+                        homeViewModel.onExportResult(
+                            written, qrPngName
+                        )
+                    }
+                }
+                val scanQrLauncher = rememberLauncherForActivityResult(
+                    contract = ScanContract()
+                ) { result ->
+                    val contents = result.contents
+                    if (!contents.isNullOrBlank()) {
+                        configViewModel.importQrText(contents)
+                        configTitle = "Konfig"
+                        screen = Screen.CONFIG
+                    }
+                }
+                val qrImageLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.GetContent()
+                ) { uri ->
+                    if (uri != null) {
+                        val bitmap = runCatching {
+                            val bounds = BitmapFactory.Options().apply {
+                                inJustDecodeBounds = true
+                            }
+                            context.contentResolver
+                                .openInputStream(uri)?.use { input ->
+                                    BitmapFactory.decodeStream(
+                                        input, null, bounds
+                                    )
+                                }
+                            var sample = 1
+                            while (
+                                bounds.outWidth / sample > 4096 ||
+                                bounds.outHeight / sample > 4096
+                            ) {
+                                sample *= 2
+                            }
+                            val options = BitmapFactory.Options().apply {
+                                inSampleSize = sample
+                            }
+                            context.contentResolver
+                                .openInputStream(uri)?.use { input ->
+                                    BitmapFactory.decodeStream(
+                                        input, null, options
+                                    )
+                                }
+                        }.getOrNull()
+                        val text = bitmap?.let { QrBitmap.decode(it) }
+                        if (text.isNullOrBlank()) {
+                            configViewModel.reportImportFailure(
+                                "Tidak ada QR terbaca di gambar " +
+                                    "itu — pilih gambar QR yang " +
+                                    "jelas, tidak terpotong, dan " +
+                                    "tidak terlalu kecil."
+                            )
+                        } else {
+                            configViewModel.importQrText(text)
+                        }
+                        configTitle = "Konfig"
+                        screen = Screen.CONFIG
+                    }
+                }
+                if (qrError.isNotBlank()) {
+                    AlertDialog(
+                        onDismissRequest = { qrError = "" },
+                        title = { Text(tr("QR tidak dibuat")) },
+                        text = { Text(qrError) },
+                        confirmButton = {
+                            TextButton(onClick = { qrError = "" }) {
+                                Text(tr("Tutup"))
+                            }
+                        }
+                    )
+                }
+                qrBitmap?.let { bitmap ->
+                    AlertDialog(
+                        onDismissRequest = { qrBitmap = null },
+                        title = { Text(tr("QR Konfig")) },
+                        text = {
+                            Column(
+                                horizontalAlignment =
+                                    Alignment.CenterHorizontally
+                            ) {
+                                Image(
+                                    bitmap = bitmap.asImageBitmap(),
+                                    contentDescription =
+                                        tr("QR konfig Luwaklieuk"),
+                                    modifier = Modifier.size(260.dp)
+                                )
+                                Text(
+                                    qrTitle,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    tr(
+                                        "Pindai dari halaman Konfig " +
+                                            "di HP lain, atau simpan " +
+                                            "PNG-nya. QR tanpa kata " +
+                                            "sandi terbaca siapa pun " +
+                                            "yang memindai."
+                                    ),
+                                    fontSize = 12.sp
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                qrPngLauncher.launch(qrPngName)
+                            }) { Text(tr("Simpan PNG")) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { qrBitmap = null }) {
+                                Text(tr("Tutup"))
+                            }
+                        }
+                    )
+                }
+
                 // Import dari intent buka-file (onCreate/
                 // onNewIntent mengisi pendingImportUri): proses
                 // sekali lewat jalur yang sama, lalu kosongkan
@@ -678,6 +848,9 @@ class MainActivity : ComponentActivity() {
                 }
                 var pendingPlainFileName by remember {
                     mutableStateOf<String?>(null)
+                }
+                var pendingPlainIsQr by remember {
+                    mutableStateOf(false)
                 }
                 fun exportConfig() { screen = Screen.EXPORT }
                 if (homeState.insecureConfirmPending) {
@@ -790,9 +963,14 @@ class MainActivity : ComponentActivity() {
                                     pendingPlainFileName
                                 )
                                 if (pending != null) {
-                                    pendingExport = pending
-                                    exportLauncher.launch(pending.first)
+                                    if (pendingPlainIsQr) {
+                                        showQr(pending, locked = false)
+                                    } else {
+                                        pendingExport = pending
+                                        exportLauncher.launch(pending.first)
+                                    }
                                 }
+                                pendingPlainIsQr = false
                             }) { Text(tr("Lanjut ekspor")) }
                         },
                         dismissButton = {
@@ -1215,6 +1393,22 @@ class MainActivity : ComponentActivity() {
                             ConfigScreen(
                                 onImportClick = { importLauncher.launch("*/*") },
                                 onExportClick = ::exportConfig,
+                                onScanQrClick = {
+                                    scanQrLauncher.launch(
+                                        ScanOptions()
+                                            .setDesiredBarcodeFormats(
+                                                ScanOptions.QR_CODE
+                                            )
+                                            .setPrompt(
+                                                "Arahkan kamera ke QR konfig"
+                                            )
+                                            .setBeepEnabled(false)
+                                            .setOrientationLocked(false)
+                                    )
+                                },
+                                onQrImageClick = {
+                                    qrImageLauncher.launch("image/*")
+                                },
                                 onBackToHome = { screen = Screen.HOME },
                                 modifier = Modifier.weight(1f),
                                 viewModel = configViewModel
@@ -1439,7 +1633,25 @@ class MainActivity : ComponentActivity() {
                                     pendingPlainPromo = promo
                                     pendingPlainExpiry = expiry
                                     pendingPlainFileName = fileName
+                                    pendingPlainIsQr = false
                                     showExportConfirm = true
+                                },
+                                onQrPlain = { promo, expiry, fileName ->
+                                    pendingPlainPromo = promo
+                                    pendingPlainExpiry = expiry
+                                    pendingPlainFileName = fileName
+                                    pendingPlainIsQr = true
+                                    showExportConfirm = true
+                                },
+                                onQrLocked = { pw, promo, expiry, visible, fileName ->
+                                    showQr(
+                                        homeViewModel
+                                            .exportLockedConfig(
+                                                pw, promo, expiry,
+                                                visible, fileName
+                                            ),
+                                        locked = true
+                                    )
                                 },
                                 modifier = Modifier.weight(1f)
                             )

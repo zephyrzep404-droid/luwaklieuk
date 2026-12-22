@@ -84,6 +84,8 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 fun ConfigScreen(
     onImportClick: () -> Unit,
     onExportClick: () -> Unit = {},
+    onScanQrClick: () -> Unit = {},
+    onQrImageClick: () -> Unit = {},
     onBackToHome: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ConfigViewModel = viewModel()
@@ -287,9 +289,32 @@ fun ConfigScreen(
                 modifier = Modifier.weight(1f).height(40.dp)
             ) { Text(tr("Manual"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
+        // 0.2.23 QR konfig: pindai kamera / QR dari
+        // gambar, jalur impor yang sama sesudah terbaca.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onScanQrClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Cyan),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) { Text(tr("Pindai QR"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = onQrImageClick,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
+                border = BorderStroke(1.dp, LuwakTokens.Gold),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
+                modifier = Modifier.weight(1f).height(40.dp)
+            ) { Text(tr("QR dari Gambar"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+        }
         // 0.1.46: satu baris saja (mock disetujui user).
         Text(
-            tr(".lwk • JSON terbuka • link URI • .ovpn"),
+            tr(".lwk • JSON terbuka • link URI • .ovpn • QR"),
             color = LuwakTokens.Muted,
             fontSize = 11.sp
         )
