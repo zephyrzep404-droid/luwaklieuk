@@ -262,6 +262,20 @@ abstract class XrayCoreEngine : BaseTunnelEngine() {
         return try {
             onLog(LogLine("$modeName core: Xray ${V2RayCore.version()}", LogKind.NORMAL))
             val json = rawJson ?: V2RayConfigBuilder.build(prepared)
+            if (rawJson == null) {
+                // Point 7 audit v0.2.44: bypass LAN dinyatakan
+                // per sesi, bukan diam-diam. Raw JSON routing-nya
+                // milik konfig itu sendiri, tidak diklaim di sini.
+                onLog(
+                    LogLine(
+                        "Alamat jaringan lokal/privat (LAN, " +
+                            "CGNAT, IPv6 privat) lewat langsung, " +
+                            "tidak masuk tunnel — supaya router/" +
+                            "perangkat lokal tetap terjangkau",
+                        LogKind.NORMAL
+                    )
+                )
+            }
             val c = V2RayCore.newController(onLog)
             startedController = c
             // Simpan dulu ke field SEBELUM startLoop — supaya kalau

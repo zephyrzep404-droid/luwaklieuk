@@ -8,6 +8,7 @@ import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LockedExport
 import com.luwaklieuk.tunnel.core.config.QrConfigCodec
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.RelativeExpiry
 import com.luwaklieuk.tunnel.core.config.ServerListStore
 import com.luwaklieuk.tunnel.core.config.StoredServer
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
@@ -554,7 +555,15 @@ class ConfigViewModel : ViewModel() {
             val (result, existingSnapshot, existingByKey) = parsed
             when (result) {
                 is ImportResult.Success -> {
-                    val config = result.config
+                    // Point 10: sisa hari relatif dijangkar
+                    // jadi tanggal absolut sekali saat impor.
+                    val importNow = System.currentTimeMillis()
+                    val config = RelativeExpiry.anchor(
+                        result.config, importNow
+                    )
+                    val extraConfigs = result.extraConfigs.map {
+                        RelativeExpiry.anchor(it, importNow)
+                    }
                     val note = listOf(
                         result.note, legacyWarning ?: ""
                     ).filter { it.isNotBlank() }
@@ -575,7 +584,7 @@ class ConfigViewModel : ViewModel() {
                     }
                     if (existing != null) {
                         pendingDuplicate = PendingDuplicateImport(
-                            config, result.extraConfigs,
+                            config, extraConfigs,
                             result.failedCount, note,
                             existing.id, existingByKey
                         )
@@ -600,7 +609,7 @@ class ConfigViewModel : ViewModel() {
                         }
                     } else {
                         finishImport(
-                            config, result.extraConfigs,
+                            config, extraConfigs,
                             result.failedCount, note, null,
                             updateExtraExisting = true,
                             existingByKey = existingByKey

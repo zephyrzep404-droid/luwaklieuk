@@ -16,6 +16,7 @@ import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SessionSecretFiles
 import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.SshMode
@@ -605,7 +606,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         }
     }
 
-    private fun establishKillSwitch() {
+    private fun establishKillSwitch(firstConnect: Boolean = false) {
         if (killSwitchFd != null) return
         try {
             val builder = Builder()
@@ -626,9 +627,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 killSwitchFd = fd
                 TunnelLogBus.emit(
                     LogLine(
-                        "Kill switch aktif: internet diblokir " +
-                            "sampai tunnel tersambung lagi atau " +
-                            "kamu DISCONNECT",
+                        if (firstConnect) {
+                            "Kill switch aktif sejak awal: " +
+                                "internet aplikasi diblokir " +
+                                "selama menghubungkan sampai " +
+                                "tunnel siap atau kamu DISCONNECT"
+                        } else {
+                            "Kill switch aktif: internet diblokir " +
+                                "sampai tunnel tersambung lagi atau " +
+                                "kamu DISCONNECT"
+                        },
                         LogKind.PINK
                     )
                 )
@@ -687,6 +695,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // Auto Ping lama (mis. Agresif sedang jeda coba
         // ulang saat user mengetuk CONNECT): supervisor lama
         // berhenti, penghitung percobaannya tidak dibawa.
+        // Point 9: sisa YAML sesi dari crash/kill dibuang
+        // sebelum sesi baru menulis file yang sama.
+        runCatching { SessionSecretFiles.cleanupStale(this) }
         autoPingToken.incrementAndGet()
         autoPingUserStop.set(false)
         autoPingKeepService.set(false)
@@ -826,6 +837,28 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         sessionSplit = split
         sessionStartId = startId
         connectedAtMs = 0L
+        // Point 3 audit v0.2.44: leak selama CONNECTING.
+        // Kill switch ON = TUN pemblokir naik SEBELUM engine
+        // jalan, juga pada connect pertama (dulu hanya
+        // sesudah putus tak terduga). App sendiri dikecualikan
+        // dari TUN itu, jadi engine tetap bisa handshake.
+        // Kill switch OFF = peringatan jujur di log, bukan
+        // diam: trafik aplikasi masih jaringan biasa sampai
+        // tunnel siap.
+        if (AppSettingsStore.readConnectionSettings(this).killSwitch) {
+            establishKillSwitch(firstConnect = true)
+        } else {
+            TunnelLogBus.emit(
+                LogLine(
+                    "Selama menghubungkan, aplikasi lain masih " +
+                        "memakai jaringan biasa sampai tunnel " +
+                        "siap. Nyalakan Kill Switch di " +
+                        "Pengaturan > Keamanan & Koneksi untuk " +
+                        "memblokirnya sejak awal.",
+                    LogKind.PINK
+                )
+            )
+        }
         Thread {
             try {
                 // Race cancel/reconnect (0.2.35): batal saat
@@ -4350,6 +4383,109 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     ) {
         val generation = statsGeneration.incrementAndGet()
         lastStatsTotals = null
+        // Point 8 audit v0.2.44: watcher kesehatan upstream
+        // mandiri dari Auto Ping. Core hidup tapi server mati
+        // dulu bisa tetap CONNECTED hijau sampai Auto Ping
+        // bertindak (atau selamanya bila Auto Ping OFF/
+        // Keep-alive). Tiap 30 detik probe HTTP lewat tunnel;
+        // 2x gagal beruntun = bukti internet diturunkan
+        // (titik status tidak hijau) + log sebab, probe lolos
+        // lagi = bukti dipulihkan + log. Status CONNECTED
+        // sendiri tidak diputus watcher ini — reconnect tetap
+        // urusan Auto Ping/pengaturan user.
+        Thread {
+            var failStreak = 0
+            var warned = false
+            // Beri tes konektivitas awal + Auto Ping waktu
+            // membuktikan sesi dulu sebelum watcher menilai.
+            try { Thread.sleep(30_000) } catch (_: InterruptedException) {
+                return@Thread
+            }
+            while (statsGeneration.get() == generation &&
+                isCurrent(connectGen) &&
+                !autoPingUserStop.get() &&
+                TunnelLogBus.connectionState.value ==
+                ConnectionState.CONNECTED
+            ) {
+                val settings = AppSettingsStore
+                    .readAutoPingSettings(this)
+                    .copy(
+                        method = AutoPingMethod.HTTP,
+                        timeoutSec = minOf(
+                            AppSettingsStore
+                                .readAutoPingSettings(this)
+                                .timeoutSec, 5
+                        )
+                    )
+                val outcome = AutoPingEngine.ping(
+                    settings = settings,
+                    socksPort = if (config.mode !=
+                        TunnelMode.OPEN_VPN
+                    ) {
+                        sessionSocksPort
+                    } else {
+                        null
+                    },
+                    socksUser = sessionSocksUser,
+                    socksPass = sessionSocksPass,
+                    dnsServer = config.dnsServer,
+                    udpSupported = true,
+                    modeLabel = config.mode.label
+                )
+                if (statsGeneration.get() != generation ||
+                    !isCurrent(connectGen) ||
+                    autoPingUserStop.get() ||
+                    TunnelLogBus.connectionState.value !=
+                    ConnectionState.CONNECTED
+                ) {
+                    break
+                }
+                if (outcome.ok) {
+                    failStreak = 0
+                    if (warned) {
+                        warned = false
+                        TunnelLogBus.setInternetProof(
+                            InternetProof.VERIFIED
+                        )
+                        TunnelLogBus.emit(
+                            LogLine(
+                                "Server tunnel menjawab lagi — " +
+                                    "internet lewat tunnel " +
+                                    "terbukti jalan",
+                                LogKind.GREEN
+                            )
+                        )
+                    }
+                } else {
+                    failStreak++
+                    if (failStreak >= 2 && !warned) {
+                        warned = true
+                        TunnelLogBus.setInternetProof(
+                            InternetProof.UNPROVEN
+                        )
+                        TunnelLogBus.emit(
+                            LogLine(
+                                "Server tunnel tidak menjawab " +
+                                    "2x beruntun (${outcome.detail}) " +
+                                    "— status tetap CONNECTED " +
+                                    "tapi internet belum terbukti " +
+                                    "jalan; Auto Ping/reconnect " +
+                                    "sesuai pengaturanmu",
+                                LogKind.PINK
+                            )
+                        )
+                    }
+                }
+                try { Thread.sleep(30_000) } catch (
+                    _: InterruptedException
+                ) {
+                    break
+                }
+            }
+        }.apply {
+            isDaemon = true
+            name = "luwak-upstream-watch"
+        }.start()
         Thread {
             var prevTx: Long? = null
             var prevRx: Long? = null

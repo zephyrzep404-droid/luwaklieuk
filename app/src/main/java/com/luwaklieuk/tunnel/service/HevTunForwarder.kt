@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.ParcelFileDescriptor
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SessionSecretFiles
 import java.io.File
 
 /**
@@ -41,9 +42,9 @@ class HevTunForwarder(private val context: Context) : TunForwarder {
                 socksUser = socksUser,
                 socksPass = socksPass
             )
-            val configFile = File(context.filesDir, "hev-socks5-tunnel.yaml").apply {
-                writeText(config)
-            }
+            val configFile = File(
+                context.filesDir, SessionSecretFiles.HEV_YAML
+            ).also { SessionSecretFiles.writeOwnerOnly(it, config) }
             val ok = TProxyService.TProxyStartService(configFile.absolutePath, tunFd.fd) &&
                 TProxyService.TProxyIsRunning()
             started = ok
@@ -72,7 +73,7 @@ class HevTunForwarder(private val context: Context) : TunForwarder {
         // YAML berisi user/pass SOCKS sesi: jangan tinggalkan
         // kredensial basi di filesDir sesudah disconnect.
         try {
-            File(context.filesDir, "hev-socks5-tunnel.yaml").delete()
+            File(context.filesDir, SessionSecretFiles.HEV_YAML).delete()
         } catch (_: Exception) { }
     }
 

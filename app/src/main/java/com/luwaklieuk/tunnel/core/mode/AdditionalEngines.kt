@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SessionSecretFiles
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import java.io.File
@@ -135,10 +136,10 @@ class Hysteria2Engine : BaseTunnelEngine() {
             }
         }
 
-        val yamlFile = File(context.filesDir, "hysteria-client.yaml")
+        val yamlFile = File(context.filesDir, SessionSecretFiles.HYSTERIA_YAML)
         val secrets = listOf(auth, config.hysteriaObfsPassword).filter { it.isNotEmpty() }
         val proc: Process = try {
-            yamlFile.writeText(buildClientYaml(config, auth))
+            SessionSecretFiles.writeOwnerOnly(yamlFile, buildClientYaml(config, auth))
             configFile = yamlFile
             onLog(
                 LogLine(

@@ -366,9 +366,10 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             // Keep-alive SSH (0.1.30): server/NAT yang memutus
             // sesi idle diam-diam membuat tunnel terlihat
             // Connected padahal mati. Paket keep-alive tiap
-            // 30 detik, putus setelah 3x tanpa balasan.
-            s.setServerAliveInterval(30_000)
-            s.setServerAliveCountMax(3)
+            // 15 detik, putus setelah 2x tanpa balasan (point 8:
+            // half-open ketahuan ~30 detik, bukan ~90).
+            s.setServerAliveInterval(15_000)
+            s.setServerAliveCountMax(2)
             val openSocket: (String, Int) -> Socket = { host, port ->
                 SshSocketConnector.open(
                     config, host, port,
@@ -580,7 +581,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
      * jadi jalur SSH TLS/SNI terbukti tidak disentuh.
      * stopRequested = stop disengaja, bukan kematian.
      * Sisi jujur: putus half-open baru ketahuan sesudah
-     * keep-alive habis (s.d. ~90 detik).
+     * keep-alive habis (s.d. ~30 detik, point 8).
      */
     override fun deathReason(): String? {
         if (stopRequested) return null

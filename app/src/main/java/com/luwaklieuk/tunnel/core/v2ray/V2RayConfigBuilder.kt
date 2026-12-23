@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.v2ray
 
+
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
@@ -21,7 +22,9 @@ import org.json.JSONObject
  *  - DNS core memakai dnsServer dari config (default 1.1.1.1).
  *
  * Routing memakai CIDR IP privat literal (10/8, 172.16/12,
- * 192.168/16, 127/8, 169.254/16) — BUKAN geoip:private — supaya
+ * 192.168/16, 127/8, 169.254/16, CGNAT 100.64/10, IPv6
+ * privat fc00::/7 + link-local fe80::/10 + ::1/128) —
+ * BUKAN geoip:private — supaya
  * core tetap jalan walau geoip.dat tidak terbaca. File
  * geoip.dat/geosite.dat dari AAR tetap bisa dibaca core lewat
  * fallback APK assets (libv2ray_assets.go) kalau ada rule
@@ -116,13 +119,12 @@ object V2RayConfigBuilder {
                     return "Address WireGuard '$address' tidak valid — " +
                         "pakai format CIDR, mis. 10.0.0.2/32"
                 }
-                val allowed = config.wireguardAllowedIps
-                    .split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                val allowed = parseAllowedIps(config.wireguardAllowedIps)
                     .ifEmpty { listOf("0.0.0.0/0") }
                 val badAllowed = allowed.firstOrNull { !isCidr(it) }
                 if (badAllowed != null) {
                     return "Allowed IPs WireGuard '$badAllowed' tidak " +
-                        "valid — pakai CIDR koma-terpisah, mis. 0.0.0.0/0"
+                        "valid — pakai CIDR dipisah koma/baris, mis. 0.0.0.0/0"
                 }
                 if (config.wireguardMtu != 0 && config.wireguardMtu !in 576..9000) {
                     return "MTU WireGuard ${config.wireguardMtu} di luar " +
@@ -239,6 +241,10 @@ object V2RayConfigBuilder {
         root.put("outbounds", outbounds)
 
         // IP privat langsung (direct), sisanya lewat tunnel.
+        // Point 7 audit v0.2.44: perlakuan disamakan untuk
+        // CGNAT dan IPv6 privat/link-local/loopback, dan
+        // engine me-log bypass LAN ini per sesi (ModeEngines)
+        // supaya tidak diam-diam.
         val privateRule = JSONObject()
         privateRule.put("type", "field")
         privateRule.put(
@@ -249,6 +255,10 @@ object V2RayConfigBuilder {
                 .put("192.168.0.0/16")
                 .put("127.0.0.0/8")
                 .put("169.254.0.0/16")
+                .put("100.64.0.0/10")
+                .put("::1/128")
+                .put("fc00::/7")
+                .put("fe80::/10")
         )
         privateRule.put("outboundTag", "direct")
         root.put(
@@ -332,10 +342,9 @@ object V2RayConfigBuilder {
                 if (config.v2rayWireguardPresharedKey.isNotBlank()) {
                     peer.put("preSharedKey", config.v2rayWireguardPresharedKey)
                 }
-                peer.put("endpoint", "${config.serverHost}:${config.serverPort}")
+                peer.put("endpoint", wireGuardEndpoint(config.serverHost, config.serverPort))
                 val allowedIps = JSONArray()
-                config.wireguardAllowedIps.split(',').map { it.trim() }
-                    .filter { it.isNotEmpty() }
+                parseAllowedIps(config.wireguardAllowedIps)
                     .ifEmpty { listOf("0.0.0.0/0") }
                     .forEach { allowedIps.put(it) }
                 peer.put("allowedIPs", allowedIps)
@@ -495,6 +504,33 @@ object V2RayConfigBuilder {
         "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm",
         "2022-blake3-chacha20-poly1305", "plain", "none"
     )
+
+    /**
+     * AllowedIPs WireGuard (point 12 audit v0.2.44):
+     * terima pemisah koma, titik koma, baris baru, dan
+     * spasi — config .conf asli sering menulis beberapa
+     * baris AllowedIPs / daftar panjang yang terpotong
+     * baris. Dulu hanya koma, sisanya false-negative.
+     */
+    fun parseAllowedIps(raw: String): List<String> =
+        raw.split(',', ';', '\n', '\r', ' ', '\t')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+    /**
+     * Endpoint WireGuard: host IPv6 literal wajib bracket
+     * [alamat]:port, host lain apa adanya. Bracket yang
+     * sudah ada tidak digandakan.
+     */
+    fun wireGuardEndpoint(host: String, port: Int): String {
+        val h = host.trim()
+        return if (':' in h && !h.startsWith("[")) {
+            "[$h]:$port"
+        } else {
+            "$h:$port"
+        }
+    }
 
     /** Kunci WireGuard: Base64 standar 32 byte = 44 char, padding "=". */
     fun isWireGuardKey(key: String): Boolean {

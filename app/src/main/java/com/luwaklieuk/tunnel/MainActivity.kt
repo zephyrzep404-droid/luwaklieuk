@@ -76,6 +76,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.core.CrashLog
+import com.luwaklieuk.tunnel.core.SessionSecretFiles
 import com.luwaklieuk.tunnel.core.LogSanitizer
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.service.LuwakTileService
@@ -238,6 +239,17 @@ class MainActivity : ComponentActivity() {
         // Daftar server (multi-config): muat daftar tersimpan
         // (SharedPreferences) sebelum UI pertama tampil.
         runCatching { ServerListStore.init(applicationContext) }
+        // Point 9 audit v0.2.44: sisa YAML sesi berkredensial
+        // dari crash/kill sebelumnya dibersihkan saat app
+        // dibuka. Bila tunnel sedang CONNECTED, file sesi
+        // yang hidup tidak disentuh.
+        if (TunnelLogBus.connectionState.value ==
+            com.luwaklieuk.tunnel.core.mode.ConnectionState.DISCONNECTED
+        ) {
+            runCatching {
+                SessionSecretFiles.cleanupStale(applicationContext)
+            }
+        }
         // Crash pembukaan sebelumnya (CrashLog 0.1.34):
         // 0.1.67 diarahkan ke LOG Home lewat
         // HomeViewModel.onPreviousCrash (halaman Notifikasi

@@ -32,7 +32,7 @@ object ConfigCrypto {
     /** Enkripsi; null bila Keystore/cipher gagal. */
     fun encrypt(plain: String): String? = runCatching {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey(createIfMissing = true))
         val iv = cipher.iv
         val ciphertext = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
         PREFIX +
@@ -48,24 +48,33 @@ object ConfigCrypto {
         val iv = Base64.decode(parts[0], Base64.NO_WRAP)
         val ciphertext = Base64.decode(parts[1], Base64.NO_WRAP)
         val cipher = Cipher.getInstance(TRANSFORMATION)
+        // Point 11 audit v0.2.44: decrypt TIDAK membuat
+        // kunci baru. Alias hilang = gagal jujur (null),
+        // bukan kunci baru lahir diam-diam sebelum user
+        // memutuskan apa pun soal data lamanya.
+        val key = secretKey(createIfMissing = false)
+            ?: return null
         cipher.init(
             Cipher.DECRYPT_MODE,
-            secretKey(),
+            key,
             GCMParameterSpec(GCM_TAG_BITS, iv)
         )
         String(cipher.doFinal(ciphertext), Charsets.UTF_8)
     }.getOrNull()
 
     /**
-     * Kunci Keystore yang sudah ada, atau buat baru.
-     * Melempar bila Keystore gagal — ditangkap runCatching
-     * pemanggil di atas.
+     * Kunci Keystore yang sudah ada. Hanya jalur simpan
+     * baru (encrypt) yang boleh membuat kunci bila belum
+     * ada; jalur baca (decrypt) mengembalikan null bila
+     * alias hilang. Melempar bila Keystore gagal —
+     * ditangkap runCatching pemanggil di atas.
      */
-    private fun secretKey(): SecretKey {
+    private fun secretKey(createIfMissing: Boolean): SecretKey? {
         val keyStore = KeyStore.getInstance("AndroidKeyStore")
         keyStore.load(null)
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)
             ?.secretKey?.let { return it }
+        if (!createIfMissing) return null
         val generator = KeyGenerator.getInstance(
             KeyProperties.KEY_ALGORITHM_AES,
             "AndroidKeyStore"

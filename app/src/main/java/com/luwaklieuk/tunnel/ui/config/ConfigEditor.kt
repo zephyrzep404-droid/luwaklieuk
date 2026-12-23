@@ -456,12 +456,12 @@ private fun validateWireGuardDraft(
         return DraftValidationError("wgAddress", "Address WireGuard harus CIDR, mis. 10.0.0.2/32, " +
             "atau kosongkan (default 10.0.0.2/32).")
     }
-    val badAllowed = draft.wireguardAllowedIps
-        .split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    val badAllowed = V2RayConfigBuilder
+        .parseAllowedIps(draft.wireguardAllowedIps)
         .firstOrNull { !V2RayConfigBuilder.isCidr(it) }
     if (badAllowed != null) {
         return DraftValidationError("wgAllowedIps", "Allowed IPs WireGuard '$badAllowed' tidak valid — " +
-            "pakai CIDR koma-terpisah, mis. 0.0.0.0/0, " +
+            "pakai CIDR dipisah koma/baris, mis. 0.0.0.0/0, " +
             "atau kosongkan.")
     }
     if (draft.wireguardMtu.isNotBlank()) {
