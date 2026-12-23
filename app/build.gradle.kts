@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 252
-        versionName = "0.2.52" // Koreksi mock v0.2.51: garis hijau menyala 2,4 dtk, drawer rapi, log mini ringkas, kill switch lepas sesudah reconnect habis
+        versionCode = 253
+        versionName = "0.2.53" // Ikon telapak kaki status hijau/kuning/merah pilihan conk
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
