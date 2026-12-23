@@ -129,6 +129,8 @@ object LogCompactor {
         "Status: diam",
         "Ketuk CONNECT",
         "Connecting •",
+        "Menghubungkan •",
+        "Handshake •",
         "Handshaking •",
         "Metode:",
         "Auth OK",
