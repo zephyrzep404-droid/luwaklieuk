@@ -193,7 +193,7 @@ private val NAMED_COLORS = mapOf(
     "indigo" to 0x4B0082L, "coral" to 0xFF7F50L,
     "salmon" to 0xFA8072L, "khaki" to 0xF0E68CL,
     "beige" to 0xF5F5DCL, "ivory" to 0xFFFFF0L,
-    "turquoise" to 0x40E0D0L, "skyblue" to 0x87CEEBl,
+    "turquoise" to 0x40E0D0L, "skyblue" to 0x87CEEBL,
     "limegreen" to 0x32CD32L, "darkred" to 0x8B0000L,
     "darkgreen" to 0x006400L, "darkblue" to 0x00008BL,
     "lightgray" to 0xD3D3D3L, "lightgrey" to 0xD3D3D3L,
