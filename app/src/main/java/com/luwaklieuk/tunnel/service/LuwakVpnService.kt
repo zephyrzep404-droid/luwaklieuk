@@ -619,7 +619,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         killSwitchFirstConnectOnly = firstConnect
         try {
             val builder = Builder()
-                .setSession("Luwaklieuk Kill Switch")
+                .setSession("Luwaklieuk Tunnel")
                 .addAddress("10.8.0.2", 32)
                 .addAddress("fd00::2", 128)
                 .addRoute("0.0.0.0", 0)
@@ -2169,13 +2169,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             }
             return try {
                 val builder = Builder()
-                builder.setSession(
-                    if (snapshot.sessionName.isBlank()) {
-                        "Luwaklieuk"
-                    } else {
-                        "Luwaklieuk (${snapshot.sessionName})"
-                    }
-                )
+                // Nama sesi VPN seragam (perintah conk).
+                builder.setSession("Luwaklieuk Tunnel")
                 for ((address, prefix, _) in snapshot.addresses) {
                     builder.addAddress(address, prefix)
                 }
@@ -2665,7 +2660,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 rawDns
             }
             val builder = Builder()
-                .setSession("Luwaklieuk")
+                .setSession("Luwaklieuk Tunnel")
                 .addAddress("10.8.0.2", 32)
                 .addDnsServer(dns)
                 .setMtu(1500)
