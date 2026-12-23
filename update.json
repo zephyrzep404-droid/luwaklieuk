@@ -1,6 +1,1 @@
-{
-  "versionName": "0.2.30",
-  "versionCode": 230,
-  "downloadUrl": "https://sfile.co/BwXeNO4F5Mr",
-  "notes": "🎉 UPDATE BESAR UNTUK PERBAIKAN DAN TAMBAHAN FITUR BARU 🥳\n\nNavigasi bawah baru, editor lebih jelas, QR config, cadangkan dan pulihkan semua config, SlowDNS buat V2Ray, Mux otomatis, split tunneling 3 mode, Load Balance, Bagikan Tunnel, Diagnostik, preset resolver, link Telegram, dan ganti IP terjadwal. Ketuk Download untuk memperbarui ke v0.2.30."
-}
+{"downloadUrl":"https://sfile.co/6i3StaeGesG","downloadUrlArm64":"https://sfile.co/6i3StaeGesG","notes":"Mohon maaf atas ketidaknyamanan penggunaan Luwaklieuk sebelumnya. Update v0.2.62: 10 mode, editor ringkas, banner fleksibel dua garis, DISCONNECT hijau diam, log 25–100, Konfig kecil, notifikasi simpel, counter diagnostik, navigasi bawah, drawer 10 mode, kill switch diperbaiki, log mini ringkas TERHUBUNG, aurora banner kosong, English parsial, update per-ABI, lisensi lengkap. Terima kasih sudah memakai Luwaklieuk.","sha256Arm64":"0a2b41d033fe5c029d858b42eb16dcacaa77153bc6669a9fff63db5c05896b9b","versionCode":262,"versionName":"0.2.62"}
