@@ -172,11 +172,14 @@ private val GUIDE_ENTRIES = listOf(
             "bentuk: URL https = DoH, akhiran :853 = DoT, " +
             "selain itu UDP (kosong = 8.8.8.8:53). DNS " +
             "(TCP) tersimpan di konfig, tapi CONNECT " +
-            "gagal presisi: client DNSTT terpin belum " +
+            "gagal presisi: client SlowDNS terpin belum " +
             "mendukung DNS-over-TCP (hanya UDP/DoH/DoT) " +
             "— ganti Jenis SlowDNS ke DNS (UDP), DoH, " +
             "atau DoT untuk connect, tidak diam-diam " +
-            "diganti UDP. NS + kunci publik DNSTT wajib.",
+            "diganti UDP. Tipe Record: Otomatis mencoba " +
+            "TXT, lalu NULL, lalu TXT alternatif sampai " +
+            "auth; NULL/TXT eksplisit dipakai apa adanya. " +
+            "NS + kunci publik SlowDNS wajib.",
         true
     ),
     GuideEntry(

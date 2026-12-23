@@ -5,6 +5,7 @@ import android.os.Build
 import com.jcraft.jsch.SocketFactory
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.SlowDnsV2Ray
@@ -21,8 +22,10 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Engine SlowDNS — BENERAN, SSH over DNSTT.
  *
- * Client dnstt resmi (David Fifield, lisensi CC0-1.0/public
- * domain) tidak punya biner Android resmi, jadi Gradle
+ * Client VayDNS (fork dnstt, COPYING CC0 1.0 Universal;
+ * 0.2.63 menggantikan dnstt upstream TXT-only supaya
+ * record NULL/TXT + fallback Otomatis bisa jalan) tidak
+ * punya biner Android resmi, jadi Gradle
  * membangunnya dari source terpin commit saat build
  * (task buildDnstt di app/build.gradle.kts: toolchain Go
  * terpin ukuran + SHA256, cross-compile clang NDK API 24
@@ -45,9 +48,15 @@ import java.util.concurrent.atomic.AtomicInteger
  *    lokal jalan. Listener dnstt yang terbuka BUKAN bukti
  *    tunnel tersambung.
  *
- * Resolver UDP/DoH/DoT (0.1.23): dnstt-client terpin memang
- * mendukung -udp ADDR / -dot ADDR / -doh URL (usage upstream
- * dnstt-client), jadi ketiganya disambungkan apa adanya.
+ * Resolver UDP/DoH/DoT: client terpin mendukung
+ * -udp ADDR / -dot ADDR / -doh URL, ketiganya
+ * disambungkan apa adanya. Record (0.2.63):
+ * -record-type txt/null; -dnstt-compat = framing
+ * upstream dan memaksa TXT. Otomatis mencoba berurutan
+ * TXT-compat -> NULL -> TXT framing VayDNS, tiap
+ * percobaan batas waktu sendiri, berhenti di yang auth;
+ * log menyebut tiap percobaan. NULL/TXT eksplisit satu
+ * percobaan apa adanya (TXT = compat).
  * Hostname resolver diresolusi LuwakVpnService sebelum TUN
  * naik untuk pengecualian route; nilai yang diumpan ke
  * dnstt tetap hostname/URL asli (verifikasi TLS DoH/DoT).
@@ -106,6 +115,36 @@ class SlowDnsEngine : BaseTunnelEngine() {
      */
     private val generation = AtomicInteger(0)
 
+    /** User membatalkan (stop dari luar): fallback berhenti. */
+    @Volatile
+    private var stopRequested: Boolean = false
+
+    /**
+     * Satu percobaan record/framing SlowDNS.
+     * recordArg = nilai -record-type; compat = flag
+     * -dnstt-compat (framing upstream, memaksa TXT).
+     */
+    class RecordAttempt(
+        val label: String,
+        val recordArg: String,
+        val compat: Boolean
+    )
+
+    object Attempts {
+        val TXT_COMPAT = RecordAttempt("TXT (compat)", "txt", true)
+        val NULL_VAYDNS = RecordAttempt("NULL", "null", false)
+        val TXT_VAYDNS = RecordAttempt("TXT (alternatif)", "txt", false)
+
+        /** Urutan percobaan per pilihan record konfig. */
+        fun forRecord(record: SlowDnsRecord): List<RecordAttempt> =
+            when (record) {
+                SlowDnsRecord.AUTO ->
+                    listOf(TXT_COMPAT, NULL_VAYDNS, TXT_VAYDNS)
+                SlowDnsRecord.NULL -> listOf(NULL_VAYDNS)
+                SlowDnsRecord.TXT -> listOf(TXT_COMPAT)
+            }
+    }
+
     override fun init(context: Context) {
         appContext = context.applicationContext
         serviceContextRef = WeakReference(context)
@@ -129,11 +168,16 @@ class SlowDnsEngine : BaseTunnelEngine() {
         config: LuwakConfig,
         onLog: (LogLine) -> Unit,
         requireSshAccount: Boolean,
-        logInitFirst: Boolean
+        logInitFirst: Boolean,
+        attempt: RecordAttempt =
+            Attempts.forRecord(config.slowDnsRecord).first()
     ): Pair<DnsttSession?, String?> {
         // Restart bersih: proses + sesi lama tidak boleh
         // memegang listener/SOCKS port saat yang baru mulai.
+        // stop() internal ini bukan pembatalan user.
+        val wasStopRequested = stopRequested
         stop()
+        stopRequested = wasStopRequested
         // stop() membersihkan referensi service runner SSH;
         // pasang lagi supaya protect() tetap tersedia.
         serviceContextRef?.get()?.let { sshEngine.init(it) }
@@ -258,8 +302,9 @@ class SlowDnsEngine : BaseTunnelEngine() {
             return null to (reason)
         }
 
-        // Flag dnstt-client terpin: -udp ADDR / -dot ADDR /
-        // -doh URL (usage upstream). Satu flag saja.
+        // Flag client VayDNS terpin: -udp ADDR / -dot ADDR /
+        // -doh URL, -pubkey, -record-type, -dnstt-compat,
+        // -domain, -listen. Satu flag resolver saja.
         val resolverFlag = when (resolverType) {
             SlowDnsType.DOH -> "-doh"
             SlowDnsType.DOT -> "-dot"
@@ -279,13 +324,25 @@ class SlowDnsEngine : BaseTunnelEngine() {
                     LogKind.NORMAL
                 )
             )
-            ProcessBuilder(
+            val argv = mutableListOf(
                 binary.absolutePath,
                 resolverFlag, resolverArg,
                 "-pubkey", publicKey,
-                nameserver,
-                "127.0.0.1:$localPort"
+                "-record-type", attempt.recordArg
             )
+            if (attempt.compat) argv.add("-dnstt-compat")
+            argv.add("-domain")
+            argv.add(nameserver)
+            argv.add("-listen")
+            argv.add("127.0.0.1:$localPort")
+            onLog(
+                LogLine(
+                    "SlowDNS: record ${attempt.label} • resolver " +
+                        "${resolverType.label}",
+                    LogKind.NORMAL
+                )
+            )
+            ProcessBuilder(argv)
                 .directory(context.filesDir)
                 .redirectErrorStream(true)
                 .apply { environment()["HOME"] = context.filesDir.absolutePath }
@@ -346,93 +403,135 @@ class SlowDnsEngine : BaseTunnelEngine() {
     }
 
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
-        val (session, dnsttProblem) = startDnsttOnly(
-            config, onLog,
-            requireSshAccount = true,
-            logInitFirst = true
-        )
-        if (session == null) {
-            return EngineResult.Failed(
-                dnsttProblem ?: "SlowDNS gagal dimulai"
-            )
-        }
-        val localPort = session.localPort
-        val myGeneration = session.generation
-        val procState = state ?: run {
-            val reason = "proses dnstt-client hilang sesudah listener siap"
-            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            return EngineResult.Failed(reason)
-        }
-        onLog(
-            LogLine(
-                "SlowDNS: listener dnstt lokal siap — menghubungkan SSH " +
-                    "lewat tunnel DNS (bisa lambat, timeout " +
-                    "${SSH_CONNECT_TIMEOUT_MS / 1000} detik)...",
-                LogKind.NORMAL
-            )
-        )
-
-        // SSH diarahkan ke listener lokal dnstt lewat
-        // setSlowDnsListenerPort: config asli dipertahankan
-        // (host/port akun untuk payload [host]/HCR, SNI,
-        // metode TLS/payload di atas stream DNSTT).
-        // Proxy+SlowDNS sudah ditolak validate; customIp
-        // tidak relevan (tidak ada dial TCP ke server).
-        if (config.customIp.isNotBlank()) {
-            onLog(
-                LogLine(
-                    "Custom IP ${config.customIp} tersimpan tapi " +
-                        "jalur SlowDNS tidak men-dial TCP ke server " +
-                        "— diabaikan",
-                    LogKind.PINK
+        stopRequested = false
+        val attempts = Attempts.forRecord(config.slowDnsRecord)
+        var lastFailure: EngineResult.Failed? = null
+        for ((index, attempt) in attempts.withIndex()) {
+            if (stopRequested) break
+            if (attempts.size > 1) {
+                onLog(
+                    LogLine(
+                        "SlowDNS percobaan ${index + 1}/${attempts.size}: " +
+                            "record ${attempt.label}",
+                        LogKind.CYAN
+                    )
                 )
-            )
-        }
-        val sshConfig = config.copy(
-            proxyHost = "",
-            proxyPort = 0,
-            customIp = "",
-            useSlowDns = true
-        )
-        sshEngine.setSlowDnsListenerPort(localPort)
-        val sshResult = sshEngine.start(sshConfig, onLog)
-        if (sshResult is EngineResult.Failed) {
-            cleanupAfterFailure(procState)
-            val detail = lastErrorLine()
-            onLog(
-                LogLine(
-                    "SlowDNS gagal: SSH lewat DNSTT tidak terbentuk — " +
-                        "periksa nameserver, public key, resolver, " +
-                        "dan akun SSH" +
-                        (if (detail != null) " — terakhir dari dnstt-client: $detail" else ""),
-                    LogKind.PINK
-                )
-            )
-            return sshResult
-        }
-        if (procState.exited || generation.get() != myGeneration) {
-            // Proses dnstt mati / user membatalkan tepat saat
-            // SSH selesai: jangan klaim Started.
-            try { sshEngine.stop() } catch (_: Exception) { }
-            cleanupAfterFailure(procState)
-            val reason = if (procState.exited) {
-                "dnstt-client berhenti (exit ${procState.exitCode ?: "?"}) " +
-                    "saat SSH connect"
-            } else {
-                "SlowDNS dibatalkan saat SSH connect"
             }
-            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            return EngineResult.Failed(reason)
-        }
-        onLog(
-            LogLine(
-                "Auth OK • SlowDNS siap, SSH masuk lewat DNSTT • " +
-                    "SOCKS5 127.0.0.1:${config.socksPort} • " +
-                    "kecepatan tunnel DNS memang lambat",
-                LogKind.CYAN
+            val (session, dnsttProblem) = startDnsttOnly(
+                config, onLog,
+                requireSshAccount = true,
+                logInitFirst = index == 0,
+                attempt = attempt
             )
-        )
-        return EngineResult.Started
+            if (session == null) {
+                // Listener/proses/validasi gagal: record lain
+                // tidak mengubah sebabnya, jangan berputar.
+                return EngineResult.Failed(
+                    dnsttProblem ?: "SlowDNS gagal dimulai"
+                )
+            }
+            val localPort = session.localPort
+            val myGeneration = session.generation
+            val procState = state ?: run {
+                val reason = "proses client SlowDNS hilang sesudah listener siap"
+                onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+                return EngineResult.Failed(reason)
+            }
+            // Otomatis: tiap percobaan dibatasi sendiri
+            // supaya fallback tidak menunggu 120 detik x3.
+            // Eksplisit: satu percobaan, timeout penuh.
+            sshEngine.attemptTimeoutMs = if (attempts.size > 1) {
+                AUTO_ATTEMPT_TIMEOUT_MS
+            } else {
+                SSH_CONNECT_TIMEOUT_MS
+            }
+            onLog(
+                LogLine(
+                    "SlowDNS: listener lokal siap — menghubungkan SSH " +
+                        "lewat tunnel DNS (record ${attempt.label}, " +
+                        "timeout ${sshEngine.attemptTimeoutMs / 1000} detik)...",
+                    LogKind.NORMAL
+                )
+            )
+            if (index == 0 && config.customIp.isNotBlank()) {
+                onLog(
+                    LogLine(
+                        "Custom IP ${config.customIp} tersimpan tapi " +
+                            "jalur SlowDNS tidak men-dial TCP ke server " +
+                            "— diabaikan",
+                        LogKind.PINK
+                    )
+                )
+            }
+            val sshConfig = config.copy(
+                proxyHost = "",
+                proxyPort = 0,
+                customIp = "",
+                useSlowDns = true
+            )
+            sshEngine.setSlowDnsListenerPort(localPort)
+            val sshResult = sshEngine.start(sshConfig, onLog)
+            if (sshResult is EngineResult.Failed) {
+                cleanupAfterFailure(procState)
+                lastFailure = sshResult
+                val reasonLower = sshResult.reason.lowercase()
+                val permanent = stopRequested ||
+                    "auth gagal" in reasonLower ||
+                    "host key" in reasonLower ||
+                    "hostkey" in reasonLower
+                val next = attempts.getOrNull(index + 1)
+                if (permanent || next == null) {
+                    val detail = lastErrorLine()
+                    onLog(
+                        LogLine(
+                            "SlowDNS gagal: SSH lewat tunnel DNS tidak " +
+                                "terbentuk (record ${attempt.label}) — " +
+                                "periksa nameserver, public key, " +
+                                "resolver, dan akun SSH" +
+                                (if (detail != null) {
+                                    " — terakhir dari client: $detail"
+                                } else {
+                                    ""
+                                }),
+                            LogKind.PINK
+                        )
+                    )
+                    return sshResult
+                }
+                onLog(
+                    LogLine(
+                        "SlowDNS record ${attempt.label} tidak menjawab, " +
+                            "mencoba ${next.label}...",
+                        LogKind.PINK
+                    )
+                )
+                continue
+            }
+            if (procState.exited || generation.get() != myGeneration) {
+                try { sshEngine.stop() } catch (_: Exception) { }
+                cleanupAfterFailure(procState)
+                val reason = if (procState.exited) {
+                    "client SlowDNS berhenti (exit " +
+                        "${procState.exitCode ?: "?"}) saat SSH connect"
+                } else {
+                    "SlowDNS dibatalkan saat SSH connect"
+                }
+                onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+                return EngineResult.Failed(reason)
+            }
+            onLog(
+                LogLine(
+                    "Auth OK • SlowDNS siap, SSH masuk lewat tunnel DNS " +
+                        "(record terpilih ${attempt.label}) • " +
+                        "SOCKS5 127.0.0.1:${config.socksPort} • " +
+                        "kecepatan tunnel DNS memang lambat",
+                    LogKind.CYAN
+                )
+            )
+            return EngineResult.Started
+        }
+        return lastFailure
+            ?: EngineResult.Failed("SlowDNS dibatalkan sebelum SSH connect")
     }
 
     /**
@@ -453,6 +552,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
     }
 
     override fun stop() {
+        stopRequested = true
         generation.incrementAndGet()
         try { sshEngine.stop() } catch (_: Exception) { }
         val procState = state
@@ -684,6 +784,9 @@ class SlowDnsEngine : BaseTunnelEngine() {
         const val DEFAULT_DOT_PORT = 853
 
         private const val LISTENER_TIMEOUT_MS = 20_000L
+
+        /** Batas satu percobaan fallback Otomatis. */
+        private const val AUTO_ATTEMPT_TIMEOUT_MS = 40_000
         private const val POLL_INTERVAL_MS = 250L
         private const val MAX_KEPT_LINES = 20
         const val SSH_CONNECT_TIMEOUT_MS = 120_000
@@ -715,7 +818,11 @@ class SlowDnsEngine : BaseTunnelEngine() {
      */
     private class SlowDnsSshEngine : SshTunnelEngine() {
         override val modeName = "SlowDNS"
-        override val connectTimeoutMs = SSH_CONNECT_TIMEOUT_MS
+
+        /** Diatur per percobaan record oleh engine komposit. */
+        var attemptTimeoutMs: Int = SSH_CONNECT_TIMEOUT_MS
+        override val connectTimeoutMs: Int
+            get() = attemptTimeoutMs
         override val logInitOnStart = false
         override val genericFailure: String
             get() = "SSH lewat DNSTT gagal"

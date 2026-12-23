@@ -60,10 +60,16 @@ class SlowDnsV2RayTest {
     }
 
     @Test
-    fun `record eksplisit dan resolver tcp gagal presisi`() {
-        assertNotNull(
+    fun `record eksplisit sah resolver tcp gagal presisi`() {
+        // 0.2.63 client VayDNS: NULL/TXT eksplisit jalan.
+        assertNull(
             SlowDnsV2Ray.pinnedClientProblem(
                 v2ray(record = SlowDnsRecord.NULL)
+            )
+        )
+        assertNull(
+            SlowDnsV2Ray.pinnedClientProblem(
+                v2ray(record = SlowDnsRecord.TXT)
             )
         )
         assertNotNull(

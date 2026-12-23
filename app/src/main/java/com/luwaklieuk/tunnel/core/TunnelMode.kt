@@ -106,10 +106,10 @@ enum class SlowDnsType(val label: String) {
     DOH("DoH"), DOT("DoT")
 }
 
-/** Tipe record query SlowDNS (0.2.25). AUTO = bawaan
- * client DNSTT terpin. NULL/TXT eksplisit tersimpan, tapi
- * biner terpin belum punya flag record — CONNECT gagal
- * jujur, tidak pura-pura memakai record pilihan. */
+/** Tipe record query SlowDNS. AUTO (0.2.63) = fallback
+ * berurutan TXT-compat -> NULL -> TXT framing alternatif,
+ * berhenti di yang auth. NULL/TXT eksplisit dipakai apa
+ * adanya oleh client VayDNS terpin. */
 enum class SlowDnsRecord(val label: String) {
     AUTO("Otomatis"), NULL("NULL"), TXT("TXT")
 }

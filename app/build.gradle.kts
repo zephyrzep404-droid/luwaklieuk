@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 262
-        versionName = "0.2.62" // editor semua mode ringkas: tanpa paragraf, kolom kecil
+        versionCode = 263
+        versionName = "0.2.63" // SlowDNS VayDNS: record NULL/TXT + fallback Otomatis
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -860,21 +860,26 @@ val downloadHysteria by tasks.registering {
     }
 }
 
-// Client dnstt (SlowDNS) — DIBANGUN DARI SOURCE SAAT BUILD.
-// dnstt resmi David Fifield berlisensi CC0-1.0 (public domain)
-// dan TIDAK menyediakan biner Android resmi, jadi tidak ada
-// biner rilis yang bisa diunduh seperti Hysteria. Yang di-pin:
-// commit source persis + toolchain Go persis (ukuran + SHA256
-// tarball). Hasil cross-compile dua ABI ditaruh sebagai
-// jniLibs libdnstt.so di build/generated/dnsttJniLibs
-// (di-gitignore lewat app/build/) supaya dipaketkan ke APK dan
-// diekstrak installer ke nativeLibraryDir, tempat engine
+// Client SlowDNS — DIBANGUN DARI SOURCE SAAT BUILD.
+// 0.2.63: VayDNS (fork dnstt, COPYING = CC0 1.0 Universal,
+// terverifikasi dari teks source commit terpin) menggantikan
+// dnstt upstream yang hanya TXT. VayDNS punya -record-type
+// txt/null dan -dnstt-compat (framing upstream, memaksa TXT),
+// jadi record NULL/TXT eksplisit + fallback Otomatis bisa
+// dijalankan jujur. Tidak ada biner Android resmi. Yang
+// di-pin: commit source persis + toolchain Go persis (ukuran
+// + SHA256 tarball). Hasil cross-compile dua ABI ditaruh
+// sebagai jniLibs libdnstt.so (nama tetap, rollback = pin
+// lama) di build/generated/dnsttJniLibs (di-gitignore lewat
+// app/build/) supaya dipaketkan ke APK dan diekstrak
+// installer ke nativeLibraryDir, tempat engine
 // menjalankannya sebagai subprocess. JANGAN commit binernya.
-// Dependensi Go dnstt (flynn/noise, utls, kcp-go, smux)
+// Dependensi Go VayDNS (flynn/noise, utls, kcp-go fork
+// net2share, smux, ttlcache, logrus, x/crypto, x/net)
 // berlisensi permisif dan diunduh `go build` dari module
 // proxy sesuai go.mod/go.sum commit terpin itu.
-val dnsttRepoUrl = "https://www.bamsoftware.com/git/dnstt.git"
-val dnsttCommit = "0c5c52a57d899c05428c116898941761a2ed83c2"
+val dnsttRepoUrl = "https://github.com/net2share/vaydns.git"
+val dnsttCommit = "a0ff70110d5e96686ab8f4c8e1c44cd09be07a75"
 val goVersion = "1.26.12"
 val goTarballName = "go$goVersion.linux-amd64.tar.gz"
 val goTarballUrl = "https://go.dev/dl/$goTarballName"
@@ -988,7 +993,7 @@ fun findNdkClang(clangName: String): File {
 
 val buildDnstt by tasks.registering {
     description =
-        "Builds dnstt-client (SlowDNS, CC0) from pinned source for arm64/armv7"
+        "Builds vaydns-client (SlowDNS, CC0) from pinned source for arm64/armv7"
     // Pin ikut jadi input: ganti commit/toolchain di file ini
     // = task jalan lagi, bukan memakai .so lama diam-diam.
     inputs.property("dnsttCommit", dnsttCommit)
@@ -1126,14 +1131,14 @@ val buildDnstt by tasks.registering {
             )
             if (goArch == "arm") environment["GOARM"] = "7"
             runBuildCommand(
-                "go build dnstt-client android/$goArch",
+                "go build vaydns-client android/$goArch",
                 srcDir,
                 environment,
                 listOf(
                     goBinary.absolutePath, "build",
                     "-trimpath", "-ldflags=-s -w",
                     "-o", outFile.absolutePath,
-                    "./dnstt-client"
+                    "./vaydns-client"
                 )
             )
             if (!outFile.exists() || outFile.length() == 0L) {

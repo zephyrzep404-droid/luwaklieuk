@@ -2913,27 +2913,20 @@ private fun SlowDnsResolverFields(
         },
         fieldKey = "slowDnsResolver"
     )
-    // H1 point 3: record NULL/TXT eksplisit tidak
-    // ditawarkan lagi — client DNSTT terpin tidak punya
-    // pilihan record. Otomatis = bawaan client. Konfig
-    // lama tersimpan NULL/TXT tetap gagal jujur saat
-    // CONNECT, tidak diam-diam berubah.
-    if (draft.slowDnsRecord != SlowDnsRecord.AUTO) {
-        Caption(
-            "⚠ Record " + draft.slowDnsRecord.label + " tidak didukung."
-        )
-        ChipGrid(
-            labels = listOf(SlowDnsRecord.AUTO.label),
-            selectedIndex = -1,
-            onSelect = {
-                onDraftChange(
-                    draft.copy(
-                        slowDnsRecord = SlowDnsRecord.AUTO
-                    )
+    // 0.2.63: chip record hidup lagi (client VayDNS).
+    // Otomatis = fallback TXT -> NULL -> TXT alternatif.
+    Caption("Tipe Record SlowDNS")
+    ChipGrid(
+        labels = SlowDnsRecord.entries.map { it.label },
+        selectedIndex = draft.slowDnsRecord.ordinal,
+        onSelect = { index ->
+            onDraftChange(
+                draft.copy(
+                    slowDnsRecord = SlowDnsRecord.entries[index]
                 )
-            }
-        )
-    }
+            )
+        }
+    )
 }
 
 /** Field khusus mode V2Ray: protokol, kredensial, transport, TLS/REALITY. */

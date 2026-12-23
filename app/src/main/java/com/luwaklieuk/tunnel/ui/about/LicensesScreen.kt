@@ -103,8 +103,9 @@ private val LICENSE_ENTRIES = listOf(
         name = "Modul Go di dalam core Go",
         license = "MPL-2.0 / MIT / BSD-3-Clause per modul",
         note = "REALITY MPL-2.0, wireguard-go MIT, " +
-            "dependensi dnstt (flynn/noise, utls, kcp-go, " +
-            "smux) MIT/BSD-3-Clause, pustaka standar Go " +
+            "dependensi VayDNS (flynn/noise, utls, kcp-go, " +
+            "smux, ttlcache, logrus, x/crypto, x/net) " +
+            "MIT/BSD-3-Clause, pustaka standar Go " +
             "BSD-3-Clause. Daftar modul persis ada di " +
             "go.mod upstream pada pin masing-masing; " +
             "ringkasannya di THIRD_PARTY_NOTICES.md repo."
@@ -116,8 +117,8 @@ private val LICENSE_ENTRIES = listOf(
             "dijalankan sebagai subprocess."
     ),
     LicenseEntry(
-        name = "dnstt (engine SlowDNS)",
-        license = "CC0-1.0 / public domain (David Fifield)",
+        name = "VayDNS (engine SlowDNS)",
+        license = "CC0 1.0 Universal (fork dnstt)",
         note = "Dibangun dari source commit terpin saat build; " +
             "dependensi Go-nya berlisensi permisif."
     ),

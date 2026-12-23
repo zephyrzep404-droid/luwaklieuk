@@ -52,7 +52,7 @@ binaries/tarballs); a mismatch fails the build.
 | mbedTLS | 3.6.8 (SHA256 `bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`) | Apache-2.0 (chosen from dual Apache-2.0 OR GPL-2.0-or-later) | https://github.com/Mbed-TLS/mbedtls |
 | LZ4 (library only, CLI not built) | 1.11.1 (SHA256 `683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7`) | BSD-2-Clause | https://github.com/lz4/lz4 |
 | Hysteria client | v2.14.0 official binary, SHA256-pinned per ABI in `app/build.gradle.kts` | MIT | https://github.com/HyNetworks/hysteria |
-| dnstt client | commit `0c5c52a57d899c05428c116898941761a2ed83c2`, built from source at build time | CC0-1.0 / public domain (David Fifield) | https://www.bamsoftware.com/git/dnstt.git |
+| VayDNS client (dnstt fork, SlowDNS) | commit `a0ff70110d5e96686ab8f4c8e1c44cd09be07a75`, built from source at build time | CC0 1.0 Universal | https://github.com/net2share/vaydns |
 | hev-socks5-tunnel | 2.21.0, commit `74a76b9eca60f34b72f333f8664d353a0c9adf20`, vendored in `app/src/main/jni/hev-socks5-tunnel/` | MIT (copyright hev) | https://github.com/heiher/hev-socks5-tunnel |
 | lwIP (inside hev) | vendored in `app/src/main/jni/hev-socks5-tunnel/third-part/lwip/` | BSD-3-Clause (Swedish Institute of Computer Science) | https://savannah.nongnu.org/projects/lwip/ |
 | yaml (hev fork, inside hev) | vendored in `third-part/yaml/` | MIT (copyright hev) | https://github.com/heiher/yaml |
@@ -64,7 +64,7 @@ component); those texts are part of this repository.
 
 ## Go modules inside the Go-built cores
 
-The Go cores (Xray-core/libv2ray, Hysteria, dnstt) statically
+The Go cores (Xray-core/libv2ray, Hysteria, VayDNS) statically
 include their Go module dependencies. The full, exact module
 list for each core is its upstream `go.mod`/`go.sum` at the
 pin named above; the notable ones are:
@@ -72,10 +72,14 @@ pin named above; the notable ones are:
 - `github.com/xtls/reality` — MPL-2.0 (above).
 - `golang.zx2c4.com/wireguard` (wireguard-go, Xray outbound)
   — MIT.
-- dnstt dependencies: `github.com/flynn/noise` (MIT),
+- VayDNS dependencies: `github.com/flynn/noise` (MIT),
   `github.com/refraction-networking/utls` (BSD-3-Clause),
-  `github.com/xtaci/kcp-go` (MIT), `github.com/xtaci/smux`
-  (MIT).
+  kcp-go via the `net2share/kcp-go` replace fork (MIT),
+  `github.com/xtaci/smux` (MIT),
+  `github.com/jellydator/ttlcache` (MIT),
+  `github.com/sirupsen/logrus` (MIT),
+  `golang.org/x/crypto` and `golang.org/x/net`
+  (BSD-3-Clause).
 - Go standard library — BSD-3-Clause (The Go Authors).
 
 ## JVM / Android libraries
@@ -93,7 +97,7 @@ pin named above; the notable ones are:
 
 ## Build-only (not in the APK)
 
-- Go toolchain 1.26.12 (BSD-3-Clause) — builds dnstt.
+- Go toolchain 1.26.12 (BSD-3-Clause) — builds VayDNS.
 - JUnit 4.13.2 (EPL-1.0) and org.json 20240303 (JSON
   License) — unit tests only.
 - Android Gradle Plugin / Gradle / NDK — build tools only.

@@ -115,7 +115,7 @@ internal val EN_NOTICE: Map<String, String> = mapOf(
     // SlowDnsV2Ray: masalah kombinasi/batas client terpin.
     "SlowDNS tempelan tidak bisa digabung JSON Xray mentah — kosongkan JSON mentah atau matikan chip SlowDNS." to "Attached SlowDNS cannot be combined with raw Xray JSON — clear the raw JSON or turn off the SlowDNS chip.",
     "SlowDNS tempelan V2Ray wajib tanpa TLS/REALITY — matikan TLS/SNI dan REALITY." to "Attached SlowDNS on V2Ray must be without TLS/REALITY — turn off TLS/SNI and REALITY.",
-    "Resolver SlowDNS TCP tersimpan, tapi client DNSTT terpin belum mendukung DNS-over-TCP (hanya UDP/DoH/DoT) — ganti Jenis SlowDNS ke UDP/DoH/DoT untuk connect." to "A SlowDNS TCP resolver is stored, but the pinned DNSTT client does not support DNS-over-TCP yet (only UDP/DoH/DoT) — change the SlowDNS Type to UDP/DoH/DoT to connect.",
+    "Resolver SlowDNS TCP tersimpan, tapi client SlowDNS terpin belum mendukung DNS-over-TCP (hanya UDP/DoH/DoT) — ganti Jenis SlowDNS ke UDP/DoH/DoT untuk connect." to "A SlowDNS TCP resolver is stored, but the pinned SlowDNS client does not support DNS-over-TCP yet (only UDP/DoH/DoT) — change the SlowDNS Type to UDP/DoH/DoT to connect.",
 
     // Hasil core: Ping / PublicIpInfo / DnsClient /
     // ConnectivityTest / IpRenew.

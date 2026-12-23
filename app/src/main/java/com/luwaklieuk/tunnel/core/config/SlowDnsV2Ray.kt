@@ -1,6 +1,5 @@
 package com.luwaklieuk.tunnel.core.config
 
-import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
@@ -58,25 +57,19 @@ object SlowDnsV2Ray {
     }
 
     /**
-     * Batas biner DNSTT terpin: flag-nya hanya
-     * -udp/-dot/-doh/-pubkey. Resolver TCP dan record
-     * NULL/TXT eksplisit belum bisa dijalankan — pilihan
-     * tersimpan, CONNECT gagal presisi (bukan diam-diam
-     * diganti UDP/record bawaan).
+     * Batas biner SlowDNS terpin (0.2.63 VayDNS):
+     * -udp/-dot/-doh/-pubkey/-record-type/-dnstt-compat.
+     * Record NULL/TXT eksplisit dan fallback Otomatis
+     * dijalankan apa adanya. Resolver TCP tetap belum
+     * bisa — pilihan tersimpan, CONNECT gagal presisi
+     * (bukan diam-diam diganti UDP).
      */
     fun pinnedClientProblem(config: LuwakConfig): String? {
         if (config.effectiveSlowDnsType == SlowDnsType.TCP) {
             return "Resolver SlowDNS TCP tersimpan, tapi client " +
-                "DNSTT terpin belum mendukung DNS-over-TCP " +
+                "SlowDNS terpin belum mendukung DNS-over-TCP " +
                 "(hanya UDP/DoH/DoT) — ganti Jenis SlowDNS " +
                 "ke UDP/DoH/DoT untuk connect."
-        }
-        if (config.slowDnsRecord != SlowDnsRecord.AUTO) {
-            return "Tipe record SlowDNS " +
-                "${config.slowDnsRecord.label} tersimpan, tapi " +
-                "client DNSTT terpin belum punya pilihan record " +
-                "NULL/TXT — pakai Tipe Record Otomatis untuk " +
-                "connect."
         }
         return null
     }

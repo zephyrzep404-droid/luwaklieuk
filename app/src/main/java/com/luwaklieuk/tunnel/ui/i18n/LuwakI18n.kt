@@ -1304,7 +1304,7 @@ object LuwakI18n {
         "Mode ini mencoba otomatis sampai 6x: TLS langsung, lalu payload otomatis + Enhanced bila handshake belum dapat. Chip Payload/Enhanced/TLS di sini tidak mematikan percobaan otomatis itu." to "This mode tries automatically up to 6 times: direct TLS, then automatic payload + Enhanced if the handshake isn't obtained yet. The Payload/Enhanced/TLS chips here don't disable that automatic attempt.",
         "Opsional: pasangan nama pengguna di atas." to "Optional: pair of the username above.",
         "Opsional: untuk auth-user-pass bila profil memintanya." to "Optional: for auth-user-pass if the profile asks for it.",
-        "Otomatis = bawaan client DNSTT. NULL/TXT eksplisit tersimpan — client terpin belum punya pilihan record, CONNECT gagal jujur." to "Automatic = DNSTT client default. Explicit NULL/TXT is stored — the pinned client has no record option yet, CONNECT fails honestly.",
+        "Tipe Record SlowDNS" to "SlowDNS Record Type",
         "Otomatis disarankan; paksa versi hanya bila server menolak." to "Automatic recommended; force a version only if the server rejects it.",
         "Payload=request HTTP awal; Enhanced=lepas banner SSH; TLS/SNI=bungkus TLS; SlowDNS=lewat DNS." to "Payload=initial HTTP request; Enhanced=strip SSH banner; TLS/SNI=wrap in TLS; SlowDNS=over DNS.",
         "Pengaburan trafik QUIC; pilih hanya bila server memakainya." to "QUIC traffic obfuscation; choose only if the server uses it.",
