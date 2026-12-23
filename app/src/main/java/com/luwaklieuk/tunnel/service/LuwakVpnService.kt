@@ -122,11 +122,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // cancel/reconnect): lewat batas ini CONNECT
         // gagal jujur, bukan start dobel di singleton.
         private const val ENGINE_FREE_TIMEOUT_MS = 15_000L
-        // v0.2.55: kanal baru kepentingan normal (tanpa
-        // suara/getar) supaya ikon telapak kaki tampil
-        // di status bar; kanal lama IMPORTANCE_LOW bisa
-        // menyembunyikan ikon dan kepentingannya tidak
-        // bisa dinaikkan sesudah kanal terbuat di HP.
+        // Kanal kepentingan normal tanpa suara/getar;
+        // kanal lama IMPORTANCE_LOW bisa menyembunyikan
+        // ikon dan kepentingannya tidak bisa dinaikkan
+        // sesudah kanal terbuat di HP.
         private const val CHANNEL_ID = "luwaklieuk_tunnel_v2"
         private const val NOTIF_ID = 1
 
@@ -662,9 +661,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         "Terputus • internet ditahan kill switch"
                     },
                     if (firstConnect) {
-                        PawStatus.YELLOW
+                        NotifStatus.YELLOW
                     } else {
-                        PawStatus.RED
+                        NotifStatus.RED
                     }
                 )
             } else {
@@ -1087,7 +1086,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         ) {
             updateNotification(
                 "Terputus • internet ditahan kill switch",
-                PawStatus.RED
+                NotifStatus.RED
             )
             return
         }
@@ -3121,17 +3120,18 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     @Volatile
     private var lastPostedNotificationText: String? = null
 
-    // Ikon telapak kaki status (0.2.53, pilihan conk):
-    // HIJAU = CONNECTED + internet terbukti, KUNING =
+    // Warna status panel notifikasi: HIJAU =
+    // CONNECTED + internet terbukti, KUNING =
     // menghubungkan / tunnel naik tapi internet belum
     // terbukti / sambung ulang, MERAH = putus tak
     // terduga dan kill switch menahan internet.
-    // Status bar Android 9 bisa memutihkan ikon kecil;
-    // warna tampil jelas di panel notifikasi.
-    enum class PawStatus { GREEN, YELLOW, RED }
+    // Ikon telapak kaki v0.2.53 dihapus v0.2.57 atas
+    // perintah conk karena tidak muncul di status bar
+    // HP-nya; ikon kecil kembali gembok bawaan.
+    enum class NotifStatus { GREEN, YELLOW, RED }
 
     @Volatile
-    private var lastPostedPawStatus: PawStatus? = null
+    private var lastPostedNotifStatus: NotifStatus? = null
 
     // 0.2.34: host server TIDAK ditampilkan di notifikasi
     // (terlihat di layar kunci / screenshot). Mode saja.
@@ -3140,13 +3140,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     private fun buildNotification(
         text: String,
-        paw: PawStatus = PawStatus.YELLOW
+        status: NotifStatus = NotifStatus.YELLOW
     ): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // v0.2.55 (pilihan conk): kepentingan normal
-            // supaya ikon telapak kaki tampil di status
-            // bar, tapi tanpa suara/getar/lencana dan
-            // tanpa bunyi ulang (setOnlyAlertOnce).
+            // Kepentingan normal tanpa suara/getar/
+            // lencana dan tanpa bunyi ulang
+            // (setOnlyAlertOnce).
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Luwaklieuk Tunnel",
@@ -3194,17 +3193,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         return builder
             .setContentTitle(tr(text))
             .setSmallIcon(
-                when (paw) {
-                    PawStatus.GREEN -> R.drawable.ic_paw_green
-                    PawStatus.YELLOW -> R.drawable.ic_paw_yellow
-                    PawStatus.RED -> R.drawable.ic_paw_red
-                }
+                android.R.drawable.ic_lock_lock
             )
             .setColor(
-                when (paw) {
-                    PawStatus.GREEN -> 0xFF00C853.toInt()
-                    PawStatus.YELLOW -> 0xFFFFB300.toInt()
-                    PawStatus.RED -> 0xFFFF1744.toInt()
+                when (status) {
+                    NotifStatus.GREEN -> 0xFF00C853.toInt()
+                    NotifStatus.YELLOW -> 0xFFFFB300.toInt()
+                    NotifStatus.RED -> 0xFFFF1744.toInt()
                 }
             )
             .setContentIntent(contentIntent)
@@ -3223,8 +3218,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         val text = "Menghubungkan…"
         notificationBaseText = text
         lastPostedNotificationText = text
-        lastPostedPawStatus = PawStatus.YELLOW
-        val notification = buildNotification(text, PawStatus.YELLOW)
+        lastPostedNotifStatus = NotifStatus.YELLOW
+        val notification = buildNotification(text, NotifStatus.YELLOW)
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -3243,23 +3238,23 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      */
     private fun updateNotification(
         text: String,
-        paw: PawStatus = PawStatus.YELLOW
+        status: NotifStatus = NotifStatus.YELLOW
     ) {
         notificationBaseText = text
         // Dedupe: teks + status ikon sama dengan yang
         // sudah tampil tidak diposting ulang — posting
         // ulang yang membuat ikon mode senyap berkedip.
         if (text == lastPostedNotificationText &&
-            paw == lastPostedPawStatus
+            status == lastPostedNotifStatus
         ) {
             return
         }
         lastPostedNotificationText = text
-        lastPostedPawStatus = paw
+        lastPostedNotifStatus = status
         try {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE)
                 as NotificationManager
-            manager.notify(NOTIF_ID, buildNotification(text, paw))
+            manager.notify(NOTIF_ID, buildNotification(text, status))
         } catch (_: Exception) {
             // Notifikasi gagal diperbarui tidak boleh
             // menjatuhkan tunnel.
@@ -3268,7 +3263,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     private fun cancelTunnelNotification() {
         lastPostedNotificationText = null
-        lastPostedPawStatus = null
+        lastPostedNotifStatus = null
         try {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE)
                 as NotificationManager
@@ -3379,7 +3374,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 )
                 updateNotification(
                     connectedNotificationText(config),
-                    PawStatus.GREEN
+                    NotifStatus.GREEN
                 )
             } else {
                 connectivitySettledAtMs =
@@ -3394,7 +3389,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 )
                 updateNotification(
                     "Terhubung • internet belum terbukti",
-                    PawStatus.YELLOW
+                    NotifStatus.YELLOW
                 )
             }
         }.apply {
@@ -4563,7 +4558,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         sessionConfig?.let { cfg ->
                             updateNotification(
                                 connectedNotificationText(cfg),
-                                PawStatus.GREEN
+                                NotifStatus.GREEN
                             )
                         }
                     }
@@ -4577,7 +4572,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         sessionConfig?.let { cfg ->
                             updateNotification(
                                 "Terhubung • internet lemah",
-                                PawStatus.YELLOW
+                                NotifStatus.YELLOW
                             )
                         }
                         TunnelLogBus.emit(
