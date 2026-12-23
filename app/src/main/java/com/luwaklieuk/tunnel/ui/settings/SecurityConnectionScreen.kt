@@ -141,7 +141,7 @@ fun SecurityConnectionScreen(
                     if (ServerListStore.storageEncrypted) {
                         "Konfig terenkripsi: ON — daftar server " +
                                 "tersimpan terenkripsi (Android " +
-                                "Keystore), password/UUID tidak polos."
+                                "Keystore), kata sandi/UUID tidak polos."
                     } else {
                         "Konfig terenkripsi: OFF — Keystore " +
                             "gagal di perangkat ini. Data " +
@@ -224,7 +224,7 @@ fun SecurityConnectionScreen(
                 "Fingerprint server disimpan saat CONNECT " +
                     "pertama dan wajib sama berikutnya — " +
                     "beda = koneksi dibatalkan sebelum " +
-                    "password dikirim (anti-MITM).",
+                    "kata sandi dikirim (anti-MITM).",
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
             )

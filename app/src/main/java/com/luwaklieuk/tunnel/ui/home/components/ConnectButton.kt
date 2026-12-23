@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +24,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +39,10 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,41 +54,57 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 /**
  * Tombol CONNECT/DISCONNECT — gradient merah -> cyan.
  *
- * Point 15 (mock disetujui conk 23 Des 2026): isi tombol
- * HANYA ikon daya + CONNECT atau DISCONNECT. Teks
- * "(ketuk = batal)" dan teks proses lain dihapus total;
- * selama proses menghubungkan/memutus tombol tetap
- * bertuliskan DISCONNECT (ketuk membatalkan/memutus,
- * arti ketukan diputuskan HomeViewModel per status,
- * tombol SENGAJA selalu enabled). Status proses terbaca
- * dari baris status dan Panel Log.
+ * Point 21 Batch 3 (keputusan conk): isi tombol HANYA
+ * ikon daya + CONNECT atau DISCONNECT. Selama proses
+ * menghubungkan/memutus tombol tetap bertuliskan
+ * DISCONNECT saja, tanpa teks proses tambahan (ketuk
+ * membatalkan/memutus, arti ketukan diputuskan
+ * HomeViewModel per status, tombol SENGAJA selalu
+ * enabled). Tanda proses terbaca dari baris status,
+ * Panel Log, dan stateDescription TalkBack di bawah.
+ *
+ * Point 22 Batch 3: status diambil dari
+ * [connectionState] asli (enum), bukan ditebak dari
+ * teks tombol — kode tebakan teks lama dihapus.
  *
  * Garis keliling: DISCONNECTED emas tipis 2dp diam.
- * CONNECTED hijau menyala sekitar 4dp, cahayanya berjalan
- * pelan mengitari kolom (satu putaran ~3,2 detik) di atas
- * garis hijau redup penuh. Animasi sistem dimatikan =
- * garis hijau menyala diam. Sesudah DISCONNECT selesai
- * kembali emas. Animasi hanya garis luar; teks diam.
+ * CONNECTED hijau menyala sekitar 4dp, cahayanya
+ * berjalan pelan mengitari kolom (satu putaran
+ * ~3,2 detik) di atas garis hijau redup penuh.
+ * Point 17 Batch 3: animasi hijau HANYA dibuat saat
+ * CONNECTED + animasi sistem hidup; selain itu tidak
+ * ada transisi berjalan sama sekali. Animasi sistem
+ * dimatikan = garis hijau menyala diam. Sesudah
+ * DISCONNECT selesai kembali emas. Animasi hanya
+ * garis luar; teks diam. Fase dibaca di fase gambar
+ * Canvas, tombol tidak recompose per frame.
+ * Target sentuh 52dp (>=48dp, point 14); label
+ * membungkus maks 2 baris di font besar (point 15),
+ * tidak terpotong diam-diam.
  */
 @Composable
 fun ConnectButton(
-    buttonText: String,
-    isConnected: Boolean,
+    connectionState: ConnectionState,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    connectionState: ConnectionState? = null
+    modifier: Modifier = Modifier
 ) {
-    val state = connectionState ?: when {
-        isConnected -> ConnectionState.CONNECTED
-        buttonText.startsWith("MENGHUBUNGKAN") -> ConnectionState.CONNECTING
-        buttonText.startsWith("MEMUTUS") -> ConnectionState.DISCONNECTING
-        else -> ConnectionState.DISCONNECTED
-    }
-    val connected = state == ConnectionState.CONNECTED
-    val label = when (state) {
-        ConnectionState.DISCONNECTED -> buttonText
+    val connected = connectionState == ConnectionState.CONNECTED
+    val label = when (connectionState) {
+        ConnectionState.DISCONNECTED -> "CONNECT"
         else -> "DISCONNECT"
     }
+    val talkBackState = tr(
+        when (connectionState) {
+            ConnectionState.CONNECTED ->
+                "Terhubung, ketuk untuk memutus"
+            ConnectionState.CONNECTING ->
+                "Sedang menghubungkan, ketuk untuk membatalkan"
+            ConnectionState.DISCONNECTING ->
+                "Sedang memutus koneksi"
+            ConnectionState.DISCONNECTED ->
+                "Belum terhubung, ketuk untuk menghubungkan"
+        }
+    )
     val context = LocalContext.current
     val animationsOn = remember(context) {
         Settings.Global.getFloat(
@@ -92,21 +113,28 @@ fun ConnectButton(
             1f
         ) > 0f
     }
-    val transition = rememberInfiniteTransition(label = "connectRing")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(3200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "connectRingPhase"
-    )
+    val animateRing = connected && animationsOn
+    val phaseState: State<Float> = if (animateRing) {
+        val transition = rememberInfiniteTransition(label = "connectRing")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(3200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "connectRingPhase"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
     val shape = RoundedCornerShape(LuwakTokens.ConnectRadius)
     Button(
         onClick = onClick,
         modifier = modifier
+            .heightIn(min = 48.dp)
             .height(LuwakTokens.ConnectHeight)
+            .semantics { stateDescription = talkBackState }
             .shadow(
                 elevation = 12.dp,
                 shape = shape,
@@ -145,7 +173,7 @@ fun ConnectButton(
                         )
                     }
                     val bright = Color(0xFF4ADE80)
-                    if (!animationsOn) {
+                    if (!animateRing) {
                         drawPath(
                             path, bright,
                             style = Stroke(width = stroke, cap = StrokeCap.Round)
@@ -159,7 +187,8 @@ fun ConnectButton(
                         measure.setPath(path, false)
                         val length = measure.length
                         val segment = Path()
-                        val start = phase * length
+                        // Fase dibaca di fase gambar saja.
+                        val start = phaseState.value * length
                         val segLen = length * 0.30f
                         if (start + segLen <= length) {
                             measure.getSegment(start, start + segLen, segment, true)
@@ -176,7 +205,10 @@ fun ConnectButton(
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            ) {
                 Icon(
                     LuwakIcons.PowerSettingsNew,
                     contentDescription = null,
@@ -187,8 +219,9 @@ fun ConnectButton(
                     tr(label),
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = 2,
+                    softWrap = true,
+                    textAlign = TextAlign.Center,
                     color = LuwakTokens.OnConnectGradient,
                     style = TextStyle(
                         shadow = Shadow(

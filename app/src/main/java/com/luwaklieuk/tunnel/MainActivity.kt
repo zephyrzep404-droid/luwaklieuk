@@ -42,7 +42,9 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -1394,7 +1396,7 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         tr(
                                             "Hasil ekspor tanpa kata sandi berisi kredensial " +
-                                                "(password/UUID/private key/payload) apa adanya dan terbaca " +
+                                                "(kata sandi/UUID/private key/payload) apa adanya dan terbaca " +
                                                 "siapa pun yang membukanya. " +
                                                 "Simpan dan bagikan hanya ke orang yang " +
                                                 "kamu percaya. Lanjut?"
@@ -1737,8 +1739,10 @@ class MainActivity : ComponentActivity() {
                             !(screen == Screen.CONFIG &&
                                 configEditorOpen)) {
                         // 0.2.31 (A1 mock conk): bar ramping
-                        // 58dp, ikon 20dp, label 10,5sp, pil
-                        // aktif 46x26dp — tidak makan tempat.
+                        // 58dp, ikon 20dp, pil aktif
+                        // 46x26dp — tidak makan tempat.
+                        // Batch 3 point 15: label tab
+                        // 10,5sp -> 11,5sp + ellipsis.
                         Column(modifier = Modifier.fillMaxWidth().background(LuwakTokens.Card)) {
                             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(LuwakTokens.Gold.copy(alpha = 0.35f)))
                             Row(modifier = Modifier.fillMaxWidth().height(58.dp)) {
@@ -1764,7 +1768,17 @@ class MainActivity : ComponentActivity() {
                                 tabs.forEach { (target, label, icon) ->
                                     val selected = selectedTab == target
                                     Column(
-                                        modifier = Modifier.weight(1f).height(58.dp).clickable {
+                                        // Batch 3 point 14: tab
+                                        // selectable berperan Tab
+                                        // (keadaan terpilih
+                                        // diumumkan TalkBack) dan
+                                        // semantics anak digabung
+                                        // — dulu ikon ber-content-
+                                        // Description sama dengan
+                                        // label sehingga label tab
+                                        // terbaca dobel. Tinggi
+                                        // 58dp sudah >= 48dp.
+                                        modifier = Modifier.weight(1f).height(58.dp).selectable(selected = selected, role = Role.Tab) {
                                             // Judul/aksi hanya
                                             // direset bila benar
                                             // pindah; dialog buang
@@ -1786,9 +1800,9 @@ class MainActivity : ComponentActivity() {
                                                 .background(if (selected) LuwakTokens.InnerCard else Color.Transparent),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(icon, contentDescription = tr(label), tint = if (selected) LuwakTokens.Gold else LuwakTokens.Muted, modifier = Modifier.size(20.dp))
+                                            Icon(icon, contentDescription = null, tint = if (selected) LuwakTokens.Gold else LuwakTokens.Muted, modifier = Modifier.size(20.dp))
                                         }
-                                        Text(tr(label), fontSize = 10.5.sp, color = if (selected) LuwakTokens.Gold else LuwakTokens.Muted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+                                        Text(tr(label), fontSize = 11.5.sp, color = if (selected) LuwakTokens.Gold else LuwakTokens.Muted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -1930,7 +1944,7 @@ class MainActivity : ComponentActivity() {
                                         editEntry == null -> Text(
                                         "Konfig yang mau diedit sudah " +
                                             "tidak ada di daftar " +
-                                            "server. Kembali ke Home, " +
+                                            "server. Kembali ke Beranda, " +
                                             "lalu pilih konfig lain " +
                                             "di Daftar Server.",
                                         color = LuwakTokens.Danger,
@@ -2364,7 +2378,7 @@ private fun ScreenHeader(
         IconButton(onClick = onBackClick) {
             Icon(
                 LuwakIcons.ArrowBack,
-                contentDescription = tr("Kembali ke Home"),
+                contentDescription = tr("Kembali ke Beranda"),
                 tint = LuwakTokens.Cyan,
                 modifier = Modifier.size(24.dp)
             )
@@ -2377,7 +2391,13 @@ private fun ScreenHeader(
             color = LuwakTokens.Gold,
             maxLines = 1,
             softWrap = false,
-            modifier = Modifier.padding(start = 4.dp)
+            // Batch 3 point 15: judul panjang
+            // terpotong ellipsis rapi, bukan
+            // meluber keluar header.
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 4.dp)
         )
     }
 }

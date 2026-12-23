@@ -753,7 +753,7 @@ fun ConfigScreen(
         // Banner hasil aksi terakhir (0.2.32 item 18):
         // status ditulis ulang per aksi di ViewModel —
         // berhasil aksi itu = hijau, gagal = merah,
-        // netral/berjalan = emas. Tombol Ke Home —
+        // netral/berjalan = emas. Tombol Ke Beranda —
         // CONNECT hanya bila aksi itu baru menjadikan
         // konfig aktif (lastMessageShowConnect); ping
         // gagal tidak hijau dan tidak ada tombol itu.
@@ -827,7 +827,7 @@ fun ConfigScreen(
                                 RoundedCornerShape(LuwakTokens.ButtonRadius)
                             )
                     ) {
-                        Text(tr("Ke Home — CONNECT"), fontWeight = FontWeight.Bold)
+                        Text(tr("Ke Beranda — CONNECT"), fontWeight = FontWeight.Bold)
                     }
                 }
             }

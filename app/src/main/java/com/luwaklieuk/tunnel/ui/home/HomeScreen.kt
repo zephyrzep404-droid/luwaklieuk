@@ -16,13 +16,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.LogKind
@@ -77,6 +80,7 @@ import com.luwaklieuk.tunnel.ui.home.components.HomeStatusLine
 import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficRingkasCard
 import com.luwaklieuk.tunnel.core.TunnelConfig
+import com.luwaklieuk.tunnel.ui.config.promoHtmlHasVisibleText
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.BuildConfig
@@ -86,6 +90,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.luwaklieuk.tunnel.ui.i18n.tr
+import com.luwaklieuk.tunnel.ui.update.AutoUpdateDialog
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -279,8 +284,6 @@ fun HomeScreen(
             HomeStatusLine(state = state)
             Spacer(Modifier.height(4.dp))
             ConnectButton(
-                buttonText = state.connectButtonText,
-                isConnected = state.isConnected,
                 connectionState = state.connectionState,
                 onClick = onToggleConnection,
                 modifier = Modifier.fillMaxWidth()
@@ -345,11 +348,14 @@ fun HomeScreen(
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { showDragHint = false }
                             .padding(
                                 horizontal = 8.dp,
                                 vertical = 11.dp
+                            )
+                            .wrapContentHeight(
+                                Alignment.CenterVertically
                             )
                     )
                 }
@@ -721,7 +727,7 @@ fun HomeScreen(
                         onToggleHomeCard(cardId)
                         hiddenCardUndo = null
                     },
-                    modifier = Modifier.heightIn(min = 44.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(
                         tr("Urungkan"),
@@ -733,67 +739,21 @@ fun HomeScreen(
         }
         // 0.2.31 (B2 mock conk): logo MODE melayang
         // dihapus; 12 mode pindah ke drawer garis tiga.
+        // Batch 3 point 13: dialog update otomatis satu
+        // implementasi bersama drawer + Pengaturan
+        // (ui/update); onDismiss menandai versi ini
+        // sudah diberitahukan untuk semua jalan keluar
+        // (Download/Nanti/ketuk luar), sama seperti dulu.
         autoUpdate?.let { latest ->
-            AlertDialog(
-                onDismissRequest = {
+            AutoUpdateDialog(
+                latest = latest,
+                onDismiss = {
                     AppSettingsStore
                         .saveUpdateDismissedVersionCode(
                             homeContext,
                             latest.versionCode
                         )
                     autoUpdate = null
-                },
-                title = { Text(tr("Update tersedia")) },
-                text = {
-                    Text(
-                        "Versi baru v" + latest.versionName +
-                            " tersedia (terpasang v" +
-                            BuildConfig.VERSION_NAME + ")." +
-                            if (latest.notes.isNotBlank()) {
-                                "\n\n" + latest.notes
-                            } else {
-                                ""
-                            } +
-                            // Batch 2 point 11 (audit 20):
-                            // pengingat 3 hari sesudah
-                            // Nanti disebut apa adanya di
-                            // dialog, tidak lagi tersembunyi.
-                            "\n\nNanti = diingatkan lagi " +
-                            "dalam 3 hari. Cek Update " +
-                            "manual tetap bisa kapan saja."
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        // Sekali per versi: Download juga
-                        // menandai versi ini sudah
-                        // diberitahukan (manual Cek Update
-                        // tetap bisa kapan pun).
-                        AppSettingsStore
-                            .saveUpdateDismissedVersionCode(
-                                homeContext,
-                                latest.versionCode
-                            )
-                        // Batch 2 point 11 (audit 20, 21):
-                        // lewat openDownload supaya gagal
-                        // membuka terlihat (Toast), tidak
-                        // diam seperti runCatching dulu.
-                        UpdateChecker.openDownload(
-                            homeContext,
-                            latest.downloadUrl
-                        )
-                        autoUpdate = null
-                    }) { Text(tr("Download")) }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        AppSettingsStore
-                            .saveUpdateDismissedVersionCode(
-                                homeContext,
-                                latest.versionCode
-                            )
-                        autoUpdate = null
-                    }) { Text(tr("Nanti")) }
                 }
             )
         }
@@ -905,7 +865,7 @@ private fun LogOverlayPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .clickable { onToggleExpanded() },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -930,7 +890,7 @@ private fun LogOverlayPanel(
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .border(
                         1.dp,
@@ -1000,7 +960,7 @@ private fun LogOverlayPanel(
                                 },
                                 RoundedCornerShape(999.dp)
                             )
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .clickable {
                                 count = option
                                 countOpen = false
@@ -1083,7 +1043,7 @@ private fun LogOverlayPanel(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 48.dp)
                         .clickable(enabled = hasLogs) {
                             action()
                         }
@@ -1176,31 +1136,46 @@ private fun BannerPromosiCard(
         // Judul tengah atas dibungkus kolom pil garis
         // emas (0.1.89); panah lipat kanan kayak Trafik.
         Box(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                tr("BANNER PROMOSI"),
-                color = LuwakTokens.Gold,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
+            // Target sentuh pill 48dp (point 14),
+            // visual pill tetap ramping di tengah;
+            // judul tetap di atas latar kartu, tidak
+            // di atas aurora (point 43). Font besar:
+            // judul membungkus maks 2 baris (point 15).
+            Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .clip(RoundedCornerShape(999.dp))
-                    .border(
-                        1.dp, LuwakTokens.Gold,
-                        RoundedCornerShape(999.dp)
-                    )
-                    .heightIn(min = 40.dp)
-                    .clickable { onToggleExpanded() }
-                    .padding(horizontal = 10.dp, vertical = 11.dp)
-            )
-            CollapseChevron(
-                expanded = expanded,
+                    .heightIn(min = 48.dp)
+                    .clickable { onToggleExpanded() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    tr("BANNER PROMOSI"),
+                    color = LuwakTokens.Gold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    softWrap = true,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .border(
+                            1.dp, LuwakTokens.Gold,
+                            RoundedCornerShape(999.dp)
+                        )
+                        .padding(
+                            horizontal = 10.dp, vertical = 6.dp
+                        )
+                )
+            }
+            Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .clickable { onToggleExpanded() }
-                    .padding(12.dp)
-            )
+                    .size(48.dp)
+                    .clickable { onToggleExpanded() },
+                contentAlignment = Alignment.Center
+            ) {
+                CollapseChevron(expanded = expanded)
+            }
         }
         if (expanded) {
             Spacer(Modifier.height(3.dp))
@@ -1241,36 +1216,98 @@ private fun PromoBody(config: TunnelConfig?) {
                 .padding(vertical = 10.dp)
         )
         config == null || config.promoHtml.isBlank() ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Point 16: aurora gambar conk transparan
-                // ~45% + teks Luwaklieuk 3D animasi.
-                AuroraBannerArt()
-                Text(
-                    tr("Belum ada banner dari konfig aktif."),
-                    color = LuwakTokens.Muted,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+            // Point 43 Batch 3 (pilihan A): aurora
+            // mengisi penuh kotak banner tepi ke tepi
+            // kartu (melebar melewati padding kartu
+            // 11dp kiri-kanan), termasuk area tulisan
+            // kecil di dalamnya. Banner HTML di bawah
+            // tidak ditimpa aurora.
+            AuroraBannerArt(
+                caption = tr(
+                    "Belum ada banner dari konfig aktif."
+                ),
+                modifier = Modifier.bleedHorizontal(11.dp)
+            )
         else -> HtmlBannerFrame {
             // Point 17: teks HTML pembuat konfig apa
             // adanya paling depan; bingkai cahaya +
             // debu bintang hanya hiasan di belakang.
-            Text(
-                renderPromoHtml(config.promoHtml),
-                color = LuwakTokens.White,
-                fontSize = 11.5.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 120.dp)
-                    .verticalScroll(rememberScrollState())
-            )
+            // Point 20: promo tag/gambar/script saja
+            // dijelaskan jujur (bukan bingkai kosong);
+            // banner panjang ada indikator ⌄ gulir
+            // selama masih ada isi di bawah, dan teks
+            // bisa disalin dengan tekan lama.
+            if (!promoHtmlHasVisibleText(config.promoHtml)) {
+                Text(
+                    tr(
+                        "Teks promo konfig ini tidak punya " +
+                            "teks yang bisa ditampilkan — " +
+                            "hanya tag/gambar/script yang " +
+                            "dibuang demi keamanan."
+                    ),
+                    color = LuwakTokens.Muted,
+                    fontSize = 11.5.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                val bannerScroll = rememberScrollState()
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    SelectionContainer {
+                        Text(
+                            renderPromoHtml(config.promoHtml),
+                            color = LuwakTokens.White,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 120.dp)
+                                .verticalScroll(bannerScroll)
+                        )
+                    }
+                    if (bannerScroll.maxValue in
+                        1 until Int.MAX_VALUE &&
+                        bannerScroll.value <
+                        bannerScroll.maxValue
+                    ) {
+                        Text(
+                            "⌄ " + tr("gulir"),
+                            color = LuwakTokens.Gold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(LuwakTokens.Card)
+                                .padding(
+                                    horizontal = 8.dp,
+                                    vertical = 2.dp
+                                )
+                        )
+                    }
+                }
+            }
         }
     }
 }
+
+/**
+ * Melebarkan isi [amount] ke kiri dan kanan melewati
+ * padding induk tanpa mengubah lebar terukur induk
+ * (point 43: aurora sampai tepi kartu, judul pill dan
+ * isi lain tetap ber-padding). Hanya untuk induk
+ * berlebar pasti (fillMaxWidth).
+ */
+private fun Modifier.bleedHorizontal(amount: Dp): Modifier =
+    layout { measurable, constraints ->
+        val extra = amount.roundToPx() * 2
+        val placeable = measurable.measure(
+            constraints.copy(
+                minWidth = (constraints.maxWidth + extra)
+                    .coerceAtLeast(0),
+                maxWidth = constraints.maxWidth + extra
+            )
+        )
+        layout(constraints.maxWidth, placeable.height) {
+            placeable.place(-extra / 2, 0)
+        }
+    }

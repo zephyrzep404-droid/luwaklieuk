@@ -2,6 +2,9 @@ package com.luwaklieuk.tunnel.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +39,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
@@ -52,6 +58,7 @@ import com.luwaklieuk.tunnel.ui.theme.AppThemeChoice
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakThemeState
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+import com.luwaklieuk.tunnel.ui.update.ManualUpdateDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,7 +74,9 @@ import kotlinx.coroutines.withContext
  * diduplikasi). Telegram + Cek Update memakai jalur yang
  * sama persis dengan drawer TENTANG (Intent t.me +
  * UpdateChecker) karena keduanya tidak punya callback di
- * MainActivity.
+ * MainActivity. Batch 3 point 13: dialog hasil Cek
+ * Update sekarang satu implementasi bersama drawer +
+ * Home (ui/update/UpdateDialog.kt).
  *
  * Bahasa & Tema: dialog radio semua pilihan (item 32/33),
  * bukan lagi ketuk-berputar tanpa pilihan terlihat.
@@ -402,7 +411,8 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { showLanguageDialog = false }
+                    onClick = { showLanguageDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(tr("Tutup")) }
             }
         )
@@ -452,85 +462,19 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { showThemeDialog = false }
+                    onClick = { showThemeDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(tr("Tutup")) }
             }
         )
     }
 
+    // Batch 3 point 13: dialog update satu implementasi
+    // bersama Home + drawer (ui/update).
     updateResult?.let { result ->
-        AlertDialog(
-            onDismissRequest = { updateResult = null },
-            title = { Text(tr("Cek Update")) },
-            text = {
-                Text(
-                    when (result) {
-                        is UpdateChecker.Result.Failed ->
-                            "Gagal mengecek update: " +
-                                result.reason +
-                                ". Coba lagi saat ada koneksi."
-                        is UpdateChecker.Result.Ok ->
-                            if (UpdateChecker.isNewer(
-                                    result.latest,
-                                    BuildConfig.VERSION_CODE
-                                )
-                            ) {
-                                "Versi baru v" +
-                                    result.latest.versionName +
-                                    " tersedia (terpasang v" +
-                                    BuildConfig.VERSION_NAME +
-                                    ")." +
-                                    if (result.latest.notes
-                                            .isNotBlank()
-                                    ) {
-                                        "\n\n" +
-                                            result.latest.notes
-                                    } else {
-                                        ""
-                                    }
-                            } else {
-                                "Sudah versi terbaru " +
-                                    "v${BuildConfig.VERSION_NAME}."
-                            }
-                    }
-                )
-            },
-            confirmButton = {
-                if (result is UpdateChecker.Result.Ok &&
-                    UpdateChecker.isNewer(
-                        result.latest,
-                        BuildConfig.VERSION_CODE
-                    )
-                ) {
-                    TextButton(onClick = {
-                        // Batch 2 point 11 (audit 20, 21):
-                        // lewat openDownload supaya gagal
-                        // membuka terlihat (Toast), tidak
-                        // diam seperti runCatching dulu.
-                        UpdateChecker.openDownload(
-                            context,
-                            result.latest.downloadUrl
-                        )
-                        updateResult = null
-                    }) { Text(tr("Download")) }
-                } else {
-                    TextButton(onClick = {
-                        updateResult = null
-                    }) { Text(tr("Tutup")) }
-                }
-            },
-            dismissButton = {
-                if (result is UpdateChecker.Result.Ok &&
-                    UpdateChecker.isNewer(
-                        result.latest,
-                        BuildConfig.VERSION_CODE
-                    )
-                ) {
-                    TextButton(onClick = {
-                        updateResult = null
-                    }) { Text(tr("Nanti")) }
-                }
-            }
+        ManualUpdateDialog(
+            result = result,
+            onDismiss = { updateResult = null }
         )
     }
 }
@@ -585,12 +529,20 @@ private fun SettingsNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clickable(onClick = onClick)
+            // Batch 3 point 14: semantics baris digabung
+            // — TalkBack membaca label + keterangan +
+            // nilai satu kali; dulu ikon ber-content-
+            // Description sama dengan label sehingga
+            // label terbaca dobel.
+            .semantics(mergeDescendants = true) {}
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 6.dp)
     ) {
         Icon(
             icon,
-            contentDescription = tr(label),
+            // Dekorasi: label teks di sampingnya yang
+            // dibaca TalkBack (point 14).
+            contentDescription = null,
             tint = LuwakTokens.Cyan,
             modifier = Modifier.size(22.dp)
         )
@@ -618,7 +570,12 @@ private fun SettingsNavRow(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp)
+                // Batch 3 point 15: nilai kanan dibatasi
+                // lebarnya supaya ellipsis benar-benar
+                // bekerja dan label tidak terjepit habis.
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .widthIn(max = 140.dp)
             )
         }
         if (trailing.isNotEmpty()) {
@@ -627,6 +584,7 @@ private fun SettingsNavRow(
                 color = LuwakTokens.Muted,
                 fontSize = 16.sp,
                 modifier = Modifier.padding(start = 4.dp)
+                    .clearAndSetSemantics {}
             )
         }
     }
@@ -645,12 +603,21 @@ private fun SettingsToggleRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clickable(onClick = onToggle)
+            // Batch 3 point 14: satu simpul toggleable
+            // berperan Switch (keadaan ON/OFF diumumkan
+            // TalkBack sekali); dulu baris clickable +
+            // Switch toggleable sendiri = dua target
+            // TalkBack untuk fungsi yang sama, plus
+            // ikon berlabel sama dengan teks label.
+            .toggleable(
+                value = checked,
+                role = Role.Switch
+            ) { onToggle() }
             .padding(vertical = 6.dp)
     ) {
         Icon(
             icon,
-            contentDescription = tr(label),
+            contentDescription = null,
             tint = LuwakTokens.Cyan,
             modifier = Modifier.size(22.dp)
         )
@@ -672,7 +639,10 @@ private fun SettingsToggleRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = { onToggle() },
+            // Dekorasi visual saja: ketukan + TalkBack
+            // ditangani toggleable baris di atas
+            // (point 14), bukan Switch ini sendiri.
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = LuwakTokens.White,
                 checkedTrackColor = LuwakTokens.Cyan,
@@ -695,11 +665,19 @@ private fun SettingsRadioRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
+            // Batch 3 point 14: satu simpul selectable
+            // berperan RadioButton; RadioButton di
+            // dalam murni visual (onClick null) supaya
+            // tidak jadi target TalkBack kedua.
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
     ) {
         RadioButton(
             selected = selected,
-            onClick = onClick,
+            onClick = null,
             colors = RadioButtonDefaults.colors(
                 selectedColor = LuwakTokens.Cyan,
                 unselectedColor = LuwakTokens.Muted

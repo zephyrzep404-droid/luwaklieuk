@@ -230,7 +230,7 @@ fun FeedbackScreen(
                 "judul dan isi yang sudah terisi — periksa, " +
                 "lalu tekan Submit di sana (perlu akun " +
                 "GitHub). Issue repo bersifat publik: jangan " +
-                "tulis password, kredensial, atau konfig. " +
+                "tulis kata sandi, kredensial, atau konfig. " +
                 "Luwaklieuk tidak mengirim apa pun sendiri."
             statusIsError = false
         } catch (e: ActivityNotFoundException) {
@@ -275,7 +275,7 @@ fun FeedbackScreen(
             IconButton(onClick = onBackClick) {
                 Icon(
                     LuwakIcons.ArrowBack,
-                    contentDescription = tr("Kembali ke Home"),
+                    contentDescription = tr("Kembali ke Beranda"),
                     tint = LuwakTokens.Cyan
                 )
             }
@@ -301,7 +301,7 @@ fun FeedbackScreen(
                     .padding(LuwakTokens.CardPadding)
             ) {
                 Text(
-                    tr("Email (pribadi) atau Issue repo (publik). Kamu yang menekan kirim/Submit. Jangan tulis password/kredensial. Judul/isi tetap disaring dari nilai sensitif konfig aktif (host/proxy/payload/pin/shortId/kunci) sebelum dibuka di aplikasi email/browser, tetapi saringan bukan jaminan mutlak — periksa lagi sebelum kirim."),
+                    tr("Email (pribadi) atau Issue repo (publik). Kamu yang menekan kirim/Submit. Jangan tulis kata sandi/kredensial. Judul/isi tetap disaring dari nilai sensitif konfig aktif (host/proxy/payload/pin/shortId/kunci) sebelum dibuka di aplikasi email/browser, tetapi saringan bukan jaminan mutlak — periksa lagi sebelum kirim."),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp
                 )

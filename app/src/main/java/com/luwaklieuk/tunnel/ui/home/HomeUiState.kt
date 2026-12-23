@@ -140,24 +140,13 @@ data class HomeUiState(
             ConnectionState.DISCONNECTING -> "DISCONNECTING"
             ConnectionState.DISCONNECTED -> "DISCONNECTED"
         }
-    val connectButtonText: String
-        get() = when (connectionState) {
-            ConnectionState.CONNECTED -> "DISCONNECT"
-            ConnectionState.CONNECTING -> "MENGHUBUNGKAN..."
-            ConnectionState.DISCONNECTING -> "MEMUTUS..."
-            ConnectionState.DISCONNECTED -> "CONNECT"
-        }
-
-    /** Subteks tombol CONNECT. Saat CONNECTING tombol TETAP
-     * bisa diketuk dan ketukan itu membatalkan koneksi —
-     * subteksnya harus bilang begitu, bukan "connect" lagi. */
-    val connectButtonSubText: String
-        get() = when (connectionState) {
-            ConnectionState.CONNECTED -> "Ketuk untuk putuskan"
-            ConnectionState.CONNECTING -> "Ketuk untuk membatalkan"
-            ConnectionState.DISCONNECTING -> "Memutus koneksi..."
-            ConnectionState.DISCONNECTED -> "Ketuk untuk connect"
-        }
+    // Point 21/22 Batch 3: teks tombol CONNECT tidak
+    // lagi diturunkan di sini (dulu "MENGHUBUNGKAN..."
+    // /"MEMUTUS..." lalu ditebak balik jadi status di
+    // tombol). Tombol membaca connectionState asli:
+    // DISCONNECTED = CONNECT, selain itu DISCONNECT
+    // saja; proses terbaca dari statusText/log/
+    // stateDescription TalkBack.
     val liveText: String
         get() = if (autoScrollEnabled) "● LIVE • AUTO-SCROLL" else "○ PAUSED"
 

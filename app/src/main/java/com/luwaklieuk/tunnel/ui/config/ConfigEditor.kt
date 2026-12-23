@@ -388,7 +388,7 @@ private fun validateShadowsocksDraft(
             "engine — kosongkan kolom plugin atau pakai server tanpa plugin.")
     }
     if (draft.v2rayPassword.isBlank()) {
-        return DraftValidationError("v2rayPassword", "Password Shadowsocks tidak boleh kosong.")
+        return DraftValidationError("v2rayPassword", "Kata sandi Shadowsocks tidak boleh kosong.")
     }
     if (draft.v2rayMethod.isBlank()) {
         return DraftValidationError("ssMethod", "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm).")
@@ -488,7 +488,7 @@ private fun validateHysteriaDraft(
     draft: ConfigDraft
 ): DraftValidationError? {
     if (draft.hysteriaAuth.isBlank()) {
-        return DraftValidationError("hysteriaAuth", "Auth/password Hysteria2 tidak boleh kosong.")
+        return DraftValidationError("hysteriaAuth", "Auth/kata sandi Hysteria2 tidak boleh kosong.")
     }
     val obfsType = draft.hysteriaObfsType.trim().lowercase()
     if (obfsType !in setOf("", "salamander", "gecko")) {
@@ -496,12 +496,12 @@ private fun validateHysteriaDraft(
             "pilih Tanpa Obfs, salamander, atau gecko.")
     }
     if (obfsType.isNotBlank() && draft.hysteriaObfsPassword.isBlank()) {
-        return DraftValidationError("hysteriaObfsPassword", "Obfs $obfsType butuh obfs password — isi password-nya, " +
+        return DraftValidationError("hysteriaObfsPassword", "Obfs $obfsType butuh kata sandi obfs — isi kata sandinya, " +
             "atau pilih Tanpa Obfs.")
     }
     if (obfsType.isBlank() && draft.hysteriaObfsPassword.isNotBlank()) {
-        return DraftValidationError("hysteriaObfsPassword", "Obfs password terisi tapi tipe obfs kosong — pilih " +
-            "salamander/gecko, atau kosongkan obfs password.")
+        return DraftValidationError("hysteriaObfsPassword", "Kata sandi obfs terisi tapi tipe obfs kosong — pilih " +
+            "salamander/gecko, atau kosongkan kata sandi obfs.")
     }
     for ((label, value) in listOf(
         "Upload" to draft.hysteriaUpMbps,
@@ -761,10 +761,10 @@ fun validateDraftDetailed(
         TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
         TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD -> {
             if (draft.sshUsername.isBlank()) {
-                return DraftValidationError("username", "Username tidak boleh kosong.")
+                return DraftValidationError("username", "Nama pengguna tidak boleh kosong.")
             }
             if (draft.sshPassword.isBlank()) {
-                return DraftValidationError("password", "Password tidak boleh kosong.")
+                return DraftValidationError("password", "Kata sandi tidak boleh kosong.")
             }
         }
         TunnelMode.V2RAY -> {
@@ -790,7 +790,7 @@ fun validateDraftDetailed(
                 }
                 V2RayProtocol.TROJAN -> {
                     if (draft.v2rayPassword.isBlank()) {
-                        return DraftValidationError("v2rayPassword", "Password Trojan tidak boleh kosong.")
+                        return DraftValidationError("v2rayPassword", "Kata sandi Trojan tidak boleh kosong.")
                     }
                 }
                 V2RayProtocol.SHADOWSOCKS -> {
@@ -841,10 +841,10 @@ fun validateDraftDetailed(
         }
         TunnelMode.SLOW_DNS -> {
             if (draft.sshUsername.isBlank()) {
-                return DraftValidationError("username", "Username tidak boleh kosong (SlowDNS = SSH over DNSTT).")
+                return DraftValidationError("username", "Nama pengguna tidak boleh kosong (SlowDNS = SSH over DNSTT).")
             }
             if (draft.sshPassword.isBlank()) {
-                return DraftValidationError("password", "Password tidak boleh kosong (SlowDNS = SSH over DNSTT).")
+                return DraftValidationError("password", "Kata sandi tidak boleh kosong (SlowDNS = SSH over DNSTT).")
             }
             if (!SlowDnsEngine.isValidNameserver(draft.dnsttServerName)) {
                 return DraftValidationError("slowDnsNs", "Nameserver DNSTT tidak valid — isi domain " +
@@ -890,10 +890,10 @@ fun validateDraftDetailed(
             }
             if (parsed?.hasAuthUserPass == true) {
                 if (draft.sshUsername.isBlank()) {
-                    return DraftValidationError("username", "Profil ini auth-user-pass — Username wajib diisi.")
+                    return DraftValidationError("username", "Profil ini auth-user-pass — nama pengguna wajib diisi.")
                 }
                 if (draft.sshPassword.isBlank()) {
-                    return DraftValidationError("password", "Profil ini auth-user-pass — Password wajib diisi.")
+                    return DraftValidationError("password", "Profil ini auth-user-pass — kata sandi wajib diisi.")
                 }
             }
         }
@@ -902,10 +902,10 @@ fun validateDraftDetailed(
             // (0.1.81) — dulu opsional dan lolos simpan
             // kosong padahal keterangan menyebutnya akun.
             if (draft.sshUsername.isBlank()) {
-                return DraftValidationError("username", "Username akun UDP Custom tidak boleh kosong.")
+                return DraftValidationError("username", "Nama pengguna akun UDP Custom tidak boleh kosong.")
             }
             if (draft.sshPassword.isBlank()) {
-                return DraftValidationError("password", "Password akun UDP Custom tidak boleh kosong.")
+                return DraftValidationError("password", "Kata sandi akun UDP Custom tidak boleh kosong.")
             }
         }
     }
@@ -1728,20 +1728,20 @@ fun ConfigEditorForm(
                 SectionLabel("Akun SSH — bagian inti")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EditorField(
-                        label = "Username",
+                        label = "Nama pengguna",
                         value = draft.sshUsername,
                         onValueChange = { draft = draft.copy(sshUsername = it) },
                         required = true,
-                        helper = "Username akun SSH dari penyedia.",
+                        helper = "Nama pengguna akun SSH dari penyedia.",
                         fieldKey = "username",
                         modifier = Modifier.weight(1f)
                     )
                     PasswordField(
-                        label = "Password",
+                        label = "Kata sandi",
                         value = draft.sshPassword,
                         onValueChange = { draft = draft.copy(sshPassword = it) },
                         required = true,
-                        helper = "Password akun SSH yang sama.",
+                        helper = "Kata sandi akun SSH yang sama.",
                         fieldKey = "password",
                         modifier = Modifier.weight(1f)
                     )
@@ -1810,11 +1810,11 @@ fun ConfigEditorForm(
             TunnelMode.SHADOWSOCKS -> {
                 SectionLabel("Shadowsocks")
                 PasswordField(
-                    label = "Password",
+                    label = "Kata sandi",
                     value = draft.v2rayPassword,
                     onValueChange = { draft = draft.copy(v2rayPassword = it) },
                     required = true,
-                    helper = "Password Shadowsocks dari penyedia server.",
+                    helper = "Kata sandi Shadowsocks dari penyedia server.",
                     fieldKey = "v2rayPassword"
                 )
                 Text(
@@ -1860,11 +1860,11 @@ fun ConfigEditorForm(
             TunnelMode.HYSTERIA2 -> {
                 SectionLabel("Hysteria2 — 1. Akun & TLS")
                 PasswordField(
-                    label = "Password (Auth)",
+                    label = "Kata sandi (Auth)",
                     value = draft.hysteriaAuth,
                     onValueChange = { draft = draft.copy(hysteriaAuth = it) },
                     required = true,
-                    helper = "Auth/password akun Hysteria2.",
+                    helper = "Auth/kata sandi akun Hysteria2.",
                     fieldKey = "hysteriaAuth"
                 )
                 EditorField(
@@ -1906,7 +1906,7 @@ fun ConfigEditorForm(
                     }
                 )
                 PasswordField(
-                    label = "Obfs Password",
+                    label = "Kata sandi Obfs",
                     value = draft.hysteriaObfsPassword,
                     onValueChange = {
                         draft = draft.copy(hysteriaObfsPassword = it)
@@ -1982,8 +1982,8 @@ fun ConfigEditorForm(
                 SectionLabel("OpenVPN")
                 Text(
                     "Paste profil .ovpn utuh dari penyedia server " +
-                        "(remote, proto, CA inline <ca>). Username/" +
-                        "password di bawah untuk auth-user-pass — " +
+                        "(remote, proto, CA inline <ca>). Nama pengguna/" +
+                        "kata sandi di bawah untuk auth-user-pass — " +
                         "keduanya tidak ada di dalam file .ovpn.",
                     color = LuwakTokens.White,
                     fontSize = 12.sp
@@ -2009,7 +2009,7 @@ fun ConfigEditorForm(
                 val ovpnAuth = draft.rawOvpnConfig.isNotBlank() &&
                     OpenVpn.parse(draft.rawOvpnConfig).hasAuthUserPass
                 EditorField(
-                    label = "Username",
+                    label = "Nama pengguna",
                     value = draft.sshUsername,
                     onValueChange = { draft = draft.copy(sshUsername = it) },
                     required = ovpnAuth,
@@ -2021,14 +2021,14 @@ fun ConfigEditorForm(
                     fieldKey = "username"
                 )
                 PasswordField(
-                    label = "Password",
+                    label = "Kata sandi",
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) },
                     required = ovpnAuth,
                     helper = if (ovpnAuth) {
-                        "Wajib: pasangan username auth-user-pass di atas."
+                        "Wajib: pasangan nama pengguna auth-user-pass di atas."
                     } else {
-                        "Opsional: pasangan username di atas."
+                        "Opsional: pasangan nama pengguna di atas."
                     },
                     fieldKey = "password"
                 )
@@ -2046,26 +2046,26 @@ fun ConfigEditorForm(
             TunnelMode.UDP_CUSTOM -> {
                 SectionLabel("UDP Custom")
                 Text(
-                    "Akun UDP Custom memakai username/password " +
+                    "Akun UDP Custom memakai nama pengguna/kata sandi " +
                         "akun SSH dan range port UDP server " +
                         "(format akun host:1-65535@username:password).",
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
                 EditorField(
-                    label = "Username",
+                    label = "Nama pengguna",
                     value = draft.sshUsername,
                     onValueChange = { draft = draft.copy(sshUsername = it) },
                     required = true,
-                    helper = "Username akun UDP Custom/SSH — inti akun.",
+                    helper = "Nama pengguna akun UDP Custom/SSH — inti akun.",
                     fieldKey = "username"
                 )
                 PasswordField(
-                    label = "Password",
+                    label = "Kata sandi",
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) },
                     required = true,
-                    helper = "Password akun yang sama — inti akun.",
+                    helper = "Kata sandi akun yang sama — inti akun.",
                     fieldKey = "password"
                 )
                 EditorField(
@@ -2099,19 +2099,19 @@ fun ConfigEditorForm(
                     fontSize = 12.sp
                 )
                 EditorField(
-                    label = "Username",
+                    label = "Nama pengguna",
                     value = draft.sshUsername,
                     onValueChange = { draft = draft.copy(sshUsername = it) },
                     required = true,
-                    helper = "Username akun SSH di balik DNSTT.",
+                    helper = "Nama pengguna akun SSH di balik DNSTT.",
                     fieldKey = "username"
                 )
                 PasswordField(
-                    label = "Password",
+                    label = "Kata sandi",
                     value = draft.sshPassword,
                     onValueChange = { draft = draft.copy(sshPassword = it) },
                     required = true,
-                    helper = "Password akun SSH yang sama.",
+                    helper = "Kata sandi akun SSH yang sama.",
                     fieldKey = "password"
                 )
                 EditorField(
@@ -2378,7 +2378,7 @@ fun ConfigEditorForm(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         EditorField(
-                            label = "Username Proxy (opsional)",
+                            label = "Nama pengguna Proxy (opsional)",
                             value = draft.remoteProxyUsername,
                             onValueChange = {
                                 draft = draft.copy(remoteProxyUsername = it)
@@ -2388,12 +2388,12 @@ fun ConfigEditorForm(
                             modifier = Modifier.weight(1f)
                         )
                         PasswordField(
-                            label = "Password Proxy",
+                            label = "Kata sandi Proxy",
                             value = draft.remoteProxyPassword,
                             onValueChange = {
                                 draft = draft.copy(remoteProxyPassword = it)
                             },
-                            helper = "Pasangan username proxy.",
+                            helper = "Pasangan nama pengguna proxy.",
                             fieldKey = "proxyPassword",
                             modifier = Modifier.weight(1f)
                         )
@@ -2510,7 +2510,7 @@ fun ConfigEditorForm(
             checked = makeActive,
             enabled = true,
             onCheckedChange = { makeActive = it },
-            helper = "Konfig aktif yang dipakai tombol CONNECT di Home."
+            helper = "Konfig aktif yang dipakai tombol CONNECT di Beranda."
         )
         if (initiallyActive && makeActive) {
             Text(
@@ -3432,21 +3432,21 @@ private fun V2RayFields(
         }
         V2RayProtocol.TROJAN -> {
             PasswordField(
-                label = "Password",
+                label = "Kata sandi",
                 value = draft.v2rayPassword,
                 onValueChange = { onDraftChange(draft.copy(v2rayPassword = it)) },
                 required = true,
-                helper = "Password akun Trojan dari penyedia.",
+                helper = "Kata sandi akun Trojan dari penyedia.",
                 fieldKey = "v2rayPassword"
             )
         }
         V2RayProtocol.SHADOWSOCKS -> {
             PasswordField(
-                label = "Password",
+                label = "Kata sandi",
                 value = draft.v2rayPassword,
                 onValueChange = { onDraftChange(draft.copy(v2rayPassword = it)) },
                 required = true,
-                helper = "Password Shadowsocks dari penyedia.",
+                helper = "Kata sandi Shadowsocks dari penyedia.",
                 fieldKey = "v2rayPassword"
             )
             EditorField(
@@ -3464,7 +3464,7 @@ private fun V2RayFields(
         }
         V2RayProtocol.SOCKS5, V2RayProtocol.HTTP -> {
             EditorField(
-                label = "Username (opsional)",
+                label = "Nama pengguna (opsional)",
                 value = draft.sshUsername,
                 onValueChange = { onDraftChange(draft.copy(sshUsername = it)) },
                 helper = "Bila proxy minta login. Kolom bersama " +
@@ -3473,17 +3473,17 @@ private fun V2RayFields(
                 fieldKey = "username"
             )
             PasswordField(
-                label = "Password (opsional)",
+                label = "Kata sandi (opsional)",
                 value = draft.proxyAuthPassword,
                 onValueChange = { onDraftChange(draft.copy(proxyAuthPassword = it)) },
-                helper = "Pasangan username di atas; kolom " +
+                helper = "Pasangan nama pengguna di atas; kolom " +
                     "bersama yang sama.",
                 fieldKey = "password"
             )
         }
         V2RayProtocol.HYSTERIA2 -> {
             PasswordField(
-                label = "Password",
+                label = "Kata sandi",
                 value = draft.v2rayPassword,
                 onValueChange = { onDraftChange(draft.copy(v2rayPassword = it)) },
                 helper = "Tersimpan; pakai mode Hysteria2 untuk connect.",
@@ -3982,32 +3982,32 @@ private fun TunnelMode.editorChipLabel(): String = when (this) {
 private fun TunnelMode.modeDescription(): String = when (this) {
     TunnelMode.SSH_DIRECT ->
         "SSH langsung ke server tanpa payload/TLS. " +
-            "Wajib: host, port, username, password."
+            "Wajib: host, port, nama pengguna, kata sandi."
     TunnelMode.SSH_WEBSOCKET ->
         "SSH lewat WebSocket (upgrade HTTP). Wajib: host, " +
-            "port, username, password. Chip Payload sudah " +
+            "port, nama pengguna, kata sandi. Chip Payload sudah " +
             "otomatis ON untuk mode ini — jangan dimatikan. " +
             "Payload kosong = request bawaan."
     TunnelMode.SSH_SSL_TLS ->
         "SSH di dalam TLS; SNI (bug host) yang terlihat " +
-            "jaringan. Wajib: host, port, username, " +
-            "password. Chip TLS/SNI sudah otomatis ON " +
+            "jaringan. Wajib: host, port, nama pengguna, " +
+            "kata sandi. Chip TLS/SNI sudah otomatis ON " +
             "untuk mode ini. SNI kosong = host server."
     TunnelMode.SSH_PAYLOAD ->
         "Payload HTTP dikirim sebelum handshake SSH. " +
-            "Wajib: host, port, username, password. Chip " +
+            "Wajib: host, port, nama pengguna, kata sandi. Chip " +
             "Payload sudah otomatis ON untuk mode ini — " +
             "jangan dimatikan. Payload kosong = request bawaan."
     TunnelMode.V2RAY ->
         "VMess/VLESS/Trojan/Shadowsocks/WireGuard/SOCKS5/" +
-            "HTTP. Wajib: host, port, dan UUID/password/" +
+            "HTTP. Wajib: host, port, dan UUID/kata sandi/" +
             "key sesuai protokol di bawah. TLS otomatis ON " +
             "saat pindah ke mode ini — matikan di grup " +
             "TLS/REALITY bila akunmu tanpa TLS."
     TunnelMode.UDP_CUSTOM ->
         "Akun bisa disimpan/diimpor, engine belum tersedia " +
             "— CONNECT gagal jujur. Wajib: host, port, " +
-            "username, password."
+            "nama pengguna, kata sandi."
     TunnelMode.SLOW_DNS ->
         "SSH lewat pertanyaan DNS (DNSTT), untuk jaringan " +
             "yang hanya membuka DNS. Wajib: nameserver " +
@@ -4016,13 +4016,13 @@ private fun TunnelMode.modeDescription(): String = when (this) {
             "jangan dimatikan."
     TunnelMode.OPEN_VPN ->
         "Profil .ovpn ditempel utuh di bawah. Wajib: isi " +
-            "profil; username/password bila profil meminta."
+            "profil; nama pengguna/kata sandi bila profil meminta."
     TunnelMode.PSIPHON ->
         "Fondasi saja, engine belum tersedia — CONNECT " +
             "gagal jujur sampai server sendiri (VPS) siap. " +
             "Isi: region + server entry milik sendiri."
     TunnelMode.SHADOWSOCKS ->
-        "Proxy Shadowsocks. Wajib: host, port, password, " +
+        "Proxy Shadowsocks. Wajib: host, port, kata sandi, " +
             "method sama dengan server. Plugin SIP003 " +
             "tidak didukung."
     TunnelMode.WIREGUARD ->
@@ -4030,7 +4030,7 @@ private fun TunnelMode.modeDescription(): String = when (this) {
             "public key peer, endpoint host:port."
     TunnelMode.HYSTERIA2 ->
         "Hysteria2 lewat QUIC/UDP, cepat di jaringan " +
-            "lossy. Wajib: host, port, auth/password."
+            "lossy. Wajib: host, port, auth/kata sandi."
 }
 
 /** Kartu keterangan mode terpilih di bawah chip editor

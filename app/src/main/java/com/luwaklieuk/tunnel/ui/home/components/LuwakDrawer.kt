@@ -22,10 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,6 +53,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.luwaklieuk.tunnel.core.openExternalLink
 import com.luwaklieuk.tunnel.core.update.UpdateChecker
 import com.luwaklieuk.tunnel.ui.i18n.tr
+import com.luwaklieuk.tunnel.ui.update.ManualUpdateDialog
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,7 +151,8 @@ fun LuwakDrawerContent(
                     fontWeight = FontWeight.ExtraBold,
                     color = LuwakTokens.Gold,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     tr("VPN TUNNELING"),
@@ -156,7 +160,8 @@ fun LuwakDrawerContent(
                     letterSpacing = 5.sp,
                     color = LuwakTokens.Cyan,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(8.dp))
                 Box(
@@ -180,7 +185,8 @@ fun LuwakDrawerContent(
                     fontSize = 11.5.sp,
                     color = LuwakTokens.White,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -192,6 +198,7 @@ fun LuwakDrawerContent(
                     color = LuwakTokens.Muted,
                     maxLines = 1,
                     softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
                         .border(
@@ -319,79 +326,13 @@ fun LuwakDrawerContent(
         DrawerRow(LuwakIcons.Info, "Lisensi & Tentang", onLicensesClick, divider = false)
         }
     }
+    // Batch 3 point 13: dialog update satu implementasi
+    // bersama Home + Pengaturan (ui/update), tidak lagi
+    // ditulis ulang di drawer ini.
     updateResult?.let { result ->
-        AlertDialog(
-            onDismissRequest = { updateResult = null },
-            title = { Text(tr("Cek Update")) },
-            text = {
-                Text(
-                    when (result) {
-                        is UpdateChecker.Result.Failed ->
-                            "Gagal mengecek update: " +
-                                result.reason +
-                                ". Coba lagi saat ada koneksi."
-                        is UpdateChecker.Result.Ok ->
-                            if (UpdateChecker.isNewer(
-                                    result.latest,
-                                    BuildConfig.VERSION_CODE
-                                )
-                            ) {
-                                "Versi baru v" +
-                                    result.latest.versionName +
-                                    " tersedia (terpasang v" +
-                                    BuildConfig.VERSION_NAME +
-                                    ")." +
-                                    if (result.latest.notes
-                                            .isNotBlank()
-                                    ) {
-                                        "\n\n" +
-                                            result.latest.notes
-                                    } else {
-                                        ""
-                                    }
-                            } else {
-                                "Sudah versi terbaru " +
-                                    "v${BuildConfig.VERSION_NAME}."
-                            }
-                    }
-                )
-            },
-            confirmButton = {
-                if (result is UpdateChecker.Result.Ok &&
-                    UpdateChecker.isNewer(
-                        result.latest,
-                        BuildConfig.VERSION_CODE
-                    )
-                ) {
-                    TextButton(onClick = {
-                        // Batch 2 point 11 (audit 20, 21):
-                        // lewat openDownload supaya gagal
-                        // membuka terlihat (Toast), tidak
-                        // diam seperti runCatching dulu.
-                        UpdateChecker.openDownload(
-                            updateContext,
-                            result.latest.downloadUrl
-                        )
-                        updateResult = null
-                    }) { Text(tr("Download")) }
-                } else {
-                    TextButton(onClick = {
-                        updateResult = null
-                    }) { Text(tr("Tutup")) }
-                }
-            },
-            dismissButton = {
-                if (result is UpdateChecker.Result.Ok &&
-                    UpdateChecker.isNewer(
-                        result.latest,
-                        BuildConfig.VERSION_CODE
-                    )
-                ) {
-                    TextButton(onClick = {
-                        updateResult = null
-                    }) { Text(tr("Nanti")) }
-                }
-            }
+        ManualUpdateDialog(
+            result = result,
+            onDismiss = { updateResult = null }
         )
     }
 }
@@ -399,12 +340,17 @@ fun LuwakDrawerContent(
 @Composable
 private fun DrawerSectionTitle(title: String) {
     Text(
-        title,
+        // Batch 3 point 19: judul bagian lewat kamus
+        // seperti Pengaturan (dulu mentah, "TENTANG"
+        // tidak pernah jadi "ABOUT" di English).
+        tr(title),
         color = LuwakTokens.Gold,
-        fontSize = 10.sp,
+        // Batch 3 point 15: judul bagian 10sp -> 11sp.
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
-        softWrap = false
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis
     )
     Spacer(Modifier.height(2.dp))
 }
@@ -454,9 +400,15 @@ private fun DrawerRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
+                // Batch 3 point 14: target sentuh baris
+                // drawer 44dp -> 48dp; semantics digabung
+                // supaya TalkBack membaca baris ini satu
+                // kali (label + keterangan + nilai),
+                // bukan ikon/label/keterangan terpisah.
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(LuwakTokens.ButtonRadius))
-                .clickable(onClick = onClick)
+                .semantics(mergeDescendants = true) {}
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 2.dp, vertical = 5.dp)
         ) {
             Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
@@ -504,6 +456,7 @@ private fun DrawerRow(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(start = 4.dp, end = 2.dp)
+                        .clearAndSetSemantics {}
                 )
             } else if (trailing != null) {
                 Text(
@@ -518,6 +471,7 @@ private fun DrawerRow(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(start = 8.dp, end = 2.dp)
+                        .clearAndSetSemantics {}
                 )
             }
         }
@@ -548,10 +502,9 @@ private fun DrawerModeGrid(
                     val unavailable = !mode.engineReady
                     Row(
                         modifier = Modifier.weight(1f)
-                            // Area ketuk chip 40dp (audit
-                            // v0.2.32); font/logo/padding
-                            // mengikuti mock chip drawer.
-                            .heightIn(min = 40.dp)
+                            // Batch 3 point 14: area ketuk
+                            // chip 40dp -> 48dp.
+                            .heightIn(min = 48.dp)
                             .alpha(
                                 when {
                                     unavailable -> 0.45f
@@ -569,7 +522,18 @@ private fun DrawerModeGrid(
                                 if (selected) LuwakTokens.GoldSolid else LuwakTokens.CardBorder,
                                 RoundedCornerShape(10.dp)
                             )
-                            .clickable(enabled = !modeLocked) {
+                            // Batch 3 point 14: selectable
+                            // (peran radio + keadaan
+                            // terpilih) menggantikan
+                            // clickable polos — TalkBack
+                            // membaca chip satu kali
+                            // beserta status terpilihnya,
+                            // bukan nama + badge terpisah.
+                            .selectable(
+                                selected = selected,
+                                enabled = !modeLocked,
+                                role = Role.RadioButton
+                            ) {
                                 onModeSelected(mode)
                             }
                             .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -584,15 +548,19 @@ private fun DrawerModeGrid(
                                 .border(1.dp, LuwakTokens.Gold, CircleShape)
                         )
                         Text(
-                            // Nama penuh satu baris (mock
-                            // chip): font 10sp + logo 16dp +
-                            // padding 6dp; ellipsis hanya
-                            // pengaman HP sangat sempit.
+                            // Batch 3 point 15: nama mode
+                            // TIDAK boleh terpotong badge
+                            // DIPILIH/BELUM di chip 2 kolom
+                            // (mis. "SSH Websocket") —
+                            // boleh membungkus 2 baris,
+                            // ellipsis hanya pengaman HP
+                            // sangat sempit. Font 10sp ->
+                            // 10,5sp.
                             tr(mode.drawerLabel()),
                             color = LuwakTokens.White,
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(start = 5.dp)
                         )
@@ -629,8 +597,10 @@ private fun DrawerModeBadge(label: String) {
         tr(label),
         color = LuwakTokens.Gold,
         // 0.2.37 (sisa audit 26): badge 7,5sp terlalu
-        // kecil dibaca; 9sp tetap muat di chip 2 kolom.
-        fontSize = 9.sp,
+        // kecil dibaca; Batch 3 point 15: 9sp -> 10sp
+        // (nama mode sekarang boleh membungkus 2 baris,
+        // jadi badge lebih besar tidak memotong nama).
+        fontSize = 10.sp,
         fontWeight = FontWeight.ExtraBold,
         maxLines = 1,
         softWrap = false,

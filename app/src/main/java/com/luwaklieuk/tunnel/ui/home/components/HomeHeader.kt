@@ -92,7 +92,7 @@ fun HomeHeader(
     }
 }
 
-/** Ikon header: area ketuk 44dp (audit v0.2.32, dulu
+/** Ikon header: area ketuk 48dp (point 14 Batch 3; audit v0.2.32 dulu
  * 36dp terlalu kecil); ikon visual tetap 22dp. */
 @Composable
 private fun HeaderIconButton(
@@ -103,7 +103,7 @@ private fun HeaderIconButton(
 ) {
     Box(
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center

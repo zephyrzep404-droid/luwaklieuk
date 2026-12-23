@@ -179,7 +179,7 @@ fun AutoPingSettingsScreen(
         Text(
             tr(
                 "Ping berkala lewat tunnel, hasil tampil di log " +
-                    "Home. Perubahan di halaman ini wajib " +
+                    "Beranda. Perubahan di halaman ini wajib " +
                     "Simpan — keluar tanpa Simpan, perubahan " +
                     "dibuang. Sesudah Simpan biasanya mulai " +
                     "berlaku pada siklus ping berikutnya walau " +

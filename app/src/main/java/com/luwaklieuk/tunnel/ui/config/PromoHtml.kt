@@ -13,9 +13,16 @@ import androidx.compose.ui.text.withStyle
  * Render promo HTML tersanitasi (0.1.48; dipindah ke file
  * sendiri 0.1.84 supaya pratinjau Ekspor dan kolom promo
  * Home memakai render yang sama persis): hanya b/strong,
- * i/em, u, br, p/div/li (baris baru), font color, span
- * style color. Tag lain dibuang, script tidak pernah
- * dijalankan.
+ * i/em, u, br, akhir p/div + li (baris baru), font color,
+ * span style color. Warna yang diterima persis: #RRGGBB,
+ * #RGB, nama warna CSS umum (red/gold/cyan dst, lihat
+ * [NAMED_COLORS]), rgb(r,g,b) dan rgba(r,g,b,a) bilangan
+ * bulat 0-255 — hanya dari nilai color, bukan
+ * background-color/class. Tag lain dibuang (teks di
+ * dalamnya tetap tampil), gambar/tautan/ukuran font
+ * dibuang, script/style dibuang beserta isinya dan tidak
+ * pernah dijalankan. Teks helper editor Ekspor menyebut
+ * daftar yang sama persis; ubah keduanya bersamaan.
  *
  * Batch 5 (audit ulang v0.2.33): entitas HTML di teks
  * promo diterjemahkan (&amp; -> &, &lt; -> <, &quot;,
@@ -156,10 +163,109 @@ private fun codePointOrRaw(code: Int?, raw: String): String {
     return String(Character.toChars(code))
 }
 
+/**
+ * Promo punya teks yang benar-benar tampil sesudah
+ * sanitasi? Promo yang hanya berisi tag/gambar/script
+ * menghasilkan teks kosong — pemanggil menampilkan
+ * penjelasan jujur, bukan bingkai kosong (point 20).
+ */
+fun promoHtmlHasVisibleText(html: String): Boolean =
+    renderPromoHtml(html).text.isNotBlank()
+
+/**
+ * Nama warna CSS umum yang diterima (point 20). Nilai
+ * heksa standar CSS; nama di luar daftar ini ditolak
+ * (warna bawaan), tidak ditebak.
+ */
+private val NAMED_COLORS = mapOf(
+    "black" to 0x000000L, "silver" to 0xC0C0C0L,
+    "gray" to 0x808080L, "grey" to 0x808080L,
+    "white" to 0xFFFFFFL, "maroon" to 0x800000L,
+    "red" to 0xFF0000L, "purple" to 0x800080L,
+    "fuchsia" to 0xFF00FFL, "magenta" to 0xFF00FFL,
+    "green" to 0x008000L, "lime" to 0x00FF00L,
+    "olive" to 0x808000L, "yellow" to 0xFFFF00L,
+    "navy" to 0x000080L, "blue" to 0x0000FFL,
+    "teal" to 0x008080L, "aqua" to 0x00FFFFL,
+    "cyan" to 0x00FFFFL, "orange" to 0xFFA500L,
+    "pink" to 0xFFC0CBL, "brown" to 0xA52A2AL,
+    "gold" to 0xFFD700L, "violet" to 0xEE82EEL,
+    "indigo" to 0x4B0082L, "coral" to 0xFF7F50L,
+    "salmon" to 0xFA8072L, "khaki" to 0xF0E68CL,
+    "beige" to 0xF5F5DCL, "ivory" to 0xFFFFF0L,
+    "turquoise" to 0x40E0D0L, "skyblue" to 0x87CEEBl,
+    "limegreen" to 0x32CD32L, "darkred" to 0x8B0000L,
+    "darkgreen" to 0x006400L, "darkblue" to 0x00008BL,
+    "lightgray" to 0xD3D3D3L, "lightgrey" to 0xD3D3D3L,
+    "hotpink" to 0xFF69B4L, "deeppink" to 0xFF1493L,
+    "crimson" to 0xDC143CL, "tomato" to 0xFF6347L,
+    "orchid" to 0xDA70D6L, "plum" to 0xDDA0DDL,
+    "slateblue" to 0x6A5ACDL, "seagreen" to 0x2E8B57L,
+    "royalblue" to 0x4169E1L, "firebrick" to 0xB22222L
+)
+
+// Nilai warna HANYA sesudah "color:" / "color=" —
+// "background-color:" dan class="red" tidak ikut terbaca
+// (lookbehind menolak huruf/tanda hubung di depan).
+// Tag sudah di-lowercase pemanggil.
+private val COLOR_VALUE = Regex(
+    """(?<![-\w])color\s*[:=]\s*["']?\s*""" +
+        """(#[0-9a-f]{3,6}\b|rgba?\([^)]*\)|[a-z]+)"""
+)
+
 private fun parseHtmlColor(tag: String): Color? {
-    val hex = Regex("#([0-9a-fA-F]{6})").find(tag)?.groupValues?.get(1)
+    val value = COLOR_VALUE.find(tag)?.groupValues?.get(1)
         ?: return null
+    return when {
+        value.startsWith("#") -> parseHexColor(value)
+        value.startsWith("rgb") -> parseRgbColor(value)
+        else -> NAMED_COLORS[value]?.let {
+            Color(0xFF000000L or it)
+        }
+    }
+}
+
+private fun parseHexColor(value: String): Color? {
+    val hex = value.drop(1)
+    val expanded = when (hex.length) {
+        6 -> hex
+        // #RGB -> tiap digit digandakan (#f0a = #ff00aa).
+        3 -> hex.map { "$it$it" }.joinToString("")
+        // #RGBA/#RRGGBBAA tidak didukung: tolak jujur.
+        else -> return null
+    }
     return runCatching {
-        Color(0xFF000000 or hex.toLong(16))
+        Color(0xFF000000L or expanded.toLong(16))
     }.getOrNull()
+}
+
+private fun parseRgbColor(value: String): Color? {
+    val inner = value.substringAfter('(')
+        .substringBeforeLast(')')
+    val parts = inner.split(',').map { it.trim() }
+    val expected = if (value.startsWith("rgba")) 4 else 3
+    if (parts.size != expected) return null
+    // Komponen bilangan bulat 0-255 saja; persen/desimal/
+    // di luar rentang ditolak (warna bawaan), tidak
+    // di-clamp diam-diam.
+    val rgb = parts.take(3).map { part ->
+        part.toIntOrNull()?.takeIf { it in 0..255 }
+            ?: return null
+    }
+    val alpha = if (expected == 4) {
+        val raw = parts[3]
+        val parsed = if (raw.endsWith("%")) {
+            raw.dropLast(1).toFloatOrNull()?.div(100f)
+        } else {
+            raw.toFloatOrNull()
+        } ?: return null
+        if (parsed !in 0f..1f) return null
+        (parsed * 255f).toInt()
+    } else {
+        255
+    }
+    return Color(
+        red = rgb[0], green = rgb[1], blue = rgb[2],
+        alpha = alpha
+    )
 }

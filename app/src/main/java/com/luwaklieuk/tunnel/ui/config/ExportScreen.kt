@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -253,8 +255,42 @@ fun ExportScreen(
                 maxLines = 6
             )
             Caption(
-                "Contoh: <b><font color=\"#f472b6\">PROMO!</font></b> " +
-                    "— script tidak dijalankan."
+                "Contoh: <b><font color=\"#f472b6\">PROMO!</font></b>"
+            )
+            // Point 20: helper menyebut persis yang
+            // didukung/dibuang sanitizer PromoHtml.kt —
+            // ubah keduanya bersamaan, jangan mengarang.
+            Caption(
+                tr(
+                    "Didukung: <b>/<strong> tebal, " +
+                        "<i>/<em> miring, <u> garis bawah, " +
+                        "<br> baris baru, </p>/</div> akhir " +
+                        "paragraf, <li> daftar, dan warna " +
+                        "<font color=\"…\"> atau " +
+                        "<span style=\"color:…\"> berupa " +
+                        "#RRGGBB, #RGB, nama warna Inggris umum " +
+                        "(mis. red, gold, cyan), atau " +
+                        "rgb(255,0,0)."
+                )
+            )
+            Caption(
+                tr(
+                    "Dibuang demi keamanan: gambar " +
+                        "(termasuk teks alt), " +
+                        "<script>/<style> beserta isinya. " +
+                        "Tautan tidak bisa diklik — teksnya " +
+                        "tetap tampil, alamatnya dibuang. " +
+                        "Ukuran/jenis font dan warna latar " +
+                        "tidak dipakai. Tag lain dibuang, " +
+                        "teks di dalamnya tetap tampil."
+                )
+            )
+            Caption(
+                tr(
+                    "Di Beranda banner panjang bisa " +
+                        "digulir (tanda ⌄ gulir) dan " +
+                        "teksnya disalin dengan tekan lama."
+                )
             )
             if (promo.isNotBlank()) {
                 Text(
@@ -263,15 +299,65 @@ fun ExportScreen(
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                 )
-                Text(
-                    renderPromoHtml(promo),
-                    fontSize = 13.sp,
-                    color = LuwakTokens.White,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 72.dp)
-                        .verticalScroll(rememberScrollState())
-                )
+                if (!promoHtmlHasVisibleText(promo)) {
+                    // Point 20: promo tag/gambar/script
+                    // saja = pratinjau & banner kosong;
+                    // jelaskan, jangan bingkai kosong.
+                    Text(
+                        tr(
+                            "⚠ Pratinjau kosong — teks " +
+                                "promo hanya berisi " +
+                                "tag/gambar/script yang " +
+                                "dibuang, jadi banner di " +
+                                "Beranda tidak menampilkan " +
+                                "teks promo. Tambahkan teks " +
+                                "biasa di luar tag."
+                        ),
+                        color = LuwakTokens.Danger,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    // Point 20: pratinjau panjang ada
+                    // indikator gulir + bisa disalin
+                    // tekan lama, sama seperti banner.
+                    val previewScroll = rememberScrollState()
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        SelectionContainer {
+                            Text(
+                                renderPromoHtml(promo),
+                                fontSize = 13.sp,
+                                color = LuwakTokens.White,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 72.dp)
+                                    .verticalScroll(previewScroll)
+                            )
+                        }
+                        if (previewScroll.maxValue in
+                            1 until Int.MAX_VALUE &&
+                            previewScroll.value <
+                            previewScroll.maxValue
+                        ) {
+                            Text(
+                                "⌄ " + tr("gulir"),
+                                color = LuwakTokens.Gold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .clip(
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .background(LuwakTokens.Card)
+                                    .padding(
+                                        horizontal = 8.dp,
+                                        vertical = 2.dp
+                                    )
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -885,7 +971,7 @@ private fun alwaysHiddenSecrets(
         null
     },
     if (config.v2rayPassword.isNotBlank()) {
-        "password V2Ray/Shadowsocks"
+        "kata sandi V2Ray/Shadowsocks"
     } else {
         null
     },

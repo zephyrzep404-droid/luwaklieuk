@@ -430,7 +430,7 @@ fun ToolsScreen(
                 }
                 state.hotspotPassword?.let { password ->
                     SecretRow(
-                        label = "Password",
+                        label = "Kata sandi",
                         value = password,
                         visible = showHotspotPassword,
                         onToggleVisible = {
@@ -538,7 +538,7 @@ fun ToolsScreen(
                 )
                 state.shareCode?.let { code ->
                     SecretRow(
-                        label = "Username & password",
+                        label = "Nama pengguna & kata sandi",
                         value = code,
                         visible = showShareCode,
                         onToggleVisible = {
@@ -1172,7 +1172,7 @@ private fun FocusedToolContent(
             }
             state.hotspotPassword?.let { password ->
                 SecretRow(
-                    label = "Password",
+                    label = "Kata sandi",
                     value = password,
                     visible = showPassword,
                     onToggleVisible = {

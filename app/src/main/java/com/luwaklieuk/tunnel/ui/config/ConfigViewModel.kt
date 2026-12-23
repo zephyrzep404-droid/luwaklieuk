@@ -49,7 +49,7 @@ data class ConfigUiState(
      */
     val lastImportOk: Boolean? = null,
     /**
-     * Tombol "Ke Home — CONNECT" di banner hanya untuk
+     * Tombol "Ke Beranda — CONNECT" di banner hanya untuk
      * aksi yang baru saja menjadikan sebuah konfig aktif
      * (impor/manual/edit/pilih/pulihkan). Aksi lain —
      * termasuk Ping Semua, berhasil maupun gagal —

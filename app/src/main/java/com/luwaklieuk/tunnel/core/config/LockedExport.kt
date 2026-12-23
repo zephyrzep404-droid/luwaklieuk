@@ -33,8 +33,8 @@ enum class ExportField(val label: String, val keys: List<String>) {
     MODE("Mode", listOf("mode")),
     HOST("Host", listOf("server_host")),
     PORT("Port", listOf("server_port")),
-    USERNAME("Username", listOf("ssh_username", "proxy_username")),
-    PASSWORD("Password", listOf("ssh_password", "proxy_password")),
+    USERNAME("Nama pengguna", listOf("ssh_username", "proxy_username")),
+    PASSWORD("Kata sandi", listOf("ssh_password", "proxy_password")),
     PAYLOAD_SNI("Payload / SNI", listOf("payload", "sni")),
     PROMO("Teks promo", listOf("promo_html")),
     EXPIRY("Masa berlaku", listOf("expires_at_epoch_ms", "expired_in_days"))

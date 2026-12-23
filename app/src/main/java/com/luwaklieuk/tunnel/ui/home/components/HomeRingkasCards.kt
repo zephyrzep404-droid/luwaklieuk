@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
+import com.luwaklieuk.tunnel.ui.theme.ResolvedTheme
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -76,8 +79,36 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
         ConnectionState.DISCONNECTING -> LuwakTokens.Gold
         ConnectionState.DISCONNECTED -> LuwakTokens.Danger
     }
+    // Point 18 Batch 3: keterangan arti titik untuk
+    // semua status (dulu hanya emas-belum-terbukti).
+    // Teks status utama tetap polos CONNECTED/
+    // DISCONNECTED/dst, tidak berkedip.
+    val (legendText, legendColor) = when (state.connectionState) {
+        ConnectionState.CONNECTED ->
+            if (state.internetProof == InternetProof.VERIFIED) {
+                tr("titik hijau: internet terbukti") to
+                    LuwakTokens.Green
+            } else {
+                tr("titik emas: internet belum terbukti") to
+                    LuwakTokens.Gold
+            }
+        ConnectionState.CONNECTING ->
+            tr("titik emas: sedang menghubungkan") to
+                LuwakTokens.Gold
+        ConnectionState.DISCONNECTING ->
+            tr("titik emas: sedang memutus koneksi") to
+                LuwakTokens.Gold
+        ConnectionState.DISCONNECTED ->
+            tr("titik merah: belum terhubung") to
+                LuwakTokens.Danger
+    }
+    val lightTheme = LuwakTokens.resolved != ResolvedTheme.DARK
     Row(
-        modifier = modifier.fillMaxWidth(),
+        // TalkBack membaca status + arti titik sekali
+        // sebagai satu baris (point 14).
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -86,7 +117,16 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
                 .size(11.dp)
                 .clip(CircleShape)
                 .background(dotColor)
-                .border(1.dp, Color.White, CircleShape)
+                // Point 18: bingkai titik diperkuat di
+                // tema terang — warna token White di
+                // terang adalah navy gelap (di gelap
+                // putih asli, tampilan lama), ketebalan
+                // 1,5dp di terang, 1dp di gelap.
+                .border(
+                    if (lightTheme) 1.5.dp else 1.dp,
+                    LuwakTokens.White,
+                    CircleShape
+                )
         )
         // 0.2.1 (mock koreksi v0.2.0): pil "Status OK"
         // dihilangkan atas minta conk; status cukup
@@ -97,29 +137,21 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
                 color = LuwakTokens.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Black,
-                maxLines = 1,
-                softWrap = false,
+                // Font besar: membungkus maks 2 baris,
+                // ellipsis jelas bila tetap tidak muat
+                // (point 15), tidak terpotong diam-diam.
+                maxLines = 2,
+                softWrap = true,
                 overflow = TextOverflow.Ellipsis
             )
-            // Legenda titik emas (audit v0.2.32): teks
-            // CONNECTED tetap polos; subteks ini yang
-            // menjelaskan emas = internet belum terbukti
-            // (hijau hanya sesudah terbukti).
-            if (state.connectionState ==
-                    ConnectionState.CONNECTED &&
-                state.internetProof != InternetProof.VERIFIED
-            ) {
-                Text(
-                    text = tr(
-                        "titik emas: internet belum terbukti"
-                    ),
-                    color = LuwakTokens.Gold,
-                    fontSize = 10.5.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = legendText,
+                color = legendColor,
+                fontSize = 10.5.sp,
+                maxLines = 2,
+                softWrap = true,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -287,7 +319,7 @@ fun JalurConfigCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .clickable { onToggleExpanded() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -433,12 +465,15 @@ fun JalurConfigCard(
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .clickable {
                                 certDetailOpen = !certDetailOpen
                             }
                             .padding(
                                 horizontal = 8.dp, vertical = 11.dp
+                            )
+                            .wrapContentHeight(
+                                Alignment.CenterVertically
                             )
                     )
                 }
@@ -516,9 +551,9 @@ fun JalurConfigCard(
                     },
                     tint = LuwakTokens.Cyan,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clickable { onEditClick() }
-                        .padding(12.dp)
+                        .padding(14.dp)
                 )
             }
             Text(
@@ -575,12 +610,15 @@ fun JalurConfigCard(
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 48.dp)
                         // Refresh selalu bisa dipaksa
                         // (0.2.16), membatalkan cek berjalan.
                         .clickable { onRefreshIp() }
                         .padding(
                             horizontal = 8.dp, vertical = 11.dp
+                        )
+                        .wrapContentHeight(
+                            Alignment.CenterVertically
                         )
                 )
             }
@@ -646,7 +684,7 @@ fun TrafficRingkasCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .clickable { onToggleExpanded() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
