@@ -415,12 +415,12 @@ fun AutoPingSettingsScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Ambang + jeda dipakai mode Reset/Agresif. " +
+                tr("Ambang + jeda dipakai mode Reset/Agresif. " +
                     "Sambung ulang maks " +
                     "$AUTO_PING_MAX_RECONNECT_ATTEMPTS kali " +
                     "berturut-turut tanpa ping sukses — batas " +
                     "tercapai ditulis di log, ping lanjut " +
-                    "Keep-alive.",
+                    "Keep-alive."),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
             )
@@ -439,10 +439,10 @@ fun AutoPingSettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Baris ping (ms) + Mbps. OFF = baris " +
+                        tr("Baris ping (ms) + Mbps. OFF = baris " +
                             "disembunyikan; monitor biasanya " +
                             "tetap jalan selama saklar utama " +
-                            "Panel Log Mini ON.",
+                            "Panel Log Mini ON."),
                         color = LuwakTokens.Muted,
                         fontSize = 11.sp
                     )
@@ -463,7 +463,7 @@ fun AutoPingSettingsScreen(
 
         notice?.let { text ->
             Text(
-                text,
+                tr(text),
                 color = if (noticeIsError) {
                     LuwakTokens.Pink
                 } else {

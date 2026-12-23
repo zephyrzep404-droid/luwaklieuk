@@ -437,7 +437,7 @@ fun FeedbackScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Versi, mode aktif, $FEEDBACK_MAX_LOG_LINES baris log terakhir yang sudah disanitasi (host/proxy/payload/pin/shortId/kunci disembunyikan). Tanpa centang, hanya kategori, judul, dan isi yang terkirim (email maupun Issue).",
+                            tr("Versi, mode aktif, $FEEDBACK_MAX_LOG_LINES baris log terakhir yang sudah disanitasi (host/proxy/payload/pin/shortId/kunci disembunyikan). Tanpa centang, hanya kategori, judul, dan isi yang terkirim (email maupun Issue)."),
                             color = LuwakTokens.Muted,
                             fontSize = 11.sp
                         )

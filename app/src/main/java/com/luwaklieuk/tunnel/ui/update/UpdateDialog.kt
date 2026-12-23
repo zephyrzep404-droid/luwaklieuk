@@ -128,7 +128,7 @@ private fun UpdateDialogCore(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr(title)) },
-        text = { Text(message) },
+        text = { Text(tr(message)) },
         confirmButton = {
             if (downloadUrl != null) {
                 TextButton(

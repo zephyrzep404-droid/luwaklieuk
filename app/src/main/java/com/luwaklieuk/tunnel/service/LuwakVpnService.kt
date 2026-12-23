@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import com.luwaklieuk.tunnel.core.LogKind
+import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.SessionSecretFiles
 import com.luwaklieuk.tunnel.core.SlowDnsRecord
@@ -3115,7 +3116,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         )
         return builder
             .setContentTitle("Luwaklieuk Tunnel")
-            .setContentText(text)
+            .setContentText(tr(text))
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(contentIntent)
             .setOngoing(true)

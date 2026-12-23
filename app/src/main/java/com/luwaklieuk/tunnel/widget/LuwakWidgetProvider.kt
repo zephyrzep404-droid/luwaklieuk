@@ -18,6 +18,7 @@ import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.service.LuwakVpnService
+import com.luwaklieuk.tunnel.ui.i18n.tr
 
 /**
  * Widget home screen (0.1.47): status koneksi nyata +
@@ -200,7 +201,7 @@ class LuwakWidgetProvider : AppWidgetProvider() {
                     ConnectionState.CONNECTED,
                     ConnectionState.CONNECTING -> "DISCONNECT"
                     // 0.2.35: DISCONNECTING bukan CONNECT.
-                    ConnectionState.DISCONNECTING -> "TUNGGU"
+                    ConnectionState.DISCONNECTING -> tr("TUNGGU")
                     ConnectionState.DISCONNECTED -> "CONNECT"
                 }
             )

@@ -7,6 +7,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.luwaklieuk.tunnel.MainActivity
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
+import com.luwaklieuk.tunnel.ui.i18n.tr
 
 /**
  * Quick Settings Tile Luwaklieuk (0.1.12, minSdk 24 =
@@ -74,9 +75,9 @@ class LuwakTileService : TileService() {
         tile.label = "Luwaklieuk"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = if (connected) {
-                "Terhubung — ketuk untuk buka app"
+                tr("Terhubung — ketuk untuk buka app")
             } else {
-                "Terputus — ketuk untuk buka app"
+                tr("Terputus — ketuk untuk buka app")
             }
         }
         tile.updateTile()

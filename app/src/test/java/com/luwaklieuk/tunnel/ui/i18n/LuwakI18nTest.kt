@@ -35,4 +35,58 @@ class LuwakI18nTest {
         LuwakI18n.language = AppLanguage.INDONESIA
         assertEquals("Cadangkan Semua", tr("Cadangkan Semua"))
     }
+
+    @Test fun `batch 4 dialog update dan pengingat 3 hari`() {
+        assertEquals("ABOUT", tr("TENTANG"))
+        assertEquals(
+            "New version v0.2.48 available (installed v0.2.47).",
+            tr("Versi baru v0.2.48 tersedia (terpasang v0.2.47).")
+        )
+        assertEquals(
+            "New version v0.2.48 available (installed v0.2.47)." +
+                "\n\nLater = reminded again in 3 days. " +
+                "Manual Check for Updates still works anytime.",
+            tr(
+                "Versi baru v0.2.48 tersedia (terpasang v0.2.47)." +
+                    "\n\nNanti = diingatkan lagi dalam 3 hari. " +
+                    "Cek Update manual tetap bisa kapan saja."
+            )
+        )
+        assertEquals(
+            "Already on the latest version v0.2.48.",
+            tr("Sudah versi terbaru v0.2.48.")
+        )
+    }
+
+    @Test fun `batch 4 notice dan teks dinamis`() {
+        assertEquals("Log exported (12 lines)", tr("Log diekspor (12 baris)"))
+        assertEquals("WAIT", tr("TUNGGU"))
+        assertEquals(
+            "Connected — tap to open the app",
+            tr("Terhubung — ketuk untuk buka app")
+        )
+        assertEquals("New SSH Direct Config", tr("Buat Konfig SSH Direct"))
+        assertEquals(
+            "Selected Mode: SSH Direct",
+            tr("Mode Terpilih: SSH Direct")
+        )
+        assertEquals(
+            " (last 07:16, checking…)",
+            tr(" (terakhir 07:16, mengecek…)")
+        )
+        assertEquals("Mobile data", tr("Data seluler"))
+    }
+
+    @Test fun `batch 4 kamus tanpa kunci duplikat`() {
+        val keys = LuwakI18n.EN_ALL_ENTRIES.map { it.first }
+        assertEquals(keys.size, keys.distinct().size)
+    }
+
+    @Test fun `batch 4 resolver bahasa sistem jujur`() {
+        assertEquals(true, resolveEnglish(AppLanguage.ENGLISH, "id"))
+        assertEquals(false, resolveEnglish(AppLanguage.INDONESIA, "en"))
+        assertEquals(true, resolveEnglish(AppLanguage.SYSTEM, "en"))
+        assertEquals(false, resolveEnglish(AppLanguage.SYSTEM, "id"))
+        assertEquals(false, resolveEnglish(AppLanguage.SYSTEM, "fr"))
+    }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import com.luwaklieuk.tunnel.ui.i18n.tr
 
 /**
  * Buka tautan eksternal (Download update, Telegram,
@@ -34,8 +35,10 @@ fun openExternalLink(
         runCatching {
             Toast.makeText(
                 context,
-                "Gagal membuka tautan. Periksa " +
-                    "browser bawaan HP, lalu coba lagi.",
+                tr(
+                    "Gagal membuka tautan. Periksa " +
+                        "browser bawaan HP, lalu coba lagi."
+                ),
                 Toast.LENGTH_LONG
             ).show()
         }

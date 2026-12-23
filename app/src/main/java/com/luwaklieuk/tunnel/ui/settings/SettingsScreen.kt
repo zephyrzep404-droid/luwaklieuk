@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.ui.settings
 
+import android.content.ComponentName
+import android.service.quicksettings.TileService
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -45,6 +47,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.BuildConfig
+import com.luwaklieuk.tunnel.service.LuwakTileService
+import com.luwaklieuk.tunnel.widget.LuwakWidgetProvider
 import com.luwaklieuk.tunnel.core.openExternalLink
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
@@ -215,7 +219,7 @@ fun SettingsScreen(
                 label = "Bahasa",
                 subtitle = null,
                 value = when (LuwakI18n.language) {
-                    AppLanguage.SYSTEM -> "Sistem (ikut HP)"
+                    AppLanguage.SYSTEM -> "Sistem (English/Indonesia)"
                     AppLanguage.INDONESIA -> "Indonesia"
                     // Label jujur: kamus English baru menu
                     // utama, sisanya Indonesia.
@@ -389,7 +393,7 @@ fun SettingsScreen(
                 Column {
                     listOf(
                         AppLanguage.SYSTEM to
-                            "Sistem (ikut HP)",
+                            "Sistem (English/Indonesia)",
                         AppLanguage.INDONESIA to "Indonesia",
                         AppLanguage.ENGLISH to
                             "English (parsial)"
@@ -403,6 +407,22 @@ fun SettingsScreen(
                                 AppSettingsStore.saveAppLanguage(
                                     context, choice.name
                                 )
+                                // Batch 4 point 28: widget
+                                // + tile ikut bahasa baru
+                                // tanpa menunggu status
+                                // koneksi berubah.
+                                LuwakWidgetProvider
+                                    .refreshAll(context)
+                                runCatching {
+                                    TileService
+                                        .requestListeningState(
+                                            context,
+                                            ComponentName(
+                                                context,
+                                                LuwakTileService::class.java
+                                            )
+                                        )
+                                }
                                 showLanguageDialog = false
                             }
                         )

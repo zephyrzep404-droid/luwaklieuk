@@ -12,7 +12,8 @@ enum class AppLanguage { SYSTEM, INDONESIA, ENGLISH }
  * Terjemahan teks UI utama (0.1.51): kunci = teks Indonesia
  * persis seperti tertulis di UI, nilai = bahasa Inggris.
  * Teks yang belum ada di kamus tampil apa adanya (Indonesia)
- * — log teknis dan notice rinci memang dibiarkan begitu.
+ * — log teknis memang dibiarkan begitu; notice/snackbar/
+ * dialog ikut bahasa sejak Batch 4 English (0.2.48).
  * State Compose supaya ganti bahasa langsung menggambar ulang
  * tanpa restart dan tanpa mengubah tampilan/cara kerja.
  */
@@ -20,12 +21,9 @@ object LuwakI18n {
     var language by mutableStateOf(AppLanguage.SYSTEM)
 
     val isEnglish: Boolean
-        get() = when (language) {
-            AppLanguage.ENGLISH -> true
-            AppLanguage.INDONESIA -> false
-            AppLanguage.SYSTEM ->
-                Locale.getDefault().language == "en"
-        }
+        get() = resolveEnglish(
+            language, Locale.getDefault().language
+        )
 
     fun tr(text: String): String {
         if (!isEnglish) return text
@@ -41,7 +39,7 @@ object LuwakI18n {
             }
         }
         if (text.startsWith("Hasil terakhir: ")) {
-            return "Last result: " + text.removePrefix("Hasil terakhir: ")
+            return "Last result: " + tr(text.removePrefix("Hasil terakhir: "))
         }
         // Teks dinamis dengan angka/label mode di tengah:
         // pola diterjemahkan, nilai aslinya dipertahankan.
@@ -110,10 +108,625 @@ object LuwakI18n {
         if (text.startsWith("Ping Semua ")) {
             return text.replaceFirst("Ping Semua", "Ping All")
         }
+        // ---- Batch 4 English (0.2.48) point 24-28 ----
+        // Sufiks pengingat dialog update otomatis: kunci
+        // statisnya sudah ada, sekarang terjangkau.
+        val reminderSuffix =
+            "\n\nNanti = diingatkan lagi dalam 3 hari. " +
+                "Cek Update manual tetap bisa kapan saja."
+        if (text.endsWith(reminderSuffix)) {
+            return tr(text.removeSuffix(reminderSuffix)) +
+                "\n\n" + tr(reminderSuffix.trim())
+        }
+        Regex("^Versi baru v(.+) tersedia \\(terpasang v(.+)\\)\\.(.*)$", RegexOption.DOT_MATCHES_ALL)
+            .matchEntire(text)?.let {
+                // Catatan rilis remote (group 3) konten
+                // rilis, bukan teks APK: diteruskan apa
+                // adanya, tidak diklaim terjemah.
+                return "New version v${it.groupValues[1]} available " +
+                    "(installed v${it.groupValues[2]})." +
+                    it.groupValues[3]
+            }
+        Regex("^Sudah versi terbaru v(.+)\\.$").matchEntire(text)?.let {
+            return "Already on the latest version v${it.groupValues[1]}."
+        }
+        Regex("^Gagal mengecek update: (.+)\\. Coba lagi saat ada koneksi\\.$")
+            .matchEntire(text)?.let {
+                return "Failed to check for updates: " +
+                    tr(it.groupValues[1]) +
+                    ". Try again when you have a connection."
+            }
+        Regex("^daftar versi tidak terjangkau \\((.+)\\)$")
+            .matchEntire(text)?.let {
+                return "version list unreachable (${it.groupValues[1]})"
+            }
+        Regex("^Log (diekspor|disalin) \\((\\d+) baris\\)$")
+            .matchEntire(text)?.let {
+                val verb = if (it.groupValues[1] == "diekspor") {
+                    "exported"
+                } else {
+                    "copied"
+                }
+                return "Log $verb (${it.groupValues[2]} lines)"
+            }
+        if (text.startsWith("PNG QR tersimpan: ")) {
+            return "QR PNG saved: " +
+                text.removePrefix("PNG QR tersimpan: ")
+        }
+        if (text.startsWith("Konfig aktif: ")) {
+            return "Active config: " +
+                text.removePrefix("Konfig aktif: ")
+        }
+        Regex("^Konfig \"(.+)\" sudah lewat masa berlaku — CONNECT tidak dijalankan\\. Hubungi pembuat konfig untuk perpanjangan\\.$")
+            .matchEntire(text)?.let {
+                return "Config \"${it.groupValues[1]}\" has expired — CONNECT was not run. Contact the config creator to renew it."
+            }
+        Regex("^Menghubungkan (.+)\\.\\.\\.$").matchEntire(text)?.let {
+            return "Connecting ${it.groupValues[1]}..."
+        }
+        Regex("^Editor konfig BARU (.+) — konfig aktif (.+) tidak diubah$")
+            .matchEntire(text)?.let {
+                return "NEW config editor ${it.groupValues[1]} — active config ${it.groupValues[2]} unchanged"
+            }
+        Regex("^Editor konfig aktif (.+)$").matchEntire(text)?.let {
+            return "Active config editor ${it.groupValues[1]}"
+        }
+        Regex("^Editor konfig baru (.+)$").matchEntire(text)?.let {
+            return "New config editor ${it.groupValues[1]}"
+        }
+        if (text.startsWith("Konfig diekspor: ")) {
+            return "Config exported: " +
+                text.removePrefix("Konfig diekspor: ")
+        }
+        Regex("^Mode dipilih (.+) beda dari konfig aktif \\((.+)\\) — CONNECT tidak dijalankan\\. Ketuk mode (.+) di drawer untuk buat konfig mode itu, atau ketuk mode (.+) untuk memakai konfig ini\\.$")
+            .matchEntire(text)?.let {
+                return "Selected mode ${it.groupValues[1]} differs from the active config (${it.groupValues[2]}) — CONNECT was not run. Tap mode ${it.groupValues[3]} in the drawer to create a config for that mode, or tap mode ${it.groupValues[4]} to use this config."
+            }
+        // Sufiks chip V2Ray sementara.
+        for ((idSuffix, enSuffix) in listOf(
+            " (diabaikan — konfig aktif Raw JSON)" to
+                " (ignored — active config is Raw JSON)",
+            " (sementara — belum ada konfig aktif)" to
+                " (temporary — no active config yet)",
+            " (sementara — konfig aktif bukan V2Ray)" to
+                " (temporary — active config is not V2Ray)",
+            " (sementara, diterapkan saat CONNECT)" to
+                " (temporary, applied on CONNECT)"
+        )) {
+            if (text.endsWith(idSuffix)) {
+                return tr(text.removeSuffix(idSuffix)) + enSuffix
+            }
+        }
+        Regex("^(.+) \\(tersimpan saja untuk (.+), diabaikan\\)$")
+            .matchEntire(text)?.let {
+                return "${it.groupValues[1]} (stored only for ${it.groupValues[2]}, ignored)"
+            }
+        // Validator CONNECT dinamis.
+        Regex("^Alamat server \\(host\\) kosong untuk mode (.+) — isi Server Host di editor atau impor konfig yang lengkap$")
+            .matchEntire(text)?.let {
+                return "Server address (host) is empty for ${it.groupValues[1]} mode — fill in Server Host in the editor or import a complete config"
+            }
+        Regex("^Port server (\\d+) tidak valid untuk mode (.+) — harus 1-65535$")
+            .matchEntire(text)?.let {
+                return "Server port ${it.groupValues[1]} is invalid for ${it.groupValues[2]} mode — must be 1-65535"
+            }
+        Regex("^UUID (.+) bentuknya salah — harus 8-4-4-4-12 hex, perbaiki di editor$")
+            .matchEntire(text)?.let {
+                return "${it.groupValues[1]} UUID has the wrong shape — must be 8-4-4-4-12 hex, fix it in the editor"
+            }
+        Regex("^Konfig Shadowsocks memakai plugin SIP003 \\((.+)\\) — plugin obfs/v2ray-plugin tidak didukung core Xray di Luwaklieuk\\. Hapus plugin dari konfig atau pakai server Shadowsocks tanpa plugin\\.$")
+            .matchEntire(text)?.let {
+                return "Shadowsocks config uses SIP003 plugin (${it.groupValues[1]}) — obfs/v2ray-plugin plugins are not supported by the Xray core in Luwaklieuk. Remove the plugin from the config or use a Shadowsocks server without a plugin."
+            }
+        Regex("^Metode Shadowsocks '(.+)' tidak didukung core Xray — pakai salah satu: (.+)$")
+            .matchEntire(text)?.let {
+                return "Shadowsocks method '${it.groupValues[1]}' is not supported by the Xray core — use one of: ${it.groupValues[2]}"
+            }
+        Regex("^Address WireGuard '(.+)' tidak valid — pakai format CIDR, mis\\. (.+)$")
+            .matchEntire(text)?.let {
+                return "WireGuard Address '${it.groupValues[1]}' is invalid — use CIDR format, e.g. ${it.groupValues[2]}"
+            }
+        Regex("^Allowed IPs WireGuard '(.+)' tidak valid — pakai CIDR dipisah koma/baris, mis\\. (.+)$")
+            .matchEntire(text)?.let {
+                return "WireGuard Allowed IPs '${it.groupValues[1]}' is invalid — use CIDR separated by commas/lines, e.g. ${it.groupValues[2]}"
+            }
+        Regex("^MTU WireGuard (\\d+) di luar 576-9000 — kosongkan untuk default 1420$")
+            .matchEntire(text)?.let {
+                return "WireGuard MTU ${it.groupValues[1]} is outside 576-9000 — clear it for the default 1420"
+            }
+        Regex("^Flow (.+) butuh TLS/REALITY — nyalakan TLS atau REALITY di Home$")
+            .matchEntire(text)?.let {
+                return "Flow ${it.groupValues[1]} needs TLS/REALITY — turn on TLS or REALITY on Home"
+            }
+        Regex("^SlowDNS tempelan V2Ray hanya untuk VMess/VLESS/Trojan — protokol (.+) tidak didukung\\.$")
+            .matchEntire(text)?.let {
+                return "Attached SlowDNS for V2Ray is only for VMess/VLESS/Trojan — ${it.groupValues[1]} protocol is not supported."
+            }
+        Regex("^SlowDNS tempelan V2Ray wajib transport WebSocket — transport sekarang (.+)\\.$")
+            .matchEntire(text)?.let {
+                return "Attached SlowDNS for V2Ray requires WebSocket transport — current transport is ${it.groupValues[1]}."
+            }
+        Regex("^SlowDNS tempelan V2Ray wajib flow kosong \\(flow sekarang (.+)\\)\\.$")
+            .matchEntire(text)?.let {
+                return "Attached SlowDNS for V2Ray requires an empty flow (current flow ${it.groupValues[1]})."
+            }
+        // Notice Tools dinamis.
+        Regex("^Per-app VPN: hanya (\\d+) aplikasi terpilih lewat VPN \\(berlaku CONNECT berikutnya\\)$")
+            .matchEntire(text)?.let {
+                return "Per-app VPN: only ${it.groupValues[1]} selected apps go through the VPN (applies on next CONNECT)"
+            }
+        Regex("^Per-app VPN: (\\d+) aplikasi dikecualikan dari VPN \\(berlaku CONNECT berikutnya\\)$")
+            .matchEntire(text)?.let {
+                return "Per-app VPN: ${it.groupValues[1]} apps are excluded from the VPN (applies on next CONNECT)"
+            }
+        if (text.startsWith("Ping gagal: ")) {
+            return "Ping failed: " +
+                tr(text.removePrefix("Ping gagal: "))
+        }
+        Regex("^IP publik saat ini: (.+)$").matchEntire(text)?.let {
+            return "Current public IP: " +
+                it.groupValues[1].replace(
+                    " (langsung, VPN tidak terhubung)",
+                    " (direct, VPN not connected)"
+                )
+        }
+        if (text.startsWith("Gagal cek IP: ")) {
+            return "IP check failed: " +
+                tr(text.removePrefix("Gagal cek IP: "))
+        }
+        if (text.startsWith("Tes DNS gagal: ")) {
+            return "DNS test failed: " +
+                tr(text.removePrefix("Tes DNS gagal: "))
+        }
+        Regex("^Cache dibersihkan • (\\d+) KB dibebaskan$")
+            .matchEntire(text)?.let {
+                return "Cache cleared • ${it.groupValues[1]} KB freed"
+            }
+        if (text.startsWith("Hotspot lokal aktif • SSID: ")) {
+            return "Local hotspot active • SSID: " +
+                text.removePrefix("Hotspot lokal aktif • SSID: ")
+        }
+        if (text.startsWith("Hotspot gagal: ")) {
+            return "Hotspot failed: " +
+                tr(text.removePrefix("Hotspot gagal: "))
+        }
+        Regex("^Profil yang sama tidak bisa jadi A dan B — konfig itu sudah Profil ([AB])$")
+            .matchEntire(text)?.let {
+                return "The same profile cannot be both A and B — that config is already Profile ${it.groupValues[1]}"
+            }
+        if (text.startsWith("Strategi Load Balance: ")) {
+            return "Load Balance strategy: " +
+                tr(text.removePrefix("Strategi Load Balance: "))
+        }
+        if (text.startsWith("Bagikan Tunnel gagal: ")) {
+            return "Share Tunnel failed: " +
+                text.removePrefix("Bagikan Tunnel gagal: ")
+        }
+        Regex("^Bagikan Tunnel aktif: (.+) — kode akses tampil di bawah$")
+            .matchEntire(text)?.let {
+                return "Share Tunnel active: " +
+                    it.groupValues[1].replace(
+                        "IP lokal tidak terbaca",
+                        "local IP unreadable"
+                    ) + " — access code shown below"
+            }
+        Regex("^Ganti IP Terjadwal ON: percobaan tiap (\\d+) menit \\(jadwal boleh bergeser demi baterai\\)\\.$")
+            .matchEntire(text)?.let {
+                return "Scheduled IP Change ON: attempt every ${it.groupValues[1]} minutes (schedule may shift for battery)."
+            }
+        Regex("^Diagnostik selesai — (\\d+) baris hasil cek nyata$")
+            .matchEntire(text)?.let {
+                return "Diagnostics done — ${it.groupValues[1]} lines of real check results"
+            }
+        Regex("^binary ping tidak tersedia di perangkat \\((.+)\\)$")
+            .matchEntire(text)?.let {
+                return "ping binary not available on this device (${it.groupValues[1]})"
+            }
+        Regex("^timeout — tidak ada respons dari (.+) dalam 15 detik$")
+            .matchEntire(text)?.let {
+                return "timeout — no response from ${it.groupValues[1]} within 15 seconds"
+            }
+        Regex("^tidak ada respons dari (.+)$").matchEntire(text)?.let {
+            return "no response from ${it.groupValues[1]}"
+        }
+        Regex("^DNS gagal: balasan terlalu pendek \\((\\d+)B\\)$")
+            .matchEntire(text)?.let {
+                return "DNS failed: reply too short (${it.groupValues[1]}B)"
+            }
+        Regex("^(\\d+) jawaban • (\\d+)ms$").matchEntire(text)?.let {
+            return "${it.groupValues[1]} answers • ${it.groupValues[2]}ms"
+        }
+        Regex("^DNS gagal: rcode=(\\d+) jawaban=(\\d+) via (.+)$")
+            .matchEntire(text)?.let {
+                return "DNS failed: rcode=${it.groupValues[1]} answers=${it.groupValues[2]} via ${it.groupValues[3]}"
+            }
+        Regex("^Auto Ping tersimpan: (.+) • (.+) • tiap (\\d+) dtk$")
+            .matchEntire(text)?.let {
+                return "Auto Ping saved: ${tr(it.groupValues[1])} • ${tr(it.groupValues[2])} • every ${it.groupValues[3]}s"
+            }
+        Regex("^Gagal: HP menolak izin mengubah mode pesawat \\((.+)\\)\\. Ganti manual lewat pengaturan\\.$")
+            .matchEntire(text)?.let {
+                return "Failed: the phone refused permission to change airplane mode (${it.groupValues[1]}). Change it manually in settings."
+            }
+        Regex("^Gagal: (.+)\\. Mode pesawat tidak berubah\\.$")
+            .matchEntire(text)?.let {
+                return "Failed: ${it.groupValues[1]}. Airplane mode unchanged."
+            }
+        // Validasi editor dinamis.
+        Regex("^Method '(.+)' tidak didukung core Xray — pilih salah satu chip method\\.$")
+            .matchEntire(text)?.let {
+                return "Method '${it.groupValues[1]}' is not supported by the Xray core — pick one of the method chips."
+            }
+        Regex("^Allowed IPs WireGuard '(.+)' tidak valid — pakai CIDR dipisah koma/baris.*$")
+            .matchEntire(text)?.let {
+                return "WireGuard Allowed IPs '${it.groupValues[1]}' is invalid — use CIDR separated by commas/lines, e.g. 0.0.0.0/0."
+            }
+        Regex("^Tipe obfs '(.+)' tidak dikenal — pilih Tanpa Obfs, salamander, atau gecko\\.$")
+            .matchEntire(text)?.let {
+                return "Obfs type '${it.groupValues[1]}' is unknown — pick No Obfs, salamander, or gecko."
+            }
+        Regex("^Obfs (.+) butuh kata sandi obfs.*$")
+            .matchEntire(text)?.let {
+                return "Obfs ${it.groupValues[1]} needs an obfs password — fill in the obfs password or pick No Obfs."
+            }
+        Regex("^Bandwidth (.+) harus angka Mbps 0 atau lebih \\(0/kosong = otomatis BBR\\)\\.$")
+            .matchEntire(text)?.let {
+                return "${it.groupValues[1]} bandwidth must be a Mbps number 0 or more (0/empty = automatic BBR)."
+            }
+        Regex("^UUID (.+) tidak boleh kosong\\.$")
+            .matchEntire(text)?.let {
+                return "${it.groupValues[1]} UUID must not be empty."
+            }
+        Regex("^UUID (.+) bentuknya salah — harus 8-4-4-4-12 hex.*$")
+            .matchEntire(text)?.let {
+                return "${it.groupValues[1]} UUID has the wrong shape — must be 8-4-4-4-12 hex."
+            }
+        Regex("^Flow (.+) butuh TLS/REALITY — nyalakan toggle TLS atau REALITY\\.$")
+            .matchEntire(text)?.let {
+                return "Flow ${it.groupValues[1]} needs TLS/REALITY — turn on the TLS or REALITY toggle."
+            }
+        // Raw JSON dinamis.
+        Regex("^JSON V2Ray mentah: outbounds\\[(\\d+)\\] bukan object JSON\\.$")
+            .matchEntire(text)?.let {
+                return "Raw V2Ray JSON: outbounds[${it.groupValues[1]}] is not a JSON object."
+            }
+        Regex("^JSON V2Ray mentah: outbounds\\[(\\d+)\\] tidak punya field \"protocol\"\\.$")
+            .matchEntire(text)?.let {
+                return "Raw V2Ray JSON: outbounds[${it.groupValues[1]}] has no \"protocol\" field."
+            }
+        Regex("^JSON V2Ray mentah memakai outbound \"(.+)\" yang belum terverifikasi didukung core Xray Luwaklieuk.*$")
+            .matchEntire(text)?.let {
+                return "Raw V2Ray JSON uses outbound \"${it.groupValues[1]}\" which is not verified as supported by the Luwaklieuk Xray core — CONNECT rejected so it does not fail silently."
+            }
+        Regex("^JSON V2Ray mentah: host/port outbound (.+) utama tidak terbaca.*$")
+            .matchEntire(text)?.let {
+                return "Raw V2Ray JSON: host/port of the main ${it.groupValues[1]} outbound could not be read — complete it in the editor."
+            }
+        if (text.startsWith("JSON mentah ini mengarahkan tes koneksi langsung tanpa tunnel (")) {
+            return "This raw JSON routes the connection test directly without the tunnel, so the CONNECTED status cannot be trusted — CONNECT rejected. Remove the direct routing for the test host."
+        }
+        // Peringatan/catatan editor dinamis.
+        Regex("^⚠ Metode gabungan masih ON dari mode sebelumnya: (.+) — koneksi Direct ini tetap memakainya\\. Matikan di Lanjutan > Metode Gabungan untuk SSH polos\\.$")
+            .matchEntire(text)?.let {
+                return "⚠ Combined methods are still ON from the previous mode: ${it.groupValues[1]} — this Direct connection still uses them. Turn them off in Advanced > Combined Methods for plain SSH."
+            }
+        Regex("^Direktif berbahaya terdeteksi \\((.+)\\) — tidak dieksekusi; engine membuangnya sebelum profil dipakai\\.$")
+            .matchEntire(text)?.let {
+                return "Dangerous directives detected (${it.groupValues[1]}) — not executed; the engine removes them before the profile is used."
+            }
+        Regex("^Menunjuk file eksternal \\((.+)\\) yang tidak ikut — butuh versi inline\\.$")
+            .matchEntire(text)?.let {
+                return "Points to external files (${it.groupValues[1]}) that are not included — an inline version is needed."
+            }
+        Regex("^Proto '(.+)' tidak dikenal — OpenVPN hanya udp atau tcp\\.$")
+            .matchEntire(text)?.let {
+                return "Proto '${it.groupValues[1]}' is unknown — OpenVPN is only udp or tcp."
+            }
+        Regex("^Konfig aktif mode (.+) — opsi di bawah tidak mengubahnya dan CONNECT ditolak selama mode dipilih beda\\. Buat/pilih konfig V2Ray untuk memakainya\\.$")
+            .matchEntire(text)?.let {
+                return "Active config is ${it.groupValues[1]} mode — the options below do not change it and CONNECT is rejected while a different mode is selected. Create/pick a V2Ray config to use them."
+            }
+        Regex("^Transport \\(tersimpan saja untuk (.+)\\):$")
+            .matchEntire(text)?.let {
+                return "Transport (stored only for ${it.groupValues[1]}):"
+            }
+        Regex("^(Transport|Transport/TLS/REALITY) tersimpan saja untuk (.+) — hanya VMess/VLESS/Trojan yang memakainya, diabaikan saat connect\\.$")
+            .matchEntire(text)?.let {
+                return "${it.groupValues[1]} is stored only for ${it.groupValues[2]} — only VMess/VLESS/Trojan use it, ignored on connect."
+            }
+        Regex("^Buat Konfig (.+)$").matchEntire(text)?.let {
+            return "New ${it.groupValues[1]} Config"
+        }
+        Regex("^Mode Terpilih: (.+)$").matchEntire(text)?.let {
+            return "Selected Mode: ${it.groupValues[1]}"
+        }
+        Regex("^ \\(terakhir (.+), mengecek…\\)$")
+            .matchEntire(text)?.let {
+                return " (last ${it.groupValues[1]}, checking…)"
+            }
+        Regex("^Mengedit konfig aktif \\((.+)\\) — simpan memperbarui entri ini\\.$")
+            .matchEntire(text)?.let {
+                return "Editing the active config (${it.groupValues[1]}) — saving updates this entry."
+            }
+        Regex("^Konfig BARU mode (.+)\\. Konfig aktif \\((.+)\\) tidak diubah — simpan = entri baru, jadi aktif hanya bila toggle 'Jadikan konfig aktif' di bawah ON\\.$")
+            .matchEntire(text)?.let {
+                return "NEW ${it.groupValues[1]} config. Active config (${it.groupValues[2]}) unchanged — saving creates a new entry, active only if the 'Make active config' toggle below is ON."
+            }
+        Regex("^Konfig BARU mode (.+) — belum ada konfig aktif; konfig ini jadi aktif bila toggle 'Jadikan konfig aktif' ON\\.$")
+            .matchEntire(text)?.let {
+                return "NEW ${it.groupValues[1]} config — no active config yet; this config becomes active if the 'Make active config' toggle is ON."
+            }
+        Regex("^Engine (.+) belum aktif — konfig tetap bisa disimpan, tapi CONNECT akan gagal dengan pesan jelas sampai engine-nya jadi\\.$")
+            .matchEntire(text)?.let {
+                return "The ${it.groupValues[1]} engine is not active yet — the config can still be saved, but CONNECT will fail with a clear message until the engine is ready."
+            }
+        Regex("^Custom IP hanya dipakai mode SSH; untuk mode (.+) nilainya tersimpan saja dan diabaikan saat connect\\.$")
+            .matchEntire(text)?.let {
+                return "Custom IP is only used by SSH modes; for ${it.groupValues[1]} mode the value is stored only and ignored on connect."
+            }
+        Regex("^Versi SNI/TLS di atas tersimpan saja untuk mode (.+) — hanya TLS SSH yang memakainya, diabaikan saat connect\\.$")
+            .matchEntire(text)?.let {
+                return "The SNI/TLS version above is stored only for ${it.groupValues[1]} mode — only SSH TLS uses it, ignored on connect."
+            }
+        Regex("^Protokol (.+) tidak memakai transport — pilihan di bawah tersimpan saja dan diabaikan saat connect\\.$")
+            .matchEntire(text)?.let {
+                return "${it.groupValues[1]} protocol does not use transport — the choice below is stored only and ignored on connect."
+            }
+        Regex("^Validasi lolos\\. Ping host berhasil: (\\d+) ms\\. Ini hanya host terjangkau — bukan bukti akun/tunnel/CONNECT jalan(.*)$")
+            .matchEntire(text)?.let {
+                val suffix = when (it.groupValues[2]) {
+                    " (yang di-ping nameserver DNSTT, bukan tunnel DNS-nya)." ->
+                        " (the DNSTT nameserver was pinged, not its DNS tunnel)."
+                    " (ping ICMP, bukan UDP/QUIC mode ini)." ->
+                        " (ICMP ping, not this mode's UDP/QUIC)."
+                    else -> it.groupValues[2]
+                }
+                return "Validation passed. Host ping succeeded: ${it.groupValues[1]} ms. This only proves the host is reachable — not that the account/tunnel/CONNECT works$suffix"
+            }
+        // Ringkasan parse OpenVPN: fragmen diganti satu
+        // per satu, nilai remote/proto dipertahankan.
+        if (text.startsWith("Remote:") ||
+            text.contains("CA inline:")
+        ) {
+            return text
+                .replace("Remote: tidak terbaca (butuh baris remote host port)",
+                    "Remote: unreadable (needs a remote host port line)")
+                .replace(" (bawaan, tidak ditulis di file)",
+                    " (default, not written in the file)")
+                .replace("CA inline: terbaca", "Inline CA: read")
+                .replace("CA inline: TIDAK ADA", "Inline CA: MISSING")
+                .replace("auth-user-pass: terbaca",
+                    "auth-user-pass: read")
+                .replace("auth-user-pass: tidak ada",
+                    "auth-user-pass: none")
+                .replace(Regex(" \\(\\+(\\d+) remote lain\\)")) {
+                    " (+${it.groupValues[1]} other remotes)"
+                }
+        }
+        Regex("^JSON V2Ray mentah hanya berisi outbound (.+) — tidak ada outbound tunnel.*$")
+            .matchEntire(text)?.let {
+                return "Raw V2Ray JSON only contains outbound ${it.groupValues[1]} — there is no tunnel outbound (vmess/vless/trojan/shadowsocks/socks/http/wireguard), so there is no server to reach."
+            }
+        Regex("^kode (\\d+)$").matchEntire(text)?.let {
+            return "code ${it.groupValues[1]}"
+        }
+        Regex("^Terhubung • (.+)$").matchEntire(text)?.let {
+            return "Connected • ${it.groupValues[1]}"
+        }
+        Regex("^Menghubungkan (.+)$").matchEntire(text)?.let {
+            return "Connecting ${it.groupValues[1]}"
+        }
+        // Banner Konfig dinamis (Batch 4 point 25 lanjutan).
+        val legacySuffix = "\n⚠ Konfig terkunci format lama (v1): " +
+            "field yang tampil (nama/mode/host/masa berlaku/promo) " +
+            "tidak terikat kata sandi dan bisa diubah tanpa kata " +
+            "sandi. Periksa masa berlaku dan isi konfig sesudah " +
+            "impor; minta pembuatnya ekspor ulang dengan format " +
+            "baru bila ragu."
+        if (text.endsWith(legacySuffix)) {
+            return tr(text.removeSuffix(legacySuffix)) +
+                "\n⚠ Locked config in the old format (v1): the " +
+                "visible fields (name/mode/host/validity/promo) " +
+                "are not bound to the password and can be changed " +
+                "without it. Check the validity and config " +
+                "contents after import; ask its creator to " +
+                "re-export with the new format if in doubt."
+        }
+        Regex("^Tunnel sedang aktif — putuskan dulu untuk (.+)\\. Konfig sesi yang jalan tidak diubah di tengah jalan\\.$")
+            .matchEntire(text)?.let {
+                val action = when (it.groupValues[1]) {
+                    "mengimpor konfig" -> "importing a config"
+                    "memulihkan cadangan" -> "restoring a backup"
+                    "menjadikan konfig baru aktif" ->
+                        "making a new config active"
+                    "mengedit konfig aktif" ->
+                        "editing the active config"
+                    "menghapus konfig aktif" ->
+                        "deleting the active config"
+                    "mengganti konfig aktif" ->
+                        "changing the active config"
+                    else -> it.groupValues[1]
+                }
+                return "Tunnel is active — disconnect first before $action. The running session config is not changed mid-way."
+            }
+        Regex("^Kata sandi salah atau file \"(.+)\" rusak — konfig tidak diimpor\\.$")
+            .matchEntire(text)?.let {
+                return "Wrong password or file \"${it.groupValues[1]}\" is damaged — config not imported."
+            }
+        Regex("^Impor file terkunci \"(.+)\" dibatalkan — daftar tidak berubah\\.$")
+            .matchEntire(text)?.let {
+                return "Locked file import \"${it.groupValues[1]}\" cancelled — list unchanged."
+            }
+        Regex("^Impor \"(.+)\" dibatalkan — daftar tidak berubah\\.$")
+            .matchEntire(text)?.let {
+                return "Import \"${it.groupValues[1]}\" cancelled — list unchanged."
+            }
+        Regex("^Mengimpor (.+)…$").matchEntire(text)?.let {
+            val label = when (it.groupValues[1]) {
+                "teks tempelan" -> "pasted text"
+                "QR konfig" -> "config QR"
+                else -> it.groupValues[1]
+            }
+            return "Importing $label…"
+        }
+        Regex("^File \"(.+)\" terkunci — masukkan kata sandi untuk membuka\\.$")
+            .matchEntire(text)?.let {
+                return "File \"${it.groupValues[1]}\" is locked — enter the password to open it."
+            }
+        Regex("^Konfig \"(.+)\" sama akun/server-nya dengan \"(.+)\" yang sudah ada — pilih perbarui lama atau tambah sebagai konfig baru\\.$")
+            .matchEntire(text)?.let {
+                return "Config \"${it.groupValues[1]}\" has the same account/server as \"${it.groupValues[2]}\" already in the list — choose update old or add as a new config."
+            }
+        Regex("^Gagal impor (.+)\\. (.+)$", RegexOption.DOT_MATCHES_ALL)
+            .matchEntire(text)?.let {
+                return "Import failed ${it.groupValues[1]}. " +
+                    tr(it.groupValues[2])
+            }
+        Regex("^Cadangan \"(.+)\" disiapkan — pilih lokasi simpan untuk menyelesaikan\\. Belum tersimpan sebelum dialog simpan selesai\\.$")
+            .matchEntire(text)?.let {
+                return "Backup \"${it.groupValues[1]}\" prepared — choose a save location to finish. Not saved until the save dialog completes."
+            }
+        if (text.startsWith("Cadangan gagal dibuat: ")) {
+            return "Backup failed to create: " +
+                tr(text.removePrefix("Cadangan gagal dibuat: "))
+        }
+        Regex("^Simpan cadangan \"(.+)\" dibatalkan — belum ada file cadangan yang tertulis\\.$")
+            .matchEntire(text)?.let {
+                return "Save backup \"${it.groupValues[1]}\" cancelled — no backup file was written."
+            }
+        Regex("^Cadangan tersimpan: \"(.+)\" \\((\\d+) konfig\\)\\.$")
+            .matchEntire(text)?.let {
+                return "Backup saved: \"${it.groupValues[1]}\" (${it.groupValues[2]} configs)."
+            }
+        Regex("^Simpan cadangan \"(.+)\" gagal — file tidak tertulis\\. Coba lokasi simpan lain\\.$")
+            .matchEntire(text)?.let {
+                return "Save backup \"${it.groupValues[1]}\" failed — file not written. Try another save location."
+            }
+        Regex("^Cadangan \"(.+)\" terkunci — masukkan kata sandi cadangan\\.$")
+            .matchEntire(text)?.let {
+                return "Backup \"${it.groupValues[1]}\" is locked — enter the backup password."
+            }
+        Regex("^Membuka cadangan \"(.+)\"…$").matchEntire(text)?.let {
+            return "Opening backup \"${it.groupValues[1]}\"…"
+        }
+        Regex("^Kata sandi salah atau cadangan \"(.+)\" rusak — daftar tidak berubah\\.$")
+            .matchEntire(text)?.let {
+                return "Wrong password or backup \"${it.groupValues[1]}\" is damaged — list unchanged."
+            }
+        Regex("^Pulihkan cadangan( \"(.+)\")? dibatalkan — daftar tidak berubah\\.$")
+            .matchEntire(text)?.let {
+                val name = it.groupValues[2]
+                return if (name.isEmpty()) {
+                    "Restore backup cancelled — list unchanged."
+                } else {
+                    "Restore backup \"$name\" cancelled — list unchanged."
+                }
+            }
+        Regex("^Cadangan \"(.+)\" berisi (\\d+) konfig — pilih Gabung atau Timpa Semua\\.$")
+            .matchEntire(text)?.let {
+                return "Backup \"${it.groupValues[1]}\" contains ${it.groupValues[2]} configs — choose Merge or Replace All."
+            }
+        Regex("^Cadangan( \"(.+)\")? dipulihkan: daftar diganti (\\d+) konfig(, aktif \"(.+)\")?\\.$")
+            .matchEntire(text)?.let {
+                val name = it.groupValues[2]
+                val active = it.groupValues[4]
+                return "Backup" +
+                    (if (name.isEmpty()) "" else " \"$name\"") +
+                    " restored: list replaced with ${it.groupValues[3]} configs" +
+                    (if (active.isEmpty()) "" else ", active \"$active\"") +
+                    "."
+            }
+        Regex("^Cadangan( \"(.+)\")? digabung: (\\d+) konfig ditambahkan, (\\d+) duplikat dilewati — daftar sekarang (\\d+) konfig\\.$")
+            .matchEntire(text)?.let {
+                val name = it.groupValues[2]
+                return "Backup" +
+                    (if (name.isEmpty()) "" else " \"$name\"") +
+                    " merged: ${it.groupValues[3]} configs added, ${it.groupValues[4]} duplicates skipped — list now has ${it.groupValues[5]} configs."
+            }
+        Regex("^Konfig manual \"(.+)\" \\((.+)\\) ditambahkan ke daftar server( dan jadi aktif)?$")
+            .matchEntire(text)?.let {
+                return "Manual config \"${it.groupValues[1]}\" (${it.groupValues[2]}) added to the server list" +
+                    if (it.groupValues[3].isEmpty()) "" else " and made active"
+            }
+        Regex("^Konfig \"(.+)\" \\((.+)\\) diperbarui( dan jadi aktif| dan berhenti jadi aktif — pilih konfig aktif di Daftar Server)?$")
+            .matchEntire(text)?.let {
+                val tail = when (it.groupValues[3]) {
+                    " dan jadi aktif" -> " and made active"
+                    "" -> ""
+                    else -> " and stopped being active — pick an active config in the Server List"
+                }
+                return "Config \"${it.groupValues[1]}\" (${it.groupValues[2]}) updated$tail"
+            }
+        Regex("^Konfig \"(.+)\" dihapus(.*)$", RegexOption.DOT_MATCHES_ALL)
+            .matchEntire(text)?.let {
+                var tail = it.groupValues[2]
+                tail = tail
+                    .replace(
+                        " — karena yang dihapus konfig aktif, konfig aktif sekarang \"",
+                        " — because the deleted one was the active config, the active config is now \""
+                    )
+                    .replace("\" (entri pertama daftar)",
+                        "\" (first entry in the list)")
+                    .replace(
+                        ". ⚠ Konfig itu sudah kedaluwarsa dan tidak bisa CONNECT",
+                        ". ⚠ That config has expired and cannot CONNECT"
+                    )
+                    .replace(
+                        " — belum ada konfig aktif, pilih di Daftar Server",
+                        " — no active config yet, pick one in the Server List"
+                    )
+                return "Config \"${it.groupValues[1]}\" deleted$tail"
+            }
+        Regex("^Ping Semua Server: mengecek (\\d+) server \\(ping host\\)\\.\\.\\.$")
+            .matchEntire(text)?.let {
+                return "Ping All Servers: checking ${it.groupValues[1]} servers (host ping)..."
+            }
+        Regex("^Ping Semua Server selesai • tercepat: (.+) \\((\\d+)ms\\) — ping host, bukan kecepatan tunnel$")
+            .matchEntire(text)?.let {
+                return "Ping All Servers done • fastest: ${it.groupValues[1]} (${it.groupValues[2]}ms) — host ping, not tunnel speed"
+            }
+        if (text.startsWith("Berhasil: ")) {
+            // Headline impor gabungan: fragmen diterjemahkan,
+            // nama konfig/mode dipertahankan.
+            return text
+                .replace("Berhasil: ", "Success: ")
+                .replace(Regex("(\\d+) konfig diimpor")) {
+                    "${it.groupValues[1]} configs imported"
+                }
+                .replace(Regex(", (\\d+) gagal dibaca")) {
+                    ", ${it.groupValues[1]} failed to read"
+                }
+                .replace(" — yang aktif \"", " — active \"")
+                .replace("diperbarui — jumlah daftar tetap ",
+                    "updated — list size unchanged ")
+                .replace(", tidak ditambah baru",
+                    ", not added as new")
+                .replace(Regex("diperbarui \\(daftar sekarang (\\d+)\\)")) {
+                    "updated (list now ${it.groupValues[1]})"
+                }
+                .replace(
+                    Regex("ditambahkan sebagai konfig baru dan jadi aktif \\(daftar sekarang (\\d+)\\)")
+                ) {
+                    "added as a new config and made active (list now ${it.groupValues[1]})"
+                }
+                .replace("\nKonfig tambahan dari sumber yang sama: ",
+                    "\nExtra configs from the same source: ")
+                .replace(Regex("(\\d+) ditambahkan baru")) {
+                    "${it.groupValues[1]} added as new"
+                }
+                .replace(Regex("(\\d+) memperbarui entri lama")) {
+                    "${it.groupValues[1]} updated old entries"
+                }
+                .replace(
+                    Regex("(\\d+) duplikat dalam impor yang sama dilewati")
+                ) {
+                    "${it.groupValues[1]} duplicates in the same import skipped"
+                }
+        }
         return text
     }
 
-    private val EN: Map<String, String> = mapOf(
+    internal val EN_BASE_ENTRIES: List<Pair<String, String>> = listOf(
         "Ping berkala lewat tunnel; hasil di log Home, perubahan langsung berlaku." to "Periodic ping through the tunnel; results in the Home log, changes apply immediately.",
         "Konfig sudah ada" to "Config already exists",
         "Akun/server konfig ini sama dengan yang sudah ada di daftar. Perbarui yang lama, atau tambah sebagai konfig baru?" to "This config's account/server matches one already in the list. Update the old one, or add it as a new config?",
@@ -367,7 +980,6 @@ object LuwakI18n {
         "PILIH MODE TUNNELING" to "CHOOSE TUNNELING MODE",
         "⚠ Sudah kedaluwarsa" to "⚠ Expired",
         "Salin" to "Copy",
-        "Hapus" to "Clear",
         "Ekspor" to "Export",
         "SSH langsung ke server" to "SSH straight to server",
         "SSH lewat WebSocket" to "SSH over WebSocket",
@@ -376,11 +988,9 @@ object LuwakI18n {
         "VMess/VLESS/Trojan dll" to "VMess/VLESS/Trojan etc",
         "Mesin belum tersedia" to "Engine not available yet",
         "SSH lewat DNS lambat" to "SSH over slow DNS",
-        "Profil .ovpn" to ".ovpn profile",
         "Proxy Shadowsocks" to "Shadowsocks proxy",
         "VPN WireGuard cepat" to "Fast WireGuard VPN",
         "UDP cepat Hysteria2" to "Fast Hysteria2 UDP",
-        "MODE TUNNELING" to "TUNNELING MODE",
         "Belum ada konfig aktif — impor atau buat konfig dulu, pesan promonya tampil di sini." to "No active config yet — import or create one first, its promo message shows here.",
         "Konfig aktif tidak punya teks promo. Pembuat konfig bisa mengisinya di Ekspor Konfig." to "The active config has no promo text. The config maker can fill it in Export Config.",
         "Konfig kedaluwarsa — CONNECT ditolak, hubungi pembuat konfig." to "Config expired — CONNECT is rejected, contact the config maker.",
@@ -511,7 +1121,6 @@ object LuwakI18n {
         "Hotspot Lokal: ON — ketuk untuk OFF" to "Local Hotspot: ON — tap for OFF",
         "Hotspot Lokal: OFF — ketuk untuk ON" to "Local Hotspot: OFF — tap for ON",
         "Bersihkan Cache Aplikasi Ini" to "Clear This App's Cache",
-        "Hotspot lokal saja: perangkat lain bisa terhubung ke SSID ini, tapi internet & tunnel TIDAK dibagikan." to "Local hotspot only: other devices can join this SSID, but internet & tunnel are NOT shared.",
         "Hanya aplikasi yang dicentang yang lewat VPN saat Per-app VPN ON. Kosong = semua aplikasi lewat VPN." to "Only checked apps use the VPN while Per-app VPN is ON. Empty = all apps use the VPN.",
         "Per-app VPN: OFF — daftar di bawah diabaikan" to "Per-app VPN: OFF — list below is ignored",
         "PER-APP VPN" to "PER-APP VPN",
@@ -975,7 +1584,37 @@ object LuwakI18n {
         "QR ini tanpa kata sandi dan berisi kredensial utuh. Siapa pun yang memindai bisa memakai konfig ini." to "This QR has no password and contains full credentials. Anyone who scans it can use this config.",
         "Ping Semua Server dibatalkan." to "Ping All Servers cancelled.",
         "English" to "English",
+        "Logo Luwaklieuk" to "Luwaklieuk logo",
+        "Data seluler" to "Mobile data",
+        "Sistem (English/Indonesia)" to "System (English/Indonesia)",
+        "kode" to "code",
     )
+
+    // Batch 4 English (0.2.48): kamus dipecah tiga file
+    // supaya tiap kelompok teks bisa diaudit sendiri;
+    // gabungannya satu map, kunci duplikat dijaga tes.
+    internal val EN_ALL_ENTRIES: List<Pair<String, String>> =
+        EN_BASE_ENTRIES + EN_NOTICE.entries +
+            EN_EDITOR.entries + EN_LONG.entries +
+            EN_CONFIG.entries
+
+    private val EN: Map<String, String> =
+        EN_ALL_ENTRIES.toMap()
+}
+
+/**
+ * Bahasa efektif murni (Batch 4 point 28/29): pilihan
+ * eksplisit menang; SYSTEM hanya English bila bahasa
+ * sistem English, selain itu Indonesia — dinyatakan
+ * apa adanya di label Pengaturan, tidak diam-diam.
+ */
+internal fun resolveEnglish(
+    language: AppLanguage,
+    localeLanguage: String
+): Boolean = when (language) {
+    AppLanguage.ENGLISH -> true
+    AppLanguage.INDONESIA -> false
+    AppLanguage.SYSTEM -> localeLanguage == "en"
 }
 
 /** Pintasan terjemahan untuk teks UI utama. */

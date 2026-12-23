@@ -794,7 +794,7 @@ fun ConfigScreen(
                 )
                 Row(verticalAlignment = Alignment.Top) {
                     Text(
-                        state.lastMessage,
+                        tr(state.lastMessage),
                         color = LuwakTokens.White,
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f)

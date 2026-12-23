@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import com.luwaklieuk.tunnel.ui.i18n.tr
 
 /**
  * Poin 7 (0.2.29): Ganti IP Terjadwal.
@@ -271,7 +272,7 @@ object IpRenewEngine {
             ) {
                 nm.createNotificationChannel(
                     NotificationChannel(
-                        "ip_renew", "Ganti IP Terjadwal",
+                        "ip_renew", tr("Ganti IP Terjadwal"),
                         NotificationManager.IMPORTANCE_LOW
                     )
                 )
@@ -291,11 +292,11 @@ object IpRenewEngine {
                     .setSmallIcon(
                         android.R.drawable.stat_sys_warning
                     )
-                    .setContentTitle("Ganti IP Terjadwal")
-                    .setContentText(result)
+                    .setContentTitle(tr("Ganti IP Terjadwal"))
+                    .setContentText(tr(result))
                     .setStyle(
                         NotificationCompat.BigTextStyle()
-                            .bigText(result)
+                            .bigText(tr(result))
                     )
                     .setContentIntent(open)
                     .setAutoCancel(true)

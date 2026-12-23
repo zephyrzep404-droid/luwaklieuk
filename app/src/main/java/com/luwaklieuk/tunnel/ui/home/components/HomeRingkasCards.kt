@@ -196,7 +196,7 @@ fun JalurConfigCard(
                 timeZone = TimeZone.getTimeZone("Asia/Jakarta")
             }.format(Date(it))
         }
-        return " (terakhir ${jam ?: "—"}, mengecek…)"
+        return tr(" (terakhir ${jam ?: "—"}, mengecek…)")
     }
     // Dua baris IP (0.1.112): tunnel + provider kartu
     // aktif, masing-masing akurat dari jalurnya sendiri.
@@ -219,7 +219,7 @@ fun JalurConfigCard(
             tr("IP provider: gagal dicek") +
                 (state.localIpError?.let { " ($it)" } ?: "")
         else -> "IP provider" +
-            (state.localIpSource?.let { " ($it)" } ?: "") +
+            (state.localIpSource?.let { " (${tr(it)})" } ?: "") +
             ": ${state.localIp}" +
             providerSuffix(state.localProvider) +
             staleSuffix(

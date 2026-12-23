@@ -221,10 +221,10 @@ fun SecurityConnectionScreen(
                 mutableStateOf(false)
             }
             Text(
-                "Fingerprint server disimpan saat CONNECT " +
+                tr("Fingerprint server disimpan saat CONNECT " +
                     "pertama dan wajib sama berikutnya — " +
                     "beda = koneksi dibatalkan sebelum " +
-                    "kata sandi dikirim (anti-MITM).",
+                    "kata sandi dikirim (anti-MITM)."),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
             )
@@ -245,10 +245,10 @@ fun SecurityConnectionScreen(
             )
             if (showHostKeyDetail) {
                 Text(
-                    "Reset hanya kalau server sah berganti/" +
+                    tr("Reset hanya kalau server sah berganti/" +
                         "reinstall; sesudah reset, CONNECT " +
                         "berikutnya menyimpan fingerprint baru " +
-                        "apa adanya.",
+                        "apa adanya."),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp
                 )
@@ -375,7 +375,7 @@ fun SecurityConnectionScreen(
                     approvedCount = 0
                     pendingApprovalReset = false
                 }) {
-                    Text("Reset", color = LuwakTokens.Danger)
+                    Text(tr("Reset"), color = LuwakTokens.Danger)
                 }
             },
             dismissButton = {
@@ -410,7 +410,7 @@ fun SecurityConnectionScreen(
                     hostKeys = SshHostKeyStore.loadAll(context)
                     pendingHostKeyReset = null
                 }) {
-                    Text("Reset", color = LuwakTokens.Danger)
+                    Text(tr("Reset"), color = LuwakTokens.Danger)
                 }
             },
             dismissButton = {

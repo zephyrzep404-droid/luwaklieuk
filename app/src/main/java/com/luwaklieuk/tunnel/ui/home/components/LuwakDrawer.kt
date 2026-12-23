@@ -214,7 +214,7 @@ fun LuwakDrawerContent(
             Spacer(Modifier.width(12.dp))
             Image(
                 painter = painterResource(R.drawable.luwak_logo),
-                contentDescription = "Logo Luwaklieuk",
+                contentDescription = tr("Logo Luwaklieuk"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(76.dp)

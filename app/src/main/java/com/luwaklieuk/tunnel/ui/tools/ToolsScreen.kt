@@ -279,7 +279,7 @@ fun ToolsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        notice,
+                        tr(notice),
                         color = LuwakTokens.White,
                         fontSize = 12.sp
                     )
@@ -1149,7 +1149,7 @@ private fun FocusedToolContent(
         )
         // Kartu hasil alat ini saja.
         Text(
-            result ?: tr("Belum dijalankan — ketuk tombol di bawah."),
+            result?.let { tr(it) } ?: tr("Belum dijalankan — ketuk tombol di bawah."),
             color = LuwakTokens.White,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,

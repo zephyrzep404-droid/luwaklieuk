@@ -80,8 +80,10 @@ fun V2RayOptions(
             if (streamProtocol) {
                 tr("Transport:")
             } else {
-                "Transport (tersimpan saja untuk " +
-                    "${state.v2rayProtocol.label}):"
+                tr(
+                    "Transport (tersimpan saja untuk " +
+                        "${state.v2rayProtocol.label}):"
+                )
             },
             color = LuwakTokens.Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold
         )
@@ -114,7 +116,8 @@ fun V2RayOptions(
         if (!streamProtocol) {
             Spacer(Modifier.height(6.dp))
             Text(
-                "Transport" +
+                tr(
+                    "Transport" +
                     if (state.tlsEnabled ||
                         state.realityEnabled
                     ) {
@@ -125,7 +128,8 @@ fun V2RayOptions(
                     " tersimpan saja untuk " +
                     "${state.v2rayProtocol.label} — hanya " +
                     "VMess/VLESS/Trojan yang memakainya, " +
-                    "diabaikan saat connect.",
+                        "diabaikan saat connect."
+                ),
                 color = LuwakTokens.Danger, fontSize = 12.sp
             )
         }

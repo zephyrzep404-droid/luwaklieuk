@@ -1520,7 +1520,7 @@ fun ConfigEditorForm(
             when {
                 initial != null -> tr("Edit Konfig")
                 initialMode != null ->
-                    "Buat Konfig ${initialMode.label}"
+                    tr("Buat Konfig ${initialMode.label}")
                 else -> tr("Buat Konfig Manual")
             },
             fontSize = 18.sp,
@@ -1595,10 +1595,10 @@ fun ConfigEditorForm(
                 "SlowDNS".takeIf { draft.useSlowDns }
             ).joinToString(" + ")
             Text(
-                "⚠ Metode gabungan masih ON dari mode " +
+                tr("⚠ Metode gabungan masih ON dari mode " +
                     "sebelumnya: $inherited — koneksi Direct " +
                     "ini tetap memakainya. Matikan di " +
-                    "Lanjutan > Metode Gabungan untuk SSH polos.",
+                    "Lanjutan > Metode Gabungan untuk SSH polos."),
                 color = LuwakTokens.Danger,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
@@ -1606,7 +1606,7 @@ fun ConfigEditorForm(
         }
         if (!editorNote.isNullOrBlank()) {
             Text(
-                editorNote,
+                tr(editorNote),
                 color = LuwakTokens.White,
                 fontSize = 13.sp
             )
@@ -1791,11 +1791,11 @@ fun ConfigEditorForm(
                     // terisi dikirim sesudah TLS dan payload
                     // kosong bergantian saat retry.
                     Text(
-                        "Payload terisi (di Lanjutan > Metode " +
+                        tr("Payload terisi (di Lanjutan > Metode " +
                             "Gabungan) otomatis dikirim sesudah " +
                             "TLS. Payload kosong: percobaan " +
                             "bergantian TLS langsung dan payload " +
-                            "bawaan saat handshake diulang.",
+                            "bawaan saat handshake diulang."),
                         color = LuwakTokens.White,
                         fontSize = 12.sp
                     )
@@ -1818,7 +1818,7 @@ fun ConfigEditorForm(
                     fieldKey = "v2rayPassword"
                 )
                 Text(
-                    "Method (cipher) *",
+                    tr("Method (cipher) *"),
                     color = LuwakTokens.Gold,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
@@ -1885,9 +1885,9 @@ fun ConfigEditorForm(
                 )
                 if (draft.hysteriaInsecure) {
                     Text(
-                        "Sertifikat server tidak diverifikasi — koneksi " +
+                        tr("Sertifikat server tidak diverifikasi — koneksi " +
                             "bisa disadap/di-MITM. Nyalakan hanya kalau " +
-                            "server memang pakai sertifikat self-signed.",
+                            "server memang pakai sertifikat self-signed."),
                         color = LuwakTokens.Danger,
                         fontSize = 12.sp
                     )
@@ -1943,8 +1943,8 @@ fun ConfigEditorForm(
                     )
                 }
                 Text(
-                    "Bandwidth 0/kosong = otomatis (BBR). Isi hanya " +
-                        "kalau server membatasi bandwidth akunmu.",
+                    tr("Bandwidth 0/kosong = otomatis (BBR). Isi hanya " +
+                        "kalau server membatasi bandwidth akunmu."),
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
@@ -1959,8 +1959,8 @@ fun ConfigEditorForm(
                     fieldKey = "hysteriaPortRange"
                 )
                 Text(
-                    "Kalau range diisi, port server di atas disamakan " +
-                        "ke awal range saat disimpan.",
+                    tr("Kalau range diisi, port server di atas disamakan " +
+                        "ke awal range saat disimpan."),
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
@@ -1981,10 +1981,10 @@ fun ConfigEditorForm(
             TunnelMode.OPEN_VPN -> {
                 SectionLabel("OpenVPN")
                 Text(
-                    "Paste profil .ovpn utuh dari penyedia server " +
+                    tr("Paste profil .ovpn utuh dari penyedia server " +
                         "(remote, proto, CA inline <ca>). Nama pengguna/" +
                         "kata sandi di bawah untuk auth-user-pass — " +
-                        "keduanya tidak ada di dalam file .ovpn.",
+                        "keduanya tidak ada di dalam file .ovpn."),
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
@@ -2046,9 +2046,9 @@ fun ConfigEditorForm(
             TunnelMode.UDP_CUSTOM -> {
                 SectionLabel("UDP Custom")
                 Text(
-                    "Akun UDP Custom memakai nama pengguna/kata sandi " +
+                    tr("Akun UDP Custom memakai nama pengguna/kata sandi " +
                         "akun SSH dan range port UDP server " +
-                        "(format akun host:1-65535@username:password).",
+                        "(format akun host:1-65535@username:password)."),
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
@@ -2090,11 +2090,11 @@ fun ConfigEditorForm(
             TunnelMode.SLOW_DNS -> {
                 SectionLabel("SlowDNS / DNSTT (SSH over DNSTT)")
                 Text(
-                    "SlowDNS menjalankan SSH lewat tunnel DNS (dnstt). " +
+                    tr("SlowDNS menjalankan SSH lewat tunnel DNS (dnstt). " +
                         "SSH Host/Port di atas hanya info akun — tujuan " +
                         "SSH ditentukan server DNSTT, bukan di-dial " +
                         "langsung. Resolver Otomatis/UDP/DoH/DoT; " +
-                        "kecepatan tunnel DNS memang lambat.",
+                        "kecepatan tunnel DNS memang lambat."),
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
@@ -2148,10 +2148,10 @@ fun ConfigEditorForm(
             TunnelMode.PSIPHON -> {
                 SectionLabel("Psiphon — Region & Server Entry")
                 Text(
-                    "Pilih region egress (kosong = otomatis). " +
+                    tr("Pilih region egress (kosong = otomatis). " +
                         "Region nyata nanti = lokasi VPS server " +
                         "Psiphon sendiri; app tidak menjamin " +
-                        "region lain tersedia.",
+                        "region lain tersedia."),
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
@@ -2280,11 +2280,11 @@ fun ConfigEditorForm(
                 )
             ) {
                 Text(
-                    "Custom IP hanya dipakai mode " +
+                    tr("Custom IP hanya dipakai mode " +
                         "SSH; untuk mode " +
                         "${draft.mode.label} nilainya " +
                         "tersimpan saja dan diabaikan " +
-                        "saat connect.",
+                        "saat connect."),
                     color = LuwakTokens.White,
                     fontSize = 12.sp
                 )
@@ -2309,7 +2309,7 @@ fun ConfigEditorForm(
                             "Enhanced (banner SSH dilepas) -> SSH."
                     )
                     Text(
-                        "Proxy Jarak Jauh / Remote Proxy (opsional)",
+                        tr("Proxy Jarak Jauh / Remote Proxy (opsional)"),
                         color = LuwakTokens.Gold,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
@@ -2521,17 +2521,17 @@ fun ConfigEditorForm(
         }
         if (initiallyActive && !makeActive) {
             Text(
-                "Konfig ini akan BERHENTI jadi aktif setelah " +
+                tr("Konfig ini akan BERHENTI jadi aktif setelah " +
                     "disimpan — tidak ada konfig aktif sampai kamu " +
                     "memilih satu di Daftar Server, dan CONNECT " +
-                    "tidak jalan sebelum itu.",
+                    "tidak jalan sebelum itu."),
                 color = LuwakTokens.Danger,
                 fontSize = 12.sp
             )
         }
 
         if (error.isNotBlank()) {
-            Text(error, color = LuwakTokens.Danger, fontSize = 13.sp)
+            Text(tr(error), color = LuwakTokens.Danger, fontSize = 13.sp)
         }
 
         // Tes Host (Ping) dari editor (0.1.79): validasi penuh
@@ -2651,7 +2651,7 @@ fun ConfigEditorForm(
         )
         if (testResult.isNotBlank()) {
             Text(
-                testResult,
+                tr(testResult),
                 color = when (testOk) {
                     true -> LuwakTokens.Green
                     false -> LuwakTokens.Danger
@@ -2800,13 +2800,13 @@ private fun UdpGwFields(
         fontWeight = FontWeight.Bold
     )
     Text(
-        "UDP non-DNS (QUIC/game/VoIP) diteruskan ke " +
+        tr("UDP non-DNS (QUIC/game/VoIP) diteruskan ke " +
             "badvpn-udpgw di server SSH lewat channel SSH, " +
             "bila server menjalankannya. Kosong = default " +
             "127.0.0.1:7300. Ini bukan protokol UDP Custom — " +
             "akun UDP Custom tidak kompatibel dengan jalur " +
             "ini. Tanpa udpgw di server, UDP non-DNS " +
-            "dibuang dan kegagalannya ditulis di log.",
+            "dibuang dan kegagalannya ditulis di log."),
         color = LuwakTokens.White,
         fontSize = 12.sp
     )
@@ -2861,7 +2861,7 @@ private fun MethodSection(
     Caption("Lapisan tambahan yang bisa digabung; nyalakan hanya yang akunmu pakai.")
     if (showSshMode) {
         Text(
-            "SSH Mode",
+            tr("SSH Mode"),
             color = LuwakTokens.Gold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
@@ -2876,9 +2876,9 @@ private fun MethodSection(
         )
         if (draft.sshMode == SshMode.HCR) {
             Text(
-                "HCR: HTTP CONNECT ke host:port akun, lalu TLS " +
+                tr("HCR: HTTP CONNECT ke host:port akun, lalu TLS " +
                     "opsional + payload di atasnya. Proxy Host " +
-                    "harus kosong.",
+                    "harus kosong."),
                 color = LuwakTokens.White,
                 fontSize = 12.sp
             )
@@ -3047,22 +3047,22 @@ private fun MethodSection(
             fieldKey = "payload"
         )
         Text(
-            "Token: [host] [port] [sni] [ua] [auth] [crlf] " +
+            tr("Token: [host] [port] [sni] [ua] [auth] [crlf] " +
                 "[split] [delay] [rotate=a;b] — lengkap di " +
-                "drawer > Panduan Token & Proxy.",
+                "drawer > Panduan Token & Proxy."),
             color = LuwakTokens.White,
             fontSize = 12.sp
         )
     }
     if (draft.useEnhanced) {
         Text(
-            "Enhanced: sesudah payload, banner SSH server " +
+            tr("Enhanced: sesudah payload, banner SSH server " +
                 "(SSH-2.0-dropbear/OpenSSH) dibaca & dilepas " +
                 "sebelum handshake. Centang bila server macet " +
                 "di banner; banner tidak datang dalam 5 dtk " +
                 "= lanjut seperti biasa (terlambat 5 dtk). " +
                 "Hanya jalur SSH; framing WebSocket aktif = " +
-                "banner tidak dilepas terpisah.",
+                "banner tidak dilepas terpisah."),
             color = LuwakTokens.White,
             fontSize = 12.sp
         )
@@ -3081,7 +3081,7 @@ private fun MethodSection(
             )
         }
         Text(
-            "Versi SNI / TLS",
+            tr("Versi SNI / TLS"),
             color = LuwakTokens.Gold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold
@@ -3108,10 +3108,10 @@ private fun MethodSection(
             )
         ) {
             Text(
-                "Versi SNI/TLS di atas tersimpan saja untuk " +
+                tr("Versi SNI/TLS di atas tersimpan saja untuk " +
                     "mode ${draft.mode.label} — hanya TLS " +
                     "SSH yang memakainya, diabaikan saat " +
-                    "connect.",
+                    "connect."),
                 color = LuwakTokens.White,
                 fontSize = 12.sp
             )
@@ -3195,7 +3195,7 @@ private fun MethodSection(
         )
         SlowDnsResolverFields(draft, onDraftChange)
     }
-    Text(note, color = LuwakTokens.White, fontSize = 12.sp)
+    Text(tr(note), color = LuwakTokens.White, fontSize = 12.sp)
 }
 
 @Composable
@@ -3228,7 +3228,7 @@ private fun MethodChip(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            label,
+            tr(label),
             color = if (selected) {
                 LuwakTokens.OnConnectGradient
             } else {
@@ -3251,7 +3251,7 @@ private fun SlowDnsResolverFields(
     onDraftChange: (ConfigDraft) -> Unit
 ) {
     Text(
-        "Jenis SlowDNS",
+        tr("Jenis SlowDNS"),
         color = LuwakTokens.Gold,
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold
@@ -3330,7 +3330,7 @@ private fun SlowDnsResolverFields(
         fieldKey = "slowDnsResolver"
     )
     Text(
-        "Tipe Record",
+        tr("Tipe Record"),
         color = LuwakTokens.Gold,
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold
@@ -3379,10 +3379,10 @@ private fun V2RayFields(
     )
     if (draft.v2rayProtocol == V2RayProtocol.HYSTERIA2) {
         Text(
-            "Konfig ini berprotokol Hysteria2 dari impor — engine V2Ray " +
+            tr("Konfig ini berprotokol Hysteria2 dari impor — engine V2Ray " +
                 "(Xray-core) tidak mendukungnya dan akan gagal jujur saat " +
                 "connect. Pindah ke mode Hysteria2 di atas untuk engine " +
-                "Hysteria2 standalone, pilih protokol lain, atau simpan apa adanya.",
+                "Hysteria2 standalone, pilih protokol lain, atau simpan apa adanya."),
             color = LuwakTokens.Danger,
             fontSize = 13.sp
         )
@@ -3509,9 +3509,9 @@ private fun V2RayFields(
     )
     if (!streamProtocol) {
         Text(
-            "Protokol ${draft.v2rayProtocol.label} tidak " +
+            tr("Protokol ${draft.v2rayProtocol.label} tidak " +
                 "memakai transport — pilihan di bawah " +
-                "tersimpan saja dan diabaikan saat connect.",
+                "tersimpan saja dan diabaikan saat connect."),
             color = LuwakTokens.White,
             fontSize = 12.sp
         )
@@ -3718,10 +3718,10 @@ private fun V2RayFields(
     // field di atas mati sebelum menempel JSON, bukan
     // sesudahnya.
     Text(
-        "⚠ PERINGATAN: Raw JSON terisi = field grup 1–4 " +
+        tr("⚠ PERINGATAN: Raw JSON terisi = field grup 1–4 " +
             "di atas DIABAIKAN saat CONNECT — yang dipakai " +
             "hanya JSON ini. Kosongkan JSON untuk memakai " +
-            "field di atas lagi.",
+            "field di atas lagi."),
         color = LuwakTokens.Danger,
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold
@@ -3816,9 +3816,9 @@ private val SS_METHOD_CHIPS = listOf(
 private fun OpenVpnParseInfo(rawOvpnConfig: String) {
     if (rawOvpnConfig.isBlank()) {
         Text(
-            "Profil .ovpn belum diisi — impor file .ovpn atau " +
+            tr("Profil .ovpn belum diisi — impor file .ovpn atau " +
                 "paste isinya di atas. Profil wajib: tanpa " +
-                "profil konfig ini tidak bisa disimpan.",
+                "profil konfig ini tidak bisa disimpan."),
             color = LuwakTokens.White,
             fontSize = 12.sp
         )
@@ -3829,12 +3829,12 @@ private fun OpenVpnParseInfo(rawOvpnConfig: String) {
     // point 8): rangkaian `+ if-else +` lama menelan
     // info CA/auth saat proto bawaan (proto == null).
     Text(
-        OpenVpn.parseSummary(parsed),
+        tr(OpenVpn.parseSummary(parsed)),
         color = LuwakTokens.White,
         fontSize = 12.sp
     )
     Text(
-        "Host/port di atas disamakan ke remote profil saat disimpan.",
+        tr("Host/port di atas disamakan ke remote profil saat disimpan."),
         color = LuwakTokens.White,
         fontSize = 12.sp
     )
@@ -3878,18 +3878,20 @@ private fun OpenVpnParseInfo(rawOvpnConfig: String) {
         )
     }
     for (warning in warnings) {
-        Text(warning, color = LuwakTokens.Danger, fontSize = 12.sp)
+        Text(tr(warning), color = LuwakTokens.Danger, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun ModeNote(modeLabel: String, text: String? = null) {
     Text(
-        text ?: (
-            "Engine $modeLabel belum aktif — konfig tetap bisa " +
-                "disimpan, tapi CONNECT akan gagal dengan pesan " +
-                "jelas sampai engine-nya jadi."
-            ),
+        tr(
+            text ?: (
+                "Engine $modeLabel belum aktif — konfig tetap bisa " +
+                    "disimpan, tapi CONNECT akan gagal dengan pesan " +
+                    "jelas sampai engine-nya jadi."
+                )
+        ),
         color = LuwakTokens.White,
         fontSize = 13.sp
     )
@@ -4050,7 +4052,7 @@ private fun ModeDescriptionCard(mode: TunnelMode) {
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Text(
-            "Mode Terpilih: ${mode.label}",
+            tr("Mode Terpilih: ${mode.label}"),
             // Judul kartu emas (0.1.79); status engine
             // kerangka tetap tertulis di keterangan bawah.
             color = LuwakTokens.Gold,
@@ -4061,7 +4063,7 @@ private fun ModeDescriptionCard(mode: TunnelMode) {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            mode.modeDescription(),
+            tr(mode.modeDescription()),
             color = LuwakTokens.White,
             fontSize = 12.sp
         )
@@ -4123,7 +4125,7 @@ private fun ChipGrid(
                             // Tampilan saja: "SSH + Websocket"
                             // -> "SSH Websocket" supaya muat
                             // 1 baris; label data tidak berubah.
-                            label.replace(" + ", " "),
+                            tr(label.replace(" + ", " ")),
                             color = if (selected) {
                                 LuwakTokens.OnConnectGradient
                             } else {
@@ -4257,7 +4259,7 @@ private fun EditorField(
             {
                 Column {
                     if (isError) {
-                        Text(errorState?.message ?: "", fontSize = 11.sp)
+                        Text(tr(errorState?.message ?: ""), fontSize = 11.sp)
                     }
                     if (helper.isNotBlank()) {
                         Text(tr(helper), fontSize = 11.sp)
@@ -4322,7 +4324,7 @@ private fun PasswordField(
             {
                 Column {
                     if (isError) {
-                        Text(errorState?.message ?: "", fontSize = 11.sp)
+                        Text(tr(errorState?.message ?: ""), fontSize = 11.sp)
                     }
                     if (helper.isNotBlank()) {
                         Text(tr(helper), fontSize = 11.sp)

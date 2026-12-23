@@ -411,7 +411,7 @@ object AppSettingsStore {
         runCatching {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .safeString(KEY_APP_LANGUAGE, "SYSTEM") ?: "SYSTEM"
-        }.getOrDefault("DARK")
+        }.getOrDefault("SYSTEM")
 
     /** Kolom Trafik Home terbuka (default true, 0.1.54). */
     fun readHomeTrafficExpanded(context: Context): Boolean =

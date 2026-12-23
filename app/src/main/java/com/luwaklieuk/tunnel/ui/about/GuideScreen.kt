@@ -283,7 +283,7 @@ fun GuideScreen(
                     }
                     if (open) {
                         Text(
-                            entry.body, color = LuwakTokens.White, fontSize = 12.sp,
+                            tr(entry.body), color = LuwakTokens.White, fontSize = 12.sp,
                             modifier = Modifier.padding(bottom = 10.dp)
                         )
                     }

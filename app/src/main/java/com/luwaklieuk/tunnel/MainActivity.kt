@@ -733,8 +733,10 @@ class MainActivity : ComponentActivity() {
                             snackbarHostState
                                 .currentSnackbarData?.dismiss()
                             snackbarHostState.showSnackbar(
-                                "Simpan log dibatalkan — " +
-                                    "tidak ada file tertulis"
+                                tr(
+                                    "Simpan log dibatalkan — " +
+                                        "tidak ada file tertulis"
+                                )
                             )
                         }
                     }
@@ -749,11 +751,11 @@ class MainActivity : ComponentActivity() {
                         scope.launch {
                             snackbarHostState.currentSnackbarData?.dismiss()
                             snackbarHostState.showSnackbar(
-                                if (written) {
+                                tr(if (written) {
                                     "Log diekspor ($lineCount baris)"
                                 } else {
                                     "Ekspor log gagal — file tidak tertulis"
-                                }
+                                })
                             )
                         }
                     }
@@ -914,7 +916,7 @@ class MainActivity : ComponentActivity() {
                             snackbarHostState
                                 .currentSnackbarData?.dismiss()
                             snackbarHostState
-                                .showSnackbar(message)
+                                .showSnackbar(tr(message))
                         }
                     }
                 }
@@ -1208,9 +1210,11 @@ class MainActivity : ComponentActivity() {
                                     .currentSnackbarData
                                     ?.dismiss()
                                 snackbarHostState.showSnackbar(
-                                    "Simpan ekspor konfig " +
-                                        "dibatalkan — tidak " +
-                                        "ada file tertulis"
+                                    tr(
+                                        "Simpan ekspor konfig " +
+                                            "dibatalkan — tidak " +
+                                            "ada file tertulis"
+                                    )
                                 )
                             }
                         }
@@ -1672,7 +1676,7 @@ class MainActivity : ComponentActivity() {
 
                 homeState.notice?.let { notice ->
                     LaunchedEffect(notice) {
-                        snackbarHostState.showSnackbar(notice)
+                        snackbarHostState.showSnackbar(tr(notice))
                         homeViewModel.clearNotice()
                     }
                 }

@@ -213,18 +213,18 @@ fun LicensesScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        entry.name,
+                        tr(entry.name),
                         color = LuwakTokens.Gold,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        entry.license,
+                        tr(entry.license),
                         color = LuwakTokens.White,
                         fontSize = 13.sp
                     )
                     Text(
-                        entry.note,
+                        tr(entry.note),
                         color = LuwakTokens.White,
                         fontSize = 13.sp
                     )
