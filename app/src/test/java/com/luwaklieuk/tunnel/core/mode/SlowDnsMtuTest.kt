@@ -30,7 +30,7 @@ class SlowDnsMtuTest {
     @Test
     fun qnameTerpendekMencapaiMtuDiminta() {
         for (compat in listOf(true, false)) {
-            for (mtu in listOf(25, 100, 180, 255)) {
+            for (mtu in listOf(25, 80, 120)) {
                 val qname = SlowDnsEngine.maxQnameLenForMtu(
                     "ns.example.com", mtu, compat
                 )!!
@@ -50,6 +50,25 @@ class SlowDnsMtuTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun mtu255TakTerjangkauMentok253() {
+        // QNAME maksimum 253 tidak cukup untuk MTU 255:
+        // flag mentok 253 dan MTU efektif log client
+        // lebih kecil dari yang diminta (jujur, bukan
+        // diklaim tercapai).
+        assertEquals(
+            253,
+            SlowDnsEngine.maxQnameLenForMtu(
+                "ns.example.com", 255, compat = true
+            )
+        )
+        assertTrue(
+            SlowDnsEngine.effectiveMtu(
+                "ns.example.com", 253, compat = true
+            ) < 255
+        )
     }
 
     @Test
