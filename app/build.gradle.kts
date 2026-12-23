@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 249
-        versionName = "0.2.49" // Batch 5 release point 30-37,40,41
+        versionCode = 250
+        versionName = "0.2.50" // Batch 6 lisensi point 38,39 (42 Play ditahan)
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

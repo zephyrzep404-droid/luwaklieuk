@@ -44,17 +44,22 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 private data class LicenseEntry(
     val name: String,
     val license: String,
-    val note: String
+    val note: String,
+    // Batch 6 point 38: URL sumber persis, bisa diketuk.
+    val url: String? = null
 )
 
 private val LICENSE_ENTRIES = listOf(
     LicenseEntry(
         name = "OpenVPN3 3.11.8 (engine OpenVPN native)",
         license = "MPL-2.0 (dipilih dari dual AGPL-3.0-only OR MPL-2.0)",
-        note = "Dibangun dari source terpin commit 4f3bdef7 " +
-            "saat build + glue JNI tulisan Luwaklieuk. " +
-            "Corresponding source: tarball terpin persis dan " +
-            "glue di repo project (app/src/main/cpp-openvpn)."
+        note = "Dibangun dari tarball terpin persis " +
+            "release/3.11.8 (SHA256 di THIRD_PARTY_NOTICES.md) " +
+            "saat build, tanpa modifikasi file upstream + " +
+            "glue JNI tulisan Luwaklieuk di repo project " +
+            "(app/src/main/cpp-openvpn). Ketuk untuk tarball-nya.",
+        url = "https://github.com/OpenVPN/openvpn3/" +
+            "archive/refs/tags/release/3.11.8.tar.gz"
     ),
     LicenseEntry(
         name = "Asio 1.32.0",
@@ -76,9 +81,33 @@ private val LICENSE_ENTRIES = listOf(
     LicenseEntry(
         name = "Xray-core / libv2ray (engine V2Ray, Shadowsocks, WireGuard)",
         license = "MPL-2.0",
-        note = "AAR AndroidLibXrayLite terpin diunduh saat " +
-            "build; corresponding source di repo upstream " +
-            "Xray-core/AndroidLibXrayLite."
+        note = "AAR AndroidLibXrayLite v26.12.11 terpin " +
+            "SHA256 diunduh saat build, tanpa modifikasi; " +
+            "go.mod-nya mempin Xray-core " +
+            "v1.260327.1-0.20261109052709-676eaf66f8f0. " +
+            "AndroidLibXrayLite sendiri LGPL-3.0, REALITY " +
+            "di dalamnya MPL-2.0. Ketuk untuk rilis persisnya.",
+        url = "https://github.com/2dust/AndroidLibXrayLite/" +
+            "releases/tag/v26.12.11"
+    ),
+    LicenseEntry(
+        name = "Data geo (geoip.dat, geosite.dat)",
+        license = "GPL-3.0 (Loyalsoldier) + data GeoLite2 " +
+            "MaxMind",
+        note = "Di dalam aset AAR libv2ray terpin di atas, " +
+            "dari Loyalsoldier/v2ray-rules-dat dan " +
+            "Loyalsoldier/geoip; termasuk data GeoLite2 " +
+            "buatan MaxMind (maxmind.com)."
+    ),
+    LicenseEntry(
+        name = "Modul Go di dalam core Go",
+        license = "MPL-2.0 / MIT / BSD-3-Clause per modul",
+        note = "REALITY MPL-2.0, wireguard-go MIT, " +
+            "dependensi dnstt (flynn/noise, utls, kcp-go, " +
+            "smux) MIT/BSD-3-Clause, pustaka standar Go " +
+            "BSD-3-Clause. Daftar modul persis ada di " +
+            "go.mod upstream pada pin masing-masing; " +
+            "ringkasannya di THIRD_PARTY_NOTICES.md repo."
     ),
     LicenseEntry(
         name = "Hysteria client v2.14.0 (engine Hysteria2)",
@@ -93,9 +122,26 @@ private val LICENSE_ENTRIES = listOf(
             "dependensi Go-nya berlisensi permisif."
     ),
     LicenseEntry(
-        name = "hev-socks5-tunnel (tun2socks)",
-        license = "MIT",
-        note = "Meneruskan paket TUN ke SOCKS lokal engine."
+        name = "hev-socks5-tunnel 2.21.0 (tun2socks)",
+        license = "MIT (heiher)",
+        note = "Meneruskan paket TUN ke SOCKS lokal engine. " +
+            "Source di-vendor di repo " +
+            "(app/src/main/jni/hev-socks5-tunnel) beserta " +
+            "file LICENSE-nya."
+    ),
+    LicenseEntry(
+        name = "lwIP (di dalam hev-socks5-tunnel)",
+        license = "BSD-3-Clause (Swedish Institute of " +
+            "Computer Science)",
+        note = "Stack TCP/IP tun2socks, di-vendor di " +
+            "third-part/lwip beserta LICENSE-nya."
+    ),
+    LicenseEntry(
+        name = "yaml + hev-task-system (di dalam hev)",
+        license = "MIT (hev)",
+        note = "Parser config YAML dan task system " +
+            "tun2socks, di-vendor di third-part/yaml dan " +
+            "third-part/hev-task-system beserta LICENSE-nya."
     ),
     LicenseEntry(
         name = "JSch 0.2.18 (fork mwiede, engine SSH)",
@@ -113,7 +159,14 @@ private val LICENSE_ENTRIES = listOf(
     LicenseEntry(
         name = "AndroidX / Jetpack Compose",
         license = "Apache-2.0",
-        note = "UI dan library Android Jetpack."
+        note = "UI dan library Android Jetpack " +
+            "(Compose BOM 2024.09.00)."
+    ),
+    LicenseEntry(
+        name = "Kotlin + kotlinx-coroutines",
+        license = "Apache-2.0",
+        note = "Bahasa dan pustaka standar Kotlin 2.0.20; " +
+            "coroutines masuk lewat lifecycle/Compose."
     )
 )
 
@@ -194,8 +247,10 @@ fun LicensesScreen(
             Text(
                 tr(
                     "Kode sumber dan laporan masalah " +
-                        "ada di repo itu. Lisensi " +
-                        "komponen pihak ketiga di bawah."
+                        "ada di repo itu. Daftar lengkap " +
+                        "komponen, pin persis, dan sumbernya " +
+                        "ada di THIRD_PARTY_NOTICES.md repo; " +
+                        "ringkasannya di bawah."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
@@ -228,6 +283,20 @@ fun LicensesScreen(
                         color = LuwakTokens.White,
                         fontSize = 13.sp
                     )
+                    if (entry.url != null) {
+                        Text(
+                            entry.url,
+                            color = LuwakTokens.Cyan,
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .clickable {
+                                    openExternalLink(
+                                        context, entry.url
+                                    )
+                                }
+                                .padding(vertical = 4.dp)
+                        )
+                    }
                 }
             }
         }

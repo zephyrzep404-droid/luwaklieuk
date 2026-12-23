@@ -22,21 +22,21 @@ dokumentasi. Mulai dari [CONTRIBUTING.md](CONTRIBUTING.md), buka Issue
 memakai template, atau langsung fork dan kirim PR satu fokus. Kritik dan
 saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
 
-> **Status sekarang (Batch 5, point 40): kode kandidat
-> v0.2.49 (versionCode 249)** — Batch 5 release point
-> 30–37, 40, dan 41. Ini **kandidat, bukan rilis publik**:
+> **Status sekarang (Batch 6 lisensi): kode kandidat
+> v0.2.50 (versionCode 250)** — Batch 6 lisensi point
+> 38 dan 39 (point 42 Play Store tetap ditahan). Ini **kandidat, bukan rilis publik**:
 > release publik dan manifest `update.json` masih
 > **v0.2.30 (versionCode 230) arm64**. Jangan menganggap
-> v0.2.49 sudah dirilis ke publik sampai release workflow
+> v0.2.50 sudah dirilis ke publik sampai release workflow
 > manual dijalankan pemilik, APK release-nya terukur dan
 > terverifikasi, lalu manifest diperbarui.
 >
-> Versi sebelumnya, **v0.2.48, hijau di CI run 270**
-> (debug arm64 **41.067.605 byte**). Batch 1–4 audit
-> **43 point selesai dibangun** pada v0.2.45–v0.2.48;
+> Versi sebelumnya, **v0.2.49, hijau di CI run 271**
+> (debug arm64 **41.071.089 byte**). Batch 1–5 audit
+> **43 point selesai dibangun** pada v0.2.45–v0.2.49;
 > **tes HP gabungan versi terakhir masih utang** — selesai
 > dibangun di CI bukan berarti sudah terbukti di HP.
-> Ukuran release v0.2.49 **belum terukur** sampai Run
+> Ukuran release v0.2.50 **belum terukur** sampai Run
 > workflow manual dijalankan.
 >
 > **10 dari 12 mode punya engine nyata** (SSH Direct/
@@ -364,7 +364,7 @@ lewat secret CI (`LUWAK_*`, panduan
 `docs/SIGNING_RILIS.md`); tanpa secret itu hasil release
 tidak bertanda tangan rilis dan jangan didistribusikan.
 Release publik yang tercatat di `update.json` masih
-v0.2.30/230 arm64; ukuran release kandidat v0.2.49
+v0.2.30/230 arm64; ukuran release kandidat v0.2.50
 belum terukur sampai Run workflow manual dijalankan
 pemilik (lihat status di atas).
 
@@ -404,25 +404,19 @@ di `.gitignore`). Config impor tersimpan lokal terenkripsi
 
 ## Lisensi
 
-MIT — lihat `LICENSE`. OpenVPN3 3.11.8 (engine OpenVPN
-native sejak 0.1.20): dual-license AGPL-3.0-only OR
-MPL-2.0, Luwaklieuk memilih **MPL-2.0** — dibangun dari
-source terpin commit 4f3bdef7 tanpa modifikasi file
-upstream + glue JNI sendiri di repo; corresponding
-source = tarball terpin persis + glue itu (kewajiban
-MPL-2.0 dicatat di `docs/OPENVPN_CORE.md` dan halaman
-Lisensi & Tentang di app, drawer > TENTANG). Kode GPL
-pihak lain tidak dipakai. Dependensi OpenVPN:
-Asio 1.32.0 (Boost-1.0), mbedTLS 3.6.8 (Apache-2.0
-dipilih), LZ4 1.11.1 (BSD-2-Clause). Komponen pihak
-ketiga lain: hev-socks5-tunnel (MIT), Hysteria client
-v2.14.0 (MIT, HyNetworks/hysteria — biner resmi diunduh
-saat build, tidak di-commit), dnstt (CC0-1.0/public
-domain, David Fifield — dibangun dari source terpin
-commit saat build, biner tidak di-commit; dependensi
-Go-nya berlisensi permisif), Xray-core/libv2ray
-(MPL-2.0), JSch (mwiede fork), AndroidX/Compose
-(Apache-2.0).
+MIT — lihat `LICENSE`. Daftar lengkap komponen pihak
+ketiga yang masuk APK, versi/pin persisnya, lisensinya,
+dan URL corresponding source-nya ada di
+`THIRD_PARTY_NOTICES.md` (ringkasannya juga di halaman
+Lisensi & Tentang di app, drawer > TENTANG). Ringkasnya:
+OpenVPN3 3.11.8 MPL-2.0 dipilih (tarball terpin persis,
+tanpa modifikasi file upstream, + glue JNI sendiri),
+Xray-core MPL-2.0 lewat AAR AndroidLibXrayLite v26.12.11
+(LGPL-3.0, REALITY MPL-2.0, data geo GPL-3.0/MaxMind),
+hev-socks5-tunnel 2.21.0 MIT + lwIP BSD-3-Clause +
+yaml/hev-task-system MIT, Hysteria v2.14.0 MIT, dnstt
+CC0-1.0, JSch 0.2.18, ZXing/AndroidX/Compose/Kotlin
+Apache-2.0.
 
 ## Metode gabungan (0.1.23+) — nyata vs tersimpan
 

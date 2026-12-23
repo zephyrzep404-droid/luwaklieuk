@@ -1,20 +1,20 @@
-# Status build APK — kandidat v0.2.49/249 (Batch 5 release, point 40)
+# Status build APK — kandidat v0.2.50/250 (Batch 6 lisensi point 38, 39)
 
-**Status sekarang:** kode kandidat **v0.2.49
-(versionCode 249)**, Batch 5 release point **30–37, 40,
-dan 41**. Ini **kandidat, bukan rilis publik**: release
+**Status sekarang:** kode kandidat **v0.2.50
+(versionCode 250)**, Batch 6 lisensi point **38 dan 39**
+(point 42 Play Store tetap ditahan). Ini **kandidat, bukan rilis publik**: release
 publik dan manifest `update.json` masih **v0.2.30
-(versionCode 230) arm64**. Jangan menganggap v0.2.49
+(versionCode 230) arm64**. Jangan menganggap v0.2.50
 sudah dirilis ke publik sampai release workflow manual
 dijalankan pemilik, APK release-nya terukur dan
 terverifikasi, lalu manifest diperbarui.
 
-Versi sebelumnya, **v0.2.48, hijau di CI run 270**
-(debug arm64 **41.067.605 byte**). Batch 1–4 audit
-**43 point selesai dibangun** pada v0.2.45–v0.2.48;
+Versi sebelumnya, **v0.2.49, hijau di CI run 271**
+(debug arm64 **41.071.089 byte**). Batch 1–5 audit
+**43 point selesai dibangun** pada v0.2.45–v0.2.49;
 **tes HP gabungan versi terakhir masih utang** — selesai
 dibangun di CI bukan berarti sudah terbukti di HP.
-Ukuran release v0.2.49 **belum terukur** sampai Run
+Ukuran release v0.2.50 **belum terukur** sampai Run
 workflow manual dijalankan.
 
 Jalur build yang terbukti adalah **GitHub Actions**
@@ -27,7 +27,7 @@ workflow manual** (`workflow_dispatch`) juga membangun
 milik pemilik repo, artifact `luwaklieuk-release-apk`,
 path `release/*.apk`). Retensi artifact 14 hari.
 
-Status jujur kandidat v0.2.49:
+Status jujur kandidat v0.2.50:
 
 - **10 mode engine nyata**: SSH Direct, SSH Websocket,
   SSH SSL/TLS, SSH Payload, V2Ray, SlowDNS, OpenVPN,
@@ -50,7 +50,7 @@ Status jujur kandidat v0.2.49:
   dulu** (tanda tangan beda) dan **backup/ekspor konfig
   sebelum uninstall** karena konfig ikut terhapus.
   Release hanya dari Run workflow manual dengan signing
-  secret milik pemilik repo; ukuran release v0.2.49
+  secret milik pemilik repo; ukuran release v0.2.50
   belum terukur sampai workflow manual itu dijalankan.
   Release publik/`update.json` masih v0.2.30/230 arm64.
 - **Belum rilis Play Store**: **targetSdk 34** — syarat
@@ -66,7 +66,7 @@ Status jujur kandidat v0.2.49:
   (Android 7), targetSdk 34, split per ABI + universal.
   Ukuran terukur terakhir yang dicatat di sini: debug
   arm64 v0.2.48 = 41.067.605 byte (CI run 270 hijau).
-  Ukuran release v0.2.49 belum terukur (lihat di atas).
+  Ukuran release v0.2.50 belum terukur (lihat di atas).
 - Unit test JVM di `app/src/test` dijalankan CI pada
   push ke `main` bersama build debug; lokal bisa
   dijalankan dengan `gradle testDebugUnitTest`.
