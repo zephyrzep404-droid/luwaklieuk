@@ -74,7 +74,7 @@ internal val EN_NOTICE: Map<String, String> = mapOf(
     "Profil yang sama tidak bisa jadi A dan B — konfig itu sudah Profil A" to "The same profile cannot be both A and B — that config is already Profile A",
     "Bagikan Tunnel dimatikan" to "Share Tunnel turned off",
     "Bagikan Tunnel butuh tunnel CONNECTED dulu (mode OpenVPN tidak punya SOCKS sesi)" to "Share Tunnel needs a CONNECTED tunnel first (OpenVPN mode has no session SOCKS)",
-    "Ganti IP Terjadwal OFF." to "Scheduled IP Change OFF.",
+    "Ganti IP terjadwal: Mati." to "Scheduled IP change: Off.",
 
     // AutoPingSettings.validationProblem (nilai konstanta
     // bawaan/batas sudah terisi persis seperti tampil).

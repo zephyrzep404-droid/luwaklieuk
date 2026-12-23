@@ -207,6 +207,29 @@ private val GUIDE_ENTRIES = listOf(
         true
     ),
     GuideEntry(
+        "Ganti IP & asisten digital",
+        "Ganti IP di Utilitas menyalakan Mode Pesawat " +
+            "sesaat supaya IP seluler berganti. Android " +
+            "tidak mengizinkan aplikasi biasa mengubah " +
+            "Mode Pesawat, jadi Luwaklieuk harus dipilih " +
+            "sebagai asisten digital dulu (Android 7-9 " +
+            "lewat pengaturan aplikasi asistif, Android " +
+            "10+ juga bisa lewat dialog peran sistem). " +
+            "Memilih Luwaklieuk menggantikan asisten " +
+            "lama lo. Kunci layar harus dibuka untuk " +
+            "percobaan otomatis, koneksi putus sesaat, " +
+            "dan IP baru tidak dijamin berbeda. Toggle " +
+            "otomatis per kelompok mode (SlowDNS, SSH " +
+            "tanpa SlowDNS, Xray tanpa SlowDNS) hanya " +
+            "memicu sesudah sambung ulang gagal, " +
+            "maksimal sekali per 10 menit. Terjadwal " +
+            "Mati tidak menembak. Mikrofon tidak pernah " +
+            "direkam; izin mikrofon di manifest syarat " +
+            "pendaftaran asisten dan tidak pernah " +
+            "diminta.",
+        true
+    ),
+    GuideEntry(
         "Batas jujur metode",
         "V2Ray: TLS/SNI/allowInsecure/REALITY nyata lewat " +
             "Xray hanya untuk VMess/VLESS/Trojan; sub-protokol " +

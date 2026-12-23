@@ -44,6 +44,9 @@ import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.settings.AUTO_PING_MAX_RECONNECT_ATTEMPTS
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.tools.IpRenewEngine
+import com.luwaklieuk.tunnel.core.tools.IpRenewLogic
+import com.luwaklieuk.tunnel.core.tools.IpRenewStore
 import com.luwaklieuk.tunnel.core.sound.NotificationSound
 import com.luwaklieuk.tunnel.core.settings.AutoPingMethod
 import com.luwaklieuk.tunnel.core.settings.AutoPingMode
@@ -1279,6 +1282,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 LogKind.PINK
             )
         )
+        maybeAutoRenewIp(config)
         // Koreksi mock v0.2.51: percobaan habis = blokir
         // + notifikasi dilepas sendiri, tidak nyangkut
         // menunggu DISCONNECT manual.
@@ -4240,6 +4244,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.PINK
                     )
                 )
+                maybeAutoRenewIp(config)
                 // Percobaan habis (koreksi mock v0.2.51):
                 // blokir kill switch + notifikasi dilepas
                 // sendiri, sama seperti jalur putus tak

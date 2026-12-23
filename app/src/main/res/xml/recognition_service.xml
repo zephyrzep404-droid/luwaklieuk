@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wajib untuk pendaftaran asisten; Luwaklieuk tidak
+     mendengar suara, jadi tidak dipilih sebagai
+     pengenal suara bawaan terpisah. -->
+<recognition-service
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:selectableAsDefault="false" />

@@ -604,51 +604,212 @@ fun ToolsScreen(
             }
         }
 
-        // ----------------------- Ganti IP Terjadwal (0.2.29) ---
-        ToolsSectionTitle("GANTI IP TERJADWAL")
+        // ----------------------- Ganti IP (0.2.66) ---
+        ToolsSectionTitle("GANTI IP")
         ToolsGroupCard {
-            // H1 point 18: Android 7-9 tidak bisa peran
-            // asisten digital (butuh Android 10+), jadi
-            // switch tidak boleh ON palsu di sana.
-            val ipRenewSupported =
-                Build.VERSION.SDK_INT >=
-                    Build.VERSION_CODES.Q
-            ToolSwitchRow(
-                label = "Ganti IP Terjadwal",
-                caption = if (ipRenewSupported) {
-                    "Mode pesawat otomatis berkala " +
-                        "supaya IP seluler berganti. " +
-                        "Jadwal dipasang ulang sesudah " +
-                        "HP restart bila switch ON " +
-                        "(kecuali aplikasi di-force stop)."
-                } else {
-                    "Tidak bisa otomatis di Android " +
-                        "7-9 (peran asisten digital " +
-                        "butuh Android 10+). Pakai " +
-                        "Buka Pengaturan Mode Pesawat " +
-                        "di bawah untuk cara manual."
-                },
-                checked = ipRenewSupported &&
-                    state.ipRenew.enabled,
-                onToggle = {
-                    if (ipRenewSupported) {
-                        viewModel.setIpRenewEnabled(
-                            !state.ipRenew.enabled
-                        )
-                    }
-                }
+            Text(
+                tr(
+                    "Dapatkan IP seluler baru lewat Mode " +
+                        "Pesawat sebentar."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp)
             )
-            IntervalChips(
-                selected = state.ipRenew.intervalMinutes,
-                onSelect = viewModel::setIpRenewInterval
+            Text(
+                tr(
+                    "IP seluler: " +
+                        (state.ipRenewCellularIp
+                            ?: "tidak terdeteksi")
+                ),
+                color = LuwakTokens.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Text(
+                tr(state.ipRenewStatus),
+                color = if (state.ipRenewStatus == "Siap.") {
+                    LuwakTokens.Cyan
+                } else {
+                    LuwakTokens.Muted
+                },
+                fontSize = 12.sp
             )
             Text(
                 tr(state.ipRenewAssistant),
                 color = LuwakTokens.White,
                 fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Ganti IP sekarang",
+                caption = "Satu percobaan Mode Pesawat " +
+                    "3 detik lewat sesi asisten, hasil " +
+                    "disebut apa adanya.",
+                value = if (state.ipRenewRunning) {
+                    "berjalan…"
+                } else {
+                    "Jalankan"
+                },
+                enabled = !state.ipRenewRunning,
+                onClick = viewModel::renewIpNow
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Atur aplikasi asisten digital",
+                caption = "Pilih Luwaklieuk sebagai asisten " +
+                    "digital. Memilihnya menggantikan " +
+                    "asisten lama lo.",
+                value = if (state.ipRenewAssistant.contains(
+                        "aktif sebagai"
+                    )
+                ) {
+                    "Aktif"
+                } else {
+                    "Atur"
+                },
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            IpRenewEngine
+                                .assistantSettingsIntent(context)
+                        )
+                    }.onFailure {
+                        viewModel.refreshIpRenew()
+                    }
+                }
+            )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Buka Pengaturan Mode Pesawat",
+                caption = "Jalur manual bila HP menolak " +
+                    "cara otomatis.",
+                value = "Buka",
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            IpRenewEngine
+                                .airplaneSettingsIntent()
+                        )
+                    }
+                }
+            )
+            state.ipRenew.lastResult?.let { result ->
+                Text(
+                    tr("Hasil terakhir: $result"),
+                    color = LuwakTokens.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
+
+        ToolsSectionTitle("GANTI IP OTOMATIS SAAT KONEKSI MACET")
+        ToolsGroupCard {
+            ToolSwitchRow(
+                label = "SlowDNS (SSH dan Xray)",
+                caption = "Kelompok SlowDNS saja.",
+                checked = state.ipRenew.autoSlowDns,
+                onToggle = {
+                    viewModel.setIpRenewAuto(
+                        com.luwaklieuk.tunnel.core.tools
+                            .IpRenewGroup.SLOW_DNS,
+                        !state.ipRenew.autoSlowDns
+                    )
+                }
+            )
+            ToolRowDivider()
+            ToolSwitchRow(
+                label = "SSH tanpa SlowDNS",
+                caption = "SSH Direct/Websocket/SSL-TLS/Payload.",
+                checked = state.ipRenew.autoSsh,
+                onToggle = {
+                    viewModel.setIpRenewAuto(
+                        com.luwaklieuk.tunnel.core.tools
+                            .IpRenewGroup.SSH,
+                        !state.ipRenew.autoSsh
+                    )
+                }
+            )
+            ToolRowDivider()
+            ToolSwitchRow(
+                label = "Xray tanpa SlowDNS",
+                caption = "Mode V2Ray saja.",
+                checked = state.ipRenew.autoXray,
+                onToggle = {
+                    viewModel.setIpRenewAuto(
+                        com.luwaklieuk.tunnel.core.tools
+                            .IpRenewGroup.XRAY,
+                        !state.ipRenew.autoXray
+                    )
+                }
+            )
+            Text(
+                tr(
+                    "Jika sambung ulang gagal dan jaringan " +
+                        "seluler masih macet, Luwaklieuk " +
+                        "mencoba Mode Pesawat sebentar, " +
+                        "maksimal sekali per 10 menit. " +
+                        "Syarat: Sambung Ulang Otomatis " +
+                        "aktif, Luwaklieuk dipilih sebagai " +
+                        "asisten digital, dan kunci layar " +
+                        "dibuka."
+                ),
+                color = LuwakTokens.Muted,
+                fontSize = 11.sp,
                 modifier = Modifier.padding(top = 6.dp)
             )
-            if (state.ipRenew.enabled &&
+        }
+
+        ToolsSectionTitle("GANTI IP TERJADWAL")
+        ToolsGroupCard {
+            var scheduleMenuOpen by remember {
+                mutableStateOf(false)
+            }
+            ToolActionRow(
+                label = "Ganti IP terjadwal",
+                caption = "Ganti IP berkala supaya koneksi " +
+                    "tetap lancar. Jadwal boleh bergeser " +
+                    "demi baterai, dipasang ulang sesudah " +
+                    "HP restart (kecuali force stop).",
+                value = if (state.ipRenew.scheduled) {
+                    tr(
+                        "${state.ipRenew.scheduleMinutes} menit"
+                    )
+                } else {
+                    tr("Mati")
+                },
+                onClick = { scheduleMenuOpen = true }
+            )
+            androidx.compose.material3.DropdownMenu(
+                expanded = scheduleMenuOpen,
+                onDismissRequest = {
+                    scheduleMenuOpen = false
+                }
+            ) {
+                IpRenewLogic.scheduleOptions.forEach { minutes ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = {
+                            Text(
+                                tr(
+                                    if (minutes == 0) {
+                                        "Mati"
+                                    } else {
+                                        "$minutes menit"
+                                    }
+                                )
+                            )
+                        },
+                        onClick = {
+                            scheduleMenuOpen = false
+                            viewModel.setIpRenewSchedule(minutes)
+                        }
+                    )
+                }
+            }
+            if (state.ipRenew.scheduled &&
                 state.ipRenew.nextAtMs > 0L
             ) {
                 Text(
@@ -665,23 +826,20 @@ fun ToolsScreen(
                             " (boleh bergeser demi baterai)."
                     ),
                     color = LuwakTokens.Muted,
-                    fontSize = 11.sp
-                )
-            }
-            state.ipRenew.lastResult?.let { result ->
-                Text(
-                    tr("Hasil terakhir: $result"),
-                    color = LuwakTokens.White,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
             Text(
                 tr(
-                    "Ringkas: butuh peran Asisten Digital " +
-                        "agar bisa mencoba mode pesawat " +
-                        "sesaat. Koneksi putus sesaat dan " +
-                        "IP baru tidak dijamin berbeda."
+                    "Risiko: memilih Luwaklieuk sebagai " +
+                        "asisten menggantikan asisten lama " +
+                        "lo. Kunci layar harus dibuka untuk " +
+                        "percobaan otomatis. Koneksi putus " +
+                        "sesaat dan tunnel reconnect. IP " +
+                        "baru tidak dijamin berbeda, " +
+                        "tergantung operator. Mikrofon " +
+                        "tidak pernah direkam."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
@@ -706,94 +864,30 @@ fun ToolsScreen(
                     tr(
                         "Penjelasan izin: Android tidak " +
                             "mengizinkan aplikasi biasa " +
-                            "mengubah mode pesawat. Fitur " +
-                            "ini meminta peran asisten " +
-                            "digital, mencoba menyalakan " +
-                            "mode pesawat sesaat lalu " +
-                            "mematikannya, dan memeriksa " +
-                            "nilai sistem sesudahnya. Bila " +
-                            "HP menolak, hasilnya disebut " +
-                            "gagal jujur dan lo diarahkan " +
-                            "ke pengaturan manual — tidak " +
-                            "pura-pura berhasil. Selama " +
-                            "mode pesawat menyala koneksi " +
-                            "putus sesaat dan tunnel bisa " +
-                            "reconnect. IP baru tidak " +
-                            "dijamin berbeda, tergantung " +
-                            "operator."
+                            "mengubah Mode Pesawat. " +
+                            "Luwaklieuk mendaftar sebagai " +
+                            "asisten digital (Android 7-9 " +
+                            "lewat pengaturan aplikasi " +
+                            "asistif, Android 10+ juga bisa " +
+                            "lewat dialog peran sistem), " +
+                            "lalu meminta sistem menyalakan " +
+                            "Mode Pesawat sesaat lewat sesi " +
+                            "asisten dan memeriksa nilai " +
+                            "sistem + IP seluler sesudahnya. " +
+                            "Bila HP menolak atau kunci " +
+                            "layar terkunci, hasilnya " +
+                            "disebut gagal jujur dan lo " +
+                            "diarahkan ke pengaturan manual " +
+                            "— tidak pura-pura berhasil. " +
+                            "Izin mikrofon di manifest " +
+                            "syarat pendaftaran asisten; " +
+                            "tidak pernah diminta dan " +
+                            "mikrofon tidak pernah direkam."
                     ),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp
                 )
             }
-            if (Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.Q
-            ) {
-            ToolRowDivider()
-            ToolActionRow(
-                label = "Aktifkan Asisten Digital",
-                caption = when {
-                    state.ipRenewAssistant.contains(
-                        "aktif sebagai"
-                    ) -> "Sudah aktif sebagai asisten digital."
-                    state.ipRenewAssistant.contains(
-                        "tidak mendukung"
-                    ) -> "HP ini tidak mendukung peran itu."
-                    else -> "Android meminta peran asisten " +
-                        "untuk fitur ini."
-                },
-                value = when {
-                    state.ipRenewAssistant.contains(
-                        "aktif sebagai"
-                    ) -> "Aktif"
-                    state.ipRenewAssistant.contains(
-                        "tidak mendukung"
-                    ) -> "Tidak didukung"
-                    else -> "Aktifkan"
-                },
-                onClick = {
-                    val intent = IpRenewEngine
-                        .requestAssistantIntent(context)
-                    if (intent != null) {
-                        runCatching {
-                            context.startActivity(intent)
-                        }.onFailure {
-                            viewModel.refreshIpRenew()
-                        }
-                    } else {
-                        viewModel.refreshIpRenew()
-                    }
-                }
-            )
-            }
-            ToolRowDivider()
-            ToolActionRow(
-                label = "Ganti IP Sekarang",
-                caption = "Satu percobaan mode pesawat " +
-                    "3 detik, hasil disebut apa adanya.",
-                value = if (state.ipRenewRunning) {
-                    "berjalan…"
-                } else {
-                    "Jalankan"
-                },
-                enabled = !state.ipRenewRunning,
-                onClick = viewModel::renewIpNow
-            )
-            ToolRowDivider()
-            ToolActionRow(
-                label = "Buka Pengaturan Mode Pesawat",
-                caption = "Jalur manual bila HP menolak " +
-                    "cara otomatis.",
-                value = "Buka",
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            IpRenewEngine
-                                .airplaneSettingsIntent()
-                        )
-                    }
-                }
-            )
         }
 
         // ---------------------------------------------------------- Cache ---
@@ -1335,70 +1429,6 @@ private fun StrategyChips(
                         )
                     )
                     .clickable { onSelect(strategy) }
-                    .padding(
-                        horizontal = 10.dp, vertical = 6.dp
-                    )
-            )
-        }
-    }
-}
-
-/** Chip interval Ganti IP (0.2.29), pola chip strategi. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun IntervalChips(
-    selected: Int,
-    onSelect: (Int) -> Unit
-) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(top = 6.dp)
-    ) {
-        IpRenewLogic.intervals.forEach { minutes ->
-            val isSelected = minutes == selected
-            Text(
-                tr("$minutes menit"),
-                color = if (isSelected) {
-                    LuwakTokens.OnConnectGradient
-                } else {
-                    LuwakTokens.White
-                },
-                fontSize = 11.sp,
-                softWrap = true,
-                fontWeight = if (isSelected) {
-                    FontWeight.Bold
-                } else {
-                    FontWeight.Normal
-                },
-                modifier = Modifier
-                    .clip(
-                        RoundedCornerShape(
-                            LuwakTokens.ChipRadius
-                        )
-                    )
-                    .then(
-                        if (isSelected) {
-                            Modifier.background(
-                                LuwakTokens.ConnectGradient
-                            )
-                        } else {
-                            Modifier.background(
-                                LuwakTokens.InnerCard
-                            )
-                        }
-                    )
-                    .border(
-                        1.dp,
-                        if (isSelected) {
-                            LuwakTokens.Gold
-                        } else {
-                            LuwakTokens.CardBorder
-                        },
-                        RoundedCornerShape(
-                            LuwakTokens.ChipRadius
-                        )
-                    )
-                    .clickable { onSelect(minutes) }
                     .padding(
                         horizontal = 10.dp, vertical = 6.dp
                     )

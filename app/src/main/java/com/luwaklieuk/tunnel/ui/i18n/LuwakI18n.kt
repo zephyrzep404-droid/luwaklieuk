@@ -310,9 +310,28 @@ object LuwakI18n {
                         "local IP unreadable"
                     ) + " — access code shown below"
             }
-        Regex("^Ganti IP Terjadwal ON: percobaan tiap (\\d+) menit \\(jadwal boleh bergeser demi baterai\\)\\.$")
+        Regex("^Ganti IP terjadwal: percobaan tiap (\\d+) menit \\(jadwal boleh bergeser demi baterai\\)\\.$")
             .matchEntire(text)?.let {
-                return "Scheduled IP Change ON: attempt every ${it.groupValues[1]} minutes (schedule may shift for battery)."
+                return "Scheduled IP change: attempt every ${it.groupValues[1]} minutes (schedule may shift for battery)."
+            }
+        if (text.startsWith("IP seluler: ")) {
+            return "Mobile IP: " + text.removePrefix(
+                "IP seluler: "
+            ).replace("tidak terdeteksi", "not detected")
+        }
+        if (text.startsWith("Hasil terakhir: ")) {
+            return "Last result: " + tr(
+                text.removePrefix("Hasil terakhir: ")
+            )
+        }
+        Regex("^Percobaan berikutnya sekitar (.+) \(boleh bergeser demi baterai\)\.$")
+            .matchEntire(text)?.let {
+                return "Next attempt around " +
+                    "${it.groupValues[1]} (may shift for battery)."
+            }
+        Regex("^(\d+) menit$")
+            .matchEntire(text)?.let {
+                return "${it.groupValues[1]} minutes"
             }
         Regex("^Diagnostik selesai — (\\d+) baris hasil cek nyata$")
             .matchEntire(text)?.let {
@@ -1413,6 +1432,33 @@ object LuwakI18n {
         "BAGIKAN TUNNEL" to "SHARE TUNNEL",
         "DIAGNOSTIK" to "DIAGNOSTICS",
         "GANTI IP TERJADWAL" to "SCHEDULED IP CHANGE",
+        "GANTI IP" to "CHANGE IP",
+        "GANTI IP OTOMATIS SAAT KONEKSI MACET" to "AUTO IP CHANGE WHEN STUCK",
+        "Dapatkan IP seluler baru lewat Mode Pesawat sebentar." to "Get a new mobile IP via a brief Airplane Mode.",
+        "tidak terdeteksi" to "not detected",
+        "Siap." to "Ready.",
+        "Mode Pesawat sedang menyala." to "Airplane Mode is on.",
+        "Jaringan seluler tidak terdeteksi." to "Mobile network not detected.",
+        "Belum jadi asisten digital." to "Not the digital assistant yet.",
+        "Status asisten: Luwaklieuk aktif sebagai asisten digital." to "Assistant status: Luwaklieuk is active as digital assistant.",
+        "Status asisten: belum aktif — ketuk Atur aplikasi asisten digital lalu pilih Luwaklieuk." to "Assistant status: not active yet — tap Set digital assistant app and choose Luwaklieuk.",
+        "Ganti IP sekarang" to "Change IP now",
+        "Satu percobaan Mode Pesawat 3 detik lewat sesi asisten, hasil disebut apa adanya." to "One 3-second Airplane Mode attempt via the assistant session; the result is stated as-is.",
+        "Atur aplikasi asisten digital" to "Set digital assistant app",
+        "Pilih Luwaklieuk sebagai asisten digital. Memilihnya menggantikan asisten lama lo." to "Choose Luwaklieuk as digital assistant. Choosing it replaces your previous assistant.",
+        "Atur" to "Set",
+        "SlowDNS (SSH dan Xray)" to "SlowDNS (SSH and Xray)",
+        "Kelompok SlowDNS saja." to "SlowDNS group only.",
+        "SSH tanpa SlowDNS" to "SSH without SlowDNS",
+        "SSH Direct/Websocket/SSL-TLS/Payload." to "SSH Direct/Websocket/SSL-TLS/Payload.",
+        "Xray tanpa SlowDNS" to "Xray without SlowDNS",
+        "Mode V2Ray saja." to "V2Ray mode only.",
+        "Jika sambung ulang gagal dan jaringan seluler masih macet, Luwaklieuk mencoba Mode Pesawat sebentar, maksimal sekali per 10 menit. Syarat: Sambung Ulang Otomatis aktif, Luwaklieuk dipilih sebagai asisten digital, dan kunci layar dibuka." to "If reconnecting fails and the mobile network is still stuck, Luwaklieuk tries a brief Airplane Mode, at most once per 10 minutes. Requires: Auto Reconnect on, Luwaklieuk chosen as digital assistant, and the screen unlocked.",
+        "Ganti IP terjadwal" to "Scheduled IP change",
+        "Ganti IP berkala supaya koneksi tetap lancar. Jadwal boleh bergeser demi baterai, dipasang ulang sesudah HP restart (kecuali force stop)." to "Periodic IP change to keep the connection smooth. The schedule may shift for battery and is reinstalled after phone restart (unless force-stopped).",
+        "Mati" to "Off",
+        "Risiko: memilih Luwaklieuk sebagai asisten menggantikan asisten lama lo. Kunci layar harus dibuka untuk percobaan otomatis. Koneksi putus sesaat dan tunnel reconnect. IP baru tidak dijamin berbeda, tergantung operator. Mikrofon tidak pernah direkam." to "Risks: choosing Luwaklieuk as assistant replaces your previous assistant. The screen must be unlocked for automatic attempts. The connection drops briefly and the tunnel reconnects. The new IP is not guaranteed different; it depends on the carrier. The microphone is never recorded.",
+        "Ganti IP & asisten digital" to "IP change & digital assistant",
         "TILE QUICK SETTINGS" to "QUICK SETTINGS TILE",
         "Failover A→B: Profil A dulu, gagal → Profil B sekali." to "Failover A→B: Profile A first; if it fails, Profile B once.",
         "Tercepat dulu: ping terakhir lebih kecil dicoba dulu, gagal → profil lain sekali." to "Fastest first: the smaller last ping is tried first; if it fails, the other profile once.",

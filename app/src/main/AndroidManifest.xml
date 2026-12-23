@@ -12,6 +12,12 @@
          Receiver-nya exported=false, hanya broadcast
          sistem BOOT_COMPLETED/MY_PACKAGE_REPLACED. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Pendaftaran asisten digital (0.2.66, Ganti IP):
+         Android mensyaratkan izin ini di manifest untuk
+         app asisten. Luwaklieuk TIDAK pernah memintanya
+         runtime dan TIDAK pernah merekam mikrofon;
+         RecognitionService-nya selalu menjawab error. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 0.2.23 pindai QR konfig: kamera hanya saat user
          mengetuk Pindai QR, izin runtime diminta sistem.
          uses-feature tidak wajib: HP tanpa kamera tetap
@@ -170,6 +176,46 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+
+        <!-- Asisten digital (0.2.66, Ganti IP): jalur
+             resmi Mode Pesawat dari sesi asisten.
+             exported=true + BIND_VOICE_INTERACTION adalah
+             syarat sistem; hanya sistem yang bisa bind.
+             Service hanya jalan bila user memilih
+             Luwaklieuk sebagai asisten digital. -->
+        <service
+            android:name=".service.LuwakAssistantService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction_service" />
+        </service>
+
+        <service
+            android:name=".service.LuwakAssistantSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+        <!-- Wajib untuk pendaftaran asisten; tidak pernah
+             mendengar suara (selalu error jujur). -->
+        <service
+            android:name=".service.LuwakRecognitionService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_SPEECH_RECOGNITION">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/recognition_service" />
+        </service>
 
         <!-- Widget home screen 0.1.47: status + CONNECT/
              DISCONNECT. exported=false: broadcast sistem

@@ -55,3 +55,11 @@
 -keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
 -keep class kotlinx.coroutines.CoroutineExceptionHandler { *; }
 -keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
+
+# Asisten digital Ganti IP (0.2.66): nama class disebut
+# di manifest + res/xml/voice_interaction_service.xml,
+# R8 tidak boleh mengganti namanya.
+-keep class com.luwaklieuk.tunnel.service.LuwakAssistantService { *; }
+-keep class com.luwaklieuk.tunnel.service.LuwakAssistantSessionService { *; }
+-keep class com.luwaklieuk.tunnel.service.LuwakAssistantSession { *; }
+-keep class com.luwaklieuk.tunnel.service.LuwakRecognitionService { *; }

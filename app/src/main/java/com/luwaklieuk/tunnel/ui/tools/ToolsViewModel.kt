@@ -91,6 +91,8 @@ data class ToolsUiState(
     // 0.2.29 poin 7: Ganti IP Terjadwal.
     val ipRenew: IpRenewSettings = IpRenewSettings(),
     val ipRenewAssistant: String = "",
+    val ipRenewCellularIp: String? = null,
+    val ipRenewStatus: String = "",
     val ipRenewRunning: Boolean = false
 )
 
@@ -863,14 +865,20 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 ipRenew = IpRenewStore.read(app),
                 ipRenewAssistant =
-                    IpRenewEngine.assistantStatus(app)
+                    IpRenewEngine.assistantStatus(app),
+                ipRenewCellularIp =
+                    IpRenewEngine.cellularIp(app),
+                ipRenewStatus =
+                    IpRenewEngine.statusLine(app)
             )
         }
     }
 
-    fun setIpRenewEnabled(enabled: Boolean) {
+    /** Dropdown terjadwal: 0 = Mati, selain itu menit. */
+    fun setIpRenewSchedule(minutes: Int) {
         val app = getApplication<Application>()
-        val s = IpRenewStore.read(app).copy(enabled = enabled)
+        val s = IpRenewStore.read(app)
+            .copy(scheduleMinutes = minutes)
         IpRenewStore.save(app, s)
         val scheduled = IpRenewEngine.schedule(app)
         _uiState.update {
@@ -878,24 +886,43 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                 ipRenew = scheduled,
                 ipRenewAssistant =
                     IpRenewEngine.assistantStatus(app),
-                notice = if (enabled) {
-                    "Ganti IP Terjadwal ON: percobaan tiap " +
-                        "${scheduled.intervalMinutes} menit " +
+                ipRenewCellularIp =
+                    IpRenewEngine.cellularIp(app),
+                ipRenewStatus =
+                    IpRenewEngine.statusLine(app),
+                notice = if (scheduled.scheduled) {
+                    "Ganti IP terjadwal: percobaan tiap " +
+                        "${scheduled.scheduleMinutes} menit " +
                         "(jadwal boleh bergeser demi baterai)."
                 } else {
-                    "Ganti IP Terjadwal OFF."
+                    "Ganti IP terjadwal: Mati."
                 }
             )
         }
     }
 
-    fun setIpRenewInterval(minutes: Int) {
+    /** Toggle otomatis per kelompok mode saat macet. */
+    fun setIpRenewAuto(
+        group: com.luwaklieuk.tunnel.core.tools.IpRenewGroup,
+        enabled: Boolean
+    ) {
         val app = getApplication<Application>()
-        val s = IpRenewStore.read(app)
-            .copy(intervalMinutes = minutes)
+        val current = IpRenewStore.read(app)
+        val s = when (group) {
+            com.luwaklieuk.tunnel.core.tools
+                .IpRenewGroup.SLOW_DNS ->
+                current.copy(autoSlowDns = enabled)
+            com.luwaklieuk.tunnel.core.tools
+                .IpRenewGroup.SSH ->
+                current.copy(autoSsh = enabled)
+            com.luwaklieuk.tunnel.core.tools
+                .IpRenewGroup.XRAY ->
+                current.copy(autoXray = enabled)
+            com.luwaklieuk.tunnel.core.tools
+                .IpRenewGroup.NONE -> current
+        }
         IpRenewStore.save(app, s)
-        val scheduled = IpRenewEngine.schedule(app)
-        _uiState.update { it.copy(ipRenew = scheduled) }
+        _uiState.update { it.copy(ipRenew = s) }
     }
 
     fun renewIpNow() {
@@ -913,6 +940,10 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                     ipRenew = s,
                     ipRenewAssistant =
                         IpRenewEngine.assistantStatus(app),
+                    ipRenewCellularIp =
+                        IpRenewEngine.cellularIp(app),
+                    ipRenewStatus =
+                        IpRenewEngine.statusLine(app),
                     notice = result
                 )
             }
