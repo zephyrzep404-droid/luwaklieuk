@@ -1594,9 +1594,9 @@ object LuwakI18n {
     // supaya tiap kelompok teks bisa diaudit sendiri;
     // gabungannya satu map, kunci duplikat dijaga tes.
     internal val EN_ALL_ENTRIES: List<Pair<String, String>> =
-        EN_BASE_ENTRIES + EN_NOTICE.entries +
-            EN_EDITOR.entries + EN_LONG.entries +
-            EN_CONFIG.entries
+        EN_BASE_ENTRIES + EN_NOTICE.toList() +
+            EN_EDITOR.toList() + EN_LONG.toList() +
+            EN_CONFIG.toList()
 
     private val EN: Map<String, String> =
         EN_ALL_ENTRIES.toMap()
