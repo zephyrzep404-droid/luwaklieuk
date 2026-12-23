@@ -534,6 +534,25 @@ object LuwakI18n {
                 return "Reconnecting " +
                     "${it.groupValues[1]}/${it.groupValues[2]}"
             }
+        // Counter trafik Diagnostik.
+        if (text == "Counter trafik sesi: belum tersedia " +
+            "(tunnel tidak terhubung)"
+        ) {
+            return "Session traffic counter: not available " +
+                "yet (tunnel not connected)"
+        }
+        Regex("^Counter upload sesi: (.+) • (.+)/s$")
+            .matchEntire(text)?.let {
+                return "Session upload counter: " +
+                    "${it.groupValues[1]} • " +
+                    "${it.groupValues[2]}/s"
+            }
+        Regex("^Counter download sesi: (.+) • (.+)/s$")
+            .matchEntire(text)?.let {
+                return "Session download counter: " +
+                    "${it.groupValues[1]} • " +
+                    "${it.groupValues[2]}/s"
+            }
         Regex("^Terhubung • (.+)$").matchEntire(text)?.let {
             return "Connected • ${it.groupValues[1]}"
         }

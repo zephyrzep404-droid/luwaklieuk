@@ -959,6 +959,23 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             lines += "Mode tunnel: " +
                 (TunnelLogBus.currentMode.value?.label
                     ?: "—")
+            // Counter trafik sesi (pilihan conk): angka
+            // yang sama dengan kartu Trafik Beranda,
+            // dari counter native sesi ini. Tidak
+            // terhubung / statistik tidak tersedia =
+            // dinyatakan apa adanya, bukan angka contoh.
+            val stats = TunnelLogBus.stats.value
+            if (stats == null) {
+                lines += "Counter trafik sesi: belum " +
+                    "tersedia (tunnel tidak terhubung)"
+            } else {
+                lines += "Counter upload sesi: " +
+                    "${formatDiagBytes(stats.totalUploadBytes)}" +
+                    " • ${formatDiagBytes(stats.uploadBytesPerSec)}/s"
+                lines += "Counter download sesi: " +
+                    "${formatDiagBytes(stats.totalDownloadBytes)}" +
+                    " • ${formatDiagBytes(stats.downloadBytesPerSec)}/s"
+            }
             // IP publik nyata (lewat tunnel bila CONNECTED).
             if (sessionMissing()) {
                 lines += "IP publik: gagal — sesi SOCKS " +
@@ -1103,4 +1120,20 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearNotice() { _uiState.update { it.copy(notice = null) } }
+}
+
+/** Format byte counter Diagnostik, sama gaya kartu Trafik. */
+private fun formatDiagBytes(bytes: Long): String {
+    if (bytes < 1024) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024) {
+        return String.format(java.util.Locale.US, "%.1f KB", kb)
+    }
+    val mb = kb / 1024.0
+    if (mb < 1024) {
+        return String.format(java.util.Locale.US, "%.1f MB", mb)
+    }
+    return String.format(
+        java.util.Locale.US, "%.2f GB", mb / 1024.0
+    )
 }
