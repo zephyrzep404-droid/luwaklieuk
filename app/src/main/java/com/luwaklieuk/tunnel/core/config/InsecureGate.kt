@@ -23,6 +23,13 @@ import javax.net.ssl.SNIHostName
  * dan rule/balancer direct yang luas. Split-tunnel sempit
  * (geoip:private, domain/port spesifik) tidak digerbang.
  *
+ * Batch 42 point 4: konfig terstruktur tanpa enkripsi
+ * (Trojan tanpa TLS, VLESS security none, Shadowsocks
+ * plain/legacy, SOCKS5/HTTP polos) ikut digerbang dialog
+ * yang sama — lihat [plaintextReason]. Raw JSON mentah
+ * TIDAK dinilai di point ini (tetap hanya allowInsecure/
+ * direct luas di [rawRisks]).
+ *
  * Antrean keamanan A: (1) hostname TLS SSH — wrapTls
  * memverifikasi hostname HANYA bila SNI efektif == host
  * domain (endpoint identification HTTPS); SNI beda host
@@ -162,8 +169,175 @@ object InsecureGate {
                     "tampil sekali untuk konfig ini."
             }
         }
+        // Batch 42 point 4: tanpa enkripsi. Raw JSON
+        // dilewati — field terstruktur tidak dipakai
+        // engine bila raw terisi (V2RayEngine.useRawJson).
+        if (!rawV2ray) {
+            plaintextReason(config)?.let { reasons += it }
+        }
         return reasons
     }
+
+    /**
+     * Batch 42 point 4: alasan dialog untuk konfig
+     * terstruktur yang trafiknya jalan tanpa enkripsi
+     * (atau enkripsi legacy tanpa autentikasi), atau
+     * null bila terenkripsi / di luar cakupan point ini.
+     *
+     * Cermin persis V2RayConfigBuilder: streamSettings
+     * (security tls/reality/none) hanya dibangun untuk
+     * VMess/VLESS/Trojan; Shadowsocks/SOCKS5/HTTP tidak
+     * membawa TLS/REALITY — flag TLS mereka tersimpan
+     * saja, jadi SOCKS5/HTTP selalu polos dan method
+     * Shadowsocks yang menentukan. Trojan/VLESS sendiri
+     * tidak mengenkripsi: tanpa TLS/REALITY = polos,
+     * kecuali SlowDNS tempelan yang sah — di situ
+     * WebSocket polosnya jalan di dalam DNSTT
+     * terenkripsi, jadi menyebutnya polos itu salah.
+     * VMess security none dan outbound raw JSON sengaja
+     * TIDAK dicakup point ini.
+     */
+    private fun plaintextReason(config: LuwakConfig): String? {
+        val tlsEfektif = config.v2rayTls || config.useTls
+        return when {
+            config.mode == TunnelMode.V2RAY &&
+                config.v2rayProtocol == V2RayProtocol.TROJAN &&
+                !tlsEfektif && !config.v2rayReality &&
+                !slowDnsTempelanSah(config) ->
+                plaintextText(
+                    "Konfig Trojan ini tanpa TLS " +
+                        "(security none).",
+                    "Trojan sendiri tidak mengenkripsi " +
+                        "trafik — enkripsinya datang dari " +
+                        "TLS. Tanpa TLS, kredensial Trojan " +
+                        "terkirim tanpa bungkus enkripsi."
+                )
+            config.mode == TunnelMode.V2RAY &&
+                config.v2rayProtocol == V2RayProtocol.VLESS &&
+                !tlsEfektif && !config.v2rayReality &&
+                !slowDnsTempelanSah(config) ->
+                plaintextText(
+                    "Konfig VLESS ini security none " +
+                        "(tanpa TLS/REALITY).",
+                    "VLESS sendiri tidak mengenkripsi " +
+                        "trafik (encryption none) — " +
+                        "enkripsinya datang dari TLS/" +
+                        "REALITY. Tanpa keduanya, UUID " +
+                        "terkirim tanpa bungkus enkripsi."
+                )
+            isShadowsocks(config) &&
+                config.v2rayMethod.trim().lowercase() in
+                SS_PLAIN_METHODS ->
+                plaintextText(
+                    "Konfig Shadowsocks ini method " +
+                        "\"${config.v2rayMethod.trim()}\" " +
+                        "(tanpa enkripsi).",
+                    "Method plain/none berarti Shadowsocks " +
+                        "meneruskan trafik apa adanya, " +
+                        "tanpa enkripsi sama sekali."
+                )
+            isShadowsocks(config) &&
+                config.v2rayMethod.trim().lowercase() in
+                SS_LEGACY_METHODS ->
+                "Konfig Shadowsocks ini method " +
+                    "\"${config.v2rayMethod.trim()}\" " +
+                    "(enkripsi legacy). Itu pilihan yang " +
+                    "ada di konfig-nya, bukan berarti " +
+                    "konfig-nya rusak.\n\n" +
+                    "Akibatnya saja yang perlu diketahui: " +
+                    "method CTR/CFB adalah stream cipher " +
+                    "lama tanpa autentikasi (bukan AEAD). " +
+                    "Isi trafik terenkripsi, tapi tidak " +
+                    "ada jaminan trafik itu utuh dan asli " +
+                    "— bisa diubah di tengah jalan tanpa " +
+                    "terdeteksi. Method AEAD (mis. " +
+                    "aes-128-gcm, chacha20-poly1305) " +
+                    "tidak memunculkan dialog ini.\n\n" +
+                    plaintextSuffix()
+            config.mode == TunnelMode.V2RAY &&
+                config.v2rayProtocol == V2RayProtocol.SOCKS5 ->
+                plaintextText(
+                    "Konfig SOCKS5 ini polos (tanpa " +
+                        "enkripsi).",
+                    "SOCKS5 sendiri tidak mengenkripsi " +
+                        "trafik, dan flag TLS/REALITY tidak " +
+                        "dipakai untuk protokol ini. " +
+                        "Username/password SOCKS5 (kalau " +
+                        "ada) terkirim apa adanya."
+                )
+            config.mode == TunnelMode.V2RAY &&
+                config.v2rayProtocol == V2RayProtocol.HTTP ->
+                plaintextText(
+                    "Konfig HTTP proxy ini polos (tanpa " +
+                        "enkripsi).",
+                    "HTTP proxy sendiri tidak mengenkripsi " +
+                        "trafik, dan flag TLS/REALITY tidak " +
+                        "dipakai untuk protokol ini. " +
+                        "Kredensial proxy (kalau ada) " +
+                        "terkirim apa adanya."
+                )
+            else -> null
+        }
+    }
+
+    /** Shadowsocks standalone ATAU sub-protokol V2Ray. */
+    private fun isShadowsocks(config: LuwakConfig): Boolean =
+        config.mode == TunnelMode.SHADOWSOCKS ||
+            (config.mode == TunnelMode.V2RAY &&
+                config.v2rayProtocol ==
+                V2RayProtocol.SHADOWSOCKS)
+
+    /**
+     * SlowDNS tempelan V2Ray yang sah (SlowDnsV2Ray):
+     * WebSocket tanpa TLS jalan ke listener DNSTT lokal
+     * dan trafiknya terenkripsi DNSTT sampai server
+     * DNSTT, jadi bukan konfig polos. Kombinasi tidak
+     * sah ditolak ConfigValidator sebelum gerbang ini.
+     */
+    private fun slowDnsTempelanSah(
+        config: LuwakConfig
+    ): Boolean = config.useSlowDns &&
+        SlowDnsV2Ray.problem(config) == null
+
+    /** Teks dialog polos: pembuka + akibat + penutup sama. */
+    private fun plaintextText(
+        pembuka: String,
+        akibat: String
+    ): String =
+        "$pembuka Itu pilihan yang ada di konfig-nya, " +
+            "bukan berarti konfig-nya rusak.\n\n" +
+            "Akibatnya saja yang perlu diketahui: " +
+            "$akibat Tujuan koneksi terlihat jaringan " +
+            "di tengah jalan, dan trafik yang tidak " +
+            "terenkripsi ujung-ke-ujung (mis. situs " +
+            "HTTP) bisa dibaca atau diubah di tengah " +
+            "jalan. Trafik ke situs HTTPS tetap " +
+            "terenkripsi oleh TLS situs itu sendiri.\n\n" +
+            plaintextSuffix()
+
+    private fun plaintextSuffix(): String =
+        "Memilih server dan konfig yang asal-usulnya " +
+            "tidak jelas tetap ada risikonya, dan itu " +
+            "keputusan pengguna konfig ini.\n\n" +
+            "Lanjutkan hanya kalau konfig ini dari " +
+            "sumber yang lo percaya. Dialog ini cukup " +
+            "tampil sekali untuk konfig ini."
+
+    /** Method Shadowsocks tanpa enkripsi sama sekali. */
+    private val SS_PLAIN_METHODS = setOf("plain", "none")
+
+    /**
+     * Method Shadowsocks legacy yang didukung builder
+     * (V2RayConfigBuilder.SUPPORTED_SS_METHODS):
+     * stream cipher CTR/CFB tanpa autentikasi AEAD.
+     * Method legacy lain (rc4-md5, salsa20, dst) tidak
+     * didukung core dan CONNECT-nya gagal jujur di
+     * validate(), jadi tidak perlu dialog.
+     */
+    private val SS_LEGACY_METHODS = setOf(
+        "aes-128-ctr", "aes-192-ctr", "aes-256-ctr",
+        "aes-128-cfb", "aes-192-cfb", "aes-256-cfb"
+    )
 
     private fun allowInsecureEffective(config: LuwakConfig): Boolean =
         when (config.mode) {

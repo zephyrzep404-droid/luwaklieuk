@@ -35,6 +35,16 @@ import org.json.JSONObject
  *   tidak ada dibuang + dicatat (core menolak config utuh
  *   kalau tag tidak dikenal); `inboundTag` rule dibuang
  *   karena inbound asli sudah diganti.
+ * - Gerbang probe (batch 42 point 5): CONNECTED V2Ray hanya
+ *   sesudah probe trafik (HTTP connectivitycheck.gstatic.com
+ *   / example.com:80, cadangan DNS UDP ke 1.1.1.1 / DNS
+ *   config:53) lolos lewat SOCKS lokal. Rule direct
+ *   (freedom, termasuk lewat balancer / outbound default
+ *   freedom) yang mengarahkan tujuan probe itu langsung
+ *   tanpa tunnel membuat probe lolos palsu, jadi config
+ *   seperti itu DITOLAK di sini sebelum core jalan, dengan
+ *   sebab disebut. Split-tunnel direct untuk tujuan lain
+ *   tidak disentuh.
  * - `dns` asli dipertahankan; kalau tidak ada, diisi
  *   dnsServer config (default 1.1.1.1).
  *
@@ -342,11 +352,546 @@ object RawV2rayJson {
             }
         }
 
+        // Gerbang probe (batch 42 point 5) sesudah routing
+        // dibersihkan, supaya yang dinilai persis config
+        // yang akan dijalankan core (rule ber-tag tak dikenal
+        // sudah dibuang, inboundTag sudah dicabut).
+        probeDirectProblem(root, outbounds, dnsServer, socksUser)
+            ?.let { return Result.Invalid(it) }
+
         return Result.Ready(
             json = root.toString(),
             summary = Summary(protocol, host, port),
             notes = notes
         )
+    }
+
+    // ---------------------------------------------------------------
+    // Gerbang probe (batch 42 point 5)
+    //
+    // Tujuan probe HARUS sama dengan probe engine:
+    // ConnectivityTest.httpViaSocks (connectivitycheck.
+    // gstatic.com:80, cadangan example.com:80) dan probe DNS
+    // UDP ModeEngines (dnsServer config bila literal IPv4,
+    // selain itu 1.1.1.1; port 53). 1.1.1.1 selalu ikut
+    // dinilai walau DNS config lain, sesuai point 5.
+    //
+    // Simulasi routing Xray per tujuan probe, urutan rule
+    // dihormati (rule pertama yang cocok menang):
+    // - rule cocok (pasti/mungkin) ke freedom — atau ke
+    //   outbound dns khusus tujuan DNS, yang menjawab tanpa
+    //   tunnel — = probe bisa lolos palsu -> tolak.
+    // - rule pasti cocok ke outbound lain (tunnel/blackhole)
+    //   = tujuan itu aman, rule direct sesudahnya tidak
+    //   terjangkau untuk probe.
+    // - tidak ada rule cocok = outbound pertama (default
+    //   Xray); freedom di situ = probe direct -> tolak.
+    // Balancer yang selector/fallback-nya bisa memilih
+    // freedom dinilai sama seperti direct.
+    //
+    // Batasan jujur: isi database geosite/geoip tidak
+    // diinspeksi (tidak ada di repo). Kategori yang dikenal
+    // memuat tujuan probe (google/gstatic/cloudflare/
+    // geolocation-!cn/all, geoip cloudflare/us/au untuk
+    // 1.1.1.1) dinilai mungkin-cocok dan ditolak bila
+    // direct; kategori lain (mis. geosite:cn, geoip:private)
+    // dinilai tidak memuat tujuan probe. Entri ext: (daftar
+    // eksternal tak dikenal isinya) dinilai mungkin-cocok.
+    // Chaining dialerProxy/proxySettings ke freedom bukan
+    // rule direct; itu sudah digerbang dialog InsecureGate.
+    // ---------------------------------------------------------------
+
+    private enum class ProbeMatch { NO, POSSIBLE, DEFINITE }
+
+    private data class ProbeFlow(
+        val label: String,
+        val host: String?,
+        val ip: String?,
+        val port: Int,
+        val network: String,
+        val isDns: Boolean
+    )
+
+    private fun probeDirectProblem(
+        root: JSONObject,
+        outbounds: JSONArray,
+        dnsServer: String,
+        socksUser: String
+    ): String? {
+        val probeDnsIp = dnsServer.trim()
+            .takeIf { parseIpv4(it) != null } ?: "1.1.1.1"
+        val flows = mutableListOf(
+            ProbeFlow(
+                "connectivitycheck.gstatic.com:80",
+                "connectivitycheck.gstatic.com", null, 80, "tcp", false
+            ),
+            ProbeFlow(
+                "example.com:80", "example.com", null, 80, "tcp", false
+            ),
+            ProbeFlow(
+                "$probeDnsIp:53 (DNS)", null, probeDnsIp, 53, "udp", true
+            )
+        )
+        if (probeDnsIp != "1.1.1.1") {
+            flows.add(
+                ProbeFlow(
+                    "1.1.1.1:53 (DNS)", null, "1.1.1.1", 53, "udp", true
+                )
+            )
+        }
+        val tagProtocol = mutableMapOf<String, String>()
+        for (i in 0 until outbounds.length()) {
+            val outbound = outbounds.optJSONObject(i) ?: continue
+            val tag = outbound.optString("tag").trim()
+            if (tag.isNotBlank()) {
+                tagProtocol[tag] =
+                    outbound.optString("protocol").trim().lowercase()
+            }
+        }
+        val routing = root.optJSONObject("routing")
+        val domainStrategy =
+            routing?.optString("domainStrategy")?.trim().orEmpty()
+        val balancers = mutableMapOf<String, JSONObject>()
+        val balancerArray = routing?.optJSONArray("balancers")
+        if (balancerArray != null) {
+            for (i in 0 until balancerArray.length()) {
+                val balancer = balancerArray.optJSONObject(i) ?: continue
+                val tag = balancer.optString("tag").trim()
+                if (tag.isNotBlank()) balancers[tag] = balancer
+            }
+        }
+        val rules = routing?.optJSONArray("rules")
+        for (flow in flows) {
+            var intercepted = false
+            if (rules != null) {
+                for (i in 0 until rules.length()) {
+                    val rule = rules.optJSONObject(i) ?: continue
+                    val untrusted = ruleDestinationUntrusted(
+                        rule, tagProtocol, balancers, flow
+                    ) ?: continue
+                    val match = ruleProbeMatch(
+                        rule, flow, domainStrategy, socksUser
+                    )
+                    if (match == ProbeMatch.NO) continue
+                    if (untrusted) {
+                        return probeDirectMessage(
+                            "rule routing direct mengarahkan " +
+                                "${flow.label} langsung tanpa tunnel"
+                        )
+                    }
+                    if (match == ProbeMatch.DEFINITE) {
+                        intercepted = true
+                        break
+                    }
+                    // Mungkin cocok ke outbound tunnel: belum
+                    // tentu menghalangi rule direct sesudahnya,
+                    // jadi penilaian lanjut (fail-closed).
+                }
+            }
+            if (intercepted) continue
+            val defaultProtocol = outbounds.optJSONObject(0)
+                ?.optString("protocol")?.trim()?.lowercase().orEmpty()
+            if (defaultProtocol == "freedom" ||
+                (flow.isDns && defaultProtocol == "dns")
+            ) {
+                return probeDirectMessage(
+                    "outbound pertamanya freedom (direct) dan " +
+                        "tidak ada rule yang mengarahkan " +
+                        "${flow.label} ke tunnel"
+                )
+            }
+        }
+        return null
+    }
+
+    private fun probeDirectMessage(sebab: String): String =
+        "JSON mentah ini mengarahkan tes koneksi langsung " +
+            "tanpa tunnel ($sebab), jadi status CONNECTED " +
+            "tidak bisa dipercaya. CONNECT dibatalkan — " +
+            "hapus/ubah rule direct itu supaya tes koneksi " +
+            "lewat tunnel, atau kosongkan kolom Raw V2Ray " +
+            "JSON untuk memakai field biasa."
+
+    /**
+     * True = tujuan rule bisa keluar tanpa tunnel untuk
+     * [flow] (freedom; dns khusus flow DNS; loopback yang
+     * masuk lagi ke inbound dan bisa ter-route ulang),
+     * false = tujuan lain, null = rule tanpa tujuan yang
+     * dikenal (core yang akan menolaknya, bukan gerbang ini).
+     */
+    private fun ruleDestinationUntrusted(
+        rule: JSONObject,
+        tagProtocol: Map<String, String>,
+        balancers: Map<String, JSONObject>,
+        flow: ProbeFlow
+    ): Boolean? {
+        fun untrustedProtocol(protocol: String?): Boolean =
+            protocol == "freedom" || protocol == "loopback" ||
+                (flow.isDns && protocol == "dns")
+        val outboundTag = rule.optString("outboundTag").trim()
+        if (outboundTag.isNotBlank()) {
+            val protocol = tagProtocol[outboundTag] ?: return null
+            return untrustedProtocol(protocol)
+        }
+        val balancerTag = rule.optString("balancerTag").trim()
+        if (balancerTag.isNotBlank()) {
+            val balancer = balancers[balancerTag] ?: return null
+            val selector = balancer.optJSONArray("selector")
+            if (selector != null) {
+                for (i in 0 until selector.length()) {
+                    val prefix = selector.optString(i)
+                    for ((tag, protocol) in tagProtocol) {
+                        if (tag.startsWith(prefix) &&
+                            untrustedProtocol(protocol)
+                        ) {
+                            return true
+                        }
+                    }
+                }
+            }
+            val fallbackTag =
+                balancer.optString("fallbackTag").trim()
+            if (fallbackTag.isNotBlank() &&
+                untrustedProtocol(tagProtocol[fallbackTag])
+            ) {
+                return true
+            }
+            return false
+        }
+        return null
+    }
+
+    /** Cocok-tidaknya satu rule dengan satu tujuan probe. */
+    private fun ruleProbeMatch(
+        rule: JSONObject,
+        flow: ProbeFlow,
+        domainStrategy: String,
+        socksUser: String
+    ): ProbeMatch {
+        val groups = mutableListOf<ProbeMatch>()
+        val network = rule.optString("network").trim().lowercase()
+        if (network.isNotBlank()) {
+            val parts = network.split(',').map { it.trim() }
+            groups.add(
+                when {
+                    flow.network in parts -> ProbeMatch.DEFINITE
+                    parts.all { it == "tcp" || it == "udp" } ->
+                        ProbeMatch.NO
+                    else -> ProbeMatch.POSSIBLE
+                }
+            )
+        }
+        portMatch(rule.opt("port"), flow.port)?.let { groups.add(it) }
+        // Port sumber probe = ephemeral, tidak diketahui:
+        // pembatas sourcePort dinilai mungkin-cocok kecuali
+        // rentangnya mencakup semua port.
+        val sourcePort = rule.opt("sourcePort")
+        if (sourcePort != null &&
+            sourcePort.toString().isNotBlank()
+        ) {
+            groups.add(
+                if (portRangesCoverAll(sourcePort)) {
+                    ProbeMatch.DEFINITE
+                } else {
+                    ProbeMatch.POSSIBLE
+                }
+            )
+        }
+        val sources = stringList(rule.opt("source"))
+        if (sources.isNotEmpty()) {
+            // Sumber probe = SOCKS lokal kita sendiri.
+            groups.add(
+                orMatch(sources.map { ipEntryMatch(it, "127.0.0.1") })
+            )
+        }
+        val users = stringList(rule.opt("user"))
+        if (users.isNotEmpty()) {
+            groups.add(
+                if (socksUser.isNotBlank() && socksUser in users) {
+                    ProbeMatch.DEFINITE
+                } else {
+                    ProbeMatch.NO
+                }
+            )
+        }
+        // protocol butuh sniffing; inbound SOCKS kita tidak
+        // mengaktifkannya, jadi rule protocol tidak pernah
+        // cocok untuk probe. process/attrs tidak bisa
+        // dinilai di sini: mungkin-cocok (fail-closed).
+        if (stringList(rule.opt("protocol")).isNotEmpty()) {
+            groups.add(ProbeMatch.NO)
+        }
+        if (rule.has("process") || rule.has("attrs")) {
+            groups.add(ProbeMatch.POSSIBLE)
+        }
+        val domains = stringList(rule.opt("domain"))
+        val ips = stringList(rule.opt("ip"))
+        if (domains.isNotEmpty() || ips.isNotEmpty()) {
+            // domain + ip dalam satu rule Xray = ATAU
+            // (salah satu cocok sudah cukup).
+            val destination = mutableListOf<ProbeMatch>()
+            if (domains.isNotEmpty()) {
+                val host = flow.host
+                destination.add(
+                    if (host == null) {
+                        ProbeMatch.NO
+                    } else {
+                        orMatch(
+                            domains.map { domainEntryMatch(it, host) }
+                        )
+                    }
+                )
+            }
+            if (ips.isNotEmpty()) {
+                val flowIp = flow.ip
+                destination.add(
+                    if (flowIp != null) {
+                        orMatch(ips.map { ipEntryMatch(it, flowIp) })
+                    } else if (domainStrategy.isBlank() ||
+                        domainStrategy.equals("AsIs", ignoreCase = true)
+                    ) {
+                        // AsIs: tujuan domain tidak diresolusi
+                        // untuk matcher ip.
+                        ProbeMatch.NO
+                    } else {
+                        // IPOnDemand/IPIfNonMatch: host probe
+                        // diresolusi lalu matcher ip dinilai.
+                        // Hanya entri seluas semua/kategori
+                        // probe yang dinilai mungkin-cocok;
+                        // CIDR spesifik dinilai bukan IP host
+                        // probe (batasan dicatat di kepala
+                        // gerbang ini).
+                        orMatch(ips.map { ipEntryMatchForHost(it) })
+                    }
+                )
+            }
+            groups.add(orMatch(destination))
+        }
+        return andMatch(groups)
+    }
+
+    private fun andMatch(groups: List<ProbeMatch>): ProbeMatch =
+        when {
+            groups.any { it == ProbeMatch.NO } -> ProbeMatch.NO
+            groups.all { it == ProbeMatch.DEFINITE } ->
+                ProbeMatch.DEFINITE
+            else -> ProbeMatch.POSSIBLE
+        }
+
+    private fun orMatch(parts: List<ProbeMatch>): ProbeMatch =
+        when {
+            parts.any { it == ProbeMatch.DEFINITE } ->
+                ProbeMatch.DEFINITE
+            parts.any { it == ProbeMatch.POSSIBLE } ->
+                ProbeMatch.POSSIBLE
+            else -> ProbeMatch.NO
+        }
+
+    private fun stringList(value: Any?): List<String> = when (value) {
+        is JSONArray -> (0 until value.length())
+            .map { value.optString(it) }
+        is String -> if (value.isBlank()) emptyList() else listOf(value)
+        else -> emptyList()
+    }
+
+    /** Null = tidak ada pembatas port. */
+    private fun portMatch(value: Any?, port: Int): ProbeMatch? {
+        if (value == null) return null
+        val text = value.toString().trim()
+        if (text.isBlank()) return null
+        var sawValid = false
+        for (part in text.split(',')) {
+            val range = part.trim().split('-')
+            val low = range.getOrNull(0)?.trim()?.toIntOrNull()
+            val high = if (range.size > 1) {
+                range[1].trim().toIntOrNull()
+            } else {
+                low
+            }
+            if (low == null || high == null) continue
+            sawValid = true
+            if (port in low..high) return ProbeMatch.DEFINITE
+        }
+        return if (sawValid) ProbeMatch.NO else ProbeMatch.POSSIBLE
+    }
+
+    private fun portRangesCoverAll(value: Any): Boolean {
+        val text = value.toString().replace(" ", "")
+        return text.split(',').any {
+            it == "0-65535" || it == "1-65535"
+        }
+    }
+
+    private fun domainEntryMatch(
+        entry: String,
+        host: String
+    ): ProbeMatch {
+        val e = entry.trim().lowercase()
+        return when {
+            e.isBlank() -> ProbeMatch.DEFINITE
+            e.startsWith("geosite:") ->
+                if (geositeMayContainProbe(e.removePrefix("geosite:"))) {
+                    ProbeMatch.POSSIBLE
+                } else {
+                    ProbeMatch.NO
+                }
+            e.startsWith("ext:") -> ProbeMatch.POSSIBLE
+            e.startsWith("full:") ->
+                if (e.removePrefix("full:") == host) {
+                    ProbeMatch.DEFINITE
+                } else {
+                    ProbeMatch.NO
+                }
+            e.startsWith("domain:") -> {
+                val value = e.removePrefix("domain:")
+                if (host == value || host.endsWith(".$value")) {
+                    ProbeMatch.DEFINITE
+                } else {
+                    ProbeMatch.NO
+                }
+            }
+            e.startsWith("keyword:") ->
+                if (host.contains(e.removePrefix("keyword:"))) {
+                    ProbeMatch.DEFINITE
+                } else {
+                    ProbeMatch.NO
+                }
+            e.startsWith("regexp:") -> try {
+                if (Regex(e.removePrefix("regexp:"))
+                        .containsMatchIn(host)
+                ) {
+                    ProbeMatch.DEFINITE
+                } else {
+                    ProbeMatch.NO
+                }
+            } catch (ex: Exception) {
+                ProbeMatch.POSSIBLE
+            }
+            // Tanpa prefix = keyword (substring) di Xray.
+            else -> if (host.contains(e)) {
+                ProbeMatch.DEFINITE
+            } else {
+                ProbeMatch.NO
+            }
+        }
+    }
+
+    private fun geositeMayContainProbe(category: String): Boolean {
+        val c = category.trim()
+        return c == "all" || c == "geolocation-!cn" ||
+            c.contains("google") || c.contains("gstatic") ||
+            c.contains("cloudflare") || c.contains("example")
+    }
+
+    private fun ipEntryMatch(entry: String, ip: String): ProbeMatch {
+        val e = entry.trim().lowercase()
+        return when {
+            e.isBlank() -> ProbeMatch.POSSIBLE
+            e.startsWith("geoip:") ->
+                geoipMatch(e.removePrefix("geoip:"), ip)
+            e.startsWith("ext:") -> ProbeMatch.POSSIBLE
+            else -> {
+                val target = parseIpv4(ip) ?: return ProbeMatch.NO
+                val slash = e.indexOf('/')
+                val networkText =
+                    if (slash >= 0) e.substring(0, slash) else e
+                val prefix = if (slash >= 0) {
+                    e.substring(slash + 1).toIntOrNull()
+                } else {
+                    32
+                }
+                val network = parseIpv4(networkText)
+                when {
+                    // Entri IPv6 tidak memuat tujuan IPv4 probe.
+                    networkText.contains(':') -> ProbeMatch.NO
+                    network == null || prefix == null ||
+                        prefix !in 0..32 -> ProbeMatch.POSSIBLE
+                    prefix == 0 -> ProbeMatch.DEFINITE
+                    else -> {
+                        val mask = (0xFFFFFFFFL shl (32 - prefix)) and
+                            0xFFFFFFFFL
+                        if ((target and mask) == (network and mask)) {
+                            ProbeMatch.DEFINITE
+                        } else {
+                            ProbeMatch.NO
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Matcher ip untuk tujuan host sesudah resolusi. */
+    private fun ipEntryMatchForHost(entry: String): ProbeMatch {
+        val e = entry.trim().lowercase()
+        return when {
+            e == "0.0.0.0/0" || e == "::/0" ||
+                e == "geoip:all" || e == "geoip:geolocation-!cn" ||
+                e.startsWith("ext:") -> ProbeMatch.POSSIBLE
+            else -> ProbeMatch.NO
+        }
+    }
+
+    private fun geoipMatch(category: String, ip: String): ProbeMatch =
+        when (category.trim()) {
+            "all" -> ProbeMatch.DEFINITE
+            "private" ->
+                if (isPrivateIpv4(ip)) {
+                    ProbeMatch.DEFINITE
+                } else {
+                    ProbeMatch.NO
+                }
+            "cloudflare" ->
+                if (ip == "1.1.1.1" || ip == "1.0.0.1") {
+                    ProbeMatch.DEFINITE
+                } else {
+                    ProbeMatch.NO
+                }
+            "geolocation-!cn" ->
+                if (isPrivateIpv4(ip)) {
+                    ProbeMatch.NO
+                } else {
+                    ProbeMatch.POSSIBLE
+                }
+            // 1.1.1.1 anycast terdaftar AU/US di basis data
+            // geoip umum; kategori negara lain dinilai tidak
+            // memuatnya (batasan di kepala gerbang).
+            "us", "au" ->
+                if (ip == "1.1.1.1") {
+                    ProbeMatch.POSSIBLE
+                } else {
+                    ProbeMatch.NO
+                }
+            else -> ProbeMatch.NO
+        }
+
+    private fun isPrivateIpv4(ip: String): Boolean {
+        val value = parseIpv4(ip) ?: return false
+        val a = (value shr 24) and 0xFF
+        val b = (value shr 16) and 0xFF
+        return a == 10L || a == 127L ||
+            (a == 172L && b in 16L..31L) ||
+            (a == 192L && b == 168L) ||
+            (a == 169L && b == 254L) ||
+            (a == 100L && b in 64L..127L)
+    }
+
+    /** IPv4 literal -> nilai 32-bit, null bila bukan. */
+    private fun parseIpv4(text: String): Long? {
+        val parts = text.trim().split('.')
+        if (parts.size != 4) return null
+        var value = 0L
+        for (part in parts) {
+            if (part.isEmpty() || part.length > 3 ||
+                !part.all { it.isDigit() }
+            ) {
+                return null
+            }
+            val octet = part.toLong()
+            if (octet > 255) return null
+            value = (value shl 8) or octet
+        }
+        return value
     }
 
     /** Outbound tunnel pertama (urutan = prioritas Xray). */

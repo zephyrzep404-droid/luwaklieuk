@@ -4,6 +4,7 @@ import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.V2RayTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -378,5 +379,281 @@ class InsecureGateTest {
         """.trimIndent()
         val c = config(TunnelMode.V2RAY, raw = raw)
         assertTrue(InsecureGate.assess(c).isNotEmpty())
+    }
+
+    // Batch 42 point 4: konfig tanpa enkripsi.
+    private fun v2ray(
+        protocol: V2RayProtocol,
+        v2rayTls: Boolean = false,
+        useTls: Boolean = false,
+        reality: Boolean = false,
+        allowInsecure: Boolean = false,
+        method: String = "aes-128-gcm",
+        transport: V2RayTransport = V2RayTransport.RAW,
+        useSlowDns: Boolean = false,
+        sni: String = "server.example.com"
+    ) = config(
+        TunnelMode.V2RAY, allowInsecure = allowInsecure,
+        useTls = useTls, sni = sni
+    ).copy(
+        v2rayProtocol = protocol,
+        v2rayTls = v2rayTls,
+        v2rayReality = reality,
+        v2rayMethod = method,
+        v2rayTransport = transport,
+        useSlowDns = useSlowDns
+    )
+
+    @Test
+    fun trojanTanpaTlsDigerbangTlsRealityTidak() {
+        val polos = InsecureGate.assess(
+            v2ray(V2RayProtocol.TROJAN)
+        )
+        assertEquals(1, polos.size)
+        assertTrue(polos[0].contains("Trojan ini tanpa TLS"))
+        assertTrue(polos[0].contains("tampil sekali"))
+        assertTrue(
+            InsecureGate.assess(
+                v2ray(V2RayProtocol.TROJAN, v2rayTls = true)
+            ).isEmpty()
+        )
+        // useTls saja = TLS efektif builder, tidak polos.
+        assertTrue(
+            InsecureGate.assess(
+                v2ray(V2RayProtocol.TROJAN, useTls = true)
+            ).isEmpty()
+        )
+        assertTrue(
+            InsecureGate.assess(
+                v2ray(V2RayProtocol.TROJAN, reality = true)
+            ).isEmpty()
+        )
+        // allowInsecure + TLS: alasan sertifikat saja,
+        // tidak dobel alasan polos.
+        assertEquals(
+            1,
+            InsecureGate.assess(
+                v2ray(
+                    V2RayProtocol.TROJAN, v2rayTls = true,
+                    allowInsecure = true
+                )
+            ).size
+        )
+        // allowInsecure tersimpan tanpa TLS tidak efektif;
+        // yang digerbang alasan polosnya saja.
+        val storedOnly = InsecureGate.assess(
+            v2ray(
+                V2RayProtocol.TROJAN,
+                allowInsecure = true
+            )
+        )
+        assertEquals(1, storedOnly.size)
+        assertTrue(storedOnly[0].contains("tanpa TLS"))
+    }
+
+    @Test
+    fun vlessSecurityNoneDigerbangTlsRealityTidak() {
+        val polos = InsecureGate.assess(
+            v2ray(V2RayProtocol.VLESS)
+        )
+        assertEquals(1, polos.size)
+        assertTrue(polos[0].contains("security none"))
+        assertTrue(
+            InsecureGate.assess(
+                v2ray(V2RayProtocol.VLESS, v2rayTls = true)
+            ).isEmpty()
+        )
+        assertTrue(
+            InsecureGate.assess(
+                v2ray(V2RayProtocol.VLESS, useTls = true)
+            ).isEmpty()
+        )
+        assertTrue(
+            InsecureGate.assess(
+                v2ray(V2RayProtocol.VLESS, reality = true)
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun slowDnsTempelanSahTidakDigerbangPolos() {
+        // WS tanpa TLS di dalam DNSTT terenkripsi bukan
+        // konfig polos (SlowDnsV2Ray mewajibkan bentuk
+        // ini). Transport RAW = kombinasi tidak sah,
+        // tetap digerbang (validator menolaknya juga).
+        listOf(
+            V2RayProtocol.TROJAN, V2RayProtocol.VLESS
+        ).forEach { protocol ->
+            assertTrue(
+                InsecureGate.assess(
+                    v2ray(
+                        protocol,
+                        transport =
+                            V2RayTransport.WEBSOCKET,
+                        useSlowDns = true
+                    )
+                ).isEmpty()
+            )
+            assertEquals(
+                1,
+                InsecureGate.assess(
+                    v2ray(
+                        protocol,
+                        transport = V2RayTransport.RAW,
+                        useSlowDns = true
+                    )
+                ).size
+            )
+        }
+    }
+
+    @Test
+    fun shadowsocksPlainLegacyDigerbangAeadTidak() {
+        listOf(
+            "plain", "none", " Plain ",
+            "aes-128-ctr", "aes-192-ctr", "aes-256-ctr",
+            "aes-128-cfb", "aes-192-cfb", "aes-256-cfb"
+        ).forEach { method ->
+            val standalone = config(
+                TunnelMode.SHADOWSOCKS
+            ).copy(
+                v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
+                v2rayMethod = method
+            )
+            assertEquals(
+                method, 1,
+                InsecureGate.assess(standalone).size
+            )
+            assertEquals(
+                method, 1,
+                InsecureGate.assess(
+                    v2ray(
+                        V2RayProtocol.SHADOWSOCKS,
+                        method = method
+                    )
+                ).size
+            )
+        }
+        listOf(
+            "aes-128-gcm", "aes-256-gcm",
+            "chacha20-poly1305", "xchacha20-poly1305",
+            "2022-blake3-aes-128-gcm",
+            "2022-blake3-aes-256-gcm",
+            "2022-blake3-chacha20-poly1305"
+        ).forEach { method ->
+            assertTrue(
+                method,
+                InsecureGate.assess(
+                    config(TunnelMode.SHADOWSOCKS).copy(
+                        v2rayProtocol =
+                            V2RayProtocol.SHADOWSOCKS,
+                        v2rayMethod = method
+                    )
+                ).isEmpty()
+            )
+        }
+        // Legacy di luar dukungan builder gagal jujur di
+        // validate(), bukan dialog polos.
+        assertTrue(
+            InsecureGate.assess(
+                config(TunnelMode.SHADOWSOCKS).copy(
+                    v2rayProtocol =
+                        V2RayProtocol.SHADOWSOCKS,
+                    v2rayMethod = "rc4-md5"
+                )
+            ).isEmpty()
+        )
+        // Teks legacy jujur: terenkripsi, tanpa
+        // autentikasi — bukan "tanpa enkripsi".
+        val legacy = InsecureGate.assess(
+            config(TunnelMode.SHADOWSOCKS).copy(
+                v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
+                v2rayMethod = "aes-256-cfb"
+            )
+        )
+        assertTrue(legacy[0].contains("enkripsi legacy"))
+        assertTrue(legacy[0].contains("tanpa autentikasi"))
+    }
+
+    @Test
+    fun socks5HttpPolosSelaluDigerbang() {
+        // Flag TLS/REALITY tersimpan saja untuk dua
+        // protokol ini (builder tidak membangun
+        // streamSettings), jadi tetap polos.
+        listOf(
+            V2RayProtocol.SOCKS5, V2RayProtocol.HTTP
+        ).forEach { protocol ->
+            assertEquals(
+                1,
+                InsecureGate.assess(v2ray(protocol)).size
+            )
+            assertEquals(
+                1,
+                InsecureGate.assess(
+                    v2ray(
+                        protocol, v2rayTls = true,
+                        useTls = true, reality = true
+                    )
+                ).size
+            )
+        }
+    }
+
+    @Test
+    fun diLuarCakupanPoint4TidakDigerbang() {
+        // Batas cakupan persis batch 42 point 4: VMess
+        // tanpa TLS dan outbound raw JSON polos BELUM
+        // dicakup gerbang ini.
+        assertTrue(
+            InsecureGate.assess(
+                v2ray(V2RayProtocol.VMESS)
+            ).isEmpty()
+        )
+        val raw = """
+            {"outbounds":[
+              {"tag":"proxy","protocol":"vless",
+               "streamSettings":{"security":"none"}}]}
+        """.trimIndent()
+        assertTrue(
+            InsecureGate.assess(
+                config(TunnelMode.V2RAY, raw = raw)
+            ).isEmpty()
+        )
+        // SSH Direct terenkripsi SSH sendiri.
+        assertTrue(
+            InsecureGate.assess(
+                config(TunnelMode.SSH_DIRECT)
+            ).isEmpty()
+        )
+    }
+
+    @Test
+    fun sidikJariBerubahSaatMethodAtauTransportDiedit() {
+        val base = config(TunnelMode.SHADOWSOCKS).copy(
+            v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
+            v2rayMethod = "plain"
+        )
+        val basePrint =
+            InsecureApprovalStore.fingerprint(base)
+        assertTrue(
+            InsecureApprovalStore.fingerprint(
+                base.copy(v2rayMethod = "aes-128-gcm")
+            ) != basePrint
+        )
+        assertTrue(
+            InsecureApprovalStore.fingerprint(
+                base.copy(
+                    v2rayTransport =
+                        V2RayTransport.WEBSOCKET
+                )
+            ) != basePrint
+        )
+        // Beda huruf/spasi method = konfig sama.
+        assertEquals(
+            basePrint,
+            InsecureApprovalStore.fingerprint(
+                base.copy(v2rayMethod = " PLAIN ")
+            )
+        )
     }
 }

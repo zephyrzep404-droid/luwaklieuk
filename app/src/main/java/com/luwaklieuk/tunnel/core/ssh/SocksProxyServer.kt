@@ -60,8 +60,11 @@ import java.util.concurrent.atomic.AtomicLong
  * tidak membuka channel direct-tcpip IPv6 ("channel is
  * not opened" berulang) sementara IPv4/DNS/HTTP sehat —
  * aplikasi yang prefer IPv6 terasa tidak bisa
- * internetan. TUN jalur SSH juga IPv4 saja
- * (LuwakVpnService.tunSupportsIpv6); penolakan di sini
+ * internetan. Sejak point 2 audit v0.2.44 TUN jalur
+ * SSH/SlowDNS membawa blackhole ::/0 (TunIpv6Policy):
+ * IPv6 aplikasi masuk TUN -> hev -> SOCKS ini, dan
+ * penolakan cepat di sinilah yang membuatnya jatuh ke
+ * IPv4 alih-alih bocor ke jaringan asli; sekaligus
  * jaring pengaman untuk klien SOCKS langsung.
  *
  * Batas jujur: UDPGW BUKAN protokol UDP Custom dan akun

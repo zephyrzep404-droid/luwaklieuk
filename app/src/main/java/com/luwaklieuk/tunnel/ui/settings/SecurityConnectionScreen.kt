@@ -165,7 +165,7 @@ fun SecurityConnectionScreen(
             )
         }
 
-        SecurityCard(title = "PERINGATAN SERTIFIKAT") {
+        SecurityCard(title = "PERINGATAN KEAMANAN KONFIG") {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -182,8 +182,10 @@ fun SecurityConnectionScreen(
                     )
                     Text(
                         tr(
-                            "Dialog sertifikat tidak " +
-                                "ditampilkan untuk konfig " +
+                            "Dialog peringatan keamanan " +
+                                "(sertifikat / tanpa " +
+                                "enkripsi) tidak ditampilkan " +
+                                "untuk konfig " +
                                 "tersebut. Reset untuk " +
                                 "menampilkan peringatan lagi " +
                                 "pada CONNECT berikutnya."
@@ -354,7 +356,7 @@ fun SecurityConnectionScreen(
         AlertDialog(
             onDismissRequest = { pendingApprovalReset = false },
             title = {
-                Text(tr("Reset persetujuan sertifikat?"))
+                Text(tr("Reset persetujuan peringatan keamanan?"))
             },
             text = {
                 Text(

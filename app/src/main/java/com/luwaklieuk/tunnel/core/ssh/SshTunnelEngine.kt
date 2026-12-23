@@ -12,6 +12,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.mode.BaseTunnelEngine
 import com.luwaklieuk.tunnel.core.mode.EngineResult
+import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import java.io.InputStream
 import java.lang.ref.WeakReference
 import java.net.Socket
@@ -35,8 +36,12 @@ import java.net.Socket
  *     "direct-tcpip". UDP ASSOCIATE: DNS via DNS-over-TCP,
  *     UDP non-DNS via UDPGW/BadVPN bila server mendukung
  *     (0.1.32, bukan protokol UDP Custom).
- *  5. Latensi ASLI terukur dari mulai connect sampai session
- *     terhubung + SOCKS jalan.
+ *  5. Probe forwarding lewat SOCKS lokal (point 1 audit
+ *     v0.2.44): Started hanya sesudah direct-tcpip terbukti
+ *     jalan (HTTP, cadangan DNS); auth OK tapi forwarding
+ *     ditolak = Failed jujur, bukan CONNECTED palsu.
+ *  6. Latensi ASLI terukur dari mulai connect sampai session
+ *     terhubung + SOCKS jalan (sebelum probe).
  *
  * Socket TCP-nya sendiri dibuka SshSocketConnector (bersama
  * keempat mode): Custom IP mengganti alamat TCP tujuan, Proxy
@@ -402,6 +407,17 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             proxy.start()
             socksProxy = proxy
             val ms = System.currentTimeMillis() - t0
+            // Point 1 audit v0.2.44: auth OK belum bukti
+            // forwarding jalan — server bisa menolak
+            // direct-tcpip dan status jadi CONNECTED palsu.
+            // Buktikan lewat SOCKS lokal SEBELUM Started
+            // (status masih CONNECTING, TUN belum naik);
+            // gagal = Failed jujur lewat catch di bawah yang
+            // membersihkan SOCKS + sesi. Berlaku 4 mode SSH
+            // dan SlowDNS (runner internalnya subclass ini).
+            // lastAttemptAuthOk sudah true, jadi kegagalan
+            // probe tidak memicu retry handshake TLS.
+            probeForwarding(config, onLog)
             afterConnect(config, onLog, ms)
             EngineResult.Started
         } catch (e: Exception) {
@@ -429,6 +445,125 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             } else rawReason
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             EngineResult.Failed(reason)
+        }
+    }
+
+    /**
+     * Buktikan TCP forwarding (direct-tcpip) benar-benar
+     * jalan lewat SOCKS lokal sesi ini (point 1 audit
+     * v0.2.44, pola probe Xray/Hysteria2): HTTP GET dua
+     * host cek konektivitas; bila HTTP gagal, DNS lewat
+     * SOCKS UDP (di jalur SSH diteruskan sebagai
+     * DNS-over-TCP, jadi tetap membuktikan channel
+     * direct-tcpip) sebagai cadangan supaya server yang
+     * memblokir port 80/host probe tidak langsung divonis
+     * mati. Keduanya gagal -> lempar alasan jujur
+     * [SshForwardingProbe.failureReason]; pemanggil
+     * (startOnce) membersihkan SOCKS + sesi dan
+     * mengembalikan Failed, status tidak pernah CONNECTED.
+     *
+     * Blocking di thread background service; tiap socket
+     * ber-timeout ([SshForwardingProbe.timeoutMs], lebih
+     * longgar untuk SlowDNS). Batal user menang: stop()
+     * menutup SOCKS + sesi sehingga probe ikut gagal, dan
+     * stopRequested diperiksa sebelum/sesudah probe supaya
+     * sebabnya dilaporkan sebagai dibatalkan, bukan
+     * forwarding ditolak.
+     */
+    private fun probeForwarding(
+        config: LuwakConfig,
+        onLog: (LogLine) -> Unit
+    ) {
+        if (stopRequested) {
+            throw IllegalStateException(
+                "Dibatalkan user saat membuktikan forwarding SSH"
+            )
+        }
+        val slowDns = slowDnsListenerPort != null
+        val timeoutMs = SshForwardingProbe.timeoutMs(slowDns)
+        onLog(
+            LogLine(
+                "Auth SSH OK. Membuktikan forwarding lewat " +
+                    "SOCKS lokal sebelum TERHUBUNG" +
+                    if (slowDns) {
+                        " (SlowDNS lambat, batas probe " +
+                            "${timeoutMs / 1000} detik per tes)"
+                    } else {
+                        ""
+                    } +
+                    " — DISCONNECT untuk membatalkan",
+                LogKind.CYAN
+            )
+        )
+        val http = try {
+            ConnectivityTest.httpViaSocks(
+                config.socksPort,
+                config.localSocksUser,
+                config.localSocksPass,
+                timeoutMs
+            )
+        } catch (e: Exception) {
+            false to "HTTP gagal: " +
+                (e.message ?: e.javaClass.simpleName)
+        }
+        if (stopRequested) {
+            throw IllegalStateException(
+                "Dibatalkan user saat membuktikan forwarding SSH"
+            )
+        }
+        if (http.first) {
+            onLog(
+                LogLine(
+                    "Forwarding terbukti jalan (${http.second})",
+                    LogKind.CYAN
+                )
+            )
+            return
+        }
+        onLog(
+            LogLine(
+                "Probe forwarding HTTP belum lolos " +
+                    "(${http.second}) — mencoba probe DNS " +
+                    "lewat tunnel, status tetap CONNECTING",
+                LogKind.NORMAL
+            )
+        )
+        val dns = try {
+            ConnectivityTest.dnsViaSocksUdp(
+                config.socksPort,
+                SshForwardingProbe.dnsServerFor(config.dnsServer),
+                config.localSocksUser,
+                config.localSocksPass,
+                timeoutMs
+            )
+        } catch (e: Exception) {
+            false to "DNS gagal: " +
+                (e.message ?: e.javaClass.simpleName)
+        }
+        if (stopRequested) {
+            throw IllegalStateException(
+                "Dibatalkan user saat membuktikan forwarding SSH"
+            )
+        }
+        when (SshForwardingProbe.verdict(http.first, dns.first)) {
+            SshForwardingProbe.Verdict.HTTP_OK -> Unit
+            SshForwardingProbe.Verdict.DNS_OK_HTTP_FAILED ->
+                onLog(
+                    LogLine(
+                        "Forwarding terbukti jalan lewat DNS " +
+                            "(${dns.second}); probe HTTP tadi " +
+                            "gagal — TCP/port 80 atau host " +
+                            "probe mungkin diblokir " +
+                            "konfig/server",
+                        LogKind.CYAN
+                    )
+                )
+            SshForwardingProbe.Verdict.FAILED ->
+                throw IllegalStateException(
+                    SshForwardingProbe.failureReason(
+                        modeName, http.second, dns.second
+                    )
+                )
         }
     }
 

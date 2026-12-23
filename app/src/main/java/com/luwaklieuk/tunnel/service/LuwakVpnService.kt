@@ -53,6 +53,7 @@ import com.luwaklieuk.tunnel.widget.LuwakWidgetProvider
 import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnHostProvider
+import com.luwaklieuk.tunnel.core.openvpn.OpenVpnRouteGate
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnTunHost
 import java.math.BigInteger
 import java.net.Inet4Address
@@ -69,25 +70,13 @@ private val SSH_MODES = setOf(
     TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD
 )
 
-/**
- * Mode yang SOCKS core-nya sanggup membuka koneksi IPv6
- * keluar (Xray / Hysteria2): TUN dual-stack aman.
- * Jalur SSH (termasuk SlowDNS = SSH over DNSTT) TIDAK:
- * bukti log perangkat 0.1.39 — DNS + HTTP IPv4 OK, tapi
- * semua channel direct-tcpip ke alamat IPv6 gagal
- * "channel is not opened" (server SSH akun tidak membuka
- * channel IPv6), dan aplikasi yang prefer IPv6 terasa
- * tidak bisa internetan. Untuk jalur SSH TUN dibuat
- * IPv4 saja (0.1.42): IPv6 tidak diarahkan ke tunnel,
- * jawaban AAAA disaring di SOCKS DNS, aplikasi jatuh
- * ke IPv4. OpenVPN tidak lewat establishTun (TUN core
- * sendiri), jadi tidak terpengaruh helper ini.
- */
-private fun tunSupportsIpv6(mode: TunnelMode): Boolean =
-    mode == TunnelMode.V2RAY ||
-        mode == TunnelMode.SHADOWSOCKS ||
-        mode == TunnelMode.WIREGUARD ||
-        mode == TunnelMode.HYSTERIA2
+// Kebijakan IPv6 TUN per mode ada di TunIpv6Policy
+// (point 2 audit v0.2.44): dual-stack untuk core yang
+// sanggup IPv6 keluar (Xray/Hysteria2), blackhole ::/0
+// untuk jalur SSH/SlowDNS supaya IPv6 aplikasi tidak
+// bocor ke jaringan asli di jaringan dual-stack (dulu
+// TUN SSH IPv4 saja sejak 0.1.42 — IPv6 tidak diarahkan
+// ke tunnel, tapi juga tidak ditutup).
 
 /**
  * VpnService Luwaklieuk — BENERAN, untuk semua mode ber-engine.
@@ -1472,7 +1461,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 val forwarding = fwd.start(
                     fd,
                     effectiveConfig.socksPort,
-                    tunSupportsIpv6(effectiveConfig.mode),
+                    TunIpv6Policy.hasIpv6Route(effectiveConfig.mode),
                     { line -> TunnelLogBus.emit(line) },
                     effectiveConfig.localSocksUser,
                     effectiveConfig.localSocksPass
@@ -2156,15 +2145,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         )
                     }
                 }
-                if (routeCount == 0) {
-                    onLog(
-                        LogLine(
-                            "OpenVPN: tidak ada route TUN (server " +
-                                "tidak push route/reroute) — " +
-                                "trafik aplikasi tidak masuk tunnel",
-                            LogKind.PINK
-                        )
-                    )
+                // Batch 42 point 6: route nol = gagal jujur,
+                // bukan CONNECTED kosong. Return -1 ke core
+                // (pola yang sama dengan alamat TUN kosong di
+                // atas) membatalkan establish sebelum event
+                // CONNECTED, jadi status tidak pernah hijau
+                // padahal trafik tidak masuk tunnel. Ini juga
+                // berlaku saat reconnect membangun ulang TUN.
+                OpenVpnRouteGate.failureReason(routeCount)?.let {
+                    onLog(LogLine(it, LogKind.PINK))
+                    return -1
                 }
                 val dnsUsed = applyDns(builder, snapshot.dnsServers)
                 for (domain in snapshot.searchDomains) {
@@ -2569,43 +2559,92 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         excludedServerIps: List<String> = emptyList()
     ): ParcelFileDescriptor? {
         return try {
-            val dns = config.dnsServer.ifBlank { "1.1.1.1" }
-            val ipv6Tun = tunSupportsIpv6(config.mode)
+            val ipv6Policy = TunIpv6Policy.forMode(config.mode)
+            // DNS IPv6 literal di jalur blackhole akan masuk
+            // TUN lalu dibuang SOCKS (query sistem mati
+            // total); ganti 1.1.1.1 dan katakan di log.
+            // Dual-stack tetap memakai DNS IPv6 apa adanya.
+            val rawDns = config.dnsServer.ifBlank { "1.1.1.1" }
+            val dns = if (
+                ipv6Policy == TunIpv6Policy.Ipv6Tun.BLACKHOLE &&
+                ':' in rawDns && isIpLiteral(rawDns.trim())
+            ) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "DNS konfig IPv6 ($rawDns) tidak bisa " +
+                            "dipakai di jalur SSH/SlowDNS " +
+                            "(IPv6 ditutup di tunnel) — " +
+                            "memakai 1.1.1.1 untuk sesi ini",
+                        LogKind.PINK
+                    )
+                )
+                "1.1.1.1"
+            } else {
+                rawDns
+            }
             val builder = Builder()
                 .setSession("Luwaklieuk")
                 .addAddress("10.8.0.2", 32)
                 .addDnsServer(dns)
                 .setMtu(1500)
-            if (ipv6Tun) {
-                // Dual-stack: alamat + route IPv6 supaya
-                // trafik IPv6 aplikasi masuk TUN juga (hev
-                // tunnel.ipv6 fd00::2), bukan bocor di luar
-                // tunnel. Hanya mode yang core SOCKS-nya
-                // sanggup IPv6 keluar (lihat tunSupportsIpv6).
-                builder.addAddress("fd00::2", 128)
-                builder.addRoute("::", 0)
-            } else {
-                // Jalur SSH/SlowDNS (0.1.42): TUN IPv4 saja.
-                // Tanpa alamat/route IPv6 di VPN, aplikasi
-                // tidak punya jalur IPv6 lewat tunnel dan
-                // jatuh ke IPv4 — bukan blackhole channel
-                // IPv6 yang gagal berulang seperti log
-                // perangkat 0.1.39. AAAA juga disaring di
-                // SOCKS DNS (SocksProxyServer).
-                TunnelLogBus.emit(
-                    LogLine(
-                        "Mode ${config.mode.engineName}: TUN IPv4 " +
-                            "saja — IPv6 tidak diarahkan ke tunnel " +
-                            "(server SSH tidak membuka channel " +
-                            "IPv6), aplikasi memakai IPv4",
-                        LogKind.CYAN
+            when (ipv6Policy) {
+                TunIpv6Policy.Ipv6Tun.DUAL_STACK -> {
+                    // Dual-stack: alamat + route IPv6 supaya
+                    // trafik IPv6 aplikasi masuk TUN juga
+                    // (hev tunnel.ipv6 fd00::2) dan diteruskan
+                    // core yang sanggup IPv6 keluar, bukan
+                    // bocor di luar tunnel.
+                    builder.addAddress("fd00::2", 128)
+                    builder.addRoute("::", 0)
+                }
+                TunIpv6Policy.Ipv6Tun.BLACKHOLE -> {
+                    // Jalur SSH/SlowDNS (point 2 audit
+                    // v0.2.44): server SSH tidak membuka
+                    // channel IPv6 (log perangkat 0.1.39),
+                    // tapi tanpa route ::/0 aplikasi di
+                    // jaringan dual-stack bisa memakai IPv6
+                    // asli di luar VPN. Route blackhole ini
+                    // memasukkan IPv6 aplikasi ke TUN; hev
+                    // (tunnel.ipv6 fd00::2) meneruskannya ke
+                    // SOCKS lokal yang menolak CEPAT (TCP
+                    // refused, UDP dibuang, AAAA disaring
+                    // kosong di SocksProxyServer) sehingga
+                    // aplikasi jatuh ke IPv4 — gagal jujur,
+                    // bukan bocor. App sendiri dikecualikan
+                    // dari TUN, jadi socket engine/proses
+                    // anak tidak ikut ter-blackhole.
+                    builder.addAddress("fd00::2", 128)
+                    builder.addRoute("::", 0)
+                    TunnelLogBus.emit(
+                        LogLine(
+                            "Mode ${config.mode.engineName}: " +
+                                "IPv6 ditutup di dalam tunnel " +
+                                "agar tidak bocor ke jaringan " +
+                                "asli (blackhole ::/0; jalur " +
+                                "SSH/SlowDNS memakai IPv4, " +
+                                "IPv6 ditolak cepat supaya " +
+                                "aplikasi jatuh ke IPv4)",
+                            LogKind.CYAN
+                        )
                     )
-                )
+                }
+                TunIpv6Policy.Ipv6Tun.NONE -> {
+                    // OpenVPN tidak lewat establishTun;
+                    // UDP Custom/Psiphon skeleton tidak
+                    // pernah Started. Perilaku lama: tanpa
+                    // alamat/route IPv6 dari jalur ini.
+                }
             }
             // DNS kedua hanya bila IP literal valid (addDnsServer
-            // menolak hostname) dan berbeda dari DNS pertama.
+            // menolak hostname) dan berbeda dari DNS pertama;
+            // di jalur blackhole DNS kedua IPv6 dilewati
+            // dengan alasan yang sama seperti DNS pertama.
             val dns2 = config.dnsServer2.trim()
-            if (dns2.isNotBlank() && dns2 != dns && isIpLiteral(dns2)) {
+            if (dns2.isNotBlank() && dns2 != dns &&
+                isIpLiteral(dns2) &&
+                !(ipv6Policy == TunIpv6Policy.Ipv6Tun.BLACKHOLE &&
+                    ':' in dns2)
+            ) {
                 builder.addDnsServer(dns2)
             }
             if (excludedServerIps.isEmpty()) {
@@ -2853,9 +2892,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         if (host.contains(":")) {
             TunnelLogBus.emit(
                 LogLine(
-                    "SlowDNS: resolver IPv6 literal — TUN hanya IPv4, " +
-                        "trafik IPv6 tidak masuk TUN (tidak perlu " +
-                        "pengecualian route)",
+                    "SlowDNS: resolver IPv6 literal — proses " +
+                        "dnstt di luar TUN (app dikecualikan), " +
+                        "tidak ter-blackhole IPv6 tunnel; " +
+                        "tidak perlu pengecualian route",
                     LogKind.NORMAL
                 )
             )
@@ -2892,8 +2932,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             TunnelLogBus.emit(
                 LogLine(
                     "SlowDNS: resolver $host hanya punya alamat IPv6 " +
-                        "($ipv6) — TUN hanya IPv4, trafik IPv6 tidak " +
-                        "masuk TUN (tidak perlu pengecualian route)",
+                        "($ipv6) — proses dnstt di luar TUN (app " +
+                        "dikecualikan), tidak ter-blackhole IPv6 " +
+                        "tunnel; tidak perlu pengecualian route",
                     LogKind.NORMAL
                 )
             )

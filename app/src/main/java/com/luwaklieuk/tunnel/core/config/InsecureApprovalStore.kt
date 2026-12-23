@@ -4,9 +4,11 @@ import android.content.Context
 import java.security.MessageDigest
 
 /**
- * Persetujuan peringatan sertifikat tampil-sekali
- * (0.2.6, keputusan conk): dialog panjang jelas tampil
- * sekali per konfig; bila user mencentang "Jangan tanya
+ * Persetujuan peringatan keamanan tampil-sekali
+ * (0.2.6, keputusan conk; batch 42 point 4 menambah
+ * konfig tanpa enkripsi ke dialog yang sama): dialog
+ * panjang jelas tampil sekali per konfig; bila user
+ * mencentang "Jangan tanya
  * lagi untuk konfig ini" dan memilih Tetap CONNECT,
  * persetujuan disimpan dan CONNECT berikutnya untuk
  * konfig yang sama langsung jalan. Konfig baru tetap
@@ -46,6 +48,15 @@ object InsecureApprovalStore {
             config.proxyPort.toString(),
             config.proxyScheme.trim().lowercase(),
             config.v2rayProtocol.name,
+            // Batch 42 point 4: method Shadowsocks +
+            // transport V2Ray ikut terikat — mengubah
+            // plain<->AEAD atau transport sesudah
+            // persetujuan membuat dialog tampil lagi.
+            // Akibatnya persetujuan lama tidak cocok
+            // lagi dan dialog muncul sekali lagi; itu
+            // konsekuensi pengikatan baru.
+            config.v2rayMethod.trim().lowercase(),
+            config.v2rayTransport.name,
             config.v2rayTls.toString(),
             config.v2rayReality.toString(),
             config.v2rayHost.trim().lowercase(),

@@ -1255,8 +1255,10 @@ class MainActivity : ComponentActivity() {
                 }
                 fun exportConfig() { navigateSub(Screen.EXPORT) }
                 if (homeState.insecureConfirmPending) {
-                    // Dialog sertifikat tampil-sekali (0.2.6,
-                    // mock disetujui conk): keterangan panjang
+                    // Dialog peringatan keamanan tampil-
+                    // sekali (0.2.6 mock sertifikat conk;
+                    // batch 42 point 4 konfig tanpa
+                    // enkripsi ikut dialog ini): keterangan
                     // jelas, centang jangan tanya lagi untuk
                     // konfig ini, Batal tidak menyimpan.
                     var dontAskAgain by remember {
@@ -1269,8 +1271,8 @@ class MainActivity : ComponentActivity() {
                         title = {
                             Text(
                                 tr(
-                                    "Sertifikat server " +
-                                        "tidak terverifikasi"
+                                    "Peringatan keamanan " +
+                                        "konfig"
                                 )
                             )
                         },

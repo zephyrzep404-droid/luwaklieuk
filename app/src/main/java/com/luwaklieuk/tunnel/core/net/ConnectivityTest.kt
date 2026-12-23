@@ -75,17 +75,23 @@ object ConnectivityTest {
 
     // ------------------------------------------------------------ DNS ---
 
-    /** Query DNS A lewat SOCKS5 UDP ASSOCIATE ke [dnsServer]:53. */
+    /**
+     * Query DNS A lewat SOCKS5 UDP ASSOCIATE ke
+     * [dnsServer]:53. [timeoutMs] per socket; probe SSH/
+     * SlowDNS memakai batas lebih longgar dari bawaan
+     * (channel direct-tcpip / tunnel DNS lambat).
+     */
     fun dnsViaSocksUdp(
         socksPort: Int,
         dnsServer: String,
         socksUser: String = "",
-        socksPass: String = ""
+        socksPass: String = "",
+        timeoutMs: Int = TIMEOUT_MS
     ): Pair<Boolean, String> {
         val t0 = System.currentTimeMillis()
         Socket().use { control ->
-            control.connect(InetSocketAddress("127.0.0.1", socksPort), TIMEOUT_MS)
-            control.soTimeout = TIMEOUT_MS
+            control.connect(InetSocketAddress("127.0.0.1", socksPort), timeoutMs)
+            control.soTimeout = timeoutMs
             val out = control.getOutputStream()
             val input = DataInputStream(control.getInputStream())
             if (!SocksHandshake.greet(out, input, socksUser, socksPass)) {
@@ -98,7 +104,7 @@ object ConnectivityTest {
                 ?: return false to "DNS gagal: UDP ASSOCIATE ditolak SOCKS"
             val relayPort = reply.second
             DatagramSocket().use { udp ->
-                udp.soTimeout = TIMEOUT_MS
+                udp.soTimeout = timeoutMs
                 val query = buildDnsQuery()
                 val dnsBytes = ipv4Bytes(dnsServer)
                     ?: return false to "DNS gagal: server DNS \"$dnsServer\" bukan IP literal"
@@ -208,11 +214,16 @@ object ConnectivityTest {
 
     // ----------------------------------------------------------- HTTP ---
 
-    /** HTTP GET lewat SOCKS5 CONNECT (domain, diresolusi server). */
+    /**
+     * HTTP GET lewat SOCKS5 CONNECT (domain, diresolusi
+     * server). [timeoutMs] per socket per host; probe
+     * SSH/SlowDNS memakai batas lebih longgar dari bawaan.
+     */
     fun httpViaSocks(
         socksPort: Int,
         socksUser: String = "",
-        socksPass: String = ""
+        socksPass: String = "",
+        timeoutMs: Int = TIMEOUT_MS
     ): Pair<Boolean, String> {
         val hosts = listOf("connectivitycheck.gstatic.com", "example.com")
         var lastError = ""
@@ -220,8 +231,8 @@ object ConnectivityTest {
             try {
                 val t0 = System.currentTimeMillis()
                 Socket().use { socket ->
-                    socket.connect(InetSocketAddress("127.0.0.1", socksPort), TIMEOUT_MS)
-                    socket.soTimeout = TIMEOUT_MS
+                    socket.connect(InetSocketAddress("127.0.0.1", socksPort), timeoutMs)
+                    socket.soTimeout = timeoutMs
                     val out = socket.getOutputStream()
                     val input = DataInputStream(socket.getInputStream())
                     if (!SocksHandshake.greet(
