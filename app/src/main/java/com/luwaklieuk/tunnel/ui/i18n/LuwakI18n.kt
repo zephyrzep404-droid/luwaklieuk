@@ -324,12 +324,12 @@ object LuwakI18n {
                 text.removePrefix("Hasil terakhir: ")
             )
         }
-        Regex("^Percobaan berikutnya sekitar (.+) \(boleh bergeser demi baterai\)\.$")
+        Regex("^Percobaan berikutnya sekitar (.+) \\(boleh bergeser demi baterai\\)\\.$")
             .matchEntire(text)?.let {
                 return "Next attempt around " +
                     "${it.groupValues[1]} (may shift for battery)."
             }
-        Regex("^(\d+) menit$")
+        Regex("^(\\d+) menit$")
             .matchEntire(text)?.let {
                 return "${it.groupValues[1]} minutes"
             }
