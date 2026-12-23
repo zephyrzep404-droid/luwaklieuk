@@ -1591,7 +1591,6 @@ object LuwakI18n {
         "konfig." to "configs.",
         "konfig. Daftar sekarang" to "configs. Current list",
         "s.d." to "to",
-        "saklar utama" to "master switch",
         "terkunci kata sandi. Masukkan kata sandi saat cadangan dibuat." to "is password-locked. Enter the password used when the backup was created.",
         "⚠ Gagal" to "⚠ Failed",
         "✓ Berhasil" to "✓ Success",

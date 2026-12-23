@@ -1072,25 +1072,18 @@ private fun LogOverlayPanel(
                 )
             }
             Spacer(Modifier.weight(1f))
-            Column {
-                Text(
-                    text = "Auto Ping",
-                    color = LuwakTokens.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                // Subtitle saklar utama (audit v0.2.32):
-                // switch ini yang menentukan ping jalan.
-                Text(
-                    text = tr("saklar utama"),
-                    color = LuwakTokens.Muted,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+            // v0.2.54 (mock disetujui conk): subtitle
+            // "saklar utama" dihapus, baris bawah satu
+            // garis lurus Auto Ping + saklar + ON/OFF.
+            // Fungsi saklar tidak berubah.
+            Text(
+                text = "Auto Ping",
+                color = LuwakTokens.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
             Switch(
                 checked = autoPingOn,
                 onCheckedChange = { enabled ->

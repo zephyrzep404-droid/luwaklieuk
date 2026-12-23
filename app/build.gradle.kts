@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 253
-        versionName = "0.2.53" // Ikon telapak kaki status hijau/kuning/merah pilihan conk
+        versionCode = 254
+        versionName = "0.2.54" // Auto Ping rapi + diet logo WebP lossless (mock conk)
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -598,7 +598,7 @@ val decodeLogoResources by tasks.registering {
         var decoded = 0
         (logoB64Dir.walkTopDown().toList() +
             soundB64Dir.walkTopDown().toList())
-            .filter { it.isFile && (it.name.endsWith(".png.b64") || it.name.endsWith(".mp3.b64") || it.name.endsWith(".jpg.b64")) }
+            .filter { it.isFile && (it.name.endsWith(".png.b64") || it.name.endsWith(".mp3.b64") || it.name.endsWith(".jpg.b64") || it.name.endsWith(".webp.b64")) }
             .forEach { b64File ->
                 val baseDir = if (b64File.path.startsWith(soundB64Dir.path)) soundB64Dir else logoB64Dir
                 val relative = b64File.relativeTo(baseDir).path
@@ -638,6 +638,24 @@ val decodeLogoResources by tasks.registering {
                 if (relative.endsWith(".mp3") && !isMp3) {
                     throw GradleException(
                         "${b64File.path} hasil decode bukan MP3 valid"
+                    )
+                }
+                // Diet v0.2.54: logo PNG -> WebP lossless
+                // (piksel sama persis, -78.754 byte di APK).
+                // Magic RIFF....WEBP dicek jujur.
+                val isWebp = relative.endsWith(".webp") &&
+                    bytes.size > 12 &&
+                    bytes[0] == 0x52.toByte() &&
+                    bytes[1] == 0x49.toByte() &&
+                    bytes[2] == 0x46.toByte() &&
+                    bytes[3] == 0x46.toByte() &&
+                    bytes[8] == 0x57.toByte() &&
+                    bytes[9] == 0x45.toByte() &&
+                    bytes[10] == 0x42.toByte() &&
+                    bytes[11] == 0x50.toByte()
+                if (relative.endsWith(".webp") && !isWebp) {
+                    throw GradleException(
+                        "${b64File.path} hasil decode bukan WebP valid"
                     )
                 }
                 outFile.writeBytes(bytes)
