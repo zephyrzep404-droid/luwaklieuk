@@ -431,6 +431,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             )
         }
         val attempts = Attempts.forRecord(config.slowDnsRecord)
+        val triedLabels = mutableListOf<String>()
         var lastFailure: EngineResult.Failed? = null
         for ((index, attempt) in attempts.withIndex()) {
             if (stopRequested) break
@@ -496,6 +497,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 useSlowDns = true
             )
             sshEngine.setSlowDnsListenerPort(localPort)
+            triedLabels.add(attempt.label)
             val sshResult = sshEngine.start(sshConfig, onLog)
             if (sshResult is EngineResult.Failed) {
                 cleanupAfterFailure(procState)
@@ -507,22 +509,39 @@ class SlowDnsEngine : BaseTunnelEngine() {
                     "hostkey" in reasonLower
                 val next = attempts.getOrNull(index + 1)
                 if (permanent || next == null) {
-                    val detail = lastErrorLine()
-                    onLog(
-                        LogLine(
-                            "SlowDNS gagal: SSH lewat tunnel DNS tidak " +
-                                "terbentuk (record ${attempt.label}) — " +
-                                "periksa nameserver, public key, " +
-                                "resolver, dan akun SSH" +
-                                dotPortHint(config.effectiveSlowDnsType) +
-                                (if (detail != null) {
-                                    " — terakhir dari client: $detail"
-                                } else {
-                                    ""
-                                }),
-                            LogKind.PINK
+                    if (stopRequested) {
+                        // Batal user menang: tidak ada vonis
+                        // server custom untuk batal sendiri.
+                        return sshResult
+                    }
+                    if ("auth gagal" in reasonLower ||
+                        "host key" in reasonLower ||
+                        "hostkey" in reasonLower
+                    ) {
+                        // Server menjawab sampai auth/host-key:
+                        // sebabnya spesifik, bukan server
+                        // tidak menjawab.
+                        onLog(
+                            LogLine(
+                                "SlowDNS gagal: server menjawab " +
+                                    "sampai tahap auth/host-key " +
+                                    "(record ${attempt.label}) — " +
+                                    "periksa akun SSH dan host key, " +
+                                    "bukan record/resolver",
+                                LogKind.PINK
+                            )
                         )
-                    )
+                        return sshResult
+                    }
+                    // 0.2.65 Batch C: pesan gagal akhir
+                    // jujur — 2 baris Panel Log Mini persis
+                    // mock + detail hanya Log Lengkap.
+                    failureLines(
+                        triedLabels,
+                        config.effectiveSlowDnsType
+                    ).forEach { line ->
+                        onLog(LogLine(line, LogKind.PINK))
+                    }
                     return sshResult
                 }
                 onLog(
@@ -875,6 +894,63 @@ class SlowDnsEngine : BaseTunnelEngine() {
             return (1..253).firstOrNull { qnameLen ->
                 effectiveMtu(nameserver, qnameLen, compat) >= requestedMtu
             } ?: 253
+        }
+
+        /**
+         * Pesan gagal akhir SlowDNS (0.2.65 Batch C):
+         * dua baris pertama tampil di Panel Log Mini
+         * (LogCompactor), baris "SlowDNS detail:" hanya
+         * Log Lengkap. Nameserver/public key tidak
+         * divonis salah — SSH belum sampai auth. Tidak
+         * ada nameserver/key/password/host akun di sini.
+         */
+        fun failureLines(
+            triedLabels: List<String>,
+            resolverType: SlowDnsType
+        ): List<String> {
+            val short = triedLabels.map { label ->
+                when (label) {
+                    "TXT (compat)" -> "TXT"
+                    "TXT (alternatif)" -> "TXT alternatif"
+                    else -> label
+                }
+            }
+            val lines = mutableListOf(
+                "SlowDNS gagal: server tidak menjawab " +
+                    "sesudah ${triedLabels.size} percobaan " +
+                    "(${short.joinToString(", ")}).",
+                "Bisa jadi server SlowDNS ini custom dan " +
+                    "hanya cocok dengan app pembuatnya. " +
+                    "Periksa juga: resolver, nameserver + " +
+                    "public key pasangan provider, dan " +
+                    "akun SSH masih aktif."
+            )
+            triedLabels.forEach { label ->
+                lines.add(
+                    "SlowDNS detail: percobaan record " +
+                        "$label tidak menjawab."
+                )
+            }
+            lines.add(
+                "SlowDNS detail: nameserver/public key " +
+                    "belum bisa divonis salah karena SSH " +
+                    "belum sampai auth."
+            )
+            lines.add(
+                "SlowDNS detail: kemungkinan server " +
+                    "custom app lain, resolver diblokir/" +
+                    "dialihkan jaringan, atau pasangan " +
+                    "nameserver + public key beda provider."
+            )
+            lines.add(
+                "SlowDNS detail: yang bisa diperiksa — " +
+                    "resolver UDP lain, pasangan " +
+                    "nameserver + public key, akun SSH " +
+                    "masih aktif, SSH Mode Standard " +
+                    "bukan HCR" + dotPortHint(resolverType) +
+                    "."
+            )
+            return lines
         }
 
         /** Petunjuk port 853 khusus kegagalan resolver DoT. */

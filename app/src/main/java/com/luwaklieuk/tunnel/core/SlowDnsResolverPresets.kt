@@ -44,6 +44,45 @@ object SlowDnsResolverPresets {
         )
     )
 
+    /**
+     * Jenis resolver sesudah alamat diedit (0.2.65,
+     * Batch C): alamat kosong selalu Otomatis (default);
+     * alamat terisi saat jenis Otomatis langsung dipakai
+     * apa adanya — bentuk https = DoH, akhiran :853 =
+     * DoT, tcp:// = TCP (gagal jujur), selain itu UDP —
+     * tidak ada lagi alamat pajangan yang diabaikan.
+     * Pilihan manual DoH/DoT/UDP/TCP dihormati.
+     */
+    fun typeForAddress(
+        current: SlowDnsType,
+        address: String
+    ): SlowDnsType {
+        val value = address.trim().lowercase()
+        if (value.isEmpty()) return SlowDnsType.AUTO
+        if (current != SlowDnsType.AUTO) return current
+        return when {
+            value.startsWith("https://") -> SlowDnsType.DOH
+            value.startsWith("tcp://") -> SlowDnsType.TCP
+            value.endsWith(":853") -> SlowDnsType.DOT
+            else -> SlowDnsType.UDP
+        }
+    }
+
+    /**
+     * Jenis resolver sesudah chip dipilih (0.2.65):
+     * memilih Otomatis padahal alamat terisi tidak
+     * mengembalikan jebakan lama — alamat tetap dipakai
+     * sesuai bentuknya; Otomatis hanya untuk kosong.
+     */
+    fun typeForChip(
+        selected: SlowDnsType,
+        address: String
+    ): SlowDnsType = if (selected == SlowDnsType.AUTO) {
+        typeForAddress(SlowDnsType.AUTO, address)
+    } else {
+        selected
+    }
+
     /** Indeks preset yang persis cocok dengan isi editor,
      * atau -1 bila isian manual tidak sama preset mana pun. */
     fun matchingIndex(type: SlowDnsType, resolver: String): Int =

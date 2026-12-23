@@ -167,19 +167,29 @@ private val GUIDE_ENTRIES = listOf(
     ),
     GuideEntry(
         "Resolver SlowDNS",
-        "Jenis SlowDNS di editor: Otomatis, DNS (UDP), " +
-            "DNS (TCP), DoH, DoT. Otomatis ditebak dari " +
-            "bentuk: URL https = DoH, akhiran :853 = DoT, " +
-            "selain itu UDP (kosong = 8.8.8.8:53). DNS " +
-            "(TCP) tersimpan di konfig, tapi CONNECT " +
-            "gagal presisi: client SlowDNS terpin belum " +
-            "mendukung DNS-over-TCP (hanya UDP/DoH/DoT) " +
-            "— ganti Jenis SlowDNS ke DNS (UDP), DoH, " +
-            "atau DoT untuk connect, tidak diam-diam " +
-            "diganti UDP. Tipe Record: Otomatis mencoba " +
-            "TXT, lalu NULL, lalu TXT alternatif sampai " +
-            "auth; NULL/TXT eksplisit dipakai apa adanya. " +
-            "NS + kunci publik SlowDNS wajib.",
+        "SlowDNS jalan lewat tunnel DNS: isi " +
+            "nameserver + public key pasangan dari " +
+            "provider yang sama, resolver boleh " +
+            "dikosongkan (default) atau diisi alamat " +
+            "sendiri — alamat terisi dipakai sebagai " +
+            "resolver UDP kecuali lo pilih DoH/DoT " +
+            "manual. Record Otomatis mencoba TXT, " +
+            "lalu NULL, lalu TXT alternatif. Pakai " +
+            "SSH Mode Standard; HCR di atas SlowDNS " +
+            "biasanya gagal. Catatan jujur: sebagian " +
+            "server SlowDNS dibuat custom oleh " +
+            "pembuat app tertentu dan hanya bisa " +
+            "connect dari app itu, walau akun dan " +
+            "pengaturannya sama persis. Kalau tiga " +
+            "percobaan record semua tidak menjawab, " +
+            "itu bisa jadi sebabnya — bukan berarti " +
+            "akun lo rusak. Luwaklieuk mendukung " +
+            "server SlowDNS standar; server custom " +
+            "app lain tidak bisa diakali dari sisi " +
+            "Luwaklieuk. DNS (TCP) tersimpan di " +
+            "konfig, tapi CONNECT gagal presisi: " +
+            "client SlowDNS terpin belum mendukung " +
+            "DNS-over-TCP (hanya UDP/DoH/DoT).",
         true
     ),
     GuideEntry(

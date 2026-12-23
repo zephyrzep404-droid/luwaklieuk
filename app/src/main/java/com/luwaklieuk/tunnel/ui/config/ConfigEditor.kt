@@ -324,7 +324,13 @@ data class ConfigDraft(
             sshMode = config.sshMode,
             sniVersion = config.sniVersion,
             allowInsecure = config.allowInsecure,
-            slowDnsType = config.slowDnsType,
+            // 0.2.65 Batch C: konfig lama Otomatis +
+            // alamat terisi dibuka sebagai jenis yang
+            // benar-benar dipakai (UDP/DoH/DoT), bukan
+            // chip Otomatis yang menyesatkan.
+            slowDnsType = SlowDnsResolverPresets.typeForAddress(
+                config.slowDnsType, config.slowDnsResolver
+            ),
             slowDnsResolver = config.slowDnsResolver,
             slowDnsRecord = config.slowDnsRecord,
             slowDnsMtu = if (config.slowDnsMtu == 0) {
@@ -2873,7 +2879,11 @@ private fun SlowDnsResolverFields(
         onSelect = {
             onDraftChange(
                 draft.copy(
-                    slowDnsType = offeredSlowDnsTypes[it]
+                    slowDnsType = SlowDnsResolverPresets
+                        .typeForChip(
+                            offeredSlowDnsTypes[it],
+                            draft.slowDnsResolver
+                        )
                 )
             )
         }
@@ -2914,7 +2924,16 @@ private fun SlowDnsResolverFields(
         },
         value = draft.slowDnsResolver,
         onValueChange = {
-            onDraftChange(draft.copy(slowDnsResolver = it))
+            // 0.2.65 Batch C: alamat terisi langsung
+            // menentukan jenis (Otomatis -> UDP/DoH/DoT
+            // sesuai bentuk), dikosongkan balik Otomatis.
+            onDraftChange(
+                draft.copy(
+                    slowDnsResolver = it,
+                    slowDnsType = SlowDnsResolverPresets
+                        .typeForAddress(draft.slowDnsType, it)
+                )
+            )
         },
         placeholder = when (draft.slowDnsType) {
             SlowDnsType.DOH -> "https://dns.example/dns-query"
@@ -2931,14 +2950,14 @@ private fun SlowDnsResolverFields(
             SlowDnsType.DOT ->
                 "Satu alamat saja, jangan digabung garis miring. Wajib host:853 — tanpa :853 ditolak saat simpan."
             SlowDnsType.UDP ->
-                "Satu alamat saja, jangan digabung garis miring. Kosong = 8.8.8.8:53."
+                if (draft.slowDnsResolver.isBlank()) {
+                    "Kosong = resolver default"
+                } else {
+                    "Alamat terisi dipakai sebagai resolver UDP."
+                }
             SlowDnsType.TCP ->
                 "Satu alamat saja, kosong = 8.8.8.8:53 lewat TCP. Tersimpan — client DNSTT terpin belum mendukung TCP, CONNECT gagal jujur."
-            SlowDnsType.AUTO ->
-                "Satu alamat saja, jangan digabung " +
-                    "garis miring. UDP: angka IP mis. " +
-                    "1.1.1.1 — DoH: alamat https — " +
-                    "DoT: host:853. Kosong = UDP 8.8.8.8:53."
+            SlowDnsType.AUTO -> "Kosong = resolver default"
         },
         fieldKey = "slowDnsResolver"
     )

@@ -474,6 +474,112 @@ class V2RayEngine : XrayCoreEngine() {
     @Volatile
     private var dnsttActive = false
 
+    /** Percobaan record yang sedang jalan (0.2.65). */
+    @Volatile
+    private var currentAttempt: SlowDnsEngine.RecordAttempt? = null
+
+    /** Batal user: fallback record berhenti (0.2.65). */
+    @Volatile
+    private var slowDnsStopRequested = false
+
+    /**
+     * Fallback record penuh tempelan V2Ray (0.2.65
+     * Batch C): Otomatis mencoba TXT (compat) -> NULL
+     * -> TXT (alternatif), tiap percobaan core+probe
+     * sendiri (probe HTTP/DNS ber-timeout, total di
+     * bawah batas 40 detik percobaan), berhenti di
+     * yang probe-nya lolos. Record eksplisit satu
+     * percobaan. Batal user menang. Jujur: probe V2Ray
+     * tidak bisa membedakan auth ditolak vs record
+     * tidak dijawab, jadi kegagalan probe tetap
+     * berputar ke record berikutnya — beda jalur SSH
+     * yang berhenti di auth/host-key.
+     */
+    override fun start(
+        config: LuwakConfig,
+        onLog: (LogLine) -> Unit
+    ): EngineResult {
+        if (!config.useSlowDns) return super.start(config, onLog)
+        // Kombinasi/resolver yang pasti gagal di semua
+        // record: gagal sekali jujur, jangan berputar.
+        val hardProblem = SlowDnsV2Ray.problem(config)
+            ?: SlowDnsV2Ray.pinnedClientProblem(config)
+        if (hardProblem != null) {
+            onLog(
+                LogLine(
+                    "Connection failed: $hardProblem",
+                    LogKind.PINK
+                )
+            )
+            return EngineResult.Failed(hardProblem)
+        }
+        slowDnsStopRequested = false
+        val attempts = SlowDnsEngine.Attempts
+            .forRecord(config.slowDnsRecord)
+        val triedLabels = mutableListOf<String>()
+        var lastFailure: EngineResult.Failed? = null
+        for ((index, attempt) in attempts.withIndex()) {
+            if (slowDnsStopRequested) break
+            currentAttempt = attempt
+            if (attempts.size > 1) {
+                onLog(
+                    LogLine(
+                        "SlowDNS percobaan ${index + 1}/" +
+                            "${attempts.size}: record " +
+                            attempt.label,
+                        LogKind.CYAN
+                    )
+                )
+            }
+            // Mux dimatikan di jalur SlowDNS supaya satu
+            // percobaan record = satu core+probe, bukan
+            // berlipat retry Mux di dalam tiap record.
+            val result = super.start(
+                config.copy(v2rayMux = false), onLog
+            )
+            triedLabels.add(attempt.label)
+            if (result is EngineResult.Started) {
+                onLog(
+                    LogLine(
+                        "SlowDNS: record terpilih " +
+                            attempt.label,
+                        LogKind.CYAN
+                    )
+                )
+                return result
+            }
+            lastFailure = result as? EngineResult.Failed
+            if (slowDnsStopRequested) break
+            val next = attempts.getOrNull(index + 1)
+            if (next != null) {
+                onLog(
+                    LogLine(
+                        "SlowDNS record ${attempt.label} " +
+                            "tidak menjawab, mencoba " +
+                            "${next.label}...",
+                        LogKind.PINK
+                    )
+                )
+            }
+        }
+        if (!slowDnsStopRequested && triedLabels.isNotEmpty()) {
+            SlowDnsEngine.failureLines(
+                triedLabels, config.effectiveSlowDnsType
+            ).forEach { line ->
+                onLog(LogLine(line, LogKind.PINK))
+            }
+        }
+        return lastFailure
+            ?: EngineResult.Failed(
+                "SlowDNS dibatalkan sebelum V2Ray connect"
+            )
+    }
+
+    override fun stop() {
+        slowDnsStopRequested = true
+        super.stop()
+    }
+
     override fun init(context: Context) {
         super.init(context)
         dnsttEngine.init(context)
@@ -500,7 +606,11 @@ class V2RayEngine : XrayCoreEngine() {
         val (session, problem) = dnsttEngine.startDnsttOnly(
             prepared, onLog,
             requireSshAccount = false,
-            logInitFirst = false
+            logInitFirst = false,
+            attempt = currentAttempt
+                ?: SlowDnsEngine.Attempts
+                    .forRecord(prepared.slowDnsRecord)
+                    .first()
         )
         if (session == null) {
             return prepared to (problem ?: "SlowDNS gagal dimulai")

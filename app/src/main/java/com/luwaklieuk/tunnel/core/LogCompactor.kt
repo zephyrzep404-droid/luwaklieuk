@@ -148,6 +148,8 @@ object LogCompactor {
         "Auto Ping:",
         "Auto Ping Agresif:",
         "Auto Ping Reset:",
+        "SlowDNS gagal:",
+        "Bisa jadi server SlowDNS ini custom",
         "Koneksi gagal",
         "Koneksi terputus",
         "Mode dipilih:",

@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 264
-        versionName = "0.2.64" // SlowDNS Batch B: MTU + peringatan HCR + pesan DoT 853
+        versionCode = 265
+        versionName = "0.2.65" // SlowDNS Batch C: resolver jujur + pesan gagal + fallback V2Ray
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
