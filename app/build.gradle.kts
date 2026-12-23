@@ -38,7 +38,7 @@ android {
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
         versionCode = 247
-        versionName = "0.2.47" // Batch 3 tampilan point 13-22,43 (coba build lagi, run 264 merah layanan cache)
+        versionName = "0.2.47" // Batch 3 tampilan point 13-22,43 (coba build lagi, run 264/265 merah layanan cache)
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
