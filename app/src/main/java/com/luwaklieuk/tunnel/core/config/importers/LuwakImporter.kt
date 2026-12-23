@@ -11,7 +11,6 @@ import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
-import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
 /**
@@ -42,13 +41,13 @@ import org.json.JSONObject
  * "hysteria_down_mbps" (0 = otomatis BBR),
  * "hysteria_port_range" ("20000-30000", kosong = port
  * tunggal), "hysteria_pin_sha256". SNI tetap kunci "sni".
- * Field UDP Custom (mode "UDP_CUSTOM", persiapan jujur
- * 0.1.14 — engine belum ada, client resmi tertutup):
- * "udp_port_range" (yang ditulis ConfigExporter) atau alias
- * "udpPortRange"; "portRange" hanya dibaca sebagai range
- * UDP bila mode memang UDP_CUSTOM (di mode Hysteria2 key
- * itu milik port hopping Hysteria2). Username/password
- * akun memakai "ssh_username"/"ssh_password".
+ * Mode terhapus: .lwk lama mode "UDP_CUSTOM"/"PSIPHON"
+ * DITOLAK jelas (TunnelMode.removedMessage), tidak diubah
+ * jadi mode lain; mode tak dikenal juga ditolak. Key lama
+ * "udp_port_range"/"psiphon_*" pada konfig mode yang masih
+ * didukung diabaikan + dicatat di catatan impor (key
+ * psiphon_use_* tanpa key use_* tetap dibaca sebagai
+ * metode gabungan, persis perilaku lama).
  * Field OpenVPN (mode "OPEN_VPN", fondasi 0.1.15 — engine
  * OpenVPN3 MPL-2.0 sejak 0.1.20): "raw_ovpn_config" (yang
  * ditulis ConfigExporter) atau alias "rawOvpnConfig" berisi
@@ -61,9 +60,30 @@ class LuwakImporter : ConfigImporter {
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
         return try {
             val json = JSONObject(bytes.decodeToString())
+            // Mode terhapus/tak dikenal DITOLAK jelas —
+            // dulu valueOf gagal lalu diam-diam jadi
+            // SSH_WEBSOCKET. Key mode hilang sama sekali
+            // tetap default lama SSH_WEBSOCKET.
+            val rawMode = if (json.has("mode")) {
+                json.optString("mode")
+            } else {
+                "SSH_WEBSOCKET"
+            }
+            TunnelMode.removedLabel(rawMode)?.let { label ->
+                return ImportResult.Failure(
+                    fileName,
+                    TunnelMode.removedMessage(label)
+                )
+            }
             val mode = runCatching {
-                TunnelMode.valueOf(json.optString("mode", "SSH_WEBSOCKET"))
-            }.getOrDefault(TunnelMode.SSH_WEBSOCKET)
+                TunnelMode.valueOf(rawMode)
+            }.getOrNull() ?: return ImportResult.Failure(
+                fileName,
+                "Mode \"$rawMode\" tidak dikenal di file .lwk " +
+                    "ini — impor ditolak dan tidak diubah jadi " +
+                    "mode lain. Periksa field mode-nya atau " +
+                    "buat ulang konfig di editor."
+            )
             // Field V2Ray/Hysteria2 (.lwk membawa key v2ray_*
             // dan hysteria_* langsung).
             val v2 = V2RayImportKeys.parse(
@@ -160,44 +180,48 @@ class LuwakImporter : ConfigImporter {
                 payloadEnhanced = json.optBoolean("payload_enhanced", false),
                 v2rayMux = json.optBoolean("v2ray_mux", v2?.mux ?: false),
                 importNote = json.optString("import_note").ifBlank {
-                    when (mode) {
-                        TunnelMode.UDP_CUSTOM -> UdpCustom.ENGINE_NOTE
-                        TunnelMode.OPEN_VPN -> OpenVpn.ENGINE_NOTE
-                        else -> ""
+                    if (mode == TunnelMode.OPEN_VPN) {
+                        OpenVpn.ENGINE_NOTE
+                    } else {
+                        ""
                     }
                 },
-                udpPortRange = UdpCustom.normalizePortRange(
-                    json.optString("udp_port_range")
-                        .ifBlank { json.optString("udpPortRange") }
-                        .ifBlank {
-                            if (mode == TunnelMode.UDP_CUSTOM) {
-                                json.optString("portRange")
-                            } else {
-                                ""
-                            }
-                        }
-                ),
                 rawOvpnConfig = json.optString("raw_ovpn_config")
                     .ifBlank { json.optString("rawOvpnConfig") },
-                psiphonRegion = json.optString("psiphon_region")
-                    .ifBlank { json.optString("psiphonRegion") },
-                psiphonServerEntry = json.optString("psiphon_server_entry")
-                    .ifBlank { json.optString("psiphonServerEntry") },
-                psiphonServerEntryJson = json.optString("psiphon_server_entry_json")
-                    .ifBlank { json.optString("psiphonServerEntryJson") },
-                psiphonUsePayload = json.optBoolean("psiphon_use_payload", false),
-                psiphonUseTls = json.optBoolean("psiphon_use_tls", false),
-                psiphonUseSlowDns = json.optBoolean("psiphon_use_slowdns", false),
                 promoHtml = json.optString("promo_html"),
                 expiresAtEpochMs = json.optLong("expires_at_epoch_ms", 0L)
             )
             // .lwk lama tanpa key metode: default turunan mode
-            // dipertahankan; key baru menang bila ada.
+            // dipertahankan; key baru menang bila ada. Key
+            // lama psiphon_use_* (tanpa key use_*) tetap
+            // menyalakan metode gabungan persis perilaku
+            // lama, walau mode Psiphon sudah dihapus.
+            val legacyRemovedFields = listOf(
+                "udp_port_range", "udpPortRange",
+                "psiphon_region", "psiphonRegion",
+                "psiphon_server_entry", "psiphonServerEntry",
+                "psiphon_server_entry_json",
+                "psiphonServerEntryJson"
+            ).any { json.optString(it).isNotBlank() }
             val config = baseConfig.copy(
+                importNote = listOf(
+                    baseConfig.importNote,
+                    if (legacyRemovedFields) {
+                        "Field mode terhapus (UDP Custom/" +
+                            "Psiphon) di file ini diabaikan " +
+                            "karena mode itu sudah dihapus; " +
+                            "konfig mode ${mode.label} tetap " +
+                            "diimpor apa adanya."
+                    } else {
+                        ""
+                    }
+                ).filter { it.isNotBlank() }
+                    .joinToString(" "),
                 usePayload = if (json.has("use_payload")) {
                     json.optBoolean("use_payload")
                 } else {
-                    baseConfig.usePayload
+                    baseConfig.usePayload ||
+                        json.optBoolean("psiphon_use_payload", false)
                 },
                 useEnhanced = if (json.has("use_enhanced")) {
                     json.optBoolean("use_enhanced")
@@ -207,12 +231,14 @@ class LuwakImporter : ConfigImporter {
                 useTls = if (json.has("use_tls")) {
                     json.optBoolean("use_tls")
                 } else {
-                    baseConfig.useTls
+                    baseConfig.useTls ||
+                        json.optBoolean("psiphon_use_tls", false)
                 },
                 useSlowDns = if (json.has("use_slowdns")) {
                     json.optBoolean("use_slowdns")
                 } else {
-                    baseConfig.useSlowDns
+                    baseConfig.useSlowDns ||
+                        json.optBoolean("psiphon_use_slowdns", false)
                 },
                 sshMode = runCatching {
                     SshMode.valueOf(json.optString("ssh_mode", "STANDARD"))

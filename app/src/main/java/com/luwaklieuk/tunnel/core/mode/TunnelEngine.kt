@@ -19,12 +19,13 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
  *   6. Route established • latency: <ms terukur>
  *   7. Status: Connected / Idle
  *
- * Engine SKELETON (2 mode lain: UDP Custom, Psiphon)
- * berhenti di
- * langkah 3 lalu
- * mengembalikan Failed dengan pesan jelas — TIDAK BOLEH menulis
- * langkah 5-7 palsu (dulu begitu: "TLS handshake completed" +
- * "Route established • 28ms" + "Status: Connected" tanpa koneksi).
+ * TIDAK BOLEH menulis langkah 5-7 palsu (dulu begitu:
+ * "TLS handshake completed" + "Route established • 28ms" +
+ * "Status: Connected" tanpa koneksi) — engine yang gagal
+ * mengembalikan Failed dengan pesan jelas. Mode kerangka
+ * lama UDP Custom & Psiphon sudah dihapus seluruhnya;
+ * konfig mode itu ditolak saat impor/baca, tidak pernah
+ * sampai engine.
  * UI dan VpnService hanya bicara dengan TunnelEngine, bukan
  * dengan socket langsung.
  */
@@ -54,7 +55,7 @@ interface TunnelEngine {
      * memolling ini tiap 2 detik selama CONNECTED dengan
      * guard generasi, jadi stop manual/reconnect disengaja
      * tidak terbaca sebagai kematian. Default null: OpenVPN
-     * (callback sesinya sendiri) dan skeleton tidak berubah.
+     * (callback sesinya sendiri) tidak berubah.
      */
     fun deathReason(): String? = null
 }

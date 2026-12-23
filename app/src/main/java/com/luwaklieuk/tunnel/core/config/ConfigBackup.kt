@@ -47,7 +47,16 @@ object ConfigBackup {
     data class BackupData(
         val servers: List<StoredServer>,
         val activeId: String?,
-        val createdAtMillis: Long
+        val createdAtMillis: Long,
+        /**
+         * Deskripsi entri cadangan yang dilewati saat baca:
+         * konfig mode terhapus (UDP Custom/Psiphon), mode
+         * tak dikenal, field mode terhapus yang diabaikan.
+         * UI WAJIB menampilkannya sesudah pemulihan supaya
+         * penolakan itu jelas, bukan hilang diam-diam.
+         * Kosong = semua entri terbaca utuh.
+         */
+        val skippedUnsupported: List<String> = emptyList()
     )
 
     sealed interface ParseResult {
@@ -207,9 +216,19 @@ object ConfigBackup {
             )
         }
         val servers = ServerListStore.fromJson(array.toString())
+        val skipped = ServerListStore.skippedOnLastFromJson
         if (servers.isEmpty()) {
             return ParseResult.Invalid(
-                "Tidak ada konfig terbaca di cadangan itu."
+                if (skipped.isNotEmpty()) {
+                    "Cadangan ditolak: " +
+                        skipped.joinToString("; ") +
+                        ". Tidak ada konfig mode yang masih " +
+                        "didukung di cadangan itu, dan konfig " +
+                        "mode terhapus tidak diubah jadi " +
+                        "mode lain."
+                } else {
+                    "Tidak ada konfig terbaca di cadangan itu."
+                }
             )
         }
         val activeId = root.optString("active_id")
@@ -218,7 +237,8 @@ object ConfigBackup {
             BackupData(
                 servers = servers,
                 activeId = activeId,
-                createdAtMillis = root.optLong("created_at", 0L)
+                createdAtMillis = root.optLong("created_at", 0L),
+                skippedUnsupported = skipped
             )
         )
     }

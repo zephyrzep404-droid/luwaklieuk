@@ -1,12 +1,10 @@
-# Status build APK — kandidat v0.2.52/252 (koreksi mock v0.2.51)
+# Status build APK — kandidat v0.2.59/259 (Batch H1 + hapus 2 mode skeleton)
 
-**Status sekarang:** kode kandidat **v0.2.52
-(versionCode 252)**, koreksi mock v0.2.51: garis hijau
-DISCONNECT lebih menyala putaran 2,4 detik, drawer mode
-rapi, log mini hanya teks perlu detail ringkas, kill
-switch lepas sendiri sesudah sambung ulang habis. Ini **kandidat, bukan rilis publik**: release
+**Status sekarang:** kode kandidat **v0.2.59
+(versionCode 259)**, Batch H1 hapus mati aman + mode
+skeleton UDP Custom/Psiphon dihapus, tinggal 10 mode. Ini **kandidat, bukan rilis publik**: release
 publik dan manifest `update.json` masih **v0.2.30
-(versionCode 230) arm64**. Jangan menganggap v0.2.52
+(versionCode 230) arm64**. Jangan menganggap v0.2.59
 sudah dirilis ke publik sampai release workflow manual
 dijalankan pemilik, APK release-nya terukur dan
 terverifikasi, lalu manifest diperbarui.
@@ -16,7 +14,7 @@ Versi sebelumnya, **v0.2.51, hijau di CI run 273**
 **43 point selesai dibangun** pada v0.2.45–v0.2.50;
 **tes HP gabungan versi terakhir masih utang** — selesai
 dibangun di CI bukan berarti sudah terbukti di HP.
-Ukuran release v0.2.52 **belum terukur** sampai Run
+Ukuran release v0.2.59 **belum terukur** sampai Run
 workflow manual dijalankan.
 
 Jalur build yang terbukti adalah **GitHub Actions**
@@ -29,18 +27,18 @@ workflow manual** (`workflow_dispatch`) juga membangun
 milik pemilik repo, artifact `luwaklieuk-release-apk`,
 path `release/*.apk`). Retensi artifact 14 hari.
 
-Status jujur kandidat v0.2.52:
+Status jujur kandidat v0.2.59:
 
-- **10 mode engine nyata**: SSH Direct, SSH Websocket,
-  SSH SSL/TLS, SSH Payload, V2Ray, SlowDNS, OpenVPN,
-  Shadowsocks, WireGuard, Hysteria2. **2 skeleton
-  jujur**: UDP Custom (client resmi tertutup — fork
-  Hysteria v1 ber-obfs/sertifikat hard-coded; butuh
-  source/izin pengembang aslinya atau akun/server uji)
-  dan Psiphon (fondasi config saja; rencana server
-  sendiri di VPS pengembang dengan core GPL proses
-  terpisah, menunggu VPS siap). CONNECT kedua mode itu
-  gagal presisi, tidak pura-pura terhubung.
+- **10 mode, semuanya engine nyata**: SSH Direct, SSH
+  Websocket, SSH SSL/TLS, SSH Payload, V2Ray, SlowDNS,
+  OpenVPN, Shadowsocks, WireGuard, Hysteria2. Dua mode
+  skeleton lama, **UDP Custom dan Psiphon, sudah
+  dihapus** (chip/editor/engine skeleton tidak ada lagi;
+  UDP Custom client resminya tertutup — fork Hysteria v1
+  ber-obfs/sertifikat hard-coded — dan Psiphon hanya
+  fondasi config yang menunggu server sendiri yang tidak
+  pernah siap). Config lama bermode itu ditolak jujur
+  saat impor, bukan dipetakan diam-diam ke mode lain.
 - **Terbukti browsing nyata lewat tunnel: SSH SSL/TLS
   di HP conk** dan **V2Ray VMess gRPC + TLS dari
   laporan publik**. Mode lain **belum terbukti** ke
@@ -68,14 +66,16 @@ Status jujur kandidat v0.2.52:
   (Android 7), targetSdk 34, split per ABI + universal.
   Ukuran terukur terakhir yang dicatat di sini: debug
   arm64 v0.2.48 = 41.067.605 byte (CI run 270 hijau).
-  Ukuran release v0.2.52 belum terukur (lihat di atas).
+  Ukuran release v0.2.59 belum terukur (lihat di atas).
 - Unit test JVM di `app/src/test` dijalankan CI pada
   push ke `main` bersama build debug; lokal bisa
   dijalankan dengan `gradle testDebugUnitTest`.
 
-Catatan versi lama di bawah (termasuk v0.1.112) adalah
-**riwayat**, bukan status sekarang — angka/status di
-sana adalah status saat itu.
+Catatan versi lama di bawah (termasuk v0.1.112 dan
+catatan UDP Custom/Psiphon saat keduanya masih mode
+skeleton) adalah **riwayat/sejarah**, bukan status
+sekarang — angka/status di sana adalah status saat itu,
+dan kedua mode itu sekarang sudah dihapus (lihat atas).
 
 Ringkas perjalanan sesudah catatan lama di bawah
 (0.1.28): 0.1.29 chip-ke-editor + SNI jelas; 0.1.30-0.1.31
@@ -372,7 +372,7 @@ connect server OpenVPN asli di HP user. Kerangka tersisa
   tanpa Payload) gagal presisi.
 - **Enhanced nyata sejak 0.1.32** (banner SSH dilepas
   sebelum handshake JSch); UDP non-DNS via BadVPN UDPGW
-  di server SSH (bukan protokol UDP Custom).
+  di server SSH (bukan mode UDP terpisah).
 - **SlowDNS resolver Otomatis/UDP/DoH/DoT nyata**:
   dnstt-client terpin mendukung -udp/-dot/-doh.
 - **Token payload**: server/per-protokol/proxy/SNI/request
@@ -383,9 +383,8 @@ connect server OpenVPN asli di HP user. Kerangka tersisa
   -> kosong + log. Panduan di drawer > Panduan Token & Proxy.
 - **V2Ray**: TLS/SNI/allowInsecure nyata via security Xray;
   Payload/SlowDNS di atas Xray tersimpan, belum dipakai.
-- **OpenVPN/Psiphon/UDP Custom**: metode tersimpan + editor +
-  ringkasan; OpenVPN memakai TLS profil .ovpn, Psiphon/UDP
-  engine belum ada. SNI UDP kosong = otomatis pakai host.
+- **OpenVPN**: metode tersimpan + editor + ringkasan;
+  OpenVPN memakai TLS profil .ovpn.
 - Config lama: default metode diturunkan dari mode lama
   (SSH_SSL_TLS->TLS, SSH_PAYLOAD/Websocket->Payload,
   SLOW_DNS->SlowDNS), migrasi tidak merusak.

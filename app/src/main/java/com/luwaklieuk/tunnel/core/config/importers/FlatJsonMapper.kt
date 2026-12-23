@@ -2,13 +2,13 @@ package com.luwaklieuk.tunnel.core.config.importers
 
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import com.luwaklieuk.tunnel.core.SshMode
+import com.luwaklieuk.tunnel.core.RemovedModeException
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.RemoteProxy
-import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,6 +28,13 @@ import org.json.JSONObject
  * Hysteria2, ns+pubkey DNSTT) dan tebakan selalu disebut
  * di catatan impor. Trojan/SOCKS/HTTP tidak ditebak dari
  * password+SNI karena terlalu mirip SSH SSL/TLS.
+ *
+ * Mode terhapus: token protokol/mode UDP Custom/Psiphon,
+ * akun gabungan ber-range port, dan konfig entry-only
+ * Psiphon melempar [RemovedModeException] — batas importer
+ * mengubahnya jadi penolakan jelas, TIDAK jatuh ke rute
+ * lain jadi SSH. Field lama psiphon_*/udp_port_range pada
+ * konfig mode yang masih didukung diabaikan + dicatat.
  */
 internal object FlatJsonMapper {
 
@@ -185,13 +192,16 @@ internal object FlatJsonMapper {
             "slowDnsKey", "pubKey", "pubkey"
         ).ifBlank { slowPub }
 
+        // Akun gabungan ber-range port adalah akun UDP
+        // Custom lama (dulu menang atas mode eksplisit):
+        // tolak jelas, jangan impor sebagai SSH.
+        if (combined != null && combined.portRange.isNotBlank()) {
+            throw RemovedModeException("UDP Custom")
+        }
         val explicit = explicitMode(objects, uuid.isNotBlank())
         var protocolHint: V2RayProtocol? = explicit?.second
         val mode: TunnelMode
         when {
-            combined != null && combined.portRange.isNotBlank() -> {
-                mode = TunnelMode.UDP_CUSTOM
-            }
             explicit != null -> mode = explicit.first
             slowEnabled != false && slowSettings != null &&
                 uuid.isBlank() &&
@@ -297,16 +307,17 @@ internal object FlatJsonMapper {
             if (hostPort == 0) hostPort = p
         }
         if (host.isBlank() && combined != null) host = combined.host
-        // Psiphon entry-only (0.1.21): server entry kustom
-        // adalah alamat sebenarnya, host boleh kosong.
-        val psiphonEntry = JsonLenient.firstString(
+        // Field Psiphon lama: entry kustom adalah alamat
+        // sebenarnya konfig Psiphon. Host kosong + entry
+        // ada = konfig Psiphon -> tolak jelas. Entry pada
+        // konfig mode yang masih didukung diabaikan +
+        // dicatat di bawah, tidak disimpan diam-diam.
+        val legacyPsiphonEntry = JsonLenient.firstString(
             objects, "psiphonServerEntry", "serverEntry",
             "server_entry", "targetServerEntry",
-            "TargetServerEntry"
-        )
-        val psiphonEntryJson = JsonLenient.firstString(
-            objects, "psiphonServerEntryJson",
-            "jsonServerEntry", "serverEntryJson"
+            "TargetServerEntry", "psiphonServerEntryJson",
+            "jsonServerEntry", "serverEntryJson",
+            "psiphonRegion", "psiphon_region"
         )
         if (host.contains(':') && host.count { it == ':' } == 1) {
             val (h, p) = JsonLenient.splitHostPort(host)
@@ -315,10 +326,31 @@ internal object FlatJsonMapper {
                 if (hostPort == 0) hostPort = p
             }
         }
-        if (host.isBlank() && !(mode == TunnelMode.PSIPHON &&
-                (psiphonEntry.isNotBlank() ||
-                    psiphonEntryJson.isNotBlank()))
-        ) return null
+        if (host.isBlank() && legacyPsiphonEntry.isNotBlank()) {
+            throw RemovedModeException("Psiphon")
+        }
+        if (host.isBlank()) return null
+        if (legacyPsiphonEntry.isNotBlank()) {
+            notes.add(
+                "Field Psiphon lama di konfig ini diabaikan " +
+                    "karena mode Psiphon sudah dihapus; konfig " +
+                    "mode ${mode.label} tetap diimpor apa adanya"
+            )
+        }
+        // Range port UDP Custom lama pada konfig mode yang
+        // masih didukung: diabaikan + dicatat (portRange
+        // generik milik port hopping Hysteria2, bukan ini).
+        if (JsonLenient.firstString(
+                objects, "udpPortRange", "udp_port_range"
+            ).isNotBlank()
+        ) {
+            notes.add(
+                "Field range port UDP Custom lama di konfig " +
+                    "ini diabaikan karena mode UDP Custom " +
+                    "sudah dihapus; konfig mode ${mode.label} " +
+                    "tetap diimpor apa adanya"
+            )
+        }
 
         val merged = JsonLenient.merge(objects)
         val isV2Mode = mode in setOf(
@@ -524,13 +556,6 @@ internal object FlatJsonMapper {
             "accountName", "label", "remark", "ps", "title"
         ).ifBlank { fileName.substringBeforeLast('.') }
 
-        val udpRange = UdpCustom.normalizePortRange(
-            JsonLenient.firstString(
-                objects, "udpPortRange", "udp_port_range",
-                "portRange"
-            ).ifBlank { combined?.portRange ?: "" }
-        )
-
         if (v2 != null && v2.ssPlugin.isNotBlank()) {
             notes.add(
                 "Plugin Shadowsocks \"${v2.ssPlugin}\" tersimpan; " +
@@ -540,19 +565,11 @@ internal object FlatJsonMapper {
         }
 
         when (mode) {
-            TunnelMode.UDP_CUSTOM -> notes.add(UdpCustom.ENGINE_NOTE)
             TunnelMode.OPEN_VPN -> notes.add(
                 "Mode OpenVPN tersimpan; engine native jalan " +
                     "sejak 0.1.20 tapi butuh profil .ovpn utuh " +
                     "— lengkapi profil di editor bila CONNECT " +
                     "menolak profil kosong"
-            )
-            TunnelMode.PSIPHON -> notes.add(
-                "Mode Psiphon tersimpan (region/entry/metode " +
-                    "terbaca bila ada), tapi engine belum jalan: " +
-                    "menunggu server Psiphon sendiri (VPS + " +
-                    "entry kustom) siap — CONNECT gagal " +
-                    "presisi, lihat docs/PSIPHON.md"
             )
             TunnelMode.SLOW_DNS -> notes.add(
                 "SlowDNS: engine nyata SSH over DNSTT; resolver " +
@@ -752,23 +769,9 @@ internal object FlatJsonMapper {
             hysteriaDownMbps = v2?.hysteriaDownMbps ?: 0,
             hysteriaPortRange = v2?.hysteriaPortRange ?: "",
             hysteriaPinSha256 = v2?.hysteriaPinSha256 ?: "",
-            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
-                udpRange
-            } else {
-                ""
-            },
             dnsServer2 = dnsServer2,
             proxyUsername = proxyUsername,
             proxyPassword = proxyPassword,
-            psiphonRegion = JsonLenient.firstString(
-                objects, "psiphonRegion", "egressRegion",
-                "EgressRegion", "region"
-            ).trim().uppercase(),
-            psiphonServerEntry = psiphonEntry,
-            psiphonServerEntryJson = psiphonEntryJson,
-            psiphonUsePayload = usePayload,
-            psiphonUseTls = useTls,
-            psiphonUseSlowDns = useSlowDns,
             usePayload = usePayload,
             useEnhanced = useEnhanced,
             payloadEnhanced = useEnhanced,
@@ -842,10 +845,19 @@ internal object FlatJsonMapper {
         ) {
             tokens.add(type)
         }
+        // Urutan token dipertahankan persis perilaku lama:
+        // token pertama yang dikenal menang; token mode
+        // terhapus yang menang urutan = penolakan jelas.
         for (token in tokens) {
+            TunnelMode.removedLabel(token)?.let { label ->
+                throw RemovedModeException(label)
+            }
             modeForToken(token)?.let { return it }
         }
         for (token in methodTokens(objects)) {
+            TunnelMode.removedLabel(token)?.let { label ->
+                throw RemovedModeException(label)
+            }
             modeForToken(token)?.let { return it }
         }
         return null
@@ -878,11 +890,10 @@ internal object FlatJsonMapper {
                 TunnelMode.V2RAY to null
             "openvpn" in token || token == "ovpn" ->
                 TunnelMode.OPEN_VPN to null
-            "psiphon" in token -> TunnelMode.PSIPHON to null
+            // Token psiphon/udpcustom/udp tidak sampai sini:
+            // explicitMode menolaknya sebagai mode terhapus.
             "slowdns" in token || "dnstt" in token ->
                 TunnelMode.SLOW_DNS to null
-            "udpcustom" in token || token == "udp" ->
-                TunnelMode.UDP_CUSTOM to null
             "websocket" in token || token == "ws" ->
                 TunnelMode.SSH_WEBSOCKET to null
             "ssl" in token || "tls" in token || "sni" in token ->

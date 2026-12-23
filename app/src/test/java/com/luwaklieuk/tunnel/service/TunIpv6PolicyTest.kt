@@ -52,11 +52,9 @@ class TunIpv6PolicyTest {
     }
 
     @Test
-    fun `openvpn dan skeleton tidak dapat route ipv6 dari jalur hev`() {
+    fun `openvpn tidak dapat route ipv6 dari jalur hev`() {
         val none = listOf(
-            TunnelMode.OPEN_VPN,
-            TunnelMode.UDP_CUSTOM,
-            TunnelMode.PSIPHON
+            TunnelMode.OPEN_VPN
         )
         for (mode in none) {
             assertEquals(
@@ -70,11 +68,11 @@ class TunIpv6PolicyTest {
 
     @Test
     fun `semua mode terklasifikasi tidak ada yang lolos`() {
-        // 12 mode: 5 blackhole + 4 dual-stack + 3 none.
+        // 10 mode: 5 blackhole + 4 dual-stack + 1 none.
         // Mode baru yang ditambah tanpa klasifikasi akan
         // membuat hitungan ini gagal dan memaksa keputusan
         // IPv6 eksplisit.
-        assertEquals(12, TunnelMode.entries.size)
+        assertEquals(10, TunnelMode.entries.size)
         assertEquals(
             5,
             TunnelMode.entries.count {
@@ -90,7 +88,7 @@ class TunIpv6PolicyTest {
             }
         )
         assertEquals(
-            3,
+            1,
             TunnelMode.entries.count {
                 TunIpv6Policy.forMode(it) ==
                     TunIpv6Policy.Ipv6Tun.NONE

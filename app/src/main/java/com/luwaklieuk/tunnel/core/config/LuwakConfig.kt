@@ -139,16 +139,6 @@ data class LuwakConfig(
     // Port hopping, mis. "20000-50000"; kosong = serverPort.
     val hysteriaPortRange: String = "",
     val hysteriaPinSha256: String = "",
-    // --- UDP Custom (ekor, persiapan jujur 0.1.14) ---
-    // Range port UDP akun, mis. "1-65535" (format akun
-    // host:1-65535@username:password; username/password
-    // memakai sshUsername/sshPassword). Kosong = bentuk
-    // host:port tunggal. Engine UDP Custom BELUM ada —
-    // client resminya tertutup (lihat UdpCustom.kt) — field
-    // ini hanya menyimpan config apa adanya, bukan tanda
-    // mode bisa connect. serverPort = awal range / port
-    // tunggal supaya daftar server + dedup tetap masuk akal.
-    val udpPortRange: String = "",
     // --- OpenVPN (ekor, fondasi config 0.1.15) ---
     // Teks profil .ovpn utuh (remote/proto/CA inline/dll).
     // Username/password auth-user-pass memakai
@@ -174,26 +164,6 @@ data class LuwakConfig(
     // server dan TIDAK diekspor .lwk (pengaturan app, bukan
     // bagian config).
     val customDnsEnabled: Boolean = false,
-    // --- Psiphon fondasi 0.1.21 (ekor) ---
-    // Region egress pilihan user (kode ISO alpha-2, kosong =
-    // otomatis). Region nyata nanti = lokasi VPS server
-    // Psiphon sendiri — lihat docs/PSIPHON.md; field ini
-    // TIDAK menjamin region tersedia.
-    val psiphonRegion: String = "",
-    // Server entry kustom milik user: isi server-entry.dat
-    // (hex) dan/atau JSON Server Entry dari server Psiphon
-    // sendiri. Tidak ada entry/channel pihak lain di app.
-    val psiphonServerEntry: String = "",
-    val psiphonServerEntryJson: String = "",
-    // Metode gabungan khas Luwaklieuk (Payload/TLS/SlowDNS).
-    // Payload/SNI/proxy memakai field payload/sni/proxyHost;
-    // SlowDNS memakai field dnstt*. Engine Psiphon BELUM
-    // jalan (menunggu server sendiri/VPS siap, core GPL
-    // proses terpisah, docs/PSIPHON.md) — field tersimpan
-    // apa adanya, CONNECT gagal presisi.
-    val psiphonUsePayload: Boolean = false,
-    val psiphonUseTls: Boolean = false,
-    val psiphonUseSlowDns: Boolean = false,
     // --- Metode gabungan 0.1.23 (ekor) ---
     // Metode bisa DIGABUNG per config (pola Luwaklieuk,
     // tampilan gaya Luwaklieuk): Payload/Enhanced/TLS/SlowDNS
@@ -202,21 +172,21 @@ data class LuwakConfig(
     // server/.lwk tanpa key ini) berperilaku persis seperti
     // sebelumnya: SSH_SSL_TLS -> useTls, SSH_PAYLOAD/
     // SSH_WEBSOCKET -> usePayload, SLOW_DNS -> useSlowDns,
-    // payloadEnhanced -> useEnhanced, psiphonUse* -> metode
-    // Psiphon, V2Ray v2rayTls -> useTls. Nilai eksplisit dari
-    // editor/importer selalu menang atas default ini.
+    // payloadEnhanced -> useEnhanced, V2Ray v2rayTls ->
+    // useTls. Nilai eksplisit dari editor/importer selalu
+    // menang atas default ini. (Key lama psiphon_use_*
+    // tanpa key use_* tetap dibaca pembaca daftar/.lwk
+    // sebagai metode gabungan, persis perilaku lama.)
     val usePayload: Boolean = mode == TunnelMode.SSH_PAYLOAD ||
-        mode == TunnelMode.SSH_WEBSOCKET || psiphonUsePayload,
+        mode == TunnelMode.SSH_WEBSOCKET,
     // Enhanced (nyata sejak 0.1.32): sesudah payload,
     // banner SSH server dibaca & dilepas sebelum handshake
     // JSch (EnhancedBanner.kt) — dicentang bila server
     // macet di banner SSH-2.0-dropbear/OpenSSH.
     val useEnhanced: Boolean = payloadEnhanced,
     val useTls: Boolean = mode == TunnelMode.SSH_SSL_TLS ||
-        psiphonUseTls ||
         (mode == TunnelMode.V2RAY && v2rayTls),
-    val useSlowDns: Boolean = mode == TunnelMode.SLOW_DNS ||
-        psiphonUseSlowDns,
+    val useSlowDns: Boolean = mode == TunnelMode.SLOW_DNS,
     // SSH Standard vs HCR (HTTP CONNECT ke host:port akun).
     val sshMode: SshMode = SshMode.STANDARD,
     // Versi TLS untuk SNI: "" = otomatis (negosiasi sistem),
@@ -249,8 +219,7 @@ data class LuwakConfig(
     // --- UDPGW 0.1.32 (ekor) ---
     // Host badvpn-udpgw di sisi server SSH, dijangkau lewat
     // channel direct-tcpip. Kosong = default 127.0.0.1
-    // (udpgw yang listen di localhost server). Ini BUKAN
-    // protokol UDP Custom; akun UDP Custom tidak kompatibel.
+    // (udpgw yang listen di localhost server).
     val udpGwHost: String = "",
     // --- Ekspor penjual 0.1.48 (ekor) ---
     // Teks promo HTML pembuat konfig (kosong = tidak ada);
@@ -333,7 +302,5 @@ data class LuwakConfig(
     val isValid: Boolean
         get() = name.isNotBlank() && serverPort in 1..65535 &&
             (serverHost.isNotBlank() || rawV2rayJson.isNotBlank() ||
-                rawOvpnConfig.isNotBlank() ||
-                psiphonServerEntry.isNotBlank() ||
-                psiphonServerEntryJson.isNotBlank())
+                rawOvpnConfig.isNotBlank())
 }

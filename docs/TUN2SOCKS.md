@@ -11,14 +11,20 @@
 > user dengan server asli — "engine nyata" berarti kodenya
 > benar-benar menghubungkan socket/core, bukan sudah terbukti
 > di HP. Status rilis terkini: `BUILD_STATUS.md`.
+> Pembaruan sesudah catatan 0.1.12 di atas: OpenVPN sudah
+> ber-engine native (0.1.20) dan mode skeleton UDP Custom
+> + Psiphon sudah dihapus — sekarang **10 mode**, semuanya
+> ber-engine nyata. Blok di atas adalah sejarah.
 
 Jalur di bawah berlaku untuk semua mode ber-engine nyata:
 SOCKS lokalnya dibuat engine SSH (JSch), Xray-core
 (V2Ray/Shadowsocks/WireGuard), subprocess Hysteria2, atau
 SSH di atas subprocess dnstt (SlowDNS) — hev tidak peduli
-siapa pemilik SOCKS-nya. Mode kerangka
-(UDP Custom/OpenVPN/Psiphon) gagal sebelum trafik
-mengalir. Khusus Hysteria2 + SlowDNS, IP server/resolver
+siapa pemilik SOCKS-nya. OpenVPN tidak lewat hev (core
+OpenVPN3 memegang TUN sendiri). Mode skeleton lama
+UDP Custom/Psiphon sudah dihapus, jadi tidak ada mode
+yang gagal sebelum trafik mengalir karena belum ada
+engine. Khusus Hysteria2 + SlowDNS, IP server/resolver
 dikecualikan dari route TUN (socket UDP proses anak tidak
 bisa di-protect dari Kotlin); socket SSH di-protect()
 sebelum connect (0.1.12).

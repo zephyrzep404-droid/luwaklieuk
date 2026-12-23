@@ -7,17 +7,16 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 
 /**
- * Langkah umum khas Luwaklieuk. Engine BENERAN (4 mode SSH + V2Ray + Shadowsocks +
+ * Langkah umum khas Luwaklieuk. Semua engine (4 mode SSH + V2Ray + Shadowsocks +
  * WireGuard + Hysteria2 + SlowDNS + OpenVPN native) memanggil logInit() lalu
  * menghubungkan socket/core sungguhan.
  *
- * Engine SKELETON (2 mode lain) TIDAK BOLEH mengklaim sukses:
- * dulu logHandshake() menulis "TLS handshake completed" dan
+ * Engine TIDAK BOLEH mengklaim sukses palsu: dulu
+ * logHandshake() menulis "TLS handshake completed" dan
  * "Route established • latency: 28ms" padahal tidak ada koneksi,
  * lalu start() mengembalikan Started sehingga VpnService menulis
- * "Status: Connected". Sekarang skeleton memanggil
- * notImplemented() dan mengembalikan Failed — log + status
- * berkata jujur bahwa mode itu belum bisa konek.
+ * "Status: Connected". Kegagalan selalu Failed beralasan jelas.
+ * Mode kerangka lama UDP Custom & Psiphon sudah dihapus.
  */
 abstract class BaseTunnelEngine : TunnelEngine {
 
@@ -149,21 +148,12 @@ abstract class BaseTunnelEngine : TunnelEngine {
                     LogKind.CYAN
                 )
             )
-        } else if (config.mode == TunnelMode.PSIPHON) {
-            onLog(
-                LogLine(
-                    "Psiphon region " +
-                        config.psiphonRegion.ifBlank { "otomatis" } +
-                        " — engine belum aktif (server sendiri/VPS belum siap)",
-                    LogKind.CYAN
-                )
-            )
         }
         // "Ready to connect to host (port)" generik dibuang
         // (log ringkas): Handshaking + Metode sudah jelas,
         // alamat mentah tidak perlu berulang tiap percobaan.
-        // Jalur SlowDNS/Psiphon di atas tetap di-log karena
-        // isinya keterangan jalur, bukan pengulangan.
+        // Jalur SlowDNS di atas tetap di-log karena isinya
+        // keterangan jalur, bukan pengulangan.
         // Enhanced (nyata sejak 0.1.32): banner SSH dilepas
         // sebelum handshake. Hanya jalur SSH yang punya
         // banner; mode lain dikatakan apa adanya.
@@ -303,15 +293,6 @@ abstract class BaseTunnelEngine : TunnelEngine {
             TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET,
             TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD
         )
-    }
-
-    /** Dipakai engine skeleton: jujur bilang mode ini belum
-     * diimplementasikan, dan kembalikan Failed supaya VpnService
-     * menulis "Status: Idle" (bukan "Connected") lalu berhenti. */
-    protected fun notImplemented(onLog: (LogLine) -> Unit): EngineResult {
-        val reason = "$modeName engine not implemented yet — mode ini belum bisa konek"
-        onLog(LogLine(reason, LogKind.PINK))
-        return EngineResult.Failed(reason)
     }
 
     override fun stop() {

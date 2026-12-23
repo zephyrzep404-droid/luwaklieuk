@@ -1,7 +1,6 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
 import android.util.Base64
-import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -183,17 +182,105 @@ internal object JsonLenient {
         val port: Int,
         val username: String,
         val password: String,
-        /** Range port UDP "awal-akhir" (akun UDP Custom). */
+        /**
+         * Range port "awal-akhir": bentuk khas akun UDP
+         * Custom lama. Mode itu sudah dihapus — pemanggil
+         * WAJIB menolak konfig ber-range ini jelas
+         * (RemovedModeException), bukan mengimpornya
+         * sebagai SSH port awal range.
+         */
         val portRange: String = ""
     )
+
+    /** Range port "awal-akhir" valid, selain itu null. */
+    private fun parsePortRange(text: String): Pair<Int, Int>? {
+        val compact = text.trim().replace(" ", "")
+        val match = Regex("""^(\d{1,5})[-:](\d{1,5})$""")
+            .matchEntire(compact) ?: return null
+        val start = match.groupValues[1].toIntOrNull() ?: return null
+        val end = match.groupValues[2].toIntOrNull() ?: return null
+        if (start !in 1..65535 || end !in 1..65535 || start > end) {
+            return null
+        }
+        return start to end
+    }
+
+    /**
+     * Parse satu baris akun gabungan
+     * `host:port@username:password` atau bentuk range lama
+     * `host:1-65535@username:password` (akun UDP Custom,
+     * mode terhapus — hasil ber-[CombinedAccount.portRange]
+     * hanya untuk dideteksi lalu ditolak pemanggil).
+     * Host boleh hostname/IP tanpa spasi (IPv6 polos tanpa
+     * kurung juga terbaca karena pemisah port diambil dari
+     * ':' terakhir sebelum '@'). Username tidak boleh kosong
+     * / mengandung '@'/spasi; password boleh mengandung ':'
+     * dan '@' (diambil utuh sesudah ':' pertama) tapi tidak
+     * boleh kosong; di teks polos password juga tidak boleh
+     * berspasi (spasi memutus akun di baris teks), sedangkan
+     * nilai string JSON boleh membawa spasi di password
+     * ([allowWhitespaceInPassword] — perilaku lama akun
+     * gabungan SSH di JSON dipertahankan). Null kalau bukan
+     * bentuk itu — teks bebas/payload tidak boleh salah
+     * dikenali akun.
+     */
+    fun parseAccountLine(
+        line: String,
+        allowWhitespaceInPassword: Boolean = false
+    ): CombinedAccount? {
+        val text = line.trim()
+        if (text.isEmpty()) return null
+        if (!allowWhitespaceInPassword &&
+            text.any { it.isWhitespace() }
+        ) {
+            return null
+        }
+        val at = text.indexOf('@')
+        if (at <= 0 || at == text.length - 1) return null
+        val hostPort = text.substring(0, at)
+        val credentials = text.substring(at + 1)
+        val username = credentials.substringBefore(':')
+        val password = credentials.substringAfter(':', "")
+        if (username.isBlank() ||
+            username.any { it.isWhitespace() } ||
+            '@' in username || password.isBlank()
+        ) {
+            return null
+        }
+        val colon = hostPort.lastIndexOf(':')
+        if (colon <= 0 || colon == hostPort.length - 1) return null
+        val host = hostPort.substring(0, colon).trim()
+            .removePrefix("[").removeSuffix("]")
+        if (host.isBlank() || host.any { it.isWhitespace() }) return null
+        val portPart = hostPort.substring(colon + 1)
+        val range = parsePortRange(portPart)
+        if (range != null) {
+            return CombinedAccount(
+                host = host,
+                port = range.first,
+                username = username,
+                password = password,
+                portRange = "${range.first}-${range.second}"
+            )
+        }
+        if ('-' in portPart || ':' in portPart) return null
+        val port = portPart.toIntOrNull() ?: return null
+        if (port !in 1..65535) return null
+        return CombinedAccount(
+            host = host,
+            port = port,
+            username = username,
+            password = password
+        )
+    }
 
     /**
      * Akun gabungan dalam satu string, dicari di nilai string
      * mana pun: "server:port@username:password" (SSH) atau
-     * "server:1-65535@username:password" (UDP Custom — range
-     * port UDP, port = awal range). Host yang mengandung
-     * spasi ditolak — itu payload/teks bebas.
-     * encryptedLockedConfig tidak pernah di-parse.
+     * "server:1-65535@username:password" (akun UDP Custom
+     * lama — terdeteksi supaya pemanggil menolaknya jelas).
+     * Host yang mengandung spasi ditolak — itu payload/teks
+     * bebas. encryptedLockedConfig tidak pernah di-parse.
      */
     fun findCombinedAccount(objects: List<JSONObject>): CombinedAccount? {
         for (obj in objects) {
@@ -213,18 +300,11 @@ internal object JsonLenient {
                 }
                 val value = obj.opt(key)
                 if (value !is String) continue
-                val account = UdpCustom.parseAccountLine(
+                val account = parseAccountLine(
                     value,
                     allowWhitespaceInPassword = true
-                )
-                    ?: continue
-                return CombinedAccount(
-                    host = account.host,
-                    port = account.port,
-                    username = account.username,
-                    password = account.password,
-                    portRange = account.portRange
-                )
+                ) ?: continue
+                return account
             }
         }
         return null

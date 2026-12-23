@@ -20,6 +20,10 @@ berprotokol Hysteria2 di dalam mode V2Ray tetap gagal jujur
 > user dengan server asli — "engine nyata" berarti kodenya
 > benar-benar menghubungkan socket/core, bukan sudah terbukti
 > di HP. Status rilis terkini: `BUILD_STATUS.md`.
+> Pembaruan sesudah catatan 0.1.12 di atas: OpenVPN sudah
+> ber-engine native (0.1.20) dan mode skeleton UDP Custom
+> + Psiphon sudah dihapus — sekarang **10 mode**, semuanya
+> ber-engine nyata. Blok di atas adalah sejarah.
 
 ## Arsitektur
 

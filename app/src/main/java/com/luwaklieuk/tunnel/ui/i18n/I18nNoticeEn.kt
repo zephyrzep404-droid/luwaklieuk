@@ -99,7 +99,6 @@ internal val EN_NOTICE: Map<String, String> = mapOf(
     "SlowDNS tempelan aktif tapi nameserver/public key DNSTT kosong — isi di Lanjutan > Metode Gabungan editor" to "The attached SlowDNS is active but the DNSTT nameserver/public key is empty — fill it in the editor under Advanced > Combined Methods",
     "Auth/password Hysteria2 kosong — isi di editor" to "Hysteria2 auth/password is empty — fill it in in the editor",
     "Profil OpenVPN (.ovpn) kosong — tempel profil dari penyedia server di editor" to "The OpenVPN (.ovpn) profile is empty — paste the profile from your server provider in the editor",
-    "Username/password akun UDP Custom kosong — isi di editor" to "The UDP Custom account username/password is empty — fill it in in the editor",
 
     // V2RayConfigBuilder.validate.
     "UUID V2Ray kosong — impor konfig V2Ray yang berisi UUID (vmess:// / vless:// atau ekspor terbuka/.lwk dengan field v2ray_uuid)" to "V2Ray UUID is empty — import a V2Ray config that contains a UUID (vmess:// / vless:// or an open export/.lwk with the v2ray_uuid field)",

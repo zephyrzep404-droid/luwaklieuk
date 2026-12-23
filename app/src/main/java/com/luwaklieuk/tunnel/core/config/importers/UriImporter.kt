@@ -8,7 +8,6 @@ import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
-import com.luwaklieuk.tunnel.core.config.UdpCustom
 import org.json.JSONObject
 
 /**
@@ -17,9 +16,11 @@ import org.json.JSONObject
  * dari file teks maupun teks tempel/clipboard-like.
  *
  * MULTI (0.1.17): SEMUA baris kandidat dalam satu teks/file
- * diimpor — link URI di atas, darktunnel:// (didelegasikan
- * ke semi-terbacaImporter per baris), dan akun UDP Custom
- * polos boleh campur dalam satu teks. Config pertama jadi
+ * diimpor — link URI di atas dan darktunnel:// (didelegasikan
+ * ke semi-terbacaImporter per baris) boleh campur dalam satu
+ * teks; baris akun UDP Custom polos tetap kandidat supaya
+ * ditolak jelas + terhitung gagal, bukan diabaikan diam-diam.
+ * Config pertama jadi
  * aktif, sisanya masuk Daftar Server lewat extraConfigs;
  * duplikat (host+port+mode sama) dalam batch yang sama
  * dilewati + dicatat; baris kandidat yang gagal dibaca
@@ -49,10 +50,8 @@ import org.json.JSONObject
  *   hysteriaPortRange = "20000-30000"), alias hy2:// sama.
  * - Akun UDP Custom polos (tanpa skema) di teks:
  *   host:1-65535@username:password atau
- *   host:port@username:password -> mode UDP_CUSTOM
- *   (persiapan jujur 0.1.14: tersimpan apa adanya, engine
- *   belum jalan karena client resmi tertutup — catatan
- *   impor mengatakannya, lihat UdpCustom.kt).
+ *   host:port@username:password -> DITOLAK jelas: mode
+ *   UDP Custom sudah dihapus, tidak diubah jadi SSH.
  *
  * Percent-encoding di-decode manual (%XX saja; '+' TIDAK
  * diubah jadi spasi — itu aturan form, bukan URI, dan
@@ -68,9 +67,8 @@ class UriImporter : ConfigImporter {
             return ImportResult.Failure(
                 fileName,
                 "Tidak ada link vmess://, vless://, trojan://, ss://, ssh://, " +
-                    "hysteria2://, atau akun UDP Custom " +
-                    "(host:1-65535@username:password) yang terbaca di teks " +
-                    "ini. Tempel link/akun konfig yang utuh (boleh banyak " +
+                    "atau hysteria2:// yang terbaca di teks " +
+                    "ini. Tempel link konfig yang utuh (boleh banyak " +
                     "baris sekaligus), atau impor ekspor terbuka JSON/.lwk."
             )
         }
@@ -166,16 +164,24 @@ class UriImporter : ConfigImporter {
                 )
             PREFIXES.any { lower.startsWith(it) } ->
                 parseUri(fileName, line)
-            else -> UdpCustom.parseAccountLine(line)
-                ?.let { udpAccountResult(fileName, it) }
-                ?: ImportResult.Failure(
+            // Akun polos host:port@username:password (atau
+            // ber-range host:1-65535@...) adalah akun UDP
+            // Custom lama: ditolak jelas, TIDAK diimpor
+            // sebagai SSH Direct.
+            else -> if (JsonLenient.parseAccountLine(line) != null) {
+                ImportResult.Failure(
+                    fileName,
+                    TunnelMode.removedMessage("UDP Custom")
+                )
+            } else {
+                ImportResult.Failure(
                     fileName,
                     "Baris link/akun tidak terbaca formatnya — periksa " +
                         "link-nya utuh (skema yang didukung: vmess://, " +
                         "vless://, trojan://, ss://, ssh://, " +
-                        "hysteria2://, atau akun UDP " +
-                        "host:1-65535@username:password)."
+                        "hysteria2://)."
                 )
+            }
         }
     }
 
@@ -216,16 +222,18 @@ class UriImporter : ConfigImporter {
             return null
         }
 
-        // Baris yang TERLIHAT seperti akun UDP tapi rusak
-        // (host:port@... / host:awal-akhir@...) tetap kandidat
-        // supaya kegagalannya terhitung, bukan hilang diam-diam.
+        // Baris yang TERLIHAT seperti akun UDP Custom lama
+        // (host:port@... / host:awal-akhir@...), termasuk
+        // yang rusak, tetap kandidat supaya penolakan/
+        // kegagalannya terhitung, bukan hilang diam-diam.
         private val ACCOUNT_SHAPE =
             Regex("""^\S+:\d{1,5}(-\d{1,5})?@\S*$""")
 
         /**
          * Semua baris kandidat config dalam teks, urut apa
          * adanya: link URI dikenal, darktunnel://, akun UDP
-         * polos (termasuk yang bentuknya akun tapi rusak),
+         * Custom lama (ditolak jelas; termasuk yang
+         * bentuknya akun tapi rusak),
          * dan link skema tak dikenal (mengandung "://" —
          * dihitung gagal, bukan diabaikan). Baris kosong,
          * komentar #, dan teks bebas bukan kandidat. Spasi
@@ -250,7 +258,7 @@ class UriImporter : ConfigImporter {
                 val lower = token.lowercase()
                 val isCandidate =
                     "://" in token ||
-                        UdpCustom.parseAccountLine(token) != null ||
+                        JsonLenient.parseAccountLine(token) != null ||
                         ACCOUNT_SHAPE.matches(token)
                 if (isCandidate) result.add(token)
             }
@@ -294,7 +302,8 @@ class UriImporter : ConfigImporter {
 
         /**
          * True kalau ada kandidat yang DIKENAL (link skema
-         * didukung / darktunnel:// / akun UDP). Routing
+         * didukung / darktunnel:// / akun UDP Custom lama
+         * yang akan ditolak jelas). Routing
          * detector/importer memakai ini supaya baris URL
          * skema asing yang kebetulan ada di file lain
          * (YAML/payload) tidak membajak impornya; baris
@@ -306,29 +315,9 @@ class UriImporter : ConfigImporter {
                 val lower = line.lowercase()
                 PREFIXES.any { lower.startsWith(it) } ||
                     lower.startsWith("darktunnel://") ||
-                    UdpCustom.parseAccountLine(line) != null ||
+                    JsonLenient.parseAccountLine(line) != null ||
                     ACCOUNT_SHAPE.matches(line)
             }
-
-        /** Akun UDP Custom polos -> config mode UDP_CUSTOM. */
-        fun udpAccountResult(
-            fileName: String,
-            account: UdpCustom.Account
-        ): ImportResult {
-            val config = LuwakConfig(
-                name = account.host,
-                mode = TunnelMode.UDP_CUSTOM,
-                serverHost = account.host,
-                serverPort = account.port,
-                sshUsername = account.username,
-                sshPassword = account.password,
-                udpPortRange = account.portRange,
-                sourceFormat = ConfigFormat.URI_LINK,
-                sourceFileName = fileName,
-                importNote = UdpCustom.ENGINE_NOTE
-            )
-            return ImportResult.Success(config, config.importNote)
-        }
 
         fun parseUri(fileName: String, uri: String): ImportResult {
             val lower = uri.lowercase()

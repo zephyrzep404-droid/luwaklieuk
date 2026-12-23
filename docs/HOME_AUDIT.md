@@ -5,6 +5,10 @@
 > bukan deskripsi Home sekarang. Keadaan sekarang sudah jauh
 > berubah: config contoh sudah dihapus (Home mulai kosong),
 > ada drawer, splash, Daftar Server, statistik, dan Auto Ping.
+> Pembaruan sesudah arsip ini: mode skeleton UDP Custom
+> dan Psiphon sudah dihapus — sekarang **10 mode**,
+> semuanya ber-engine nyata; sebutan 12 mode/chip dan
+> mode kerangka di bawah adalah keadaan saat audit itu.
 >
 > **Status 0.1.12 (2026-12-14):** 8 mode ber-engine nyata —
 > SSH Direct, SSH + Websocket, SSH + SSL/TLS, SSH + Payload,

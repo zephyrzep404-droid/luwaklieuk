@@ -17,8 +17,8 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
  * sebagai aktif — mis. transport/TLS V2Ray untuk
  * sub-protokol non-stream (SS/WG/SOCKS5/HTTP) tidak
  * disebut, metode gabungan non-SSH tidak disebut.
- * UDP Custom & Psiphon tetap "mesin belum tersedia",
- * badge-nya pun "belum tersedia" (0.2.40 point 7),
+ * Jalur yang core-nya menolak (Hysteria2 di dalam V2Ray,
+ * plugin Shadowsocks) badge-nya "belum tersedia",
  * bukan TCP/UDP seolah mesinnya jalan. Badge mengikuti
  * transport nyata di kabel: V2Ray Hysteria2 (QUIC) dan
  * transport mKCP itu UDP, WireGuard UDP, Shadowsocks
@@ -257,17 +257,5 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
         },
         protocolBadge = "UDP",
         engineReady = true
-    )
-    TunnelMode.UDP_CUSTOM -> JalurTerpilih(
-        modeText = mode.label,
-        layersText = "mesin belum tersedia",
-        protocolBadge = "belum tersedia",
-        engineReady = false
-    )
-    TunnelMode.PSIPHON -> JalurTerpilih(
-        modeText = mode.label,
-        layersText = "mesin belum tersedia",
-        protocolBadge = "belum tersedia",
-        engineReady = false
     )
 }

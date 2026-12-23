@@ -189,23 +189,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 putExtra("dnsttPublicKey", config.dnsttPublicKey)
                 putExtra("dnsttUdpDnsHost", config.dnsttUdpDnsHost)
                 putExtra("dnsttUdpDnsPort", config.dnsttUdpDnsPort)
-                // UDP Custom (persiapan jujur; engine gagal
-                // presisi, log range tanpa password).
-                putExtra("udpPortRange", config.udpPortRange)
                 // OpenVPN native: profil .ovpn utuh + flag
                 // toggle DNS Cloudflare (keputusan DNS push
                 // vs Cloudflare di host TUN service).
                 putExtra("rawOvpnConfig", config.rawOvpnConfig)
                 putExtra("customDnsEnabled", config.customDnsEnabled)
-                putExtra("psiphonRegion", config.psiphonRegion)
-                putExtra("psiphonServerEntry", config.psiphonServerEntry)
-                putExtra(
-                    "psiphonServerEntryJson",
-                    config.psiphonServerEntryJson
-                )
-                putExtra("psiphonUsePayload", config.psiphonUsePayload)
-                putExtra("psiphonUseTls", config.psiphonUseTls)
-                putExtra("psiphonUseSlowDns", config.psiphonUseSlowDns)
                 // Metode gabungan 0.1.23.
                 putExtra("usePayload", config.usePayload)
                 putExtra("useEnhanced", config.useEnhanced)
@@ -244,9 +232,22 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         }
 
         fun configFromIntent(intent: Intent): LuwakConfig? {
-            val mode = runCatching {
-                TunnelMode.valueOf(intent.getStringExtra("mode") ?: "SSH_WEBSOCKET")
-            }.getOrDefault(TunnelMode.SSH_WEBSOCKET)
+            // Intent lama mode terhapus (UDP Custom/Psiphon)
+            // atau mode tak dikenal: null, TIDAK diam-diam
+            // jadi SSH_WEBSOCKET seperti dulu — pemanggil
+            // (onStartCommand) me-log penolakannya jelas.
+            // Extra mode hilang/kosong tetap default lama.
+            val rawMode = intent.getStringExtra("mode")
+            if (TunnelMode.removedLabel(rawMode) != null) {
+                return null
+            }
+            val mode = if (rawMode.isNullOrBlank()) {
+                TunnelMode.SSH_WEBSOCKET
+            } else {
+                runCatching {
+                    TunnelMode.valueOf(rawMode)
+                }.getOrNull() ?: return null
+            }
             val rawOvpn = intent.getStringExtra("rawOvpnConfig") ?: ""
             val host = intent.getStringExtra("serverHost") ?: ""
             // OpenVPN: remote ada di dalam profil .ovpn, jadi
@@ -254,17 +255,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             // (engine preflight yang menolak profil kosong/
             // tanpa remote dengan pesan presisi). Mode lain
             // tetap wajib host.
-            val psiphonEntry =
-                intent.getStringExtra("psiphonServerEntry") ?: ""
-            val psiphonEntryJson =
-                intent.getStringExtra("psiphonServerEntryJson") ?: ""
             val rawV2ray = intent.getStringExtra("rawV2rayJson") ?: ""
             if (host.isBlank() &&
                 !(mode == TunnelMode.V2RAY && rawV2ray.isNotBlank()) &&
-                !(mode == TunnelMode.OPEN_VPN && rawOvpn.isNotBlank()) &&
-                !(mode == TunnelMode.PSIPHON &&
-                    (psiphonEntry.isNotBlank() ||
-                        psiphonEntryJson.isNotBlank()))
+                !(mode == TunnelMode.OPEN_VPN && rawOvpn.isNotBlank())
             ) {
                 return null
             }
@@ -327,21 +321,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 dnsttPublicKey = intent.getStringExtra("dnsttPublicKey") ?: "",
                 dnsttUdpDnsHost = intent.getStringExtra("dnsttUdpDnsHost") ?: "",
                 dnsttUdpDnsPort = intent.getIntExtra("dnsttUdpDnsPort", 0),
-                udpPortRange = intent.getStringExtra("udpPortRange") ?: "",
                 rawOvpnConfig = rawOvpn,
                 customDnsEnabled = intent.getBooleanExtra(
                     "customDnsEnabled", false
                 ),
-                psiphonRegion =
-                    intent.getStringExtra("psiphonRegion") ?: "",
-                psiphonServerEntry = psiphonEntry,
-                psiphonServerEntryJson = psiphonEntryJson,
-                psiphonUsePayload =
-                    intent.getBooleanExtra("psiphonUsePayload", false),
-                psiphonUseTls =
-                    intent.getBooleanExtra("psiphonUseTls", false),
-                psiphonUseSlowDns =
-                    intent.getBooleanExtra("psiphonUseSlowDns", false),
                 usePayload = intent.getBooleanExtra("usePayload", false),
                 useEnhanced =
                     intent.getBooleanExtra("useEnhanced", false),
@@ -748,7 +731,27 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         autoPingKeepService.set(false)
         dropToken.incrementAndGet()
         val config = intent?.let { configFromIntent(it) } ?: run {
-            TunnelLogBus.emit(LogLine("Connection failed: konfig tidak ditemukan di Intent", LogKind.PINK))
+            // Intent lama mode terhapus/tak dikenal ditolak
+            // jelas di log, bukan pesan generik dan bukan
+            // diam-diam jalan sebagai SSH_WEBSOCKET.
+            val rawMode = intent?.getStringExtra("mode")
+            val removedLabel = TunnelMode.removedLabel(rawMode)
+            val reason = when {
+                removedLabel != null ->
+                    "Connection failed: " +
+                        TunnelMode.removedMessage(removedLabel)
+                !rawMode.isNullOrBlank() &&
+                    runCatching {
+                        TunnelMode.valueOf(rawMode)
+                    }.isFailure ->
+                    "Connection failed: mode \"$rawMode\" " +
+                        "tidak dikenal — CONNECT ditolak dan " +
+                        "tidak diubah jadi mode lain"
+                else ->
+                    "Connection failed: konfig tidak " +
+                        "ditemukan di Intent"
+            }
+            TunnelLogBus.emit(LogLine(reason, LogKind.PINK))
             setState(ConnectionState.DISCONNECTED)
             stopSelf()
             return Service.START_NOT_STICKY
@@ -2705,10 +2708,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 }
                 TunIpv6Policy.Ipv6Tun.NONE -> {
-                    // OpenVPN tidak lewat establishTun;
-                    // UDP Custom/Psiphon skeleton tidak
-                    // pernah Started. Perilaku lama: tanpa
-                    // alamat/route IPv6 dari jalur ini.
+                    // OpenVPN tidak lewat establishTun (core
+                    // memegang TUN sendiri): tanpa alamat/
+                    // route IPv6 dari jalur ini.
                 }
             }
             // DNS kedua hanya bila IP literal valid (addDnsServer

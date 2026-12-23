@@ -1027,13 +1027,6 @@ private fun alwaysHiddenSecrets(
     } else {
         null
     },
-    if (config.psiphonServerEntry.isNotBlank() ||
-        config.psiphonServerEntryJson.isNotBlank()
-    ) {
-        "server entry Psiphon"
-    } else {
-        null
-    },
     if (config.ssPlugin.isNotBlank()) {
         "plugin Shadowsocks"
     } else {

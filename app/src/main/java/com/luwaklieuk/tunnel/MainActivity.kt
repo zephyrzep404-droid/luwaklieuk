@@ -2249,8 +2249,8 @@ class MainActivity : ComponentActivity() {
                                     // dilengkapi proxy +
                                     // kredensialnya, payload,
                                     // shortId, pin, JSON/
-                                    // profil mentah, server
-                                    // entry, resolver, dan
+                                    // profil mentah, resolver,
+                                    // dan
                                     // kredensial SOCKS lokal.
                                     // Nilai ini HANYA untuk
                                     // menyaring, tidak pernah
@@ -2286,8 +2286,6 @@ class MainActivity : ComponentActivity() {
                                         cfg.hysteriaPinSha256,
                                         cfg.rawV2rayJson,
                                         cfg.rawOvpnConfig,
-                                        cfg.psiphonServerEntry,
-                                        cfg.psiphonServerEntryJson,
                                         cfg.ssPlugin,
                                         cfg.udpGwHost,
                                         cfg.wireguardAddress

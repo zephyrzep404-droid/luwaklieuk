@@ -5,14 +5,15 @@ Gaya tampilan dan cara kerja mode sendiri khas Luwaklieuk.
 
 ## Tentang proyek
 
-Luwaklieuk adalah aplikasi VPN tunneling dengan 12 mode (SSH Direct,
-SSH Websocket, SSH TLS/SNI, SSH Payload, V2Ray, UDP Custom, SlowDNS,
-OpenVPN, Psiphon, Shadowsocks, WireGuard, Hysteria2), metode gabungan
+Luwaklieuk adalah aplikasi VPN tunneling dengan 10 mode (SSH Direct,
+SSH Websocket, SSH TLS/SNI, SSH Payload, V2Ray, SlowDNS,
+OpenVPN, Shadowsocks, WireGuard, Hysteria2), metode gabungan
 Payload/Enhanced/TLS/SlowDNS, impor ekspor terbuka JSON / link URI / tempel
 teks / profil `.ovpn` / format `.lwk`, editor manual per mode, Auto Ping,
 dan Tools. Android 7 ke atas, ARM. Status jujur per mode ada di bawah dan
-di `BUILD_STATUS.md` — mode yang belum ada engine-nya gagal dengan pesan
-jelas, tidak pura-pura connect.
+di `BUILD_STATUS.md` — kesepuluh mode ber-engine nyata; config lama
+bermode yang sudah dihapus ditolak dengan pesan jelas, tidak diam-diam
+dipetakan ke mode lain dan tidak pura-pura connect.
 
 ## 📣 Dicari kontributor!
 
@@ -23,13 +24,12 @@ memakai template, atau langsung fork dan kirim PR satu fokus. Kritik dan
 saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
 
 > **Status sekarang (koreksi mock v0.2.51): kode kandidat
-> v0.2.52 (versionCode 252)** — garis hijau DISCONNECT
-> lebih menyala putaran 2,4 detik, drawer mode rapi,
-> log mini hanya teks perlu detail ringkas, kill switch
-> lepas sendiri sesudah sambung ulang habis. Ini **kandidat, bukan rilis publik**:
+> v0.2.59 (versionCode 259)** — Batch H1 hapus mati
+> aman + 2 mode skeleton UDP Custom/Psiphon dihapus,
+> tinggal 10 mode ber-engine nyata. Ini **kandidat, bukan rilis publik**:
 > release publik dan manifest `update.json` masih
 > **v0.2.30 (versionCode 230) arm64**. Jangan menganggap
-> v0.2.52 sudah dirilis ke publik sampai release workflow
+> v0.2.59 sudah dirilis ke publik sampai release workflow
 > manual dijalankan pemilik, APK release-nya terukur dan
 > terverifikasi, lalu manifest diperbarui.
 >
@@ -38,16 +38,17 @@ saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
 > **43 point selesai dibangun** pada v0.2.45–v0.2.50;
 > **tes HP gabungan versi terakhir masih utang** — selesai
 > dibangun di CI bukan berarti sudah terbukti di HP.
-> Ukuran release v0.2.52 **belum terukur** sampai Run
+> Ukuran release v0.2.59 **belum terukur** sampai Run
 > workflow manual dijalankan.
 >
-> **10 dari 12 mode punya engine nyata** (SSH Direct/
+> **10 mode, semuanya punya engine nyata** (SSH Direct/
 > Websocket/SSL-TLS/Payload, V2Ray, SlowDNS, OpenVPN,
-> Shadowsocks, WireGuard, Hysteria2); **UDP Custom dan
-> Psiphon masih skeleton jujur** — config-nya bisa
-> diimpor/diedit/tersimpan, tapi CONNECT gagal dengan
-> pesan jelas, tidak pura-pura terhubung (alasan di
-> bagian mode di bawah). CONNECT + browsing nyata lewat
+> Shadowsocks, WireGuard, Hysteria2). Dua mode skeleton
+> lama, **UDP Custom dan Psiphon, sudah dihapus** —
+> tidak ada lagi chip/editor/engine-nya, dan config lama
+> bermode itu ditolak jujur saat impor, bukan dipetakan
+> diam-diam ke mode lain (alasan penghapusan di bagian
+> mode di bawah). CONNECT + browsing nyata lewat
 > tunnel **terbukti untuk SSH SSL/TLS di HP conk** dan
 > **V2Ray VMess gRPC + TLS dari laporan publik**; mode
 > lain **belum terbukti** ke server asli di perangkat,
@@ -72,7 +73,7 @@ saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
 > Catatan versi lama di file ini (termasuk v0.1.112)
 > adalah **riwayat**, bukan status sekarang.
 
-## Mode tunneling (12)
+## Mode tunneling (10)
 
 Yang mesinnya **beneran**:
 
@@ -149,43 +150,34 @@ Yang mesinnya **beneran**:
   Belum terverifikasi connect ke server asli di HP user.
   Detail: `docs/OPENVPN_CORE.md`.
 
-Yang masih **kerangka** (2 mode): UDP Custom, Psiphon.
-CONNECT di mode ini gagal dengan pesan jelas — tidak
-pura-pura terhubung.
+Tidak ada lagi mode kerangka/skeleton. Dua mode skeleton
+lama — **UDP Custom** dan **Psiphon** — **sudah dihapus**
+dari app (chip, editor, dan engine skeleton-nya tidak ada
+lagi); config lama bermode itu ditolak jujur saat impor.
+Catatan di bawah ini **sejarah** alasan keduanya tidak
+pernah jadi engine nyata, bukan fitur yang tersedia:
 
-**Psiphon (fondasi 0.1.21–0.1.22, engine belum jalan):** editor
-region egress + server entry kustom (.dat/JSON) + metode
-Payload/TLS/SlowDNS, impor JSON flat, ringkasan Home.
-Engine belum jalan: psiphon-tunnel-core berlisensi
-GPL-3.0 dan jaringan Psiphon resmi butuh channel/sponsor
-resmi. Keputusan pengembang: nanti memakai server
-Psiphon sendiri (entry kustom dari VPS sendiri, core GPL
-sebagai proses terpisah) begitu VPS siap — tidak memakai
-channel/entry pihak lain. Detail: `docs/PSIPHON.md`.
-
-**UDP Custom (persiapan jujur 0.1.14, engine belum ada):**
-riset menemukan UDP Custom adalah fork
-tertutup Hysteria v1 — auth PAM username/password
-akun SSH, format akun `host:1-65535@username:password`
-(range port UDP di-redirect server ke port layanannya),
-obfs + sertifikat hard-coded di client tertutup, dan
-control message login yang diubah sehingga client
-Hysteria stok lolos handshake QUIC tapi macet di login.
-Tidak ada source/lisensi/biner Android yang bisa dipakai,
-jadi Luwaklieuk tidak membuat engine palsu, tidak
-mengekstrak kunci obfs, dan tidak melabeli Hysteria stok
-sebagai UDP Custom. Yang sudah jalan: field
-`udpPortRange` di model/daftar server/ekspor-impor `.lwk`,
-editor mode UDP Custom (Username, Password, Range Port
-UDP tervalidasi, Payload/SNI opsional berlabel tersimpan),
-impor akun polos `host:1-65535@username:password` /
-`host:port@username:password` dari teks dan key JSON
-`portRange`/`udpPortRange`, ringkasan Home (Server/Akun/
-Range Port), dan log CONNECT yang menyebut field terbaca
-(host, range, username — tanpa password) lalu gagal
-presisi. Engine baru bisa dibuat bila ada source/izin
-pengembang aslinya atau akun/server uji dari user
-(lewat file config).
+- **Psiphon (sejarah, fondasi 0.1.21–0.1.22):** dulu ada
+  editor region egress + server entry kustom (.dat/JSON) +
+  metode Payload/TLS/SlowDNS dan impor JSON flat, tapi
+  engine tidak pernah jalan: psiphon-tunnel-core
+  berlisensi GPL-3.0 dan jaringan Psiphon resmi butuh
+  channel/sponsor resmi, dan server Psiphon sendiri
+  (entry kustom dari VPS sendiri) tidak pernah siap.
+  Riset lamanya diarsipkan di `docs/PSIPHON.md`.
+- **UDP Custom (sejarah, persiapan jujur 0.1.14):** riset
+  menemukan UDP Custom adalah fork tertutup Hysteria v1
+  — auth PAM username/password akun SSH, format akun
+  `host:1-65535@username:password`, obfs + sertifikat
+  hard-coded di client tertutup, dan control message
+  login yang diubah sehingga client Hysteria stok lolos
+  handshake QUIC tapi macet di login. Tidak ada
+  source/lisensi/biner Android yang bisa dipakai, jadi
+  Luwaklieuk tidak membuat engine palsu, tidak
+  mengekstrak kunci obfs, dan tidak melabeli Hysteria
+  stok sebagai UDP Custom. Akun polos ber-range port
+  khasnya sekarang ditolak saat impor, bukan disimpan
+  sebagai mode yang tidak ada.
 
 **OpenVPN (fondasi config 0.1.15, engine native 0.1.20):**
 riset lisensi menemukan OpenVPN3 kini dual-license
@@ -250,8 +242,7 @@ manual.
 - Link/akun teks (0.1.17) — file teks atau tempel langsung
   di app (tombol **Tempel Link / Akun / JSON** di Config +
   drawer): `vmess://`, `vless://`, `trojan://`, `ss://`,
-  `ssh://`, `hysteria2://`/`hy2://`, akun
-  UDP polos `host:1-65535@username:password`, boleh banyak
+  `ssh://`, `hysteria2://`/`hy2://`, boleh banyak
   baris campur sekaligus dan subscription Base64. Semua
   yang terbaca masuk Daftar Server (pertama aktif,
   duplikat dilewati), banner menyebut jumlah
@@ -270,7 +261,7 @@ Detail mode + impor: `docs/MODES_AND_IMPORT.md`.
 ## Fitur lain yang sudah jalan
 
 - Home: logo emblem luwak emas (watermark samar di latar),
-  chip 12 mode, ketuk chip langsung membuka editor manual
+  chip 10 mode, ketuk chip langsung membuka editor manual
   mode itu, tab SSH|LOG, CONNECT besar, kartu status +
   trafik yang bisa dibuka-tutup (grafik download/upload,
   IP + provider otomatis sebelum connect dan IP config
@@ -435,7 +426,7 @@ Apache-2.0.
   SSH server dibaca & dilepas sebelum handshake JSch
   (untuk server yang macet di banner SSH). UDP non-DNS
   lewat SSH memakai klien BadVPN UDPGW (butuh
-  badvpn-udpgw di server; ini bukan protokol UDP Custom).
+  badvpn-udpgw di server; ini bukan mode UDP terpisah).
 - **SlowDNS resolver Otomatis/UDP/DoH/DoT nyata**:
   dnstt-client terpin mendukung -udp/-dot/-doh.
 - **Token payload**: server/per-protokol/proxy/SNI/request
@@ -446,9 +437,8 @@ Apache-2.0.
   -> kosong + log. Panduan di drawer > Panduan Token & Proxy.
 - **V2Ray**: TLS/SNI/allowInsecure nyata via security Xray;
   Payload/SlowDNS di atas Xray tersimpan, belum dipakai.
-- **OpenVPN/Psiphon/UDP Custom**: metode tersimpan + editor +
-  ringkasan; OpenVPN memakai TLS profil .ovpn, Psiphon/UDP
-  engine belum ada. SNI UDP kosong = otomatis pakai host.
+- **OpenVPN**: metode tersimpan + editor + ringkasan;
+  OpenVPN memakai TLS profil .ovpn.
 - Config lama: default metode diturunkan dari mode lama
   (SSH_SSL_TLS->TLS, SSH_PAYLOAD/Websocket->Payload,
   SLOW_DNS->SlowDNS), migrasi tidak merusak.

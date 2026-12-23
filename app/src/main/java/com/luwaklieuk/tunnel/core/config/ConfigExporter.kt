@@ -122,18 +122,9 @@ object ConfigExporter {
         json.put("hysteria_down_mbps", config.hysteriaDownMbps)
         json.put("hysteria_port_range", config.hysteriaPortRange)
         json.put("hysteria_pin_sha256", config.hysteriaPinSha256)
-        // UDP Custom: range port UDP akun (engine belum ada,
-        // lihat UdpCustom.kt) — ikut ekspor supaya tidak hilang.
-        json.put("udp_port_range", config.udpPortRange)
         // OpenVPN: teks profil .ovpn utuh (engine native 0.1.20,
         // lihat OpenVpn.kt) — ikut ekspor supaya tidak hilang.
         json.put("raw_ovpn_config", config.rawOvpnConfig)
-        json.put("psiphon_region", config.psiphonRegion)
-        json.put("psiphon_server_entry", config.psiphonServerEntry)
-        json.put("psiphon_server_entry_json", config.psiphonServerEntryJson)
-        json.put("psiphon_use_payload", config.psiphonUsePayload)
-        json.put("psiphon_use_tls", config.psiphonUseTls)
-        json.put("psiphon_use_slowdns", config.psiphonUseSlowDns)
         // Metode gabungan 0.1.23.
         json.put("use_payload", config.usePayload)
         json.put("use_enhanced", config.useEnhanced)

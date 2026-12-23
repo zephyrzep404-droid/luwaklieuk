@@ -70,10 +70,8 @@ object TunnelEngineManager {
         TunnelMode.SSH_SSL_TLS to SshSslEngine(),
         TunnelMode.SSH_PAYLOAD to SshPayloadEngine(),
         TunnelMode.V2RAY to V2RayEngine(),
-        TunnelMode.UDP_CUSTOM to UdpCustomEngine(),
         TunnelMode.SLOW_DNS to SlowDnsEngine(),
         TunnelMode.OPEN_VPN to OpenVpnEngine(),
-        TunnelMode.PSIPHON to PsiphonEngine(),
         TunnelMode.SHADOWSOCKS to ShadowsocksEngine(),
         TunnelMode.WIREGUARD to WireGuardEngine(),
         TunnelMode.HYSTERIA2 to Hysteria2Engine()

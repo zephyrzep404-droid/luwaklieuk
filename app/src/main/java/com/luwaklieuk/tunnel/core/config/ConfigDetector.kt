@@ -20,7 +20,8 @@ import org.json.JSONObject
  * Urutan:
  * 1. Teks non-JSON berisi baris kandidat link/akun
  *    (vmess/vless/trojan/ss/ssh/hysteria2/hy2/darktunnel://
- *    / akun UDP polos, boleh campur + banyak baris) ->
+ *    / akun UDP Custom lama yang ditolak jelas, boleh
+ *    campur + banyak baris) ->
  *    UriImporter multi: semua masuk Daftar Server, pertama
  *    aktif, dedup, jumlah gagal dihitung. Ini sebelum
  *    ekstensi supaya file .txt/.hc berisi link tetap
@@ -191,16 +192,26 @@ object ConfigDetector {
                     .import(fileName, jsonBytes)
                 if (darkResult is ImportResult.Success) return darkResult
                 if (darkResult is ImportResult.Failure &&
-                    "terkunci" in darkResult.reason
+                    ("terkunci" in darkResult.reason ||
+                        TunnelMode.isRemovedMessage(darkResult.reason))
                 ) return darkResult
             }
             val httpResult = importerFor(ConfigFormat.HTTP_CUSTOM)
                 .import(fileName, jsonBytes)
             if (httpResult is ImportResult.Success) return httpResult
+            // Penolakan mode terhapus diteruskan jelas, bukan
+            // ditelan pesan generik "field server tidak
+            // ditemukan" di bawah.
+            if (httpResult is ImportResult.Failure &&
+                TunnelMode.isRemovedMessage(httpResult.reason)
+            ) return httpResult
             if (jsonObject != null && !hasDarkMarker(jsonObject)) {
                 val darkResult = importerFor(ConfigFormat.DARK_TUNNEL)
                     .import(fileName, jsonBytes)
                 if (darkResult is ImportResult.Success) return darkResult
+                if (darkResult is ImportResult.Failure &&
+                    TunnelMode.isRemovedMessage(darkResult.reason)
+                ) return darkResult
             }
             return ImportResult.Failure(
                 fileName,
@@ -218,9 +229,9 @@ object ConfigDetector {
                 "vmess://, vless://, trojan://, ss://, ssh://, " +
                 "hysteria2:// (boleh banyak " +
                 "sekaligus dalam teks bebas / subscription " +
-                "Base64), tempel teks/akun (termasuk akun UDP " +
-                "Custom host:1-65535@username:password), dan " +
-                "profil OpenVPN .ovpn. File native tersegel " +
+                "Base64), dan profil OpenVPN .ovpn. Akun/mode " +
+                "UDP Custom dan Psiphon sudah dihapus dan " +
+                "ditolak. File native tersegel " +
                 "tidak terbaca isinya — minta ekspor terbuka " +
                 "JSON/URI atau isi manual. Periksa file/teks-nya " +
                 "atau isi manual di Konfig."

@@ -35,7 +35,12 @@ import java.util.UUID
  *   "socks_port".
  * - fromJson toleran: field hilang -> default yang sama
  *   seperti LuwakConfig / importer; entri rusak -> dilewati,
- *   jangan crash.
+ *   jangan crash. Entri mode terhapus (UDP Custom/Psiphon)
+ *   atau mode tak dikenal DILEWATI + dicatat di
+ *   [skippedOnLastFromJson] dan [loadWarning] — tidak
+ *   crash, tidak diam-diam jadi SSH_WEBSOCKET; data lama
+ *   mentah dicadangkan sebelum persist berikutnya menimpa
+ *   daftar, jadi entri itu tidak hilang tanpa jejak.
  *
  * ATURAN DEDUP (kunci = serverHost lowercase + serverPort +
  * mode + protokol/transport/TLS/path/SNI/metode + hash
@@ -113,6 +118,19 @@ object ServerListStore {
     var loadWarning: String? = null
         private set
 
+    /**
+     * Deskripsi entri yang dilewati/diabaikan sebagian pada
+     * [fromJson] terakhir: konfig mode terhapus (UDP
+     * Custom/Psiphon), mode tak dikenal, dan field mode
+     * terhapus non-kosong pada entri mode yang masih
+     * didukung. Kosong = semua entri terbaca utuh.
+     * ConfigBackup membacanya sesudah fromJson supaya
+     * pemulihan cadangan menyebut penolakannya jelas.
+     */
+    @Volatile
+    var skippedOnLastFromJson: List<String> = emptyList()
+        private set
+
     fun init(context: Context) {
         // Pertahanan 0.1.34: init di jalur startup tidak
         // boleh melempar. Kegagalan baca = daftar kosong di
@@ -126,6 +144,7 @@ object ServerListStore {
             // bawah bila memang masih gagal dibaca.
             loadWarning = null
             unreadableRaw = null
+            skippedOnLastFromJson = emptyList()
             when {
                 raw.isBlank() -> {
                     servers = emptyList()
@@ -136,7 +155,14 @@ object ServerListStore {
                     if (plain != null) {
                         servers = fromJson(plain)
                         storageEncrypted = true
-                        if (servers.isEmpty() &&
+                        if (skippedOnLastFromJson.isNotEmpty()) {
+                            // Entri mode terhapus/tak dikenal
+                            // dilewati: data mentah lama
+                            // dicadangkan sebelum persist
+                            // berikutnya, peringatan jelas.
+                            unreadableRaw = raw
+                            loadWarning = skippedWarning()
+                        } else if (servers.isEmpty() &&
                             plain.trim() != "[]"
                         ) {
                             unreadableRaw = raw
@@ -168,7 +194,10 @@ object ServerListStore {
                     // bila enkripsi terbukti bisa dibaca
                     // balik persis sama.
                     servers = fromJson(raw)
-                    if (servers.isEmpty() &&
+                    if (skippedOnLastFromJson.isNotEmpty()) {
+                        loadWarning = skippedWarning()
+                        unreadableRaw = raw
+                    } else if (servers.isEmpty() &&
                         raw.trim() != "[]"
                     ) {
                         loadWarning = unreadableWarning(
@@ -207,6 +236,17 @@ object ServerListStore {
             activeId = null
         }
     }
+
+    /** Peringatan entri tersimpan yang dilewati saat baca. */
+    private fun skippedWarning(): String =
+        "Peringatan: " +
+            skippedOnLastFromJson.joinToString("; ") +
+            ". Konfig mode terhapus tidak ditampilkan dan " +
+            "tidak diubah jadi mode lain. Data lama TIDAK " +
+            "dihapus sekarang — dicadangkan sebelum " +
+            "penyimpanan berikutnya menimpa daftar. Hapus " +
+            "konfig itu dari cadangan lama atau buat ulang " +
+            "dengan mode yang didukung."
 
     private fun unreadableWarning(cause: String): String =
         "Peringatan: $cause — daftar tampil kosong, " +
@@ -260,8 +300,8 @@ object ServerListStore {
      * skema), SlowDNS/DNSTT, V2Ray security/flow/method/
      * alterId/mux, kunci REALITY/WireGuard, plugin
      * Shadowsocks, Hysteria2 (auth/obfs/insecure/pin/
-     * bandwidth), WireGuard address/allowed/MTU, Psiphon
-     * region/entry/metode, DNS, customIp, UDPGW, dan hash
+     * bandwidth), WireGuard address/allowed/MTU, DNS,
+     * customIp, UDPGW, dan hash
      * kredensial/payload/raw. Konfig yang hanya beda
      * allowInsecure / pin / kunci TIDAK lagi dianggap
      * duplikat yang boleh menimpa diam-diam.
@@ -276,14 +316,12 @@ object ServerListStore {
      * Hash SHA-256 ber-prefix panjang per field (bukan
      * hashCode 32-bit lama yang bisa bertabrakan dan
      * menggabung dua kredensial berbeda). Null kalau host
-     * kosong dan tidak ada raw JSON/profil/entry Psiphon.
+     * kosong dan tidak ada raw JSON/profil OpenVPN.
      */
     fun dedupKey(config: LuwakConfig): String? {
         if (config.serverHost.isBlank() &&
             config.rawV2rayJson.isBlank() &&
-            config.rawOvpnConfig.isBlank() &&
-            config.psiphonServerEntry.isBlank() &&
-            config.psiphonServerEntryJson.isBlank()
+            config.rawOvpnConfig.isBlank()
         ) {
             return null
         }
@@ -337,7 +375,6 @@ object ServerListStore {
             config.hysteriaDownMbps.toString(),
             config.hysteriaPortRange,
             config.hysteriaPinSha256,
-            config.udpPortRange,
             config.rawOvpnConfig,
             config.rawV2rayJson,
             config.dnsttServerName.trim().lowercase(),
@@ -361,13 +398,7 @@ object ServerListStore {
             config.sniVersion,
             config.allowInsecure.toString(),
             config.udpGwHost.trim(),
-            config.effectiveUdpGwPort.toString(),
-            config.psiphonRegion.trim().uppercase(),
-            config.psiphonServerEntry,
-            config.psiphonServerEntryJson,
-            config.psiphonUsePayload.toString(),
-            config.psiphonUseTls.toString(),
-            config.psiphonUseSlowDns.toString()
+            config.effectiveUdpGwPort.toString()
         )
         val digest = java.security.MessageDigest
             .getInstance("SHA-256")
@@ -428,11 +459,12 @@ object ServerListStore {
             // terbaca dan cadangannya tersimpan.
             loadWarning =
                 "Peringatan: daftar server lama yang " +
-                    "tidak terbaca sudah dicadangkan " +
-                    "sebelum daftar baru disimpan. " +
-                    "Konfig lama belum tentu bisa " +
-                    "dipulihkan — laporkan ke " +
-                    "pengembang bila masih dibutuhkan."
+                    "tidak terbaca / berisi konfig mode " +
+                    "terhapus sudah dicadangkan sebelum " +
+                    "daftar baru disimpan. Konfig lama " +
+                    "belum tentu bisa dipulihkan — " +
+                    "laporkan ke pengembang bila masih " +
+                    "dibutuhkan."
         }
         editor
             .putString(KEY_SERVERS, value)
@@ -511,15 +543,8 @@ object ServerListStore {
             obj.put("hysteria_down_mbps", config.hysteriaDownMbps)
             obj.put("hysteria_port_range", config.hysteriaPortRange)
             obj.put("hysteria_pin_sha256", config.hysteriaPinSha256)
-            obj.put("udp_port_range", config.udpPortRange)
             // Profil .ovpn utuh (fondasi OpenVPN 0.1.15).
             obj.put("raw_ovpn_config", config.rawOvpnConfig)
-            obj.put("psiphon_region", config.psiphonRegion)
-            obj.put("psiphon_server_entry", config.psiphonServerEntry)
-            obj.put("psiphon_server_entry_json", config.psiphonServerEntryJson)
-            obj.put("psiphon_use_payload", config.psiphonUsePayload)
-            obj.put("psiphon_use_tls", config.psiphonUseTls)
-            obj.put("psiphon_use_slowdns", config.psiphonUseSlowDns)
             // Metode gabungan 0.1.23.
             obj.put("use_payload", config.usePayload)
             obj.put("use_enhanced", config.useEnhanced)
@@ -561,28 +586,75 @@ object ServerListStore {
     }
 
     fun fromJson(raw: String): List<StoredServer> {
+        skippedOnLastFromJson = emptyList()
         if (raw.isBlank()) return emptyList()
+        val skipped = mutableListOf<String>()
         val result = mutableListOf<StoredServer>()
         try {
             val array = JSONArray(raw)
             for (i in 0 until array.length()) {
-                val entry = parseEntry(array.optJSONObject(i)) ?: continue
+                val entry = parseEntry(
+                    array.optJSONObject(i), skipped
+                ) ?: continue
                 result.add(entry)
             }
         } catch (_: Exception) {
             // String rusak total -> daftar kosong, jangan crash.
+            skippedOnLastFromJson = skipped
             return emptyList()
         }
+        skippedOnLastFromJson = skipped
         return result
     }
 
-    /** Satu entri rusak -> null (dilewati pemanggil). */
-    private fun parseEntry(obj: JSONObject?): StoredServer? {
+    /**
+     * Satu entri rusak -> null (dilewati pemanggil).
+     * Entri mode terhapus (UDP Custom/Psiphon) atau mode
+     * tak dikenal -> null + deskripsi ke [skipped], TIDAK
+     * diam-diam jadi SSH_WEBSOCKET seperti dulu.
+     */
+    private fun parseEntry(
+        obj: JSONObject?,
+        skipped: MutableList<String>
+    ): StoredServer? {
         if (obj == null) return null
+        val rawMode = obj.optString("mode", "SSH_WEBSOCKET")
+        val entryName = obj.optString("name").ifBlank {
+            obj.optString("source_file_name", "tanpa nama")
+        }
+        TunnelMode.removedLabel(rawMode)?.let { label ->
+            skipped.add(
+                "konfig \"$entryName\" mode $label ditolak " +
+                    "karena mode itu " +
+                    TunnelMode.REMOVED_MARKER
+            )
+            return null
+        }
+        val mode = runCatching {
+            TunnelMode.valueOf(rawMode)
+        }.getOrNull() ?: run {
+            skipped.add(
+                "konfig \"$entryName\" mode \"$rawMode\" " +
+                    "tidak dikenal dan dilewati"
+            )
+            return null
+        }
+        // Field mode terhapus non-kosong pada entri mode
+        // yang masih didukung: entri tetap terbaca, field
+        // lama diabaikan + dicatat (tidak hilang diam-diam
+        // saat persist berikutnya).
+        if (listOf(
+                "udp_port_range", "psiphon_region",
+                "psiphon_server_entry",
+                "psiphon_server_entry_json"
+            ).any { obj.optString(it).isNotBlank() }
+        ) {
+            skipped.add(
+                "field mode terhapus (UDP Custom/Psiphon) " +
+                    "pada konfig \"$entryName\" diabaikan"
+            )
+        }
         return try {
-            val mode = runCatching {
-                TunnelMode.valueOf(obj.optString("mode", "SSH_WEBSOCKET"))
-            }.getOrDefault(TunnelMode.SSH_WEBSOCKET)
             val sourceFormat = runCatching {
                 ConfigFormat.valueOf(obj.optString("source_format", "LUWAK"))
             }.getOrDefault(ConfigFormat.LUWAK)
@@ -662,25 +734,20 @@ object ServerListStore {
                 hysteriaDownMbps = obj.optInt("hysteria_down_mbps", 0),
                 hysteriaPortRange = obj.optString("hysteria_port_range"),
                 hysteriaPinSha256 = obj.optString("hysteria_pin_sha256"),
-                // Entri lama tanpa key ini -> default kosong.
-                udpPortRange = obj.optString("udp_port_range"),
                 rawOvpnConfig = obj.optString("raw_ovpn_config"),
-                psiphonRegion = obj.optString("psiphon_region"),
-                psiphonServerEntry = obj.optString("psiphon_server_entry"),
-                psiphonServerEntryJson = obj.optString("psiphon_server_entry_json"),
-                psiphonUsePayload = obj.optBoolean("psiphon_use_payload", false),
-                psiphonUseTls = obj.optBoolean("psiphon_use_tls", false),
-                psiphonUseSlowDns = obj.optBoolean("psiphon_use_slowdns", false),
                 promoHtml = obj.optString("promo_html"),
                 expiresAtEpochMs = obj.optLong("expires_at_epoch_ms", 0L)
             )
             // Entri lama tanpa key metode: default turunan mode
             // dari baseConfig dipertahankan (migrasi aman).
+            // Key lama psiphon_use_* tanpa key use_* tetap
+            // menyalakan metode gabungan persis perilaku lama.
             val config = baseConfig.copy(
                 usePayload = if (obj.has("use_payload")) {
                     obj.optBoolean("use_payload")
                 } else {
-                    baseConfig.usePayload
+                    baseConfig.usePayload ||
+                        obj.optBoolean("psiphon_use_payload", false)
                 },
                 useEnhanced = if (obj.has("use_enhanced")) {
                     obj.optBoolean("use_enhanced")
@@ -690,12 +757,14 @@ object ServerListStore {
                 useTls = if (obj.has("use_tls")) {
                     obj.optBoolean("use_tls")
                 } else {
-                    baseConfig.useTls
+                    baseConfig.useTls ||
+                        obj.optBoolean("psiphon_use_tls", false)
                 },
                 useSlowDns = if (obj.has("use_slowdns")) {
                     obj.optBoolean("use_slowdns")
                 } else {
-                    baseConfig.useSlowDns
+                    baseConfig.useSlowDns ||
+                        obj.optBoolean("psiphon_use_slowdns", false)
                 },
                 sshMode = runCatching {
                     SshMode.valueOf(obj.optString("ssh_mode", "STANDARD"))

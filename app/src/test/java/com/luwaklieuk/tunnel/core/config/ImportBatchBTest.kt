@@ -86,14 +86,13 @@ class ImportBatchBTest {
     }
 
     @Test
-    fun dedupHostKosongTanpaRawNullPsiphonEntryTidak() {
+    fun dedupHostKosongTanpaRawNullRawJsonTidak() {
         val empty = base.copy(serverHost = "", v2rayUuid = "")
         assertNull(ServerListStore.dedupKey(empty))
-        val psiphon = empty.copy(
-            mode = TunnelMode.PSIPHON,
-            psiphonServerEntry = "entry-dummy"
+        val rawJson = empty.copy(
+            rawV2rayJson = "{\"outbounds\":[]}"
         )
-        assertNotNull(ServerListStore.dedupKey(psiphon))
+        assertNotNull(ServerListStore.dedupKey(rawJson))
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
+import com.luwaklieuk.tunnel.core.RemovedModeException
+import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
@@ -42,8 +44,8 @@ class HttpCustomImporter : ConfigImporter {
     override fun import(fileName: String, bytes: ByteArray): ImportResult {
         val text = bytes.decodeToString().trim()
 
-        // Link URI / darktunnel:// / akun UDP Custom polos
-        // di file .hc/.oc teks — SEMUA baris kandidat
+        // Link URI / darktunnel:// / akun UDP Custom lama
+        // (ditolak jelas) di file .hc/.oc teks — SEMUA baris kandidat
         // (multi-URI 0.1.17), bukan cuma yang pertama.
         // JSON dikecualikan: string URI di dalam JSON
         // urusan pemetaan JSON di bawah.
@@ -120,12 +122,19 @@ class HttpCustomImporter : ConfigImporter {
         // Sisa bentuk lenient (mis. YAML datar): pemetaan
         // flat bersama 0.1.19. Default SSH Websocket hanya
         // untuk jalur .hc/YAML lama tanpa sinyal mode.
-        val config = FlatJsonMapper.map(
-            fileName = fileName,
-            json = json,
-            sourceFormat = ConfigFormat.HTTP_CUSTOM,
-            defaultSshWebsocket = true
-        )
+        val config = try {
+            FlatJsonMapper.map(
+                fileName = fileName,
+                json = json,
+                sourceFormat = ConfigFormat.HTTP_CUSTOM,
+                defaultSshWebsocket = true
+            )
+        } catch (e: RemovedModeException) {
+            return ImportResult.Failure(
+                fileName,
+                e.message ?: TunnelMode.removedMessage(e.label)
+            )
+        }
         return when {
             config == null || config.serverHost.isBlank() ->
                 ImportResult.Failure(

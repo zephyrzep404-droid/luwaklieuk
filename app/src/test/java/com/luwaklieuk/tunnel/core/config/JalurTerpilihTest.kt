@@ -83,23 +83,6 @@ class JalurTerpilihTest {
     }
 
     @Test
-    fun udpCustomMesinBelumTersedia() {
-        val jalur = config(TunnelMode.UDP_CUSTOM).jalurTerpilih()
-        assertEquals("mesin belum tersedia", jalur.layersText)
-        // 0.2.40 point 7: badge jujur, bukan UDP.
-        assertEquals("belum tersedia", jalur.protocolBadge)
-        assertFalse(jalur.engineReady)
-    }
-
-    @Test
-    fun psiphonBadgeBelumTersediaBukanTcp() {
-        val jalur = config(TunnelMode.PSIPHON).jalurTerpilih()
-        assertEquals("mesin belum tersedia", jalur.layersText)
-        assertEquals("belum tersedia", jalur.protocolBadge)
-        assertFalse(jalur.engineReady)
-    }
-
-    @Test
     fun v2rayHysteria2BadgeBelumTersedia() {
         // H1 point 4: selalu ditolak core, badge jujur.
         val jalur = config(

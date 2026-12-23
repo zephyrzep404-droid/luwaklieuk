@@ -1,9 +1,17 @@
-# Psiphon — riset lisensi/channel + fondasi 0.1.21–0.1.22
+# Psiphon — arsip sejarah: riset lisensi/channel + fondasi 0.1.21–0.1.22
 
-> Status jujur: **engine Psiphon BELUM jalan.** 0.1.21
-> menambah model/editor/impor region + server entry kustom
-> + metode Payload/TLS/SlowDNS; CONNECT gagal presisi.
-> Ini bukan nasihat hukum.
+> **SEJARAH — mode Psiphon sudah dihapus dari Luwaklieuk.**
+> Tidak ada lagi chip, editor, impor, atau engine Psiphon
+> di app (sekarang 10 mode, semuanya ber-engine nyata),
+> dan config lama bermode Psiphon ditolak jujur saat
+> impor. Dokumen ini dipertahankan hanya sebagai catatan
+> riset lama kenapa engine-nya tidak pernah dibuat —
+> bukan fitur yang tersedia dan bukan rencana aktif.
+>
+> Status saat itu: **engine Psiphon tidak pernah jalan.**
+> 0.1.21 menambah model/editor/impor region + server entry
+> kustom + metode Payload/TLS/SlowDNS; CONNECT gagal
+> presisi. Ini bukan nasihat hukum.
 
 ## Dua gerbang terpisah
 
@@ -45,7 +53,7 @@
   tergantung channel/entry sah — app tidak menjanjikan
   daftar negara tertentu.
 
-## Yang masuk 0.1.21–0.1.22
+## Yang dulu masuk 0.1.21–0.1.22 (sejarah, sudah dihapus)
 
 - Field `psiphonRegion`, `psiphonServerEntry` (.dat),
   `psiphonServerEntryJson`, `psiphonUsePayload/Tls/SlowDns`
@@ -59,7 +67,7 @@
   entry tidak di-log) lalu gagal presisi menyebut GPL +
   channel.
 
-## Keputusan yang dibutuhkan user
+## Keputusan yang dulu dibutuhkan user (sejarah)
 
 - **(a) Channel sendiri** via sponsor@psiphon.ca / Forge
   (+ lisensi khusus bila tetap closed-source), atau

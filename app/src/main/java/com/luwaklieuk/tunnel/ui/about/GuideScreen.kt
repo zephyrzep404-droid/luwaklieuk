@@ -49,10 +49,10 @@ private val GUIDE_ENTRIES = listOf(
         "Mulai Cepat",
         "Navigasi bawah: Beranda, Konfig, Utilitas, " +
             "Pengaturan. Mode dipilih dari menu samping " +
-            "(ikon menu) > MODE TUNNELING — 12 mode: SSH " +
+            "(ikon menu) > MODE TUNNELING — 10 mode: SSH " +
             "Direct, SSH Websocket, SSH SSL/TLS, SSH " +
-            "Payload, V2Ray, UDP Custom, SlowDNS, " +
-            "OpenVPN, Psiphon, Shadowsocks, WireGuard, " +
+            "Payload, V2Ray, SlowDNS, OpenVPN, " +
+            "Shadowsocks, WireGuard, " +
             "Hysteria2. Ketuk mode sama dengan konfig " +
             "aktif = edit konfig aktif; mode beda = buat " +
             "konfig baru mode itu. 1. Impor konfig atau " +
@@ -86,9 +86,7 @@ private val GUIDE_ENTRIES = listOf(
             "bila server macet di banner. UDP non-DNS di mode " +
             "SSH diteruskan via UDPGW/BadVPN bila server " +
             "menjalankan badvpn-udpgw (editor > Lanjutan, " +
-            "default 127.0.0.1:7300 di server); itu bukan " +
-            "jalur UDP Custom dan akun UDP Custom tidak " +
-            "kompatibel dengannya.",
+            "default 127.0.0.1:7300 di server).",
         true
     ),
     GuideEntry(
@@ -101,8 +99,8 @@ private val GUIDE_ENTRIES = listOf(
     ),
     GuideEntry(
         "Token per-protokol",
-        "[ssh] [vpn] [openvpn] [v2ray] [psiphon] " +
-            "[udp_custom]/[udpcustom] [slowdns]/[slow] + " +
+        "[ssh] [vpn] [openvpn] [v2ray] " +
+            "[slowdns]/[slow] + " +
             "varian _host/_port. Nilai host:port konfig; " +
             "SlowDNS host = nameserver DNSTT, port = port " +
             "resolver. Kosong di konfig = kosong + log.",
@@ -192,9 +190,7 @@ private val GUIDE_ENTRIES = listOf(
             "TLS/REALITY/flow; gabungan di luar itu " +
             "ditolak dengan pesan jelas saat CONNECT. " +
             "Payload di atas V2Ray belum dipakai. " +
-            "OpenVPN memakai TLS profil .ovpn-nya. Psiphon & " +
-            "UDP Custom: metode tersimpan, belum bisa " +
-            "connect. " +
+            "OpenVPN memakai TLS profil .ovpn-nya. " +
             "SNI UDP kosong = otomatis pakai host.",
         false
     )

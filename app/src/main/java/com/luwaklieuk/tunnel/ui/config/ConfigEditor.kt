@@ -73,7 +73,6 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.RemoteProxy
-import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.mode.SlowDnsEngine
 import com.luwaklieuk.tunnel.core.net.Ping
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
@@ -110,16 +109,10 @@ import kotlinx.coroutines.withContext
  *   hex64, resolver UDP DNS) — SSH over DNSTT, engine nyata
  *   0.1.13. SSH host/port di atas hanya info akun; tujuan
  *   SSH ditentukan server DNSTT.
- * - UDP Custom: akun username/password + range port UDP
- *   (persiapan jujur 0.1.14) + payload/SNI opsional berlabel
- *   tersimpan; engine belum ada karena client resmi tertutup
- *   (lihat UdpCustom.kt), form mengatakannya apa adanya.
  * - OpenVPN: paste/edit teks profil .ovpn utuh +
  *   username/password auth-user-pass + info remote/proto
  *   hasil parse (fondasi 0.1.15; engine OpenVPN3 MPL-2.0
  *   menyusul, form mengatakannya apa adanya).
- * - Mode skeleton lain tetap bisa disimpan; form
- *   menuliskannya apa adanya, tidak pura-pura bisa connect.
  *
  * Semua field draft disimpan walau tidak tampil untuk mode
  * terpilih, jadi pindah mode di tengah edit tidak menghapus
@@ -134,8 +127,7 @@ data class ConfigDraft(
     val serverPort: String = TunnelMode.SSH_WEBSOCKET.defaultPort.toString(),
     val dnsServer: String = "1.1.1.1",
     val customIp: String = "",
-    // SSH + OpenVPN + UDP Custom (username/password akun;
-    // payload/SNI opsional tersimpan untuk UDP Custom)
+    // SSH + OpenVPN (username/password akun)
     val sshUsername: String = "",
     val sshPassword: String = "",
     val payload: String = "",
@@ -194,9 +186,6 @@ data class ConfigDraft(
     val hysteriaDownMbps: String = "",
     val hysteriaPortRange: String = "",
     val hysteriaPinSha256: String = "",
-    // UDP Custom: range port UDP akun, mis. "1-65535";
-    // kosong = bentuk host:port tunggal.
-    val udpPortRange: String = "",
     // OpenVPN: teks profil .ovpn utuh (paste/edit).
     val rawOvpnConfig: String = "",
     // 0.1.19: DNS kedua + auth remote proxy HTTP CONNECT.
@@ -205,13 +194,6 @@ data class ConfigDraft(
     val dnsServer2: String = "",
     val remoteProxyUsername: String = "",
     val remoteProxyPassword: String = "",
-    // Psiphon 0.1.21: region egress + entry kustom + metode.
-    val psiphonRegion: String = "",
-    val psiphonServerEntry: String = "",
-    val psiphonServerEntryJson: String = "",
-    val psiphonUsePayload: Boolean = false,
-    val psiphonUseTls: Boolean = false,
-    val psiphonUseSlowDns: Boolean = false,
     // Metode gabungan 0.1.23. Default mengikuti mode awal
     // draft (SSH Websocket = Payload).
     val usePayload: Boolean = true,
@@ -319,17 +301,10 @@ data class ConfigDraft(
             },
             hysteriaPortRange = config.hysteriaPortRange,
             hysteriaPinSha256 = config.hysteriaPinSha256,
-            udpPortRange = config.udpPortRange,
             rawOvpnConfig = config.rawOvpnConfig,
             dnsServer2 = config.dnsServer2,
             remoteProxyUsername = config.proxyUsername,
             remoteProxyPassword = config.proxyPassword,
-            psiphonRegion = config.psiphonRegion,
-            psiphonServerEntry = config.psiphonServerEntry,
-            psiphonServerEntryJson = config.psiphonServerEntryJson,
-            psiphonUsePayload = config.psiphonUsePayload,
-            psiphonUseTls = config.psiphonUseTls,
-            psiphonUseSlowDns = config.psiphonUseSlowDns,
             usePayload = config.usePayload,
             useEnhanced = config.useEnhanced,
             // 0.2.39 point 1: mode SSH SSL/TLS selalu TLS
@@ -365,9 +340,7 @@ data class ConfigDraft(
  * Kredensial diwajibkan hanya untuk mode yang engine-nya
  * nyata (SSH, V2Ray, SlowDNS) dan mode standalone yang
  * field-nya memang inti config (Shadowsocks/WireGuard/
- * Hysteria2). OpenVPN wajib profil .ovpn terisi;
- * UDP Custom/Psiphon boleh disimpan sebagian (engine
- * belum aktif) — form memberi catatan itu.
+ * Hysteria2). OpenVPN wajib profil .ovpn terisi.
  */
 /**
  * Error validasi editor 0.1.79: [fieldKey] menunjuk kolom
@@ -587,18 +560,13 @@ fun validateDraftDetailed(
     } else {
         null
     }
-    // Psiphon (0.1.81): inti konfig region + server entry,
-    // engine belum aktif dan tidak memakai host/port sama
-    // sekali — keduanya info tersimpan saja, opsional
-    // (pola SlowDNS). Tanda * di form mengikuti ini.
-    val psiphonInfoOnly = draft.mode == TunnelMode.PSIPHON
     // SlowDNS (0.1.79): host/port SSH di form hanya info
     // akun dan TIDAK di-dial (tujuan SSH ditentukan server
     // DNSTT), jadi keduanya opsional — label form dan
     // validasi sekarang sama, tidak lagi bertentangan.
     val slowDnsInfoOnly = draft.mode == TunnelMode.SLOW_DNS
     if (draft.serverHost.isBlank() && ovpnRemote == null &&
-        rawV2ray == null && !psiphonInfoOnly && !slowDnsInfoOnly
+        rawV2ray == null && !slowDnsInfoOnly
     ) {
         return DraftValidationError("host", "Server host tidak boleh kosong.")
     }
@@ -607,10 +575,9 @@ fun validateDraftDetailed(
     // (disamakan saat simpan), jadi tidak divalidasi.
     if (rawV2ray == null &&
         (ovpnRemote == null || ovpnRemote.remotePortInvalid) &&
-        // SlowDNS/Psiphon: port info boleh kosong; kalau
-        // diisi tetap harus angka valid.
-        ((!slowDnsInfoOnly && !psiphonInfoOnly) ||
-            draft.serverPort.isNotBlank()) &&
+        // SlowDNS: port info boleh kosong; kalau diisi
+        // tetap harus angka valid.
+        (!slowDnsInfoOnly || draft.serverPort.isNotBlank()) &&
         (port == null || port !in 1..65535)
     ) {
         return DraftValidationError("port", "Port harus angka 1–65535.")
@@ -627,11 +594,6 @@ fun validateDraftDetailed(
             return DraftValidationError("udpGwPort", "Port UDPGW harus angka 1–65535, atau " +
                 "kosongkan (default 7300).")
         }
-    }
-    if (!UdpCustom.isValidPortRangeOrBlank(draft.udpPortRange)) {
-        return DraftValidationError("udpRange", "Range Port UDP harus format awal-akhir (mis. " +
-            "1-65535, keduanya 1–65535 dan awal <= akhir), " +
-            "atau kosongkan untuk port tunggal.")
     }
     if (draft.dnsttUdpDnsPort.isNotBlank()) {
         val udpDnsPort = draft.dnsttUdpDnsPort.trim().toIntOrNull()
@@ -859,26 +821,6 @@ fun validateDraftDetailed(
                     "default 8.8.8.8:53.")
             }
         }
-        TunnelMode.PSIPHON -> {
-            val region = draft.psiphonRegion.trim()
-            if (region.isNotEmpty() &&
-                !(region.length == 2 &&
-                    region.all { it.isLetter() })
-            ) {
-                return DraftValidationError("psiphonRegion", "Region Psiphon harus kode negara 2 huruf " +
-                    "(mis. SG, US, NL) atau kosong = otomatis.")
-            }
-            if (draft.psiphonServerEntryJson.isNotBlank() &&
-                runCatching {
-                    org.json.JSONObject(
-                        draft.psiphonServerEntryJson.trim()
-                    )
-                }.isFailure
-            ) {
-                return DraftValidationError("psiphonEntryJson", "JSON Server Entry Psiphon tidak valid — " +
-                    "harus object JSON utuh, atau kosongkan.")
-            }
-        }
         TunnelMode.OPEN_VPN -> {
             // Profil auth-user-pass (0.1.81): username/
             // password wajib — engine gagal tanpa itu.
@@ -895,17 +837,6 @@ fun validateDraftDetailed(
                 if (draft.sshPassword.isBlank()) {
                     return DraftValidationError("password", "Profil ini auth-user-pass — kata sandi wajib diisi.")
                 }
-            }
-        }
-        TunnelMode.UDP_CUSTOM -> {
-            // Username/password inti akun UDP Custom
-            // (0.1.81) — dulu opsional dan lolos simpan
-            // kosong padahal keterangan menyebutnya akun.
-            if (draft.sshUsername.isBlank()) {
-                return DraftValidationError("username", "Nama pengguna akun UDP Custom tidak boleh kosong.")
-            }
-            if (draft.sshPassword.isBlank()) {
-                return DraftValidationError("password", "Kata sandi akun UDP Custom tidak boleh kosong.")
             }
         }
     }
@@ -1060,23 +991,12 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
             ?.let { "${it.first}-${it.second}" }
             ?: draft.hysteriaPortRange.trim(),
         hysteriaPinSha256 = draft.hysteriaPinSha256.trim(),
-        udpPortRange = UdpCustom.normalizePortRange(draft.udpPortRange),
         rawOvpnConfig = draft.rawOvpnConfig,
         dnsServer2 = draft.dnsServer2.trim(),
         proxyUsername = draft.remoteProxyUsername.trim()
             .ifBlank { parsedProxy?.username ?: "" },
         proxyPassword = draft.remoteProxyPassword
             .ifEmpty { parsedProxy?.password ?: "" },
-        psiphonRegion = draft.psiphonRegion.trim().uppercase(),
-        psiphonServerEntry = draft.psiphonServerEntry.trim(),
-        psiphonServerEntryJson = draft.psiphonServerEntryJson.trim(),
-        // Field psiphonUse* lama disinkronkan dari metode
-        // gabungan supaya pembaca lama tetap cocok.
-        psiphonUsePayload = draft.usePayload,
-        psiphonUseTls = draft.useTls ||
-            draft.mode == TunnelMode.SSH_SSL_TLS,
-        psiphonUseSlowDns = draft.useSlowDns ||
-            draft.mode == TunnelMode.SLOW_DNS,
         usePayload = draft.usePayload,
         useEnhanced = draft.useEnhanced,
         payloadEnhanced = draft.useEnhanced,
@@ -1204,17 +1124,17 @@ private fun configDraftSaver(
                 it.hysteriaDownMbps,
                 it.hysteriaPortRange,
                 it.hysteriaPinSha256,
-                it.udpPortRange,
+                // Slot field mode yang dihapus: tetap
+                // kosong supaya indeks field sesudahnya
+                // tidak bergeser untuk saved-state lama.
+                "",
                 it.rawOvpnConfig,
                 it.dnsServer2,
                 it.remoteProxyUsername,
                 it.remoteProxyPassword,
-                it.psiphonRegion,
-                it.psiphonServerEntry,
-                it.psiphonServerEntryJson,
-                it.psiphonUsePayload,
-                it.psiphonUseTls,
-                it.psiphonUseSlowDns,
+                // Slot field mode yang dihapus (sama
+                // seperti slot kosong di atas).
+                "", "", "", false, false, false,
                 it.usePayload,
                 it.useEnhanced,
                 it.useTls,
@@ -1287,17 +1207,10 @@ private fun configDraftSaver(
                 hysteriaDownMbps = list[49] as String,
                 hysteriaPortRange = list[50] as String,
                 hysteriaPinSha256 = list[51] as String,
-                udpPortRange = list[52] as String,
                 rawOvpnConfig = list[53] as String,
                 dnsServer2 = if (list.size > 54) list[54] as String else "",
                 remoteProxyUsername = if (list.size > 55) list[55] as String else "",
                 remoteProxyPassword = if (list.size > 56) list[56] as String else "",
-                psiphonRegion = if (list.size > 57) list[57] as String else "",
-                psiphonServerEntry = if (list.size > 58) list[58] as String else "",
-                psiphonServerEntryJson = if (list.size > 59) list[59] as String else "",
-                psiphonUsePayload = if (list.size > 60) list[60] as Boolean else false,
-                psiphonUseTls = if (list.size > 61) list[61] as Boolean else false,
-                psiphonUseSlowDns = if (list.size > 62) list[62] as Boolean else false,
                 usePayload = if (list.size > 63) list[63] as Boolean else fresh.usePayload,
                 useEnhanced = if (list.size > 64) list[64] as Boolean else fresh.useEnhanced,
                 useTls = if (list.size > 65) list[65] as Boolean else fresh.useTls,
@@ -1634,8 +1547,6 @@ fun ConfigEditorForm(
                 label = when {
                     draft.mode == TunnelMode.SLOW_DNS ->
                         "Alamat Server SSH (info akun, opsional)"
-                    draft.mode == TunnelMode.PSIPHON ->
-                        "Alamat Server (opsional, tersimpan saja)"
                     draft.mode == TunnelMode.WIREGUARD ||
                         (draft.mode == TunnelMode.V2RAY &&
                             draft.v2rayProtocol ==
@@ -1648,10 +1559,9 @@ fun ConfigEditorForm(
                 placeholder = "mis. sg1.example.com atau IP",
                 // SlowDNS: info akun saja, tidak di-dial dan
                 // tidak wajib (validasi sama, 0.1.79). Raw
-                // JSON/.ovpn/entry Psiphon juga mengambil
-                // host dari isinya, jadi tanda * mengikuti.
+                // JSON/.ovpn juga mengambil host dari
+                // isinya, jadi tanda * mengikuti.
                 required = draft.mode != TunnelMode.SLOW_DNS &&
-                    draft.mode != TunnelMode.PSIPHON &&
                     !(draft.mode == TunnelMode.V2RAY &&
                         draft.rawV2rayJson.isNotBlank()) &&
                     !(draft.mode == TunnelMode.OPEN_VPN &&
@@ -1659,12 +1569,6 @@ fun ConfigEditorForm(
                 helper = when {
                     draft.mode == TunnelMode.SLOW_DNS ->
                         "Info akun saja — tidak dihubungi langsung."
-                    draft.mode == TunnelMode.PSIPHON ->
-                        "Tidak dipakai Psiphon — inti konfig " +
-                            "region + server entry di bawah."
-                    draft.mode == TunnelMode.UDP_CUSTOM ->
-                        "Host akun UDP Custom. Engine belum " +
-                            "aktif — tersimpan untuk nanti."
                     draft.mode == TunnelMode.WIREGUARD ||
                         (draft.mode == TunnelMode.V2RAY &&
                             draft.v2rayProtocol ==
@@ -1684,8 +1588,6 @@ fun ConfigEditorForm(
                 label = when {
                     draft.mode == TunnelMode.SLOW_DNS ->
                         "Port SSH (info akun, opsional)"
-                    draft.mode == TunnelMode.PSIPHON ->
-                        "Port (opsional, tersimpan saja)"
                     draft.mode == TunnelMode.WIREGUARD ||
                         (draft.mode == TunnelMode.V2RAY &&
                             draft.v2rayProtocol ==
@@ -1697,7 +1599,6 @@ fun ConfigEditorForm(
                 onValueChange = { draft = draft.copy(serverPort = it) },
                 keyboardType = KeyboardType.Number,
                 required = draft.mode != TunnelMode.SLOW_DNS &&
-                    draft.mode != TunnelMode.PSIPHON &&
                     !(draft.mode == TunnelMode.V2RAY &&
                         draft.rawV2rayJson.isNotBlank()) &&
                     !(draft.mode == TunnelMode.OPEN_VPN &&
@@ -2033,7 +1934,6 @@ fun ConfigEditorForm(
                     fieldKey = "password"
                 )
                 ModeNote(
-                    "OpenVPN",
                     "Engine OpenVPN native aktif sejak 0.1.20 " +
                         "(OpenVPN3 3.11.8, lisensi MPL-2.0, JNI " +
                         "sendiri) — CONNECT memakai profil ini " +
@@ -2041,50 +1941,6 @@ fun ConfigEditorForm(
                         "perangkat/server asli. Profil comp-lzo, " +
                         "cipher BF-CBC, dev tap, atau cert/key " +
                         "file eksternal ditolak jujur saat CONNECT."
-                )
-            }
-            TunnelMode.UDP_CUSTOM -> {
-                SectionLabel("UDP Custom")
-                Text(
-                    tr("Akun UDP Custom memakai nama pengguna/kata sandi " +
-                        "akun SSH dan range port UDP server " +
-                        "(format akun host:1-65535@username:password)."),
-                    color = LuwakTokens.White,
-                    fontSize = 12.sp
-                )
-                EditorField(
-                    label = "Nama pengguna",
-                    value = draft.sshUsername,
-                    onValueChange = { draft = draft.copy(sshUsername = it) },
-                    required = true,
-                    helper = "Nama pengguna akun UDP Custom/SSH — inti akun.",
-                    fieldKey = "username"
-                )
-                PasswordField(
-                    label = "Kata sandi",
-                    value = draft.sshPassword,
-                    onValueChange = { draft = draft.copy(sshPassword = it) },
-                    required = true,
-                    helper = "Kata sandi akun yang sama — inti akun.",
-                    fieldKey = "password"
-                )
-                EditorField(
-                    label = "Range Port UDP (opsional)",
-                    value = draft.udpPortRange,
-                    onValueChange = {
-                        draft = draft.copy(udpPortRange = it)
-                    },
-                    placeholder = "mis. 1-65535, kosong = port tunggal",
-                    helper = "Format awal-akhir, mis. 1-65535.",
-                    fieldKey = "udpRange"
-                )
-                ModeNote(
-                    "UDP Custom",
-                    "Engine UDP Custom belum aktif — client resmi " +
-                        "tertutup, jadi belum bisa dibuat tanpa " +
-                        "source/izin resmi atau server uji. Konfig " +
-                        "tetap bisa disimpan; CONNECT akan gagal " +
-                        "dengan pesan jelas."
                 )
             }
             TunnelMode.SLOW_DNS -> {
@@ -2145,68 +2001,6 @@ fun ConfigEditorForm(
                     )
                 }
             }
-            TunnelMode.PSIPHON -> {
-                SectionLabel("Psiphon — Region & Server Entry")
-                Text(
-                    tr("Pilih region egress (kosong = otomatis). " +
-                        "Region nyata nanti = lokasi VPS server " +
-                        "Psiphon sendiri; app tidak menjamin " +
-                        "region lain tersedia."),
-                    color = LuwakTokens.White,
-                    fontSize = 12.sp
-                )
-                EditorField(
-                    label = "Region (kode negara, opsional)",
-                    value = draft.psiphonRegion,
-                    onValueChange = {
-                        draft = draft.copy(psiphonRegion = it)
-                    },
-                    placeholder = "mis. SG / US / NL, kosong = otomatis",
-                    helper = "Kode negara 2 huruf, atau kosongkan.",
-                    fieldKey = "psiphonRegion"
-                )
-                EditorField(
-                    label = "Server entry (isi server-entry.dat, opsional)",
-                    value = draft.psiphonServerEntry,
-                    onValueChange = {
-                        draft = draft.copy(psiphonServerEntry = it)
-                    },
-                    placeholder = "tempel isi .dat milikmu",
-                    singleLine = false,
-                    minLines = 4,
-                    helper = "Entry dari server Psiphon milikmu sendiri.",
-                    fieldKey = "psiphonEntry"
-                )
-                EditorField(
-                    label = "JSON Server Entry (opsional)",
-                    value = draft.psiphonServerEntryJson,
-                    onValueChange = {
-                        draft = draft.copy(
-                            psiphonServerEntryJson = it
-                        )
-                    },
-                    placeholder = "{ ... }",
-                    singleLine = false,
-                    minLines = 4,
-                    helper = "Object JSON utuh, atau kosongkan.",
-                    fieldKey = "psiphonEntryJson"
-                )
-                Caption(
-                    "Proxy Psiphon (bila chip Payload ON) ada di " +
-                        "Lanjutan, di bawah chip Metode Gabungan."
-                )
-                ModeNote(
-                    "Psiphon",
-                    "Engine Psiphon belum aktif: jalur yang " +
-                        "dipilih adalah server Psiphon sendiri " +
-                        "(VPS + server entry kustom milikmu, " +
-                        "core GPL proses terpisah) dan VPS-nya " +
-                        "belum siap. Region, entry, dan metode " +
-                        "tersimpan apa adanya; CONNECT gagal " +
-                        "dengan pesan presisi sampai itu siap. " +
-                        "Jangan tempel entry/channel aplikasi lain."
-                )
-            }
         }
 
 
@@ -2226,10 +2020,6 @@ fun ConfigEditorForm(
                     "SlowDNS: DNS, metode di atas DNSTT, UDPGW"
                 TunnelMode.OPEN_VPN ->
                     "OpenVPN: DNS + metode tersimpan (TLS dari profil)"
-                TunnelMode.UDP_CUSTOM ->
-                    "UDP Custom: DNS + metode tersimpan"
-                TunnelMode.PSIPHON ->
-                    "Psiphon: DNS, metode + proxy tersimpan"
                 TunnelMode.SHADOWSOCKS, TunnelMode.WIREGUARD,
                 TunnelMode.HYSTERIA2 ->
                     "${draft.mode.label}: DNS saja"
@@ -2436,17 +2226,6 @@ fun ConfigEditorForm(
                     )
 
                 }
-                TunnelMode.UDP_CUSTOM -> {
-
-                    MethodSection(
-                        draft = draft,
-                        onDraftChange = { draft = it },
-                        note = "SNI kosong = otomatis pakai server host. " +
-                            "Semua metode tersimpan — engine UDP Custom " +
-                            "belum ada."
-                    )
-
-                }
                 TunnelMode.SLOW_DNS -> {
 
                     MethodSection(
@@ -2463,42 +2242,6 @@ fun ConfigEditorForm(
                         onDraftChange = { draft = it }
                     )
 
-                }
-                TunnelMode.PSIPHON -> {
-
-                    MethodSection(
-                        draft = draft,
-                        onDraftChange = { draft = it },
-                        note = "Metode tersimpan apa adanya; engine " +
-                            "Psiphon belum aktif (server " +
-                            "sendiri/VPS belum siap)."
-                    )
-
-                    if (draft.usePayload) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            EditorField(
-                                label = "Proxy Host (opsional)",
-                                value = draft.proxyHost,
-                                onValueChange = {
-                                    draft = draft.copy(proxyHost = it)
-                                },
-                                helper = "Kosong = tanpa proxy. Format: host, host:port, user:pass@host:port, atau URL http:// https:// socks5:// socks4a:// socks4:// (tersimpan saja).",
-                                fieldKey = "proxyHost",
-                                modifier = Modifier.weight(2f)
-                            )
-                            EditorField(
-                                label = "Proxy Port",
-                                value = draft.proxyPort,
-                                onValueChange = {
-                                    draft = draft.copy(proxyPort = it)
-                                },
-                                keyboardType = KeyboardType.Number,
-                                helper = "Angka 1–65535.",
-                                fieldKey = "proxyPort",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
                 }
                 TunnelMode.SHADOWSOCKS, TunnelMode.WIREGUARD,
                 TunnelMode.HYSTERIA2 -> Unit
@@ -2560,8 +2303,7 @@ fun ConfigEditorForm(
                             testOk = false
                             testResult = "Validasi lolos, tapi " +
                                 "tidak ada host yang bisa " +
-                                "di-ping untuk mode ini " +
-                                "(mis. hanya server entry) — " +
+                                "di-ping untuk mode ini — " +
                                 "tes jaringan tidak dijalankan."
                         } else {
                             val (ms, _) = withContext(
@@ -2582,7 +2324,6 @@ fun ConfigEditorForm(
                                             " (yang di-ping " +
                                                 "nameserver DNSTT, " +
                                                 "bukan tunnel DNS-nya)."
-                                        TunnelMode.UDP_CUSTOM,
                                         TunnelMode.HYSTERIA2 ->
                                             " (ping ICMP, bukan " +
                                                 "UDP/QUIC mode ini)."
@@ -2785,8 +2526,7 @@ private fun SniCoreField(
 /**
  * Field UDPGW (0.1.32) di bagian Lanjutan mode SSH/
  * SlowDNS: alamat badvpn-udpgw di sisi server SSH untuk
- * UDP non-DNS lewat tunnel. Label jujur: bukan protokol
- * UDP Custom, akun UDP Custom tidak kompatibel.
+ * UDP non-DNS lewat tunnel.
  */
 @Composable
 private fun UdpGwFields(
@@ -2803,10 +2543,8 @@ private fun UdpGwFields(
         tr("UDP non-DNS (QUIC/game/VoIP) diteruskan ke " +
             "badvpn-udpgw di server SSH lewat channel SSH, " +
             "bila server menjalankannya. Kosong = default " +
-            "127.0.0.1:7300. Ini bukan protokol UDP Custom — " +
-            "akun UDP Custom tidak kompatibel dengan jalur " +
-            "ini. Tanpa udpgw di server, UDP non-DNS " +
-            "dibuang dan kegagalannya ditulis di log."),
+            "127.0.0.1:7300. Tanpa udpgw di server, UDP " +
+            "non-DNS dibuang dan kegagalannya ditulis di log."),
         color = LuwakTokens.White,
         fontSize = 12.sp
     )
@@ -2912,11 +2650,9 @@ private fun MethodSection(
                             mode = TunnelMode.SSH_SSL_TLS,
                             useTls = true,
                             usePayload = false,
-                            psiphonUsePayload = false,
                             useEnhanced = false,
                             payloadEnhanced = false,
                             useSlowDns = false,
-                            psiphonUseSlowDns = false,
                             proxyHost = "",
                             proxyPort = "",
                             sshMode = SshMode.STANDARD
@@ -2937,10 +2673,7 @@ private fun MethodSection(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MethodChip("Payload", draft.usePayload, Modifier.weight(1f)) {
             onDraftChange(
-                draft.copy(
-                    usePayload = it,
-                    psiphonUsePayload = it
-                )
+                draft.copy(usePayload = it)
             )
         }
         MethodChip("Enhanced", draft.useEnhanced, Modifier.weight(1f)) {
@@ -2962,7 +2695,6 @@ private fun MethodSection(
             onDraftChange(
                 draft.copy(
                     useTls = it,
-                    psiphonUseTls = it,
                     v2rayTls = if (draft.mode == TunnelMode.V2RAY) {
                         it
                     } else {
@@ -2982,20 +2714,15 @@ private fun MethodSection(
                     // bawah menyebutnya.
                     draft.copy(
                         useSlowDns = true,
-                        psiphonUseSlowDns = true,
                         v2rayTransport =
                             V2RayTransport.WEBSOCKET,
                         v2rayTls = false,
                         useTls = false,
-                        psiphonUseTls = false,
                         v2rayReality = false,
                         v2rayFlow = ""
                     )
                 } else {
-                    draft.copy(
-                        useSlowDns = it,
-                        psiphonUseSlowDns = it
-                    )
+                    draft.copy(useSlowDns = it)
                 }
             )
         }
@@ -3488,7 +3215,7 @@ private fun V2RayFields(
                 value = draft.sshUsername,
                 onValueChange = { onDraftChange(draft.copy(sshUsername = it)) },
                 helper = "Bila proxy minta login. Kolom bersama " +
-                    "akun SSH/OpenVPN/UDP Custom — mengubahnya " +
+                    "akun SSH/OpenVPN — mengubahnya " +
                     "mengubah akun itu juga.",
                 fieldKey = "username"
             )
@@ -3829,8 +3556,7 @@ private val SS_METHOD_CHIPS = listOf(
  * Info hasil parse profil .ovpn di editor: remote/proto/CA/
  * auth-user-pass + peringatan jujur (tap, tanpa CA inline,
  * direktif berbahaya, file eksternal). Hanya tampilan —
- * config sebagian tetap boleh disimpan (engine belum ada),
- * tapi user melihat persis apa yang kurang/berbahaya.
+ * user melihat persis apa yang kurang/berbahaya.
  */
 @Composable
 private fun OpenVpnParseInfo(rawOvpnConfig: String) {
@@ -3903,15 +3629,9 @@ private fun OpenVpnParseInfo(rawOvpnConfig: String) {
 }
 
 @Composable
-private fun ModeNote(modeLabel: String, text: String? = null) {
+private fun ModeNote(text: String) {
     Text(
-        tr(
-            text ?: (
-                "Engine $modeLabel belum aktif — konfig tetap bisa " +
-                    "disimpan, tapi CONNECT akan gagal dengan pesan " +
-                    "jelas sampai engine-nya jadi."
-                )
-        ),
+        tr(text),
         color = LuwakTokens.White,
         fontSize = 13.sp
     )
@@ -3988,19 +3708,15 @@ private fun TunnelMode.editorChipLabel(): String = when (this) {
     TunnelMode.SSH_SSL_TLS -> "SSH TLS/SNI"
     TunnelMode.SSH_PAYLOAD -> "SSH Payload"
     TunnelMode.V2RAY -> "V2Ray"
-    TunnelMode.UDP_CUSTOM -> "UDP Custom"
     TunnelMode.SLOW_DNS -> "SlowDNS"
     TunnelMode.OPEN_VPN -> "OpenVPN"
-    TunnelMode.PSIPHON -> "Psiphon"
     TunnelMode.SHADOWSOCKS -> "Shadowsocks"
     TunnelMode.WIREGUARD -> "WireGuard"
     TunnelMode.HYSTERIA2 -> "Hysteria2"
 }
 
 /** Keterangan singkat BERBEDA tiap mode (0.1.40), tampil di
- * bawah chip mode terpilih: cara kerja + field wajibnya.
- * Jujur untuk mode kerangka: engine menyusul, CONNECT
- * gagal — tidak dijanjikan bisa connect. */
+ * bawah chip mode terpilih: cara kerja + field wajibnya. */
 private fun TunnelMode.modeDescription(): String = when (this) {
     TunnelMode.SSH_DIRECT ->
         "SSH langsung ke server tanpa payload/TLS. " +
@@ -4026,10 +3742,6 @@ private fun TunnelMode.modeDescription(): String = when (this) {
             "key sesuai protokol di bawah. TLS otomatis ON " +
             "saat pindah ke mode ini — matikan di grup " +
             "TLS/REALITY bila akunmu tanpa TLS."
-    TunnelMode.UDP_CUSTOM ->
-        "Akun bisa disimpan/diimpor, engine belum tersedia " +
-            "— CONNECT gagal jujur. Wajib: host, port, " +
-            "nama pengguna, kata sandi."
     TunnelMode.SLOW_DNS ->
         "SSH lewat pertanyaan DNS (DNSTT), untuk jaringan " +
             "yang hanya membuka DNS. Wajib: nameserver " +
@@ -4039,10 +3751,6 @@ private fun TunnelMode.modeDescription(): String = when (this) {
     TunnelMode.OPEN_VPN ->
         "Profil .ovpn ditempel utuh di bawah. Wajib: isi " +
             "profil; nama pengguna/kata sandi bila profil meminta."
-    TunnelMode.PSIPHON ->
-        "Fondasi saja, engine belum tersedia — CONNECT " +
-            "gagal jujur sampai server sendiri (VPS) siap. " +
-            "Isi: region + server entry milik sendiri."
     TunnelMode.SHADOWSOCKS ->
         "Proxy Shadowsocks. Wajib: host, port, kata sandi, " +
             "method sama dengan server. Plugin SIP003 " +
@@ -4057,8 +3765,7 @@ private fun TunnelMode.modeDescription(): String = when (this) {
 
 /** Kartu keterangan mode terpilih di bawah chip editor
  * (0.1.40): judul "Mode Terpilih: <nama penuh>" + keterangan
- * singkat mode itu. Mode kerangka judulnya merah supaya
- * status engine-menyusul langsung terlihat. */
+ * singkat mode itu. */
 @Composable
 private fun ModeDescriptionCard(mode: TunnelMode) {
     Column(
@@ -4073,8 +3780,7 @@ private fun ModeDescriptionCard(mode: TunnelMode) {
     ) {
         Text(
             tr("Mode Terpilih: ${mode.label}"),
-            // Judul kartu emas (0.1.79); status engine
-            // kerangka tetap tertulis di keterangan bawah.
+            // Judul kartu emas (0.1.79).
             color = LuwakTokens.Gold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,

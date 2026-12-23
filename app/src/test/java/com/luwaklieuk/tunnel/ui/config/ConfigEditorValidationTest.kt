@@ -88,34 +88,6 @@ class ConfigEditorValidationTest {
     }
 
     @Test
-    fun udpCustomUsernameKosongDitolak() {
-        val error = validateDraftDetailed(
-            ConfigDraft(
-                name = "Dummy UDP",
-                mode = TunnelMode.UDP_CUSTOM,
-                serverHost = "udp.example.com",
-                serverPort = "443",
-                sshUsername = "",
-                sshPassword = "dummy"
-            )
-        )
-        assertEquals("username", error?.fieldKey)
-    }
-
-    @Test
-    fun psiphonHostPortBolehKosong() {
-        val error = validateDraftDetailed(
-            ConfigDraft(
-                name = "Dummy Psiphon",
-                mode = TunnelMode.PSIPHON,
-                serverHost = "",
-                serverPort = ""
-            )
-        )
-        assertNull(error)
-    }
-
-    @Test
     fun dnsHostnameDitolak() {
         val error = validateDraftDetailed(
             ConfigDraft(

@@ -100,8 +100,8 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun LuwakDrawerContent(
-    // 0.2.31 (B2 mock conk): 12 mode di drawer garis
-    // tiga, logo MODE melayang Home dihapus.
+    // 0.2.31 (B2 mock conk): mode di drawer garis tiga,
+    // logo MODE melayang Home dihapus. Sekarang 10 mode.
     selectedMode: TunnelMode? = null,
     isConnected: Boolean = false,
     // Audit v0.2.32: mode terkunci juga selama
@@ -238,26 +238,21 @@ fun LuwakDrawerContent(
         )
         Text(tr("LAINNYA"), color = LuwakTokens.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 4.dp))
         DrawerModeGrid(
-            listOf(TunnelMode.V2RAY, TunnelMode.UDP_CUSTOM, TunnelMode.SLOW_DNS, TunnelMode.OPEN_VPN, TunnelMode.PSIPHON, TunnelMode.SHADOWSOCKS, TunnelMode.WIREGUARD, TunnelMode.HYSTERIA2),
+            listOf(TunnelMode.V2RAY, TunnelMode.SLOW_DNS, TunnelMode.OPEN_VPN, TunnelMode.SHADOWSOCKS, TunnelMode.WIREGUARD, TunnelMode.HYSTERIA2),
             selectedMode, modeLocked, onModeSelected
         )
         Text(
             // Helper jujur (audit v0.2.32): mode sama
             // dengan konfig aktif = edit konfig aktif,
-            // mode beda = buat konfig baru; UDP Custom &
-            // Psiphon belum bisa connect (badge BELUM).
+            // mode beda = buat konfig baru.
             tr(
                 if (modeLocked) {
                     "Mode terkunci selama " +
-                        "menghubungkan/terhubung. " +
-                        "UDP Custom & Psiphon belum " +
-                        "bisa connect."
+                        "menghubungkan/terhubung."
                 } else {
                     "Ketuk mode sama = edit konfig " +
                         "aktif. Mode beda = buat " +
-                        "konfig baru mode itu. " +
-                        "UDP Custom & Psiphon belum " +
-                        "bisa connect."
+                        "konfig baru mode itu."
                 }
             ),
             color = LuwakTokens.Muted, fontSize = 11.sp,
@@ -499,7 +494,6 @@ private fun DrawerModeGrid(
             ) {
                 pair.forEach { mode ->
                     val selected = mode == selectedMode
-                    val unavailable = !mode.engineReady
                     Row(
                         modifier = Modifier.weight(1f)
                             // Koreksi mock v0.2.51: semua
@@ -507,13 +501,7 @@ private fun DrawerModeGrid(
                             // sangat besar boleh tumbuh),
                             // nama satu baris sejajar.
                             .heightIn(min = 52.dp)
-                            .alpha(
-                                when {
-                                    unavailable -> 0.55f
-                                    modeLocked -> 0.55f
-                                    else -> 1f
-                                }
-                            )
+                            .alpha(if (modeLocked) 0.55f else 1f)
                             .clip(RoundedCornerShape(13.dp))
                             .background(
                                 if (selected) LuwakTokens.Gold.copy(alpha = 0.16f)
@@ -569,22 +557,9 @@ private fun DrawerModeGrid(
                         )
                         // Badge DIPILIH (dulu AKTIF yang
                         // menyesatkan: menandai mode
-                        // terpilih, bukan konfig aktif) dan
-                        // BELUM untuk mode tanpa engine.
-                        if (selected || unavailable) {
-                            Column(
-                                horizontalAlignment =
-                                    Alignment.End,
-                                verticalArrangement =
-                                    Arrangement.spacedBy(2.dp)
-                            ) {
-                                if (selected) {
-                                    DrawerModeBadge("DIPILIH")
-                                }
-                                if (unavailable) {
-                                    DrawerModeBadge("BELUM")
-                                }
-                            }
+                        // terpilih, bukan konfig aktif).
+                        if (selected) {
+                            DrawerModeBadge("DIPILIH")
                         }
                     }
                 }
@@ -622,10 +597,8 @@ private fun TunnelMode.drawerLabel(): String = when (this) {
     TunnelMode.SSH_SSL_TLS -> "SSH SSL/TLS"
     TunnelMode.SSH_PAYLOAD -> "SSH Payload"
     TunnelMode.V2RAY -> "V2Ray"
-    TunnelMode.UDP_CUSTOM -> "UDP Custom"
     TunnelMode.SLOW_DNS -> "SlowDNS"
     TunnelMode.OPEN_VPN -> "OpenVPN"
-    TunnelMode.PSIPHON -> "Psiphon"
     TunnelMode.SHADOWSOCKS -> "Shadowsocks"
     TunnelMode.WIREGUARD -> "WireGuard"
     TunnelMode.HYSTERIA2 -> "Hysteria2"

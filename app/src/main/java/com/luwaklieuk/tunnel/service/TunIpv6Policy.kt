@@ -23,10 +23,8 @@ import com.luwaklieuk.tunnel.core.TunnelMode
  *   dibuang, AAAA disaring kosong) sehingga aplikasi
  *   jatuh ke IPv4 — gagal jujur, bukan bocor diam-diam,
  *   dan bukan blackhole senyap yang menggantung.
- * - [NONE]: mode tanpa jalur TUN hev yang terbukti
- *   (OpenVPN memegang TUN sendiri; UDP Custom/Psiphon
- *   skeleton jujur yang tidak pernah Started) — perilaku
- *   lama dipertahankan, tidak ada route IPv6 dari sini.
+ * - [NONE]: OpenVPN memegang TUN sendiri — tidak ada
+ *   route IPv6 dari jalur ini.
  *
  * App sendiri selalu dikecualikan dari TUN (anti-loop),
  * jadi socket engine/proses anak (mis. resolver IPv6
@@ -48,9 +46,7 @@ object TunIpv6Policy {
         TunnelMode.SSH_PAYLOAD,
         TunnelMode.SLOW_DNS -> Ipv6Tun.BLACKHOLE
 
-        TunnelMode.UDP_CUSTOM,
-        TunnelMode.OPEN_VPN,
-        TunnelMode.PSIPHON -> Ipv6Tun.NONE
+        TunnelMode.OPEN_VPN -> Ipv6Tun.NONE
     }
 
     /**

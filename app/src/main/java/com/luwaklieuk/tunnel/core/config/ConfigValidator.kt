@@ -24,9 +24,9 @@ import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
  * berlapis); pesan di sini menyebut field yang kurang dalam
  * bahasa sederhana. Mengembalikan null = boleh jalan.
  *
- * Mode kerangka (UDP Custom, Psiphon) TIDAK ditolak di sini:
- * engine-nya gagal presisi dengan alasan lisensi/engine —
- * validator hanya memeriksa kelengkapan config.
+ * Mode kerangka lama (UDP Custom, Psiphon) sudah dihapus:
+ * konfig mode itu tidak pernah sampai sini — ditolak jelas
+ * saat impor/baca daftar (TunnelMode.removedLabel).
  */
 object ConfigValidator {
 
@@ -35,9 +35,6 @@ object ConfigValidator {
         // kecuali yang tujuannya ada di dalam profil/entry/JSON.
         val hostOptional = when (config.mode) {
             TunnelMode.OPEN_VPN -> config.rawOvpnConfig.isNotBlank()
-            TunnelMode.PSIPHON ->
-                config.psiphonServerEntry.isNotBlank() ||
-                    config.psiphonServerEntryJson.isNotBlank()
             TunnelMode.V2RAY -> config.rawV2rayJson.isNotBlank()
             TunnelMode.SLOW_DNS -> true
             else -> false
@@ -48,8 +45,7 @@ object ConfigValidator {
                 "atau impor konfig yang lengkap"
         }
         if (config.serverPort !in 1..65535 &&
-            config.mode != TunnelMode.OPEN_VPN &&
-            config.mode != TunnelMode.PSIPHON
+            config.mode != TunnelMode.OPEN_VPN
         ) {
             return "Port server ${config.serverPort} tidak valid " +
                 "untuk mode ${config.mode.label} — harus 1-65535"
@@ -184,16 +180,6 @@ object ConfigValidator {
                 } else {
                     null
                 }
-            TunnelMode.UDP_CUSTOM ->
-                if (config.sshUsername.isBlank() ||
-                    config.sshPassword.isBlank()
-                ) {
-                    "Username/password akun UDP Custom kosong — " +
-                        "isi di editor"
-                } else {
-                    null
-                }
-            TunnelMode.PSIPHON -> null
         }
     }
 }

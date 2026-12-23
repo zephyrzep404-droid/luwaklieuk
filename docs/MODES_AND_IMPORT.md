@@ -22,7 +22,7 @@ Ekspor terbuka JSON / link URI / tempel teks / .lwk / .ovpn / semi-terbaca
 Tidak ada mode yang membaca format aslinya langsung saat connect.
 Semua harus jadi `LuwakConfig` dulu.
 
-## 2. Semua mode Luwaklieuk — 12 mode di Home
+## 2. Semua mode Luwaklieuk — 10 mode di Home
 
 Daftar mode tunneling Luwaklieuk:
 
@@ -31,10 +31,9 @@ Daftar mode tunneling Luwaklieuk:
   VMess, SOCKS5, HTTP proxy; transport RAW, WebSocket, gRPC,
   HTTP Upgrade, XHTTP, mKCP; plus TLS dan REALITY
 - **OpenVPN** — import profil `.ovpn` sendiri
-- **UDP Custom** — high-throughput UDP tunnelling
-- **Psiphon dan SlowDNS**
+- **SlowDNS, Shadowsocks, WireGuard, Hysteria2**
 
-Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
+Dimasukkan ke Luwaklieuk sebagai 10 chip di Home:
 
 | # | Mode di Home | Engine | Port default |
 |---|---|---|---|
@@ -43,13 +42,11 @@ Dimasukkan ke Luwaklieuk sebagai 12 chip di Home:
 | 3 | SSH + SSL/TLS | `SshSslEngine` | 443 |
 | 4 | SSH + Payload | `SshPayloadEngine` | 80 |
 | 5 | V2Ray | `V2RayEngine` — **REAL** (Xray-core libv2ray, lihat `docs/V2RAY_CORE.md`) | 443 |
-| 6 | UDP Custom | `UdpCustomEngine` | 443 |
-| 7 | SlowDNS | `SlowDnsEngine` — **REAL** (SSH over DNSTT, UDP/DoH/DoT) | 53 (fallback impor; port SSH info akun) |
-| 8 | OpenVPN | `OpenVpnEngine` — **REAL native** (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, lihat `docs/OPENVPN_CORE.md`) | 1194 |
-| 9 | Psiphon | `PsiphonEngine` — fondasi region/entry/metode 0.1.21, engine belum jalan (GPL+channel, `docs/PSIPHON.md`) | 443 |
-| 10 | Shadowsocks | `ShadowsocksEngine` | 8388 |
-| 11 | WireGuard | `WireGuardEngine` | 51820 |
-| 12 | Hysteria2 | `Hysteria2Engine` — standalone (QUIC), bukan outbound Xray | 443 |
+| 6 | SlowDNS | `SlowDnsEngine` — **REAL** (SSH over DNSTT, UDP/DoH/DoT) | 53 (fallback impor; port SSH info akun) |
+| 7 | OpenVPN | `OpenVpnEngine` — **REAL native** (OpenVPN3 3.11.8 MPL-2.0 + JNI sendiri, lihat `docs/OPENVPN_CORE.md`) | 1194 |
+| 8 | Shadowsocks | `ShadowsocksEngine` | 8388 |
+| 9 | WireGuard | `WireGuardEngine` | 51820 |
+| 10 | Hysteria2 | `Hysteria2Engine` — standalone (QUIC), bukan outbound Xray | 443 |
 
 Mode V2Ray punya sub-pilihan di Home (bukan chip terpisah):
 protokol VMess / VLESS / Trojan / Shadowsocks / WireGuard /
@@ -57,7 +54,7 @@ SOCKS5 / HTTP, transport RAW / WebSocket / gRPC /
 HTTP Upgrade / XHTTP / mKCP, toggle TLS dan REALITY.
 Hysteria2 **bukan** sub-protokol V2Ray yang bisa dipilih —
 Xray-core tidak punya outbound hysteria2; pakai mode
-Hysteria2 standalone (chip 12). Config impor lama
+Hysteria2 standalone (chip 10). Config impor lama
 berprotokol Hysteria2 di dalam mode V2Ray tetap gagal jujur
 saat CONNECT.
 
@@ -78,14 +75,19 @@ dibangun dari source terpin saat build, subprocess +
 SSH JSch ke listener lokalnya; resolver UDP/DoH/DoT, tujuan
 SSH ditentukan server DNSTT), dan sejak 0.1.20
 **OpenVPN native** (OpenVPN3 MPL-2.0, jalur non-hev).
-2 mode lain (UDP Custom, Psiphon) masih skeleton dan
-gagal jujur saat CONNECT. UDP Custom sejak 0.1.14 punya persiapan jujur
-(field `udpPortRange`, editor akun + range port, impor
-akun `host:1-65535@username:password`, ringkasan/log
-presisi) tapi engine-nya belum bisa dibuat: client
-resmi tertutup (fork Hysteria v1 ePro, obfs/sertifikat
-hard-coded, login diubah) — butuh source/izin ePro atau
-akun/server uji dari user. OpenVPN sejak 0.1.15 punya
+Tidak ada lagi mode skeleton: dua mode skeleton lama,
+UDP Custom dan Psiphon, **sudah dihapus** (chip, editor,
+dan engine skeleton-nya tidak ada lagi) karena engine
+nyatanya tidak pernah bisa dibuat jujur — UDP Custom
+client resminya tertutup (fork Hysteria v1, obfs/
+sertifikat hard-coded, login diubah) dan Psiphon
+terhalang lisensi GPL + channel/sponsor resmi tanpa
+server sendiri yang siap (sejarahnya: `docs/PSIPHON.md`
+dan riwayat di `BUILD_STATUS.md`). Config lama bermode
+UDP Custom/Psiphon, termasuk akun polos ber-range port
+`host:1-65535@username:password`, ditolak jujur saat
+impor, bukan dipetakan diam-diam ke mode lain.
+OpenVPN sejak 0.1.15 punya
 fondasi config (field `rawOvpnConfig`, importer `.ovpn`,
 editor paste/edit, ringkasan Server/Proto — §3.3) dan
 sejak 0.1.20 engine native-nya: OpenVPN3 dual-license
@@ -105,7 +107,7 @@ sudah bisa connect.
 | Semi-terbaca | bentuk semi-terbaca | Bagian yang terbaca di-parse lenient + akun gabungan | Bagian tersegel/terkunci (`encryptedLockedConfig`) tidak terbaca isinya — gagal dengan pesan spesifik itu |
 | Luwaklieuk (asli) | `.lwk` | JSON terbuka, schema di `LuwakImporter.kt` | — |
 | OpenVPN | `.ovpn` | Teks profil: remote pertama + proto terbaca, CA inline `<ca>` wajib, direktif berbahaya dibuang + dicatat | `dev tap` ditolak (Android hanya TUN); CA/file eksternal tidak ikut; engine OpenVPN3 MPL-2.0 sejak 0.1.20, comp-lzo/BF-CBC ditolak jujur |
-| Link URI / akun teks | file teks / tempel di app / subscription Base64 | SEMUA baris kandidat: `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://`, akun UDP polos `host:1-65535@username:password` — boleh campur dalam satu teks (`UriImporter.kt` multi, 0.1.17) | Semua masuk Daftar Server, pertama aktif, dedup host+port+mode, banner menyebut jumlah berhasil/gagal; auth kosong tetap diimpor dengan catatan, lengkapi manual |
+| Link URI / akun teks | file teks / tempel di app / subscription Base64 | SEMUA baris kandidat: `vmess://`, `vless://`, `trojan://`, `ss://`, `ssh://`, `hysteria2://` / `hy2://` — boleh campur dalam satu teks (`UriImporter.kt` multi, 0.1.17) | Semua masuk Daftar Server, pertama aktif, dedup host+port+mode, banner menyebut jumlah berhasil/gagal; auth kosong tetap diimpor dengan catatan, lengkapi manual; akun lama bermode yang sudah dihapus (UDP Custom/Psiphon) ditolak jujur, bukan dipetakan ke mode lain |
 | JSON flat generik | file/tempel `.json`/`.txt` | Alias umum toleran huruf besar/underscore (`FlatJsonMapper.kt`, 0.1.19); protokol eksplisit menang, sinyal kuat (UUID/cipher SS/key WG/auth+obfs Hysteria2/ns+pubkey DNSTT) ditebak + dicatat; link URI hanya dari key `link/url/uri/configLink` | Trojan/SOCKS/HTTP tidak ditebak dari password+SNI; bentuk `slowDnsSettings` tak dikenal tetap catatan, bukan karangan; fixture `docs/IMPORT_FIXTURES.md` |
 | JSON Xray mentah | file/tempel JSON ber-`outbounds`, config V2Ray semi-terbaca, skema C `V2RayConfig.EncryptedConfig` polos | `rawV2rayJson` mode V2Ray; engine mengumpan JSON utuh ke core Xray (`RawV2rayJson.kt`, 0.1.17) | Inbound asli JSON diganti SOCKS lokal 127.0.0.1 (api/stats/policy/reverse/observatory + sockopt mark/interface/tproxy dibuang, rule ber-tag tak dikenal dibuang + dicatat); chip/field V2Ray diabaikan selama raw terisi; outbound tak dikenal/kredensial kosong gagal presisi |
 
@@ -246,7 +248,7 @@ atau menampilkan notice (Snackbar). Tidak ada lagi `onClick = {}`.
 | Header Tune | Pindah ke tab Tools |
 | Edit/Import | Pindah ke tab Config |
 | Gear Custom IP ⚙ | Buka/tutup panel server/port/payload/SNI |
-| Chip mode (12) | Mode aktif berubah, log "Mode changed" |
+| Chip mode (10) | Mode aktif berubah, log "Mode changed" |
 | Sub-pilihan V2Ray | Protokol/transport/TLS/REALITY berubah |
 | Pill LIVE | Auto-scroll ON/OFF, teks pill berubah |
 | CONNECT / DISCONNECT | Status berubah, engine jalan, log bertambah |
@@ -290,9 +292,8 @@ atau menampilkan notice (Snackbar). Tidak ada lagi `onClick = {}`.
   -> kosong + log. Panduan di drawer > Panduan Token & Proxy.
 - **V2Ray**: TLS/SNI/allowInsecure nyata via security Xray;
   Payload/SlowDNS di atas Xray tersimpan, belum dipakai.
-- **OpenVPN/Psiphon/UDP Custom**: metode tersimpan + editor +
-  ringkasan; OpenVPN memakai TLS profil .ovpn, Psiphon/UDP
-  engine belum ada. SNI UDP kosong = otomatis pakai host.
+- **OpenVPN**: metode tersimpan + editor + ringkasan;
+  OpenVPN memakai TLS profil .ovpn.
 - Config lama: default metode diturunkan dari mode lama
   (SSH_SSL_TLS->TLS, SSH_PAYLOAD/Websocket->Payload,
   SLOW_DNS->SlowDNS), migrasi tidak merusak.

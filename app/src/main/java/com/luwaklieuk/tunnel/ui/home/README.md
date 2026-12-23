@@ -3,13 +3,16 @@
 > **Catatan status (2026-12-14, 0.1.12):** prinsip pondasi di
 > bawah (state satu pemilik, UI tidak memanggil VPN langsung)
 > masih berlaku, tapi daftar komponen/urutan tampil sudah
-> berubah sejak redesign 0.1.4–0.1.11 (chip 12 mode + kartu
+> berubah sejak redesign 0.1.4–0.1.11 (chip mode + kartu
 > ringkasan config di `TunnelModeCard`, CONNECT di bawah tab,
 > `ActiveConfigCard` tidak lagi dipakai Home). Anggap tabel
 > komponen sebagai catatan historis; sumber kebenaran urutan
-> tampil adalah `HomeScreen.kt`. 8 mode ber-engine nyata
-> (4 SSH, V2Ray, Shadowsocks, WireGuard, Hysteria2), 4 mode
-> kerangka gagal jujur (UDP Custom, SlowDNS, OpenVPN, Psiphon).
+> tampil adalah `HomeScreen.kt`. Keadaan mode sekarang:
+> **10 mode, semuanya ber-engine nyata** (4 SSH, V2Ray,
+> SlowDNS, OpenVPN, Shadowsocks, WireGuard, Hysteria2);
+> mode skeleton lama UDP Custom dan Psiphon sudah dihapus
+> (dulu, pada 0.1.12, masih 12 mode dengan 4 kerangka:
+> UDP Custom, SlowDNS, OpenVPN, Psiphon — itu sejarah).
 
 Home adalah layar utama Luwaklieuk. Halaman lain (Config / Logs /
 Tools / Notifikasi) punya ViewModel dan state-nya sendiri.
@@ -22,7 +25,7 @@ MainActivity
        └─ HomeUiState  (satu sumber kebenaran: status, mode, config, log, opsi)
             └─ HomeScreen  (stateless: hanya menyusun komponen)
                  ├─ SplashScreen (saat app dibuka, ±0,9 detik)
-                 ├─ LuwakDrawer (menu samping: 12 mode + utilitas)
+                 ├─ LuwakDrawer (menu samping: 10 mode + utilitas)
                  ├─ HomeHeader
                  ├─ ActiveConfigCard
                  ├─ TunnelModeCard
@@ -45,10 +48,10 @@ statistik kembali lewat `TunnelLogBus`.
 | `HomeViewModel.kt` | Ubah state: `toggleConnection`, `selectMode`, toggle opsi, kumpulkan log/status/statistik dari `TunnelLogBus`. |
 | `HomeScreen.kt` | Susun komponen dari atas ke bawah, sesuai referensi. |
 | `components/SplashScreen.kt` | Splash hitam, logo asli, teks LUWAK/LIEUK melingkar. |
-| `components/LuwakDrawer.kt` | Drawer: header logo + versi BuildConfig, Koneksi (SSH 4 sub-mode + 8 mode), Utilitas. |
+| `components/LuwakDrawer.kt` | Drawer: header logo + versi BuildConfig, Koneksi (SSH 4 sub-mode + 6 mode lain = 10 mode), Utilitas. |
 | `components/HomeHeader.kt` | Nama app, status DISCONNECTED / CONNECTED, Share/Bell/Tune. |
 | `components/ActiveConfigCard.kt` | Config aktif dari impor, atau keadaan kosong jujur + tombol Import. |
-| `components/TunnelModeCard.kt` | Chip 12 mode + kartu ringkasan config aktif (Server, detail per mode, Custom IP, Proxy) + sub-pilihan V2Ray. |
+| `components/TunnelModeCard.kt` | Chip 10 mode + kartu ringkasan config aktif (Server, detail per mode, Custom IP, Proxy) + sub-pilihan V2Ray. |
 | `components/StatsCard.kt` | Kecepatan download/upload + total sesi; "—" kalau belum terhubung. |
 | `components/LogPanel.kt` | Tampilkan list log dari state. |
 | `components/ConnectButton.kt` | Tombol CONNECT gradient cyan → pink. |

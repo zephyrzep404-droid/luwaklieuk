@@ -38,7 +38,7 @@ android {
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
         versionCode = 259
-        versionName = "0.2.59" // Batch H1 hapus mati aman: chip SlowDNS TCP/NULL/TXT, badge Hysteria2 impor, Ganti IP Android 9, Hotspot/QS jujur, dead code
+        versionName = "0.2.59" // Batch H1 hapus mati aman + hapus mode skeleton UDP Custom/Psiphon, tinggal 10 mode
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

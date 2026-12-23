@@ -2,8 +2,10 @@
 
 > **Status 0.1.20 (2026-12-14):** engine OpenVPN native
 > terpasang dan jalurnya tersambung penuh di kode (mode
-> ke-10 ber-engine nyata; kerangka tersisa UDP Custom +
-> Psiphon). Native `libopenvpn3.so` terbukti compile +
+> ke-10 ber-engine nyata; saat itu kerangka tersisa UDP
+> Custom + Psiphon — keduanya sekarang sudah dihapus,
+> jadi totalnya tetap 10 mode dan semuanya nyata).
+> Native `libopenvpn3.so` terbukti compile +
 > link lokal kedua ABI (arm64-v8a, armeabi-v7a, API 24,
 > c++_static, MinSizeRel, 0 warning; hanya 8 simbol JNI
 > terekspos; strip 2,28 MB arm64 / 1,43 MB armv7, gzip

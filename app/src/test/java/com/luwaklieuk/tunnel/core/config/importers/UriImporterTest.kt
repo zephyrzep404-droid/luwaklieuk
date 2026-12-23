@@ -172,17 +172,15 @@ class UriImporterTest {
     }
 
     @Test
-    fun akunUdpCustomRangeTersimpanDenganCatatanSkeleton() {
-        val config = success(
+    fun akunUdpCustomRangeDitolakJujur() {
+        // Mode skeleton UDP Custom sudah dihapus (tinggal
+        // 10 mode): akun range port khasnya tidak boleh
+        // diam-diam dipetakan ke mode lain, harus gagal
+        // dengan alasan yang terbaca.
+        val result = failure(
             "udp.example.com:1-65535@userdummy:passdummy"
-        ).config
-        assertEquals(TunnelMode.UDP_CUSTOM, config.mode)
-        assertFalse("UDP Custom masih skeleton", config.mode.engineReady)
-        assertEquals("udp.example.com", config.serverHost)
-        assertEquals(1, config.serverPort)
-        assertEquals("1-65535", config.udpPortRange)
-        assertEquals("userdummy", config.sshUsername)
-        assertTrue(config.importNote.contains("belum jalan"))
+        )
+        assertTrue(result.reason.isNotBlank())
     }
 
     @Test

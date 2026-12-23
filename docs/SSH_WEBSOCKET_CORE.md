@@ -27,11 +27,16 @@ hanya cara socket dibuka:
 > user dengan server asli — "engine nyata" berarti kodenya
 > benar-benar menghubungkan socket/core, bukan sudah terbukti
 > di HP. Status rilis terkini: `BUILD_STATUS.md`.
+> Pembaruan sesudah catatan 0.1.12 di atas: OpenVPN sudah
+> ber-engine native (0.1.20) dan mode skeleton UDP Custom
+> + Psiphon sudah dihapus — sekarang **10 mode**, semuanya
+> ber-engine nyata. Blok di atas adalah sejarah.
 
 Mode non-SSH: V2Ray/Shadowsocks/WireGuard (Xray-core),
-Hysteria2, dan SlowDNS (SSH over DNSTT) juga ber-engine
-nyata; yang masih kerangka hanya UDP Custom, OpenVPN,
-Psiphon.
+Hysteria2, SlowDNS (SSH over DNSTT), dan OpenVPN
+(OpenVPN3 native) juga ber-engine nyata. Tidak ada lagi
+mode kerangka: UDP Custom dan Psiphon sudah dihapus,
+jadi totalnya 10 mode.
 
 ## Arsitektur
 
@@ -130,9 +135,10 @@ sama, jadi dua field ini berlaku konsisten:
 4. **Mode lain:** V2Ray/Shadowsocks/WireGuard beneran
    (Xray-core, `docs/V2RAY_CORE.md`), Hysteria2 beneran
    (subprocess biner resmi), SlowDNS beneran (SSH over
-   DNSTT). 3 mode sisanya (UDP Custom, OpenVPN, Psiphon)
-   masih kerangka dan CONNECT-nya gagal dengan pesan
-   jelas, bukan log palsu.
+   DNSTT), OpenVPN beneran (OpenVPN3 native). Mode
+   skeleton lama UDP Custom/Psiphon sudah dihapus —
+   config lamanya ditolak jujur saat impor, bukan
+   dipetakan ke mode lain.
 
 ## Cara uji di Android Studio
 

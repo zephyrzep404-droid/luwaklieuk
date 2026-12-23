@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
+import com.luwaklieuk.tunnel.core.RemovedModeException
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
@@ -9,7 +10,6 @@ import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.RemoteProxy
-import com.luwaklieuk.tunnel.core.config.UdpCustom
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONObject
 
@@ -61,6 +61,12 @@ import org.json.JSONObject
  * karena itu pencarian field LENIENT: semua object
  * bersarang diratakan + alias, jadi variasi penempatan
  * field tetap terbaca.
+ *
+ * Mode terhapus: type UDP_CUSTOM/PSIPHON/UDP, akun
+ * gabungan ber-range port (akun UDP Custom lama), dan
+ * kata kunci legacy psiphon/udp DITOLAK jelas — tidak
+ * diubah jadi SSH/V2Ray (type "UDP_CUSTOM" mengandung
+ * "CUSTOM", jadi dicek sebelum cabang V2Ray Custom).
  *
  * TERKUNCI: encryptedLockedConfig = bagian config yang
  * dienkripsi pembuatnya. Terkunci penuh (tidak ada field
@@ -259,17 +265,31 @@ class DarkTunnelImporter : ConfigImporter {
         val configLockedMessage =
             JsonLenient.firstString(objects, "configLockedMessage")
 
+        // Mode terhapus ditolak SEBELUM pemetaan tipe:
+        // akun ber-range adalah akun UDP Custom lama
+        // (dulu menang atas type), dan type UDP_CUSTOM
+        // mengandung "CUSTOM" sehingga bisa salah jadi
+        // V2Ray Custom; type PSIPHON dulu jatuh diam-diam
+        // ke SSH_WEBSOCKET legacy.
+        if (combinedAccount?.portRange?.isNotBlank() == true) {
+            return ImportResult.Failure(
+                fileName,
+                TunnelMode.removedMessage("UDP Custom")
+            )
+        }
+        TunnelMode.removedLabel(typeRaw)?.let { label ->
+            return ImportResult.Failure(
+                fileName,
+                TunnelMode.removedMessage(label)
+            )
+        }
+
         // --- tipe -> mode + protokol + catatan jujur ---
         val notes = mutableListOf<String>()
         var protocolHint: V2RayProtocol? = null
         var rawV2rayJson = ""
-        val mode: TunnelMode = when {
-            // Akun ber-range host:1-65535@username:password
-            // adalah akun UDP Custom yang khas.
-            combinedAccount?.portRange?.isNotBlank() == true -> {
-                notes.add(UdpCustom.ENGINE_NOTE)
-                TunnelMode.UDP_CUSTOM
-            }
+        val mode: TunnelMode = try {
+            when {
             typeRaw == "SSH_DNSTT" || typeRaw == "DNSTT" -> {
                 notes.add(
                     "Konfig SSH lewat DNSTT: engine SlowDNS nyata " +
@@ -367,11 +387,12 @@ class DarkTunnelImporter : ConfigImporter {
                 }
                 legacy
             }
-        }
-        if (mode == TunnelMode.UDP_CUSTOM &&
-            UdpCustom.ENGINE_NOTE !in notes
-        ) {
-            notes.add(UdpCustom.ENGINE_NOTE)
+            }
+        } catch (e: RemovedModeException) {
+            return ImportResult.Failure(
+                fileName,
+                e.message ?: TunnelMode.removedMessage(e.label)
+            )
         }
         // OpenVPN (termasuk jalur kata kunci lama): raw .ovpn
         // utuh disimpan; keadaan profilnya dicatat jujur —
@@ -672,17 +693,7 @@ class DarkTunnelImporter : ConfigImporter {
             v2rayAlpn = v2?.alpn ?: "",
             v2rayMux = v2?.mux ?: false,
             importNote = notes.joinToString(" "),
-            rawOvpnConfig = rawOvpnConfig,
-            udpPortRange = if (mode == TunnelMode.UDP_CUSTOM) {
-                UdpCustom.normalizePortRange(
-                    JsonLenient.firstString(
-                        objects, "udpPortRange", "udp_port_range",
-                        "portRange"
-                    )
-                ).ifBlank { combinedAccount?.portRange ?: "" }
-            } else {
-                ""
-            }
+            rawOvpnConfig = rawOvpnConfig
         )
         return when {
             config.serverHost.isBlank() && config.rawV2rayJson.isBlank() &&
@@ -877,7 +888,12 @@ class DarkTunnelImporter : ConfigImporter {
     /**
      * Pemetaan kata kunci lama untuk file tanpa type yang
      * dikenal (varian .dtunnel/.dt lenient). Perilaku lama
-     * dipertahankan, termasuk default SSH_WEBSOCKET.
+     * dipertahankan, termasuk default SSH_WEBSOCKET —
+     * kecuali kata kunci mode terhapus: psiphon (dulu jatuh
+     * diam-diam ke SSH_WEBSOCKET) dan udp (dulu UDP_CUSTOM)
+     * melempar [RemovedModeException] untuk ditolak jelas.
+     * Urutan cabang lama dipertahankan (mis. slowdns+udp
+     * tetap SlowDNS, openvpn tetap OpenVPN).
      */
     private fun legacyKeywordMode(
         typeRaw: String,
@@ -885,6 +901,9 @@ class DarkTunnelImporter : ConfigImporter {
         payload: String
     ): TunnelMode {
         val modeRaw = (typeRaw + " " + injectMode).lowercase()
+        if ("psiphon" in modeRaw) {
+            throw RemovedModeException("Psiphon")
+        }
         return when {
             "hysteria" in modeRaw || " hy2" in modeRaw ->
                 TunnelMode.HYSTERIA2
@@ -898,7 +917,8 @@ class DarkTunnelImporter : ConfigImporter {
             "dnstt" in modeRaw || "slowdns" in modeRaw || "slow" in modeRaw ->
                 TunnelMode.SLOW_DNS
             "openvpn" in modeRaw -> TunnelMode.OPEN_VPN
-            "udp" in modeRaw -> TunnelMode.UDP_CUSTOM
+            "udp" in modeRaw ->
+                throw RemovedModeException("UDP Custom")
             // DIRECT_SNI/PROXY_SNI adalah SSH+SSL/TLS, BUKAN
             // SSH Direct — sni dicek sebelum direct.
             "sni" in modeRaw || "ssl" in modeRaw || "tls" in modeRaw ->

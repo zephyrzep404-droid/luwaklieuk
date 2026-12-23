@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
+import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
@@ -73,6 +74,13 @@ class HttpInjectorImporter : ConfigImporter {
             JsonLenient.decodeBase64Text(text)?.trimStart()?.startsWith("{") == true
         if (looksOpen) {
             val result = HttpCustomImporter().import(fileName, bytes)
+            // Penolakan mode terhapus diteruskan apa adanya,
+            // bukan ditelan pesan "tersegel" generik di bawah.
+            if (result is ImportResult.Failure &&
+                TunnelMode.isRemovedMessage(result.reason)
+            ) {
+                return result
+            }
             if (result is ImportResult.Success) {
                 val note = listOf(
                     "Isi file ternyata JSON terbuka (export), jadi bisa diimpor.",

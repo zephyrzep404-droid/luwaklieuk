@@ -1,5 +1,6 @@
 package com.luwaklieuk.tunnel.core.config.importers
 
+import com.luwaklieuk.tunnel.core.RemovedModeException
 import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
@@ -88,6 +89,12 @@ import org.json.JSONObject
  * Deteksi dari ISI JSON, bukan ekstensi: file export bisa
  * .json/.txt/tanpa ekstensi. Config tersegel (biner/
  * encryptedLockedConfig) tidak ditangani di sini.
+ *
+ * Mode terhapus (UDP Custom/Psiphon): entri mode itu
+ * ditolak jelas — di file multi-entri entri lain yang
+ * valid tetap diimpor dan penolakannya dicatat; bila
+ * semua entri mode terhapus, hasil Failure menyebut
+ * mode terhapusnya, bukan pesan generik.
  */
 object OpenJsonImporter {
 
@@ -104,6 +111,22 @@ object OpenJsonImporter {
      * spesifiknya sendiri).
      */
     fun parse(
+        fileName: String,
+        json: JSONObject,
+        sourceFormat: ConfigFormat
+    ): ImportResult? = try {
+        parseInternal(fileName, json, sourceFormat)
+    } catch (e: RemovedModeException) {
+        // Skema satu-konfig mode terhapus: penolakan jelas
+        // diteruskan, pemanggil TIDAK lanjut menebak rute
+        // lain yang mengubahnya jadi mode lain.
+        ImportResult.Failure(
+            fileName,
+            e.message ?: TunnelMode.removedMessage(e.label)
+        )
+    }
+
+    private fun parseInternal(
         fileName: String,
         json: JSONObject,
         sourceFormat: ConfigFormat
@@ -204,19 +227,29 @@ object OpenJsonImporter {
         )
         val configs = mutableListOf<LuwakConfig>()
         var skipped = 0
+        val removedLabels = mutableListOf<String>()
         for (i in 0 until entries.length()) {
             val entry = entries.optJSONObject(i)
-            val config = entry?.let {
-                mapSchemaAEntry(fileName, it, expiryDays)
+            val config = try {
+                entry?.let {
+                    mapSchemaAEntry(fileName, it, expiryDays)
+                }
+            } catch (e: RemovedModeException) {
+                removedLabels.add(e.label)
+                null
             }
             if (config != null && config.isValid) configs.add(config) else skipped++
         }
         if (configs.isEmpty()) {
             return ImportResult.Failure(
                 fileName,
-                "File terbaca sebagai ekspor terbuka JSON, tapi tidak " +
-                    "ada entri konfig dengan server yang valid di dalamnya. " +
-                    "Periksa isi file-nya atau isi manual di Konfig."
+                if (removedLabels.isNotEmpty()) {
+                    removedFailureText(removedLabels)
+                } else {
+                    "File terbaca sebagai ekspor terbuka JSON, tapi tidak " +
+                        "ada entri konfig dengan server yang valid di dalamnya. " +
+                        "Periksa isi file-nya atau isi manual di Konfig."
+                }
             )
         }
         val notes = mutableListOf<String>()
@@ -226,8 +259,14 @@ object OpenJsonImporter {
                     "server; yang pertama jadi aktif."
             )
         }
-        if (skipped > 0) {
-            notes.add("$skipped entri dilewati karena server/port tidak valid.")
+        if (removedLabels.isNotEmpty()) {
+            notes.add(removedSkippedText(removedLabels))
+        }
+        if (skipped > removedLabels.size) {
+            notes.add(
+                "${skipped - removedLabels.size} entri dilewati " +
+                    "karena server/port tidak valid."
+            )
         }
         notes.addAll(configs.map { it.importNote }.filter { it.isNotBlank() })
         val note = notes.distinct().joinToString(" ")
@@ -528,6 +567,10 @@ object OpenJsonImporter {
         putPlain("dnsttServerName", "EncryptedDnsttServerName")
         putPlain("dnsttPublicKey", "EncryptedDnsttPubkey", hex64 = true)
         putPlain("dnsttUdpDnsHost", "EncryptedDnsttDnsHost")
+        // Field range UDP Custom lama: diteruskan supaya
+        // FlatJsonMapper mencatat pengabaianya jelas
+        // (mode UDP Custom sudah dihapus), bukan hilang
+        // diam-diam di sanitasi ini.
         putPlain("udpPortRange", "EncryptedUdpPortRange")
         val payload = plainPayload(objects)
         if (payload.isNotBlank()) sanitized.put("payload", payload)
@@ -695,9 +738,15 @@ object OpenJsonImporter {
             )
         val configs = mutableListOf<LuwakConfig>()
         var skipped = 0
+        val removedLabels = mutableListOf<String>()
         for (i in 0 until profiles.length()) {
             val profile = profiles.optJSONObject(i)
-            val config = profile?.let { mapSuryaProfile(fileName, it) }
+            val config = try {
+                profile?.let { mapSuryaProfile(fileName, it) }
+            } catch (e: RemovedModeException) {
+                removedLabels.add(e.label)
+                null
+            }
             if (config != null && config.isValid) {
                 configs.add(config)
             } else {
@@ -707,15 +756,20 @@ object OpenJsonImporter {
         if (configs.isEmpty()) {
             return ImportResult.Failure(
                 fileName,
-                "File terbaca, tapi tidak ada profil " +
-                    "dengan bagian unlocked yang bisa diimpor — " +
-                    "bagian _locked tersegel dan tidak dibobol. " +
-                    "Minta versi unlock ke pembuatnya atau isi " +
-                    "manual di Konfig."
+                if (removedLabels.isNotEmpty()) {
+                    removedFailureText(removedLabels)
+                } else {
+                    "File terbaca, tapi tidak ada profil " +
+                        "dengan bagian unlocked yang bisa diimpor — " +
+                        "bagian _locked tersegel dan tidak dibobol. " +
+                        "Minta versi unlock ke pembuatnya atau isi " +
+                        "manual di Konfig."
+                }
             )
         }
         return finishMulti(
-            fileName, configs, skipped, "profil ekspor terbuka"
+            fileName, configs, skipped, "profil ekspor terbuka",
+            removedLabels
         )
     }
 
@@ -760,6 +814,20 @@ object OpenJsonImporter {
             val result = UriImporter().import(
                 fileName, xrayLink.encodeToByteArray()
             )
+            if (result is ImportResult.Failure &&
+                TunnelMode.isRemovedMessage(result.reason)
+            ) {
+                // xrayLink akun UDP Custom lama: profil ini
+                // ditolak jelas, TIDAK jatuh diam-diam ke
+                // field SSH unlocked seolah mode SSH.
+                throw RemovedModeException(
+                    if ("Psiphon" in result.reason) {
+                        "Psiphon"
+                    } else {
+                        "UDP Custom"
+                    }
+                )
+            }
             if (result is ImportResult.Success) {
                 val base = result.config
                 val mergedNotes = (notes + listOf(
@@ -952,10 +1020,16 @@ object OpenJsonImporter {
         )
         val configs = mutableListOf<LuwakConfig>()
         var skipped = 0
+        val removedLabels = mutableListOf<String>()
         for (i in 0 until entries.length()) {
             val entry = entries.optJSONObject(i)
-            val config = entry?.let {
-                mapLegacyHcEntry(fileName, it, expiryDays)
+            val config = try {
+                entry?.let {
+                    mapLegacyHcEntry(fileName, it, expiryDays)
+                }
+            } catch (e: RemovedModeException) {
+                removedLabels.add(e.label)
+                null
             }
             if (config != null && config.isValid) {
                 configs.add(config)
@@ -966,14 +1040,19 @@ object OpenJsonImporter {
         if (configs.isEmpty()) {
             return ImportResult.Failure(
                 fileName,
-                "File terbaca sebagai ekspor terbuka JSON lama " +
-                    "(connectionMode/sshField), tapi tidak ada " +
-                    "entri dengan server yang valid. Periksa " +
-                    "isi file-nya atau isi manual di Konfig."
+                if (removedLabels.isNotEmpty()) {
+                    removedFailureText(removedLabels)
+                } else {
+                    "File terbaca sebagai ekspor terbuka JSON lama " +
+                        "(connectionMode/sshField), tapi tidak ada " +
+                        "entri dengan server yang valid. Periksa " +
+                        "isi file-nya atau isi manual di Konfig."
+                }
             )
         }
         return finishMulti(
-            fileName, configs, skipped, "konfig ekspor terbuka lama"
+            fileName, configs, skipped,
+            "konfig ekspor terbuka lama", removedLabels
         )
     }
 
@@ -1156,6 +1235,17 @@ object OpenJsonImporter {
             val result = UriImporter().import(
                 fileName, text.encodeToByteArray()
             )
+            if (result is ImportResult.Failure &&
+                TunnelMode.isRemovedMessage(result.reason)
+            ) {
+                throw RemovedModeException(
+                    if ("Psiphon" in result.reason) {
+                        "Psiphon"
+                    } else {
+                        "UDP Custom"
+                    }
+                )
+            }
             if (result is ImportResult.Success) {
                 return result.config.copy(
                     sourceFormat = ConfigFormat.HTTP_CUSTOM
@@ -1274,12 +1364,35 @@ object OpenJsonImporter {
         return finish(fileName, named, "ekspor terbuka JSON")
     }
 
+    /** Teks penolakan bila semua entri mode terhapus. */
+    private fun removedFailureText(
+        removedLabels: List<String>
+    ): String = removedLabels.distinct().joinToString(" ") {
+        TunnelMode.removedMessage(it)
+    } + if (removedLabels.size > 1) {
+        " (${removedLabels.size} entri mode terhapus " +
+            "di file ini.)"
+    } else {
+        ""
+    }
+
+    /** Catatan entri mode terhapus yang dilewati. */
+    private fun removedSkippedText(
+        removedLabels: List<String>
+    ): String =
+        "${removedLabels.size} entri mode terhapus (" +
+            removedLabels.distinct().joinToString(", ") +
+            ") ditolak dan dilewati — mode itu " +
+            TunnelMode.REMOVED_MARKER +
+            " dan tidak diubah jadi mode lain."
+
     /** Multi-config: pertama aktif, sisanya extraConfigs. */
     private fun finishMulti(
         fileName: String,
         configs: List<LuwakConfig>,
         skipped: Int,
-        label: String
+        label: String,
+        removedLabels: List<String> = emptyList()
     ): ImportResult {
         val notes = mutableListOf<String>()
         if (configs.size > 1) {
@@ -1288,10 +1401,13 @@ object OpenJsonImporter {
                     "ke daftar server; yang pertama jadi aktif."
             )
         }
-        if (skipped > 0) {
+        if (removedLabels.isNotEmpty()) {
+            notes.add(removedSkippedText(removedLabels))
+        }
+        if (skipped > removedLabels.size) {
             notes.add(
-                "$skipped entri dilewati karena tidak ada " +
-                    "bagian terbaca/server valid."
+                "${skipped - removedLabels.size} entri dilewati " +
+                    "karena tidak ada bagian terbaca/server valid."
             )
         }
         notes.addAll(

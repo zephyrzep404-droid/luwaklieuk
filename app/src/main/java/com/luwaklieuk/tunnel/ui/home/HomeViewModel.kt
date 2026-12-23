@@ -220,10 +220,8 @@ class HomeViewModel(application: Application) :
                     TunnelMode.SHADOWSOCKS -> "Method"
                     TunnelMode.WIREGUARD -> "Address"
                     TunnelMode.SLOW_DNS -> "Nameserver"
-                    TunnelMode.UDP_CUSTOM -> "Akun"
                     // OpenVPN: Server (baris tetap) + Proto.
                     TunnelMode.OPEN_VPN -> "Proto"
-                    TunnelMode.PSIPHON -> "Region"
                     else -> "SNI"
                 },
                 detailValue = when (config.mode) {
@@ -261,9 +259,6 @@ class HomeViewModel(application: Application) :
                     TunnelMode.SHADOWSOCKS -> config.v2rayMethod
                     TunnelMode.WIREGUARD -> config.wireguardAddress.ifBlank { "10.0.0.2/32" }
                     TunnelMode.SLOW_DNS -> config.dnsttServerName.ifBlank { "—" }
-                    TunnelMode.UDP_CUSTOM -> config.sshUsername.ifBlank { "—" }
-                    TunnelMode.PSIPHON ->
-                        config.psiphonRegion.ifBlank { "Otomatis" }
                     TunnelMode.OPEN_VPN ->
                         if (config.rawOvpnConfig.isBlank()) {
                             "—"
@@ -280,18 +275,9 @@ class HomeViewModel(application: Application) :
                     TunnelMode.SLOW_DNS -> "Resolver"
                     TunnelMode.SSH_DIRECT -> "Akun"
                     TunnelMode.HYSTERIA2 -> "Obfs"
-                    // Range Port hanya bila ada; tanpa range
-                    // tampilkan SNI tersimpan apa adanya.
-                    TunnelMode.UDP_CUSTOM ->
-                        if (config.udpPortRange.isNotBlank()) {
-                            "Range Port"
-                        } else {
-                            "SNI"
-                        }
                     // OpenVPN cukup Server + Proto; baris
                     // detail kedua disembunyikan (label kosong).
                     TunnelMode.OPEN_VPN -> ""
-                    TunnelMode.PSIPHON -> "Metode"
                     else -> "Payload"
                 },
                 detail2Value = when (config.mode) {
@@ -321,14 +307,7 @@ class HomeViewModel(application: Application) :
                             }
                     TunnelMode.SSH_DIRECT -> config.sshUsername.ifBlank { "—" }
                     TunnelMode.HYSTERIA2 -> config.hysteriaObfsType.ifBlank { "—" }
-                    TunnelMode.UDP_CUSTOM ->
-                        config.udpPortRange.ifBlank {
-                            config.sni.ifBlank {
-                                config.serverHost + " (otomatis)"
-                            }
-                        }
                     TunnelMode.OPEN_VPN -> ""
-                    TunnelMode.PSIPHON -> config.methodText
                     else -> config.payload.ifBlank { "—" }
                 },
                 methodText = config.methodText,
@@ -1205,14 +1184,6 @@ class HomeViewModel(application: Application) :
             appendLog(LogLine("CONNECT dibatalkan: $warning", LogKind.PINK))
             notice(warning)
             return
-        }
-        if (!config.mode.engineReady) {
-            appendLog(
-                LogLine(
-                    "Mode ${config.mode.label}: engine belum ada — CONNECT akan gagal jujur",
-                    LogKind.PINK
-                )
-            )
         }
         // Custom DNS BENARAN: toggle ON = VPN pakai 1.1.1.1
         // (Cloudflare), toggle OFF = pakai DNS dari config impor;

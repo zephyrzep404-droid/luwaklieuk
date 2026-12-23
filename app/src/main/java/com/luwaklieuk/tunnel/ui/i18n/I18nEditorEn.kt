@@ -12,7 +12,7 @@ package com.luwaklieuk.tunnel.ui.i18n
  * ber-interpolasi tidak masuk kamus ini.
  */
 internal val EN_EDITOR: Map<String, String> = mapOf(
-    // Pesan validasi editor (DraftValidationError statis): 52
+    // Pesan validasi editor (DraftValidationError statis): 47
     "Plugin Shadowsocks (obfs/v2ray-plugin) tidak didukung engine — kosongkan kolom plugin atau pakai server tanpa plugin." to "The Shadowsocks plugin (obfs/v2ray-plugin) is not supported by the engine — clear the plugin field or use a server without a plugin.",
     "Kata sandi Shadowsocks tidak boleh kosong." to "Shadowsocks password must not be empty.",
     "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm)." to "Shadowsocks method must not be empty (e.g. aes-128-gcm).",
@@ -32,7 +32,6 @@ internal val EN_EDITOR: Map<String, String> = mapOf(
     "Port harus angka 1–65535." to "Port must be a number 1–65535.",
     "Proxy port harus angka 1–65535, atau kosongkan." to "Proxy port must be a number 1–65535, or leave it empty.",
     "Port UDPGW harus angka 1–65535, atau kosongkan (default 7300)." to "UDPGW port must be a number 1–65535, or leave it empty (default 7300).",
-    "Range Port UDP harus format awal-akhir (mis. 1-65535, keduanya 1–65535 dan awal <= akhir), atau kosongkan untuk port tunggal." to "UDP port range must be in start-end format (e.g. 1-65535, both 1–65535 and start <= end), or leave it empty for a single port.",
     "Port UDP DNS DNSTT harus angka 1–65535, atau kosongkan." to "DNSTT UDP DNS port must be a number 1–65535, or leave it empty.",
     "AlterId harus angka 0 atau lebih, atau kosongkan." to "AlterId must be a number 0 or more, or leave it empty.",
     "DNS Server harus IP literal, mis. 1.1.1.1, atau kosongkan (default 1.1.1.1)." to "DNS Server must be a literal IP, e.g. 1.1.1.1, or leave it empty (default 1.1.1.1).",
@@ -59,32 +58,22 @@ internal val EN_EDITOR: Map<String, String> = mapOf(
     "Nameserver DNSTT tidak valid — isi domain nameserver, mis. t.example.com." to "Invalid DNSTT nameserver — fill in the nameserver domain, e.g. t.example.com.",
     "Public key DNSTT harus tepat 64 karakter hex (32 byte)." to "DNSTT public key must be exactly 64 hex characters (32 bytes).",
     "Resolver UDP tidak valid — isi IP/hostname resolver (mis. 8.8.8.8), atau kosongkan untuk default 8.8.8.8:53." to "Invalid UDP resolver — fill in the resolver IP/hostname (e.g. 8.8.8.8), or leave it empty for the default 8.8.8.8:53.",
-    "Region Psiphon harus kode negara 2 huruf (mis. SG, US, NL) atau kosong = otomatis." to "Psiphon region must be a 2-letter country code (e.g. SG, US, NL) or empty = automatic.",
-    "JSON Server Entry Psiphon tidak valid — harus object JSON utuh, atau kosongkan." to "Invalid Psiphon Server Entry JSON — it must be a whole JSON object, or leave it empty.",
     "Profil ini auth-user-pass — nama pengguna wajib diisi." to "This profile uses auth-user-pass — username is required.",
     "Profil ini auth-user-pass — kata sandi wajib diisi." to "This profile uses auth-user-pass — password is required.",
-    "Nama pengguna akun UDP Custom tidak boleh kosong." to "UDP Custom account username must not be empty.",
-    "Kata sandi akun UDP Custom tidak boleh kosong." to "UDP Custom account password must not be empty.",
-    // Peringatan & catatan editor statis (Text/ModeNote/MethodSection note): 34
+    // Peringatan & catatan editor statis (Text/ModeNote/MethodSection note): 28
     "Payload terisi (di Lanjutan > Metode Gabungan) otomatis dikirim sesudah TLS. Payload kosong: percobaan bergantian TLS langsung dan payload bawaan saat handshake diulang." to "A filled payload (in Advanced > Combined Methods) is automatically sent after TLS. Empty payload: attempts alternate between direct TLS and the default payload when the handshake is retried.",
     "Sertifikat server tidak diverifikasi — koneksi bisa disadap/di-MITM. Nyalakan hanya kalau server memang pakai sertifikat self-signed." to "The server certificate is not verified — the connection can be tapped/MITM'd. Turn this on only if the server really uses a self-signed certificate.",
     "Bandwidth 0/kosong = otomatis (BBR). Isi hanya kalau server membatasi bandwidth akunmu." to "Bandwidth 0/empty = automatic (BBR). Fill it only if the server limits your account bandwidth.",
     "Kalau range diisi, port server di atas disamakan ke awal range saat disimpan." to "If the range is filled, the server port above is set to the start of the range when saved.",
     "Paste profil .ovpn utuh dari penyedia server (remote, proto, CA inline <ca>). Nama pengguna/kata sandi di bawah untuk auth-user-pass — keduanya tidak ada di dalam file .ovpn." to "Paste the whole .ovpn profile from the server provider (remote, proto, inline CA <ca>). The username/password below are for auth-user-pass — neither is inside the .ovpn file.",
     "Engine OpenVPN native aktif sejak 0.1.20 (OpenVPN3 3.11.8, lisensi MPL-2.0, JNI sendiri) — CONNECT memakai profil ini apa adanya, belum terverifikasi di perangkat/server asli. Profil comp-lzo, cipher BF-CBC, dev tap, atau cert/key file eksternal ditolak jujur saat CONNECT." to "The native OpenVPN engine has been active since 0.1.20 (OpenVPN3 3.11.8, MPL-2.0 license, own JNI) — CONNECT uses this profile as-is, not yet verified on a real device/server. Profiles with comp-lzo, BF-CBC cipher, dev tap, or external cert/key files are rejected honestly at CONNECT.",
-    "Akun UDP Custom memakai nama pengguna/kata sandi akun SSH dan range port UDP server (format akun host:1-65535@username:password)." to "A UDP Custom account uses the SSH account username/password and the server UDP port range (account format host:1-65535@username:password).",
-    "Engine UDP Custom belum aktif — client resmi tertutup, jadi belum bisa dibuat tanpa source/izin resmi atau server uji. Konfig tetap bisa disimpan; CONNECT akan gagal dengan pesan jelas." to "The UDP Custom engine is not active yet — the official client is closed, so it cannot be built yet without official source/permission or a test server. The config can still be saved; CONNECT will fail with a clear message.",
     "SlowDNS menjalankan SSH lewat tunnel DNS (dnstt). SSH Host/Port di atas hanya info akun — tujuan SSH ditentukan server DNSTT, bukan di-dial langsung. Resolver Otomatis/UDP/DoH/DoT; kecepatan tunnel DNS memang lambat." to "SlowDNS runs SSH over a DNS tunnel (dnstt). The SSH Host/Port above are account info only — the SSH destination is decided by the DNSTT server, not dialed directly. Resolver Automatic/UDP/DoH/DoT; DNS tunnel speed is indeed slow.",
-    "Pilih region egress (kosong = otomatis). Region nyata nanti = lokasi VPS server Psiphon sendiri; app tidak menjamin region lain tersedia." to "Choose the egress region (empty = automatic). The real region later = the location of your own Psiphon server VPS; the app does not guarantee other regions are available.",
-    "Engine Psiphon belum aktif: jalur yang dipilih adalah server Psiphon sendiri (VPS + server entry kustom milikmu, core GPL proses terpisah) dan VPS-nya belum siap. Region, entry, dan metode tersimpan apa adanya; CONNECT gagal dengan pesan presisi sampai itu siap. Jangan tempel entry/channel aplikasi lain." to "The Psiphon engine is not active yet: the chosen path is your own Psiphon server (VPS + your custom server entry, GPL core as a separate process) and the VPS is not ready yet. Region, entry, and methods are stored as-is; CONNECT fails with a precise message until that is ready. Do not paste another app's entry/channel.",
     "Urutan nyata: SlowDNS (bila ON) / TCP+proxy -> HCR -> TLS/SNI -> Payload -> Enhanced (banner SSH dilepas) -> SSH." to "Real order: SlowDNS (if ON) / TCP+proxy -> HCR -> TLS/SNI -> Payload -> Enhanced (SSH banner stripped) -> SSH.",
     "TLS V2Ray diatur di inti grup V2Ray — 4. TLS / REALITY (satu tempat), bukan chip di sini. TLS/SNI/allowInsecure nyata lewat security Xray hanya untuk VMess/VLESS/Trojan; Shadowsocks/WireGuard/SOCKS5/HTTP menyimpannya saja (diabaikan). SlowDNS tempelan nyata untuk VMess/VLESS/Trojan WebSocket tanpa TLS/REALITY/flow; Payload di atas Xray tersimpan saja." to "V2Ray TLS is set in the core V2Ray — 4. TLS / REALITY group (one place), not by a chip here. TLS/SNI/allowInsecure are real through Xray security only for VMess/VLESS/Trojan; Shadowsocks/WireGuard/SOCKS5/HTTP only store them (ignored). Attached SlowDNS is real for VMess/VLESS/Trojan WebSocket without TLS/REALITY/flow; Payload over Xray is stored only.",
     "Payload/TLS/SlowDNS tersimpan; OpenVPN memakai TLS dari profil .ovpn-nya sendiri, metode ini belum dipakai engine." to "Payload/TLS/SlowDNS are stored; OpenVPN uses TLS from its own .ovpn profile, these methods are not used by the engine yet.",
-    "SNI kosong = otomatis pakai server host. Semua metode tersimpan — engine UDP Custom belum ada." to "Empty SNI = use the server host automatically. All methods are stored — the UDP Custom engine does not exist yet.",
     "TLS/Payload/HCR/Enhanced di atas stream DNSTT nyata." to "TLS/Payload/HCR/Enhanced over the DNSTT stream are real.",
-    "Metode tersimpan apa adanya; engine Psiphon belum aktif (server sendiri/VPS belum siap)." to "Methods are stored as-is; the Psiphon engine is not active yet (own server/VPS not ready).",
     "Konfig ini akan BERHENTI jadi aktif setelah disimpan — tidak ada konfig aktif sampai kamu memilih satu di Daftar Server, dan CONNECT tidak jalan sebelum itu." to "This config will STOP being active after saving — there is no active config until you choose one in the Server List, and CONNECT will not work before that.",
-    "UDP non-DNS (QUIC/game/VoIP) diteruskan ke badvpn-udpgw di server SSH lewat channel SSH, bila server menjalankannya. Kosong = default 127.0.0.1:7300. Ini bukan protokol UDP Custom — akun UDP Custom tidak kompatibel dengan jalur ini. Tanpa udpgw di server, UDP non-DNS dibuang dan kegagalannya ditulis di log." to "Non-DNS UDP (QUIC/game/VoIP) is forwarded to badvpn-udpgw on the SSH server over an SSH channel, if the server runs it. Empty = default 127.0.0.1:7300. This is not the UDP Custom protocol — UDP Custom accounts are not compatible with this path. Without udpgw on the server, non-DNS UDP is dropped and the failure is written to the log.",
+    "UDP non-DNS (QUIC/game/VoIP) diteruskan ke badvpn-udpgw di server SSH lewat channel SSH, bila server menjalankannya. Kosong = default 127.0.0.1:7300. Tanpa udpgw di server, UDP non-DNS dibuang dan kegagalannya ditulis di log." to "Non-DNS UDP (QUIC/game/VoIP) is forwarded to badvpn-udpgw on the SSH server over an SSH channel, if the server runs it. Empty = default 127.0.0.1:7300. Without udpgw on the server, non-DNS UDP is dropped and the failure is written to the log.",
     "HCR: HTTP CONNECT ke host:port akun, lalu TLS opsional + payload di atasnya. Proxy Host harus kosong." to "HCR: HTTP CONNECT to the account host:port, then optional TLS + payload on top of it. Proxy Host must be empty.",
     "Token: [host] [port] [sni] [ua] [auth] [crlf] [split] [delay] [rotate=a;b] — lengkap di drawer > Panduan Token & Proxy." to "Tokens: [host] [port] [sni] [ua] [auth] [crlf] [split] [delay] [rotate=a;b] — full list in drawer > Token & Proxy Guide.",
     "Enhanced: sesudah payload, banner SSH server (SSH-2.0-dropbear/OpenSSH) dibaca & dilepas sebelum handshake. Centang bila server macet di banner; banner tidak datang dalam 5 dtk = lanjut seperti biasa (terlambat 5 dtk). Hanya jalur SSH; framing WebSocket aktif = banner tidak dilepas terpisah." to "Enhanced: after the payload, the SSH server banner (SSH-2.0-dropbear/OpenSSH) is read & stripped before the handshake. Check it if the server stalls on the banner; no banner within 5 sec = continue as usual (5 sec late). SSH path only; active WebSocket framing = the banner is not stripped separately.",
@@ -100,7 +89,7 @@ internal val EN_EDITOR: Map<String, String> = mapOf(
     "CA menunjuk file eksternal yang tidak ikut — butuh CA inline <ca>...</ca>." to "The CA points to an external file that is not included — an inline CA <ca>...</ca> is needed.",
     "Tidak ada CA inline <ca>...</ca> — server tidak bisa diverifikasi." to "There is no inline CA <ca>...</ca> — the server cannot be verified.",
     "Konfig yang mau diedit sudah tidak ada di daftar server. Kembali ke Beranda, lalu pilih konfig lain di Daftar Server." to "The config you want to edit is no longer in the server list. Go back to Home, then choose another config in the Server List.",
-    // Label & chip mentah editor: 63
+    // Label & chip mentah editor: 61
     "Endpoint Peer (Host)" to "Peer Endpoint (Host)",
     "Shadowsocks" to "Shadowsocks",
     "Method (cipher) *" to "Method (cipher) *",
@@ -109,11 +98,9 @@ internal val EN_EDITOR: Map<String, String> = mapOf(
     "Up Mbps (0 = auto BBR)" to "Up Mbps (0 = auto BBR)",
     "Down Mbps (0 = auto BBR)" to "Down Mbps (0 = auto BBR)",
     "OpenVPN" to "OpenVPN",
-    "UDP Custom" to "UDP Custom",
     "SlowDNS / DNSTT (SSH over DNSTT)" to "SlowDNS / DNSTT (SSH over DNSTT)",
     "DNSTT Nameserver (server name)" to "DNSTT Nameserver (server name)",
     "DNSTT Public Key (64 hex)" to "DNSTT Public Key (64 hex)",
-    "Psiphon" to "Psiphon",
     "DNS Server" to "DNS Server",
     "Proxy Jarak Jauh / Remote Proxy (opsional)" to "Remote Proxy (optional)",
     "Auto" to "Auto",
@@ -166,7 +153,7 @@ internal val EN_EDITOR: Map<String, String> = mapOf(
     "Hysteria2" to "Hysteria2",
     // Hasil Tes Host statis & gagal simpan: 4
     "Validasi lolos. Ping host berjalan (maks ~15 detik)…" to "Validation passed. Pinging host (max ~15 seconds)…",
-    "Validasi lolos, tapi tidak ada host yang bisa di-ping untuk mode ini (mis. hanya server entry) — tes jaringan tidak dijalankan." to "Validation passed, but there is no host that can be pinged for this mode (e.g. only a server entry) — the network test was not run.",
+    "Validasi lolos, tapi tidak ada host yang bisa di-ping untuk mode ini — tes jaringan tidak dijalankan." to "Validation passed, but there is no host that can be pinged for this mode — the network test was not run.",
     "Validasi lolos, tapi ping host tidak ada respons. Server bisa memblokir ICMP — ini bukan bukti tunnel gagal. Cek host/port, lalu coba CONNECT untuk bukti nyata." to "Validation passed, but the host ping got no response. The server may block ICMP — this is not proof the tunnel fails. Check host/port, then try CONNECT for real proof.",
     "Gagal menyimpan — konfig tidak ditemukan di daftar (mungkin sudah dihapus). Batal, lalu coba lagi." to "Failed to save — config not found in the list (it may have been deleted). Cancel, then try again.",
     // Pesan statis RawV2rayJson: 7

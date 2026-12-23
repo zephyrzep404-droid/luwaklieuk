@@ -248,15 +248,39 @@ class LuwakRoundTripTest {
     }
 
     @Test
-    fun modeSkeletonTetapDitandaiBelumSiap() {
-        // Penjaga anti fake-connect: tepat 2 skeleton,
-        // 10 mode engine nyata.
-        val skeleton = TunnelMode.entries.filter { !it.engineReady }
+    fun sepuluhModeTanpaSkeletonUdpCustomPsiphon() {
+        // Mode skeleton UDP Custom & Psiphon sudah dihapus:
+        // tepat 10 mode, semuanya ber-engine nyata, dan
+        // kedua nama lama tidak ada lagi di enum.
+        assertEquals(10, TunnelMode.entries.size)
         assertEquals(
-            setOf(TunnelMode.UDP_CUSTOM, TunnelMode.PSIPHON),
-            skeleton.toSet()
+            setOf(
+                "SSH_DIRECT", "SSH_WEBSOCKET", "SSH_SSL_TLS",
+                "SSH_PAYLOAD", "V2RAY", "SLOW_DNS", "OPEN_VPN",
+                "SHADOWSOCKS", "WIREGUARD", "HYSTERIA2"
+            ),
+            TunnelMode.entries.map { it.name }.toSet()
         )
-        assertEquals(10, TunnelMode.entries.count { it.engineReady })
-        assertEquals(12, TunnelMode.entries.size)
+    }
+
+    @Test
+    fun imporLwkModeLamaUdpCustomPsiphonDitolakJujur() {
+        // Config lama bermode yang sudah dihapus tidak
+        // boleh diam-diam berubah jadi mode lain (mis.
+        // SSH_WEBSOCKET): impor harus gagal jujur.
+        for (modeLama in listOf("UDP_CUSTOM", "PSIPHON")) {
+            val result = importLwk(
+                "{\"name\":\"Dummy Lama\",\"mode\":\"$modeLama\"," +
+                    "\"server_host\":\"server.example.com\"," +
+                    "\"server_port\":443}"
+            )
+            assertTrue(
+                "mode $modeLama harus ditolak, bukan dipetakan",
+                result is ImportResult.Failure
+            )
+            assertTrue(
+                (result as ImportResult.Failure).reason.isNotBlank()
+            )
+        }
     }
 }
