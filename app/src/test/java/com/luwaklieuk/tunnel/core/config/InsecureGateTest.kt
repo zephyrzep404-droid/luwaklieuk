@@ -629,9 +629,14 @@ class InsecureGateTest {
 
     @Test
     fun sidikJariBerubahSaatMethodAtauTransportDiedit() {
+        // Transport base eksplisit RAW: default
+        // LuwakConfig.v2rayTransport adalah WEBSOCKET,
+        // jadi varian WEBSOCKET di bawah harus beda dari
+        // base ini, bukan sama dengan default-nya.
         val base = config(TunnelMode.SHADOWSOCKS).copy(
             v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
-            v2rayMethod = "plain"
+            v2rayMethod = "plain",
+            v2rayTransport = V2RayTransport.RAW
         )
         val basePrint =
             InsecureApprovalStore.fingerprint(base)
