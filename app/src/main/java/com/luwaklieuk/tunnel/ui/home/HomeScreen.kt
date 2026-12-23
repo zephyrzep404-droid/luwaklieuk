@@ -80,7 +80,10 @@ import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficRingkasCard
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.promoHtmlHasVisibleText
+import com.luwaklieuk.tunnel.ui.config.promoHtmlStickyLine
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.luwaklieuk.tunnel.ui.home.components.V2RayOptions
 import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
@@ -597,6 +600,27 @@ fun HomeScreen(
                                         )
                                 },
                                 logs = state.logs,
+                                // v0.2.57: 15 huruf pertama
+                                // promo HTML menempel di
+                                // atas log mini. Konfig
+                                // kedaluwarsa tidak ikut
+                                // (banner-nya peringatan).
+                                promoHtml =
+                                    if (state.config != null &&
+                                        state.config
+                                            .expiresAtEpochMs >
+                                            0L &&
+                                        state.config
+                                            .expiresAtEpochMs <
+                                            System
+                                                .currentTimeMillis()
+                                    ) {
+                                        ""
+                                    } else {
+                                        state.config
+                                            ?.promoHtml
+                                            .orEmpty()
+                                    },
                                 onCopyLogs = onCopyLogs,
                                 onClearLogs = onClearLogs,
                                 onExportLogs = onExportLogs,
@@ -837,6 +861,7 @@ private fun LogOverlayPanel(
     expanded: Boolean = true,
     onToggleExpanded: () -> Unit = {},
     logs: List<LogLine>,
+    promoHtml: String = "",
     onCopyLogs: () -> Unit = {},
     onClearLogs: () -> Unit = {},
     onExportLogs: () -> Unit = {},
@@ -850,6 +875,15 @@ private fun LogOverlayPanel(
         )
     }
     var countOpen by remember { mutableStateOf(false) }
+    // v0.2.57 (mock disetujui conk): ketuk area log
+    // membuka Log Lengkap hampir layar penuh.
+    var logFullOpen by remember { mutableStateOf(false) }
+    // Baris promo 15 huruf menempel di atas log,
+    // di luar area gulir: ping berjalan di bawahnya,
+    // promo tidak ikut bergeser/hilang.
+    val promoSticky = remember(promoHtml) {
+        promoHtmlStickyLine(promoHtml)
+    }
     var autoPingOn by remember {
         mutableStateOf(
             AppSettingsStore.readAutoPingMasterEnabled(context)
@@ -897,33 +931,27 @@ private fun LogOverlayPanel(
                 maxLines = 1,
                 softWrap = false
             )
+            // v0.2.57 (mock disetujui conk): kolom
+            // kapsul "10 TERAKHIR" dihapus, tinggal
+            // teks kecil sejajar judul, tetap bisa
+            // diketuk ganti 5/10/15/20.
             Text(
-                text = "$count " + tr("TERAKHIR") + " \u25be",
+                text = "$count " + tr("terakhir") + " \u25be",
                 color = if (hasLogs) {
-                    LuwakTokens.White
+                    LuwakTokens.Cyan
                 } else {
                     LuwakTokens.Muted
                 },
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .border(
-                        1.dp,
-                        if (hasLogs) {
-                            LuwakTokens.Cyan
-                        } else {
-                            LuwakTokens.CardBorder
-                        },
-                        RoundedCornerShape(999.dp)
-                    )
                     .clickable(enabled = hasLogs) {
                         countOpen = !countOpen
                     }
-                    .padding(horizontal = 9.dp, vertical = 11.dp)
+                    .padding(horizontal = 4.dp, vertical = 14.dp)
             )
             CollapseChevron(
                 expanded = expanded,
@@ -996,6 +1024,28 @@ private fun LogOverlayPanel(
             }
         }
         Spacer(Modifier.height(8.dp))
+        // v0.2.57: promo 15 huruf menempel di atas
+        // area log (di luar gulir). Tidak ada promo =
+        // tidak ada baris, log tampil penuh.
+        if (promoSticky.text.isNotBlank()) {
+            Text(
+                text = promoSticky,
+                color = LuwakTokens.Gold,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(LuwakTokens.CardBorder)
+            )
+            Spacer(Modifier.height(4.dp))
+        }
         if (lastLogs.isEmpty()) {
             Text(
                 text = tr(
@@ -1008,33 +1058,31 @@ private fun LogOverlayPanel(
                 fontSize = 11.5.sp
             )
         } else {
+            // v0.2.57 (mock disetujui conk): teks log
+            // dipersempit (11sp, jarak baris rapat)
+            // supaya lebih banyak baris ping kelihatan
+            // dalam tinggi kartu yang sama; ketuk area
+            // log membuka Log Lengkap layar besar.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 190.dp)
+                    .heightIn(max = 160.dp)
                     .verticalScroll(logScroll)
+                    .clickable { logFullOpen = true }
             ) {
-                lastLogs.forEach { line ->
-                    val color = when (line.kind) {
-                        LogKind.NORMAL -> LuwakTokens.White
-                        LogKind.CYAN -> LuwakTokens.Cyan
-                        LogKind.PINK -> LuwakTokens.Pink
-                        LogKind.GREEN -> LuwakTokens.Green
-                    }
-                    Text(
-                        // Audit v0.2.32: alamat server tidak
-                        // tampil mentah di layar (screenshot
-                        // aman); port tetap tampil. Salin/
-                        // ekspor tetap sanitasi penuh lama.
-                        LogSanitizer.sanitizeForDisplay(
-                            line.displayText
-                        ),
-                        color = color,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
+                LogLines(lines = lastLogs, fontSizeSp = 11f)
             }
+            Text(
+                text = tr("Ketuk area log untuk perbesar \u2922"),
+                color = LuwakTokens.Muted,
+                fontSize = 10.sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { logFullOpen = true }
+                    .padding(top = 2.dp)
+            )
         }
         // Aksi log tetap ada (0.1.89 tab LOG dihapus):
         // salin/hapus/ekspor dari panel mini ini.
@@ -1118,6 +1166,219 @@ private fun LogOverlayPanel(
             )
         }
         }
+    }
+    // v0.2.57 (mock disetujui conk): Log Lengkap
+    // hampir layar penuh dari ketuk area log mini.
+    // Pilihan jumlah + Salin/Hapus/Ekspor tetap ada,
+    // promo 15 huruf tetap menempel di atas, tombol
+    // ✕ atau Back kembali ke Beranda. Isi log sama
+    // persis panel mini (ringkas, tersanitasi).
+    if (logFullOpen) {
+        val fullScroll = rememberScrollState()
+        LaunchedEffect(lastLogs.size, count) {
+            fullScroll.scrollTo(fullScroll.maxValue)
+        }
+        Dialog(
+            onDismissRequest = { logFullOpen = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(LuwakTokens.InnerCard)
+                    .border(
+                        1.dp, LuwakTokens.Gold,
+                        RoundedCornerShape(16.dp)
+                    )
+                    .padding(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.SpaceBetween,
+                    verticalAlignment =
+                        Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr("LOG LENGKAP"),
+                        color = LuwakTokens.Gold,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        text = "\u2715",
+                        color = LuwakTokens.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                logFullOpen = false
+                            }
+                            .padding(
+                                horizontal = 10.dp,
+                                vertical = 10.dp
+                            )
+                            .semantics {
+                                contentDescription = tr(
+                                    "Tutup log lengkap"
+                                )
+                            }
+                    )
+                }
+                Row(
+                    horizontalArrangement =
+                        Arrangement.spacedBy(6.dp),
+                    verticalAlignment =
+                        Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = tr("Jumlah tampil:"),
+                        color = LuwakTokens.Muted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    listOf(5, 10, 15, 20).forEach { option ->
+                        val selected = option == count
+                        Text(
+                            text = option.toString(),
+                            color = if (selected) {
+                                LuwakTokens.Gold
+                            } else {
+                                LuwakTokens.White
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (selected) {
+                                        LuwakTokens.Gold
+                                    } else {
+                                        LuwakTokens.CardBorder
+                                    },
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    count = option
+                                    AppSettingsStore
+                                        .saveLogPanelMiniCount(
+                                            context, option
+                                        )
+                                }
+                                .padding(
+                                    horizontal = 12.dp,
+                                    vertical = 10.dp
+                                )
+                        )
+                    }
+                }
+                if (promoSticky.text.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = promoSticky,
+                        color = LuwakTokens.Gold,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(
+                                LuwakTokens.CardBorder
+                            )
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(fullScroll)
+                ) {
+                    LogLines(
+                        lines = lastLogs,
+                        fontSizeSp = 11.5f
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(6.dp),
+                    verticalAlignment =
+                        Alignment.CenterVertically
+                ) {
+                    listOf(
+                        tr("Salin") to onCopyLogs,
+                        tr("Hapus") to onClearLogs,
+                        tr("Ekspor") to onExportLogs
+                    ).forEach { (label, action) ->
+                        Text(
+                            label,
+                            color = LuwakTokens.Cyan,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable { action() }
+                                .padding(
+                                    horizontal = 8.dp,
+                                    vertical = 11.dp
+                                )
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Baris log tampil (panel mini + Log Lengkap
+ * v0.2.57): satu render yang sama supaya isi dan
+ * warna tidak beda antara kecil dan besar. Alamat
+ * server tidak tampil mentah di layar (audit
+ * v0.2.32); Salin/ekspor sanitasi penuh lama.
+ */
+@Composable
+private fun LogLines(
+    lines: List<LogLine>,
+    fontSizeSp: Float
+) {
+    lines.forEach { line ->
+        val color = when (line.kind) {
+            LogKind.NORMAL -> LuwakTokens.White
+            LogKind.CYAN -> LuwakTokens.Cyan
+            LogKind.PINK -> LuwakTokens.Pink
+            LogKind.GREEN -> LuwakTokens.Green
+        }
+        Text(
+            LogSanitizer.sanitizeForDisplay(
+                line.displayText
+            ),
+            color = color,
+            fontSize = fontSizeSp.sp,
+            lineHeight = (fontSizeSp + 3f).sp,
+            fontFamily = FontFamily.Monospace
+        )
     }
 }
 /**
