@@ -1,12 +1,5 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
-import android.provider.Settings
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,9 +17,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -34,11 +24,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -68,17 +56,12 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * teks tombol — kode tebakan teks lama dihapus.
  *
  * Garis keliling: DISCONNECTED emas tipis 2dp diam.
- * CONNECTED hijau menyala #00FF66 sekitar 4dp,
- * cahayanya berjalan mengitari kolom (satu putaran
- * ~2,4 detik, koreksi mock v0.2.51) di atas garis
- * hijau redup penuh dengan cahaya luar lebih lebar.
- * Point 17 Batch 3: animasi hijau HANYA dibuat saat
- * CONNECTED + animasi sistem hidup; selain itu tidak
- * ada transisi berjalan sama sekali. Animasi sistem
- * dimatikan = garis hijau menyala diam. Sesudah
- * DISCONNECT selesai kembali emas. Animasi hanya
- * garis luar; teks diam. Fase dibaca di fase gambar
- * Canvas, tombol tidak recompose per frame.
+ * CONNECTED hijau terang #00FF66 sekitar 4dp DIAM
+ * mengelilingi seluruh tombol dengan cahaya luar
+ * lembut (keputusan conk v0.2.61: garis hijau
+ * berjalan dihapus, diganti garis diam). Tidak ada
+ * animasi garis sama sekali. Sesudah DISCONNECT
+ * selesai kembali emas.
  * Target sentuh 52dp (>=48dp, point 14); label
  * membungkus maks 2 baris di font besar (point 15),
  * tidak terpotong diam-diam.
@@ -106,29 +89,6 @@ fun ConnectButton(
                 "Belum terhubung, ketuk untuk menghubungkan"
         }
     )
-    val context = LocalContext.current
-    val animationsOn = remember(context) {
-        Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f
-        ) > 0f
-    }
-    val animateRing = connected && animationsOn
-    val phaseState: State<Float> = if (animateRing) {
-        val transition = rememberInfiniteTransition(label = "connectRing")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2400, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "connectRingPhase"
-        )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
     val shape = RoundedCornerShape(LuwakTokens.ConnectRadius)
     Button(
         onClick = onClick,
@@ -184,43 +144,10 @@ fun ConnectButton(
                             cap = StrokeCap.Round
                         )
                     )
-                    if (!animateRing) {
-                        drawPath(
-                            path, bright,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                    } else {
-                        drawPath(
-                            path, Color(0xFF00C853).copy(alpha = 0.55f),
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                        val measure = PathMeasure()
-                        measure.setPath(path, false)
-                        val length = measure.length
-                        val segment = Path()
-                        // Fase dibaca di fase gambar saja.
-                        val start = phaseState.value * length
-                        val segLen = length * 0.38f
-                        if (start + segLen <= length) {
-                            measure.getSegment(start, start + segLen, segment, true)
-                        } else {
-                            measure.getSegment(start, length, segment, true)
-                            val rest = Path()
-                            measure.getSegment(0f, start + segLen - length, rest, true)
-                            segment.addPath(rest)
-                        }
-                        drawPath(
-                            segment, bright.copy(alpha = 0.55f),
-                            style = Stroke(
-                                width = stroke * 2.0f,
-                                cap = StrokeCap.Round
-                            )
-                        )
-                        drawPath(
-                            segment, Color(0xFFCCFFDD),
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                    }
+                    drawPath(
+                        path, bright,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
                 }
             }
             Row(

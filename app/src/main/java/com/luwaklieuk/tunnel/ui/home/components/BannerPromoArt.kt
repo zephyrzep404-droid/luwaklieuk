@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -310,23 +310,43 @@ fun AuroraBannerArt(
 }
 
 /**
- * Banner HTML terisi (v0.2.60, mock disetujui conk):
- * tanpa background — latar kartu tetap gelap polos,
- * isi/warna teks HTML pembuat konfig tetap paling
- * depan apa adanya. Hiasannya hanya DUA garis kecil
- * biru -> cyan -> merah -> emas -> cyan di tepi
- * kartu: satu jalan searah jarum jam, satu
- * berlawanan, saling mendekat, bertemu di satu sisi
- * lalu memudar menghilang sebentar, muncul lagi dan
- * mengulang (~4 detik satu putaran, seperti mock).
- * Garis otomatis ada begitu banner terisi teks HTML;
+ * Banner HTML terisi (v0.2.61, mock gabungan
+ * disetujui conk): tanpa background — latar kartu
+ * tetap gelap polos, isi/warna teks HTML pembuat
+ * konfig tetap paling depan apa adanya. Garis
+ * otomatis ada begitu banner terisi teks HTML;
  * banner kosong aurora + kedaluwarsa tidak memakai
- * ini. Animasi hanya saat kartu terlihat + animasi
- * sistem hidup; animasi sistem mati = dua garis
- * tampil diam di sisi berlawanan. Fase dibaca di
- * fase gambar Canvas, isi HTML tidak recompose per
- * frame. Kartu dilipat = tidak dikomposisi sama
- * sekali oleh pemanggil.
+ * ini. Tanpa icon kaki, tanpa penghitung/label
+ * fase (itu hanya alat bantu mock, tidak masuk
+ * APK).
+ *
+ * Urutan satu putaran 25 detik, sama seperti mock:
+ * Fase A 10 detik — dua garis kecil biru -> cyan ->
+ * merah -> emas -> cyan keluar dari satu sudut,
+ * berjalan berlawanan arah mengelilingi tepi kartu,
+ * bertemu/bertabrakan di sudut seberangnya lalu
+ * memudar menghilang, muncul lagi dari sudut itu.
+ * Sudut keluar dan sudut tabrakan bergantian hanya
+ * di sudut KANAN ATAS dan KIRI BAWAH (permintaan
+ * conk): tabrakan 1 di kiri bawah, 2 di kanan atas,
+ * 3 di kiri bawah, 4 di kanan atas, 5 di kiri
+ * bawah. Satu tabrakan 2 detik, 5 tabrakan.
+ * Fase B 15 detik — sesudah tabrakan ke-5, garis
+ * penuh Versi 5: seluruh pinggir kartu bergaris,
+ * warna biru -> cyan -> merah -> emas -> cyan
+ * mengalir mengelilingi kartu (satu putaran warna
+ * 5 detik) sambil cahayanya bernapas pelan
+ * (2,5 detik), tampil 15 detik penuh.
+ * Sesudah itu kembali Fase A, berulang terus
+ * selama banner terisi dan kartu terlihat.
+ *
+ * Animasi hanya saat kartu terlihat + animasi
+ * sistem hidup; animasi sistem mati / kartu di
+ * luar layar = dua garis tampil diam, tidak
+ * berganti fase. Fase dibaca di fase gambar
+ * Canvas, isi HTML tidak recompose per frame.
+ * Kartu dilipat = tidak dikomposisi sama sekali
+ * oleh pemanggil.
  */
 @Composable
 fun HtmlBannerFrame(
@@ -336,71 +356,99 @@ fun HtmlBannerFrame(
     val animationsOn = animationsEnabled()
     val (visibleModifier, visible) = rememberVisibleModifier()
     val animate = animationsOn && visible
+    // Satu putaran penuh 25 detik: Fase A 10 detik
+    // (5 tabrakan x 2 detik) + Fase B 15 detik.
     val phaseState: State<Float> = if (animate) {
-        val transition = rememberInfiniteTransition(label = "bannerDuo")
+        val transition = rememberInfiniteTransition(label = "bannerGabungan")
         transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(4000, easing = LinearEasing),
+                animation = tween(25000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "bannerDuoPhase"
+            label = "bannerGabunganPhase"
         )
     } else {
         remember { mutableFloatStateOf(0f) }
     }
     Box(modifier = modifier.then(visibleModifier).fillMaxWidth()) {
         Canvas(Modifier.matchParentSize()) {
-            // Fase dibaca di fase gambar saja.
-            val phase = phaseState.value
             val stroke = 2.5.dp.toPx()
             val inset = stroke / 2f + 1.dp.toPx()
-            val radius = 12.dp.toPx()
-            if (size.width <= inset * 2 || size.height <= inset * 2) {
-                return@Canvas
-            }
+            val w = size.width - inset * 2f
+            val h = size.height - inset * 2f
+            if (w <= 0f || h <= 0f) return@Canvas
+            val r = minOf(12.dp.toPx(), w / 2f, h / 2f)
+            // Jalur tepi kartu DIMULAI di tengah lengkung
+            // sudut KANAN ATAS, jalan searah jarum jam.
+            // Karena kartu simetris, tengah lengkung
+            // sudut KIRI BAWAH tepat di separuh keliling
+            // (jarak length/2 dari titik mulai) — dua
+            // sudut itu yang jadi sudut keluar/tabrakan.
+            val diag = r * 0.70710678f
             val path = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = inset,
-                        top = inset,
-                        right = size.width - inset,
-                        bottom = size.height - inset,
-                        cornerRadius = CornerRadius(radius, radius)
-                    )
+                moveTo(inset + w - r + diag, inset + r - diag)
+                arcTo(
+                    Rect(inset + w - 2f * r, inset, inset + w, inset + 2f * r),
+                    -45f, 45f, false
                 )
+                lineTo(inset + w, inset + h - r)
+                arcTo(
+                    Rect(
+                        inset + w - 2f * r, inset + h - 2f * r,
+                        inset + w, inset + h
+                    ),
+                    0f, 90f, false
+                )
+                lineTo(inset + r, inset + h)
+                arcTo(
+                    Rect(inset, inset + h - 2f * r, inset + 2f * r, inset + h),
+                    90f, 90f, false
+                )
+                lineTo(inset, inset + r)
+                arcTo(
+                    Rect(inset, inset, inset + 2f * r, inset + 2f * r),
+                    180f, 90f, false
+                )
+                lineTo(inset + w - r, inset)
+                arcTo(
+                    Rect(inset + w - 2f * r, inset, inset + w, inset + 2f * r),
+                    270f, 45f, false
+                )
+                close()
             }
             val measure = PathMeasure()
             measure.setPath(path, false)
             val length = measure.length
             if (length <= 0f) return@Canvas
-            // Bertemu kira-kira di tengah putaran tiap
-            // sisi (mock): memudar hilang sebentar di
-            // sekitar fase 0,25 dan 0,75, lalu muncul
-            // lagi. Diam (animasi mati) = alpha penuh.
-            val alpha = if (!animate) {
-                1f
-            } else {
-                fun fade(center: Float): Float {
-                    val d = kotlin.math.abs(phase - center)
-                    return when {
-                        d < 0.035f -> 0f
-                        d < 0.09f -> (d - 0.035f) / 0.055f
-                        else -> 1f
-                    }
-                }
-                minOf(fade(0.25f), fade(0.75f))
-            }
-            if (alpha <= 0f) return@Canvas
-            val palette = listOf(
+
+            val paletteA = listOf(
                 Color(0xFF2563EB), Color(0xFF22D3EE),
                 Color(0xFFEF4444), Color(0xFFF5C542),
                 Color(0xFF22D3EE)
             )
-            fun paletteAt(t: Float): Color {
-                val scaled = t.coerceIn(0f, 1f) *
-                    (palette.size - 1)
+            // Garis lawan arah urutan warnanya dibalik,
+            // sama seperti mock.
+            val paletteB = listOf(
+                Color(0xFF22D3EE), Color(0xFFF5C542),
+                Color(0xFFEF4444), Color(0xFF22D3EE),
+                Color(0xFF2563EB)
+            )
+            // Garis penuh Versi 5: palet tertutup supaya
+            // sambungan warnanya tidak putus.
+            val paletteFull = listOf(
+                Color(0xFF2563EB), Color(0xFF22D3EE),
+                Color(0xFFEF4444), Color(0xFFF5C542),
+                Color(0xFF22D3EE), Color(0xFF2563EB)
+            )
+            fun paletteAt(
+                palette: List<Color>,
+                t: Float,
+                alpha: Float
+            ): Color {
+                val wrapped = ((t % 1f) + 1f) % 1f
+                val scaled = wrapped * (palette.size - 1)
                 val index = scaled.toInt()
                     .coerceAtMost(palette.size - 2)
                 val frac = scaled - index
@@ -408,57 +456,121 @@ fun HtmlBannerFrame(
                 val b = palette[index + 1]
                 return Color(
                     red = a.red + (b.red - a.red) * frac,
-                    green = a.green +
-                        (b.green - a.green) * frac,
+                    green = a.green + (b.green - a.green) * frac,
                     blue = a.blue + (b.blue - a.blue) * frac,
                     alpha = alpha
                 )
             }
-            // Satu garis = segmen kecil ~18% keliling,
-            // digambar per potongan supaya warnanya
-            // bergradasi mengikuti garisnya.
-            fun drawLine(startDistance: Float) {
+            // Gambar potongan jalur dari jarak [from]
+            // ke [to] (boleh negatif / lewat keliling,
+            // dibungkus otomatis).
+            fun drawWrapped(from: Float, to: Float, color: Color) {
+                val lo = minOf(from, to)
+                val hi = maxOf(from, to)
+                if (hi - lo <= 0f) return
+                val fromWrapped = ((lo % length) + length) % length
+                val toWrapped = fromWrapped + (hi - lo)
+                val piece = Path()
+                if (toWrapped <= length) {
+                    measure.getSegment(fromWrapped, toWrapped, piece, true)
+                } else {
+                    measure.getSegment(fromWrapped, length, piece, true)
+                    val rest = Path()
+                    measure.getSegment(0f, toWrapped - length, rest, true)
+                    piece.addPath(rest)
+                }
+                drawPath(
+                    piece, color,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+            // Satu garis Fase A: kepala di [headDistance],
+            // ekor segmen ~18% keliling tertinggal di
+            // belakang arah jalannya ([direction] +1
+            // searah jarum jam, -1 berlawanan), warna
+            // bergradasi ekor -> kepala per potongan.
+            fun drawLine(
+                headDistance: Float,
+                direction: Float,
+                palette: List<Color>,
+                alpha: Float
+            ) {
                 val segLen = length * 0.18f
                 val chunks = 24
                 for (i in 0 until chunks) {
-                    val from = startDistance +
-                        segLen * i / chunks
-                    val to = startDistance +
-                        segLen * (i + 1) / chunks
-                    val piece = Path()
-                    val fromWrapped =
-                        ((from % length) + length) % length
-                    val toWrapped =
-                        ((to % length) + length) % length
-                    if (fromWrapped <= toWrapped) {
-                        measure.getSegment(
-                            fromWrapped, toWrapped, piece, true
-                        )
-                    } else {
-                        measure.getSegment(
-                            fromWrapped, length, piece, true
-                        )
-                        val rest = Path()
-                        measure.getSegment(
-                            0f, toWrapped, rest, true
-                        )
-                        piece.addPath(rest)
-                    }
-                    drawPath(
-                        piece,
-                        paletteAt((i + 0.5f) / chunks),
-                        style = Stroke(
-                            width = stroke,
-                            cap = StrokeCap.Round
-                        )
+                    val from = headDistance -
+                        direction * segLen * (1f - i.toFloat() / chunks)
+                    val to = headDistance -
+                        direction * segLen *
+                        (1f - (i + 1).toFloat() / chunks)
+                    drawWrapped(
+                        from, to,
+                        paletteAt(palette, (i + 0.5f) / chunks, alpha)
                     )
                 }
             }
-            // Garis A searah jarum jam dari fase,
-            // garis B berlawanan dari sisi seberang:
-            // keduanya saling mendekat dan bertemu.
-            drawLine(phase * length)
-            drawLine((0.5f - phase) * length)
+
+            // Fase dibaca di fase gambar saja.
+            val elapsedMs = if (animate) {
+                phaseState.value * 25000f
+            } else {
+                // Diam: Fase A di tengah jalan tabrakan
+                // pertama, dua garis kelihatan di sisi
+                // berlawanan, tidak berganti fase.
+                800f
+            }
+            if (elapsedMs < 10000f) {
+                // Fase A: 5 tabrakan, satu tabrakan 2 detik.
+                val cycle = (elapsedMs / 2000f).toInt().coerceIn(0, 4)
+                val p = (elapsedMs - cycle * 2000f) / 2000f
+                // Keluar dari kanan atas (jarak 0) pada
+                // tabrakan ganjil, dari kiri bawah
+                // (jarak length/2) pada tabrakan genap;
+                // bertabrakan di sudut seberangnya.
+                val startDistance = if (cycle % 2 == 0) {
+                    0f
+                } else {
+                    length / 2f
+                }
+                // Kepala sampai sudut tabrakan di p=0,79
+                // (mock: memudar hilang 72%-86%).
+                val travel = (p / 0.79f).coerceIn(0f, 1f)
+                val alpha = when {
+                    !animate -> 1f
+                    p < 0.14f -> p / 0.14f
+                    p < 0.72f -> 1f
+                    p < 0.86f -> 1f - (p - 0.72f) / 0.14f
+                    else -> 0f
+                }
+                if (alpha > 0f) {
+                    val headA = startDistance +
+                        travel * length / 2f
+                    val headB = startDistance -
+                        travel * length / 2f
+                    drawLine(headA, 1f, paletteA, alpha)
+                    drawLine(headB, -1f, paletteB, alpha)
+                }
+            } else {
+                // Fase B: Versi 5 garis penuh mengalir
+                // 15 detik, warna berputar 5 detik sekali
+                // (mock), cahaya bernapas 2,5 detik.
+                val elapsedB = elapsedMs - 10000f
+                val offset = (elapsedB / 5000f) % 1f
+                val breathe = 0.775f - 0.225f *
+                    kotlin.math.cos(
+                        2.0 * Math.PI * elapsedB / 2500.0
+                    ).toFloat()
+                val chunks = 96
+                for (i in 0 until chunks) {
+                    val from = length * i / chunks
+                    val to = length * (i + 1) / chunks
+                    val center = (i + 0.5f) / chunks
+                    drawWrapped(
+                        from, to,
+                        paletteAt(paletteFull, center - offset, breathe)
+                    )
+                }
+            }
         }
         Box(
             modifier = Modifier
