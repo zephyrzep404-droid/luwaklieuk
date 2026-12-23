@@ -76,12 +76,8 @@ object LogCompactor {
             Regex(" • HTTP/\\d\\.\\d \\d{3}[^•]*"), ""
         )
         return when {
-            t.startsWith("TERHUBUNG") ->
-                if (t.contains("internet OK")) {
-                    "TERHUBUNG • internet terbukti"
-                } else {
-                    "TERHUBUNG"
-                }
+            // Tambahan conk: log cukup TERHUBUNG saja.
+            t.startsWith("TERHUBUNG") -> "TERHUBUNG"
             t.startsWith("Auth SSH OK. Membuktikan") ->
                 "Auth SSH OK — membuktikan forwarding"
             t.startsWith("Forwarding terbukti") ->

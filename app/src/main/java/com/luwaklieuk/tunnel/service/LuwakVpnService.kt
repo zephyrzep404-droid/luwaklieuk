@@ -3320,8 +3320,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }
                 TunnelLogBus.emit(
                     LogLine(
-                        "TERHUBUNG • Connected — internet OK " +
-                            "(tes DNS + HTTP lolos)",
+                        // Tambahan conk: log cukup TERHUBUNG.
+                        "TERHUBUNG",
                         LogKind.CYAN
                     )
                 )

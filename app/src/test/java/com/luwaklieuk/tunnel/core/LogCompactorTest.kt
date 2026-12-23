@@ -68,7 +68,7 @@ class LogCompactorTest {
         assertEquals(
             listOf(
                 "Menghubungkan • SSH + SSL/TLS (SNI)",
-                "TERHUBUNG • internet terbukti",
+                "TERHUBUNG",
                 "Kill switch dilepas: sambung ulang gagal"
             ),
             mini.map { it.text }
