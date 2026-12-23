@@ -1531,6 +1531,6 @@ private fun PromoBody(config: TunnelConfig?) {
                     )
                 }
             }
+        }
     }
 }
-
