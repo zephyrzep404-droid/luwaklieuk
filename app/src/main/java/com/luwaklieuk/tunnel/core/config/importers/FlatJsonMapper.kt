@@ -33,8 +33,9 @@ import org.json.JSONObject
  * akun gabungan ber-range port, dan konfig entry-only
  * Psiphon melempar [RemovedModeException] — batas importer
  * mengubahnya jadi penolakan jelas, TIDAK jatuh ke rute
- * lain jadi SSH. Field lama psiphon_*/udp_port_range pada
- * konfig mode yang masih didukung diabaikan + dicatat.
+ * lain jadi SSH. Field lama psiphon_* dan
+ * udp_port_range pada konfig mode yang masih
+ * didukung diabaikan + dicatat.
  */
 internal object FlatJsonMapper {
 
