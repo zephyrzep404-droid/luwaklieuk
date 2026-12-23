@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
@@ -618,16 +620,18 @@ fun ConfigScreen(
         return
     }
     Column(
-        modifier = modifier.fillMaxSize().padding(12.dp)
+        modifier = modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // 0.2.32 (item 17): tombol berkelompok —
         // TAMBAH KONFIG / BAGIKAN / CADANGAN. Dulu 7
         // tombol datar dan tidak tertulis bahwa Ekspor
         // hanya untuk konfig aktif. Judul "Konfig" ada
-        // di header MainActivity. Tinggi tombol 44dp
-        // (item 25, dulu 40dp).
+        // di header MainActivity. 0.2.58 mock Konfig
+        // kecil pilihan conk: tombol utama 40dp, tombol
+        // lain 38dp, jarak 6dp — ramping tapi tetap
+        // nyaman diketuk, fungsi tidak berubah.
         ConfigGroupLabel("TAMBAH KONFIG")
         Button(
             onClick = { showPasteDialog = true },
@@ -642,7 +646,7 @@ fun ConfigScreen(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(40.dp)
                 .background(
                     LuwakTokens.ConnectGradient,
                     RoundedCornerShape(LuwakTokens.ButtonRadius)
@@ -657,99 +661,91 @@ fun ConfigScreen(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
                 onClick = onImportClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Pink),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(44.dp)
-            ) { Text(tr("Impor"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                modifier = Modifier.weight(1f).height(38.dp)
+            ) { Text(tr("Impor File"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = { setEditorTarget(EditorTarget.New) },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(44.dp)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) { Text(tr("Manual"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
         // 0.2.23 QR konfig: pindai kamera / QR dari
         // gambar, jalur impor yang sama sesudah terbaca.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
                 onClick = onScanQrClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(44.dp)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) { Text(tr("Pindai QR"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onQrImageClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(44.dp)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) { Text(tr("QR dari Gambar"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
+        Text(
+            tr("Format: .lwk \u00b7 JSON \u00b7 link URI \u00b7 .ovpn \u00b7 QR"),
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
+        )
         ConfigGroupLabel("BAGIKAN")
         OutlinedButton(
             onClick = onExportClick,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
             border = BorderStroke(1.dp, LuwakTokens.Cyan),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-            modifier = Modifier.fillMaxWidth().height(44.dp)
+            modifier = Modifier.fillMaxWidth().height(38.dp)
         ) { Text(tr("Ekspor / Buat QR"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         Text(
-            tr(
-                "Ekspor & QR hanya untuk konfig aktif " +
-                    "(tanda Aktif di Daftar Server), " +
-                    "bukan semua konfig."
-            ),
+            tr("Hanya konfig aktif."),
             color = LuwakTokens.Muted,
-            fontSize = 12.sp
+            fontSize = 11.sp
         )
         ConfigGroupLabel("CADANGAN")
         // 0.2.24 cadangkan/pulihkan semua konfig.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
                 onClick = { showBackupDialog = true },
                 enabled = state.servers.isNotEmpty(),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(44.dp)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) { Text(tr("Cadangkan Semua"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = onRestoreClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
                 border = BorderStroke(1.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = LuwakTokens.White),
-                modifier = Modifier.weight(1f).height(44.dp)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) { Text(tr("Pulihkan"), fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
         }
-        Text(
-            tr(
-                "Cadangan berisi semua konfig di daftar. " +
-                    "Format: .lwk • JSON terbuka • link " +
-                    "URI • .ovpn • QR • cadangan."
-            ),
-            color = LuwakTokens.Muted,
-            fontSize = 12.sp
-        )
         // Banner hasil aksi terakhir (0.2.32 item 18):
         // status ditulis ulang per aksi di ViewModel —
         // berhasil aksi itu = hijau, gagal = merah,
@@ -775,33 +771,34 @@ fun ConfigScreen(
                         RoundedCornerShape(LuwakTokens.ChipRadius)
                     )
                     .goldCornerLines(LuwakTokens.ChipRadius)
-                    .padding(10.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    when (ok) {
-                        true -> tr("✓ Berhasil")
-                        false -> tr("⚠ Gagal")
-                        null -> tr("Info")
-                    },
-                    color = when (ok) {
-                        true -> LuwakTokens.Green
-                        false -> LuwakTokens.Danger
-                        null -> LuwakTokens.Gold
-                    },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(verticalAlignment = Alignment.Top) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when (ok) {
+                            true -> tr("✓ Berhasil")
+                            false -> tr("⚠ Gagal")
+                            null -> tr("Info")
+                        },
+                        color = when (ok) {
+                            true -> LuwakTokens.Green
+                            false -> LuwakTokens.Danger
+                            null -> LuwakTokens.Gold
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         tr(state.lastMessage),
                         color = LuwakTokens.White,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
                         onClick = { viewModel.clearMessage() },
-                        modifier = Modifier.size(44.dp)
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
                             imageVector = LuwakIcons.Close,
@@ -821,7 +818,7 @@ fun ConfigScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
+                            .height(38.dp)
                             .background(
                                 LuwakTokens.ConnectGradient,
                                 RoundedCornerShape(LuwakTokens.ButtonRadius)
@@ -1260,9 +1257,10 @@ private fun ConfigGroupLabel(text: String) {
     Text(
         tr(text),
         color = LuwakTokens.Gold,
-        fontSize = 12.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 6.dp)
+        letterSpacing = 0.7.sp,
+        modifier = Modifier.padding(top = 4.dp)
     )
 }
 
