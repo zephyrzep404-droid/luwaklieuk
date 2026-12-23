@@ -122,47 +122,6 @@ class PromoHtmlTest {
     }
 
     @Test
-    fun barisMenempelLimaBelasHurufSatuBaris() {
-        // Contoh mock conk: spasi ikut dihitung huruf.
-        assertEquals(
-            "PROMO SSH MURAH",
-            promoHtmlStickyLine(
-                "PROMO SSH MURAH BANGET HARI INI"
-            ).text
-        )
-        // Lebih pendek dari 15 huruf tampil apa adanya.
-        assertEquals(
-            "PROMO",
-            promoHtmlStickyLine("<b>PROMO</b>").text
-        )
-        // Baris baru dipadatkan jadi satu spasi, tetap
-        // satu baris dan tetap dibatasi 15 huruf.
-        assertEquals(
-            "satu dua tiga e",
-            promoHtmlStickyLine("satu<br>dua   tiga empat").text
-        )
-        // Kosong/tag-saja tidak menghasilkan baris.
-        assertEquals("", promoHtmlStickyLine("").text)
-        assertEquals(
-            "",
-            promoHtmlStickyLine("<img src=\"x.png\">").text
-        )
-    }
-
-    @Test
-    fun barisMenempelWarnaDipertahankan() {
-        val out = promoHtmlStickyLine(
-            "<font color=\"red\">PROMO SSH MURAH BANGET</font>"
-        )
-        assertEquals("PROMO SSH MURAH", out.text)
-        assertTrue(
-            out.spanStyles.any {
-                it.item.color == Color(0xFFFF0000)
-            }
-        )
-    }
-
-    @Test
     fun tagDasarDanEntitasTetapJalan() {
         val out = renderPromoHtml(
             "<p>satu</p><li>dua &amp; tiga</li>"

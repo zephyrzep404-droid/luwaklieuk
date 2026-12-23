@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -311,17 +310,23 @@ fun AuroraBannerArt(
 }
 
 /**
- * Banner HTML terisi: teks promosi berwarna pembuat
- * konfig tetap paling depan apa adanya (TIDAK ditimpa
- * aurora), dikelilingi bingkai cahaya emas-merah-cyan
- * berjalan ~8 detik satu putaran + debu bintang kecil
- * emas/cyan/putih naik sangat pelan di belakang teks.
- * Point 17 Batch 3: animasi hanya saat kartu terlihat
- * + animasi sistem hidup; diam tetap bagus (bingkai
- * emas redup + debu diam). Fase dibaca di fase gambar
- * Canvas, isi HTML tidak recompose per frame. Kartu
- * dilipat = tidak dikomposisi sama sekali oleh
- * pemanggil.
+ * Banner HTML terisi (v0.2.60, mock disetujui conk):
+ * tanpa background — latar kartu tetap gelap polos,
+ * isi/warna teks HTML pembuat konfig tetap paling
+ * depan apa adanya. Hiasannya hanya DUA garis kecil
+ * biru -> cyan -> merah -> emas -> cyan di tepi
+ * kartu: satu jalan searah jarum jam, satu
+ * berlawanan, saling mendekat, bertemu di satu sisi
+ * lalu memudar menghilang sebentar, muncul lagi dan
+ * mengulang (~4 detik satu putaran, seperti mock).
+ * Garis otomatis ada begitu banner terisi teks HTML;
+ * banner kosong aurora + kedaluwarsa tidak memakai
+ * ini. Animasi hanya saat kartu terlihat + animasi
+ * sistem hidup; animasi sistem mati = dua garis
+ * tampil diam di sisi berlawanan. Fase dibaca di
+ * fase gambar Canvas, isi HTML tidak recompose per
+ * frame. Kartu dilipat = tidak dikomposisi sama
+ * sekali oleh pemanggil.
  */
 @Composable
 fun HtmlBannerFrame(
@@ -331,60 +336,30 @@ fun HtmlBannerFrame(
     val animationsOn = animationsEnabled()
     val (visibleModifier, visible) = rememberVisibleModifier()
     val animate = animationsOn && visible
-    val (phaseState, dustPhaseState) = if (animate) {
-        val transition = rememberInfiniteTransition(label = "bannerFrame")
+    val phaseState: State<Float> = if (animate) {
+        val transition = rememberInfiniteTransition(label = "bannerDuo")
         transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(8000, easing = LinearEasing),
+                animation = tween(4000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "bannerFramePhase"
-        ) to transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(14000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "bannerDustPhase"
+            label = "bannerDuoPhase"
         )
     } else {
-        remember { mutableFloatStateOf(0f) } to
-            remember { mutableFloatStateOf(0f) }
+        remember { mutableFloatStateOf(0f) }
     }
     Box(modifier = modifier.then(visibleModifier).fillMaxWidth()) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.matchParentSize()) {
             // Fase dibaca di fase gambar saja.
             val phase = phaseState.value
-            val dustPhase = dustPhaseState.value
-            // Debu bintang naik pelan (posisi semu-acak tetap).
-            val dustColors = listOf(
-                Color(0xFFF5C542), Color(0xFF00E5FF), Color.White
-            )
-            for (i in 0 until 26) {
-                val seedX = ((i * 37 + 13) % 100) / 100f
-                val seedY = ((i * 53 + 7) % 100) / 100f
-                val speed = 0.35f + ((i * 29) % 40) / 100f
-                val progress = if (animate) {
-                    (seedY + dustPhase * speed) % 1f
-                } else {
-                    seedY
-                }
-                val y = size.height * (1f - progress)
-                val alpha = (1f - progress) * 0.55f
-                drawCircle(
-                    color = dustColors[i % dustColors.size]
-                        .copy(alpha = alpha),
-                    radius = (1f + (i % 3) * 0.6f).dp.toPx(),
-                    center = Offset(size.width * seedX, y)
-                )
-            }
-            // Bingkai cahaya keliling.
-            val stroke = 2.dp.toPx()
+            val stroke = 2.5.dp.toPx()
             val inset = stroke / 2f + 1.dp.toPx()
             val radius = 12.dp.toPx()
+            if (size.width <= inset * 2 || size.height <= inset * 2) {
+                return@Canvas
+            }
             val path = Path().apply {
                 addRoundRect(
                     RoundRect(
@@ -396,38 +371,94 @@ fun HtmlBannerFrame(
                     )
                 )
             }
-            drawPath(
-                path,
-                Color(0xFFF5C542).copy(alpha = 0.28f),
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
-            if (animate) {
-                val measure = PathMeasure()
-                measure.setPath(path, false)
-                val length = measure.length
-                val segment = Path()
-                val start = phase * length
-                val segLen = length * 0.28f
-                if (start + segLen <= length) {
-                    measure.getSegment(start, start + segLen, segment, true)
-                } else {
-                    measure.getSegment(start, length, segment, true)
-                    val rest = Path()
-                    measure.getSegment(0f, start + segLen - length, rest, true)
-                    segment.addPath(rest)
+            val measure = PathMeasure()
+            measure.setPath(path, false)
+            val length = measure.length
+            if (length <= 0f) return@Canvas
+            // Bertemu kira-kira di tengah putaran tiap
+            // sisi (mock): memudar hilang sebentar di
+            // sekitar fase 0,25 dan 0,75, lalu muncul
+            // lagi. Diam (animasi mati) = alpha penuh.
+            val alpha = if (!animate) {
+                1f
+            } else {
+                fun fade(center: Float): Float {
+                    val d = kotlin.math.abs(phase - center)
+                    return when {
+                        d < 0.035f -> 0f
+                        d < 0.09f -> (d - 0.035f) / 0.055f
+                        else -> 1f
+                    }
                 }
-                drawPath(
-                    segment,
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFFF5C542),
-                            Color(0xFFFF1E2D),
-                            Color(0xFF00E5FF)
-                        )
-                    ),
-                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                minOf(fade(0.25f), fade(0.75f))
+            }
+            if (alpha <= 0f) return@Canvas
+            val palette = listOf(
+                Color(0xFF2563EB), Color(0xFF22D3EE),
+                Color(0xFFEF4444), Color(0xFFF5C542),
+                Color(0xFF22D3EE)
+            )
+            fun paletteAt(t: Float): Color {
+                val scaled = t.coerceIn(0f, 1f) *
+                    (palette.size - 1)
+                val index = scaled.toInt()
+                    .coerceAtMost(palette.size - 2)
+                val frac = scaled - index
+                val a = palette[index]
+                val b = palette[index + 1]
+                return Color(
+                    red = a.red + (b.red - a.red) * frac,
+                    green = a.green +
+                        (b.green - a.green) * frac,
+                    blue = a.blue + (b.blue - a.blue) * frac,
+                    alpha = alpha
                 )
             }
+            // Satu garis = segmen kecil ~18% keliling,
+            // digambar per potongan supaya warnanya
+            // bergradasi mengikuti garisnya.
+            fun drawLine(startDistance: Float) {
+                val segLen = length * 0.18f
+                val chunks = 24
+                for (i in 0 until chunks) {
+                    val from = startDistance +
+                        segLen * i / chunks
+                    val to = startDistance +
+                        segLen * (i + 1) / chunks
+                    val piece = Path()
+                    val fromWrapped =
+                        ((from % length) + length) % length
+                    val toWrapped =
+                        ((to % length) + length) % length
+                    if (fromWrapped <= toWrapped) {
+                        measure.getSegment(
+                            fromWrapped, toWrapped, piece, true
+                        )
+                    } else {
+                        measure.getSegment(
+                            fromWrapped, length, piece, true
+                        )
+                        val rest = Path()
+                        measure.getSegment(
+                            0f, toWrapped, rest, true
+                        )
+                        piece.addPath(rest)
+                    }
+                    drawPath(
+                        piece,
+                        paletteAt((i + 0.5f) / chunks),
+                        style = Stroke(
+                            width = stroke,
+                            cap = StrokeCap.Round
+                        )
+                    )
+                }
+            }
+            // Garis A searah jarum jam dari fase,
+            // garis B berlawanan dari sisi seberang:
+            // keduanya saling mendekat dan bertemu.
+            drawLine(phase * length)
+            drawLine((0.5f - phase) * length)
         }
         Box(
             modifier = Modifier

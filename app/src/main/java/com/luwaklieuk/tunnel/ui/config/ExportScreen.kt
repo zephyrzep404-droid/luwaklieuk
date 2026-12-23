@@ -287,9 +287,10 @@ fun ExportScreen(
             )
             Caption(
                 tr(
-                    "Di Beranda banner panjang bisa " +
-                        "digulir (tanda ⌄ gulir) dan " +
-                        "teksnya disalin dengan tekan lama."
+                    "Di Beranda kartu banner membesar " +
+                        "otomatis mengikuti isi teks ini " +
+                        "dan teksnya bisa disalin dengan " +
+                        "tekan lama."
                 )
             )
             if (promo.isNotBlank()) {

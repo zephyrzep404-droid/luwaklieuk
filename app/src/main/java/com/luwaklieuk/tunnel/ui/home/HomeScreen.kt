@@ -80,7 +80,6 @@ import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficRingkasCard
 import com.luwaklieuk.tunnel.core.TunnelConfig
 import com.luwaklieuk.tunnel.ui.config.promoHtmlHasVisibleText
-import com.luwaklieuk.tunnel.ui.config.promoHtmlStickyLine
 import com.luwaklieuk.tunnel.ui.config.renderPromoHtml
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -599,27 +598,6 @@ fun HomeScreen(
                                         )
                                 },
                                 logs = state.logs,
-                                // v0.2.57: 15 huruf pertama
-                                // promo HTML menempel di
-                                // atas log mini. Konfig
-                                // kedaluwarsa tidak ikut
-                                // (banner-nya peringatan).
-                                promoHtml =
-                                    if (state.config != null &&
-                                        state.config
-                                            .expiresAtEpochMs >
-                                            0L &&
-                                        state.config
-                                            .expiresAtEpochMs <
-                                            System
-                                                .currentTimeMillis()
-                                    ) {
-                                        ""
-                                    } else {
-                                        state.config
-                                            ?.promoHtml
-                                            .orEmpty()
-                                    },
                                 onCopyLogs = onCopyLogs,
                                 onClearLogs = onClearLogs,
                                 onExportLogs = onExportLogs,
@@ -860,7 +838,6 @@ private fun LogOverlayPanel(
     expanded: Boolean = true,
     onToggleExpanded: () -> Unit = {},
     logs: List<LogLine>,
-    promoHtml: String = "",
     onCopyLogs: () -> Unit = {},
     onClearLogs: () -> Unit = {},
     onExportLogs: () -> Unit = {},
@@ -877,12 +854,6 @@ private fun LogOverlayPanel(
     // v0.2.57 (mock disetujui conk): ketuk area log
     // membuka Log Lengkap hampir layar penuh.
     var logFullOpen by remember { mutableStateOf(false) }
-    // Baris promo 15 huruf menempel di atas log,
-    // di luar area gulir: ping berjalan di bawahnya,
-    // promo tidak ikut bergeser/hilang.
-    val promoSticky = remember(promoHtml) {
-        promoHtmlStickyLine(promoHtml)
-    }
     var autoPingOn by remember {
         mutableStateOf(
             AppSettingsStore.readAutoPingMasterEnabled(context)
@@ -1023,28 +994,6 @@ private fun LogOverlayPanel(
             }
         }
         Spacer(Modifier.height(8.dp))
-        // v0.2.57: promo 15 huruf menempel di atas
-        // area log (di luar gulir). Tidak ada promo =
-        // tidak ada baris, log tampil penuh.
-        if (promoSticky.text.isNotBlank()) {
-            Text(
-                text = promoSticky,
-                color = LuwakTokens.Gold,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(4.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(LuwakTokens.CardBorder)
-            )
-            Spacer(Modifier.height(4.dp))
-        }
         if (lastLogs.isEmpty()) {
             Text(
                 text = tr(
@@ -1169,9 +1118,11 @@ private fun LogOverlayPanel(
     // v0.2.57 (mock disetujui conk): Log Lengkap
     // hampir layar penuh dari ketuk area log mini.
     // Pilihan jumlah + Salin/Hapus/Ekspor tetap ada,
-    // promo 15 huruf tetap menempel di atas, tombol
+    // tombol
     // ✕ atau Back kembali ke Beranda. Isi log sama
     // persis panel mini (ringkas, tersanitasi).
+    // v0.2.60: promo HTML tidak lagi tampil di log
+    // mini maupun Log Lengkap (perintah conk).
     if (logFullOpen) {
         val fullScroll = rememberScrollState()
         LaunchedEffect(lastLogs.size, count) {
@@ -1282,27 +1233,6 @@ private fun LogOverlayPanel(
                                 )
                         )
                     }
-                }
-                if (promoSticky.text.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = promoSticky,
-                        color = LuwakTokens.Gold,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(
-                                LuwakTokens.CardBorder
-                            )
-                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Column(
@@ -1525,7 +1455,8 @@ private fun BannerPromosiCard(
  * "Luwaklieuk" (pengganti teks kosong lama); banner
  * HTML berwarna dari konfig aktif otomatis menggantikannya
  * (render tersanitasi yang sama dengan pratinjau Ekspor,
- * script tidak pernah jalan, gulir di kolom ini saja).
+ * script tidak pernah jalan). v0.2.60: kartu fleksibel
+ * membesar mengikuti isi, tanpa gulir di dalam banner.
  * Konfig kedaluwarsa: peringatan merah menggantikan
  * banner supaya tidak menyesatkan.
  */
@@ -1561,14 +1492,13 @@ private fun PromoBody(config: TunnelConfig?) {
                 drawBackground = false
             )
         else -> HtmlBannerFrame {
-            // Point 17: teks HTML pembuat konfig apa
-            // adanya paling depan; bingkai cahaya +
-            // debu bintang hanya hiasan di belakang.
-            // Point 20: promo tag/gambar/script saja
-            // dijelaskan jujur (bukan bingkai kosong);
-            // banner panjang ada indikator ⌄ gulir
-            // selama masih ada isi di bawah, dan teks
-            // bisa disalin dengan tekan lama.
+            // v0.2.60: teks HTML pembuat konfig apa
+            // adanya paling depan, tanpa background;
+            // dua garis kecil berjalan di tepi kartu
+            // (HtmlBannerFrame). Point 20: promo
+            // tag/gambar/script saja dijelaskan jujur
+            // (bukan bingkai kosong); teks bisa
+            // disalin dengan tekan lama.
             if (!promoHtmlHasVisibleText(config.promoHtml)) {
                 Text(
                     tr(
@@ -1583,42 +1513,24 @@ private fun PromoBody(config: TunnelConfig?) {
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                val bannerScroll = rememberScrollState()
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    SelectionContainer {
-                        Text(
-                            renderPromoHtml(config.promoHtml),
-                            color = LuwakTokens.White,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 120.dp)
-                                .verticalScroll(bannerScroll)
-                        )
-                    }
-                    if (bannerScroll.maxValue in
-                        1 until Int.MAX_VALUE &&
-                        bannerScroll.value <
-                        bannerScroll.maxValue
-                    ) {
-                        Text(
-                            "⌄ " + tr("gulir"),
-                            color = LuwakTokens.Gold,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(LuwakTokens.Card)
-                                .padding(
-                                    horizontal = 8.dp,
-                                    vertical = 2.dp
-                                )
-                        )
-                    }
+                // v0.2.60 (mock disetujui conk): kartu
+                // fleksibel membesar otomatis mengikuti
+                // isi teks HTML — tidak ada batas
+                // tinggi, tidak ada gulir di dalam
+                // banner, tidak ada teks "⌄ gulir".
+                // Panel Log Mini bergeser ke bawah;
+                // yang digulir halaman Beranda. Promo
+                // sangat panjang = kartu sangat tinggi
+                // (akibat langsung pilihan ini).
+                SelectionContainer {
+                    Text(
+                        renderPromoHtml(config.promoHtml),
+                        color = LuwakTokens.White,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
-        }
     }
 }
 

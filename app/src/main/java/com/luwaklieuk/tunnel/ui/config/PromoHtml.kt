@@ -173,64 +173,6 @@ fun promoHtmlHasVisibleText(html: String): Boolean =
     renderPromoHtml(html).text.isNotBlank()
 
 /**
- * Baris promo menempel di atas Panel Log Mini
- * (pilihan conk v0.2.57): hanya [maxChars] huruf
- * pertama teks promo yang tampil, tepat satu baris.
- * Spasi dihitung huruf (contoh mock "PROMO SSH
- * MURAH" = 15 huruf), baris baru/rangkaian spasi
- * dipadatkan jadi satu spasi supaya tetap satu
- * baris, spasi di awal dibuang. Warna/tebal/miring
- * dari HTML dipertahankan per huruf. Teks lengkap
- * di kartu Banner Promosi tidak berubah; fungsi ini
- * hanya memotong salinan tampil di log mini.
- * Promo kosong/tag-saja menghasilkan teks kosong,
- * pemanggil tidak menampilkan baris apa pun.
- */
-fun promoHtmlStickyLine(
-    html: String,
-    maxChars: Int = 15
-): AnnotatedString {
-    if (maxChars <= 0) return AnnotatedString("")
-    val rendered = renderPromoHtml(html)
-    val text = rendered.text
-    val builder = AnnotatedString.Builder()
-    var count = 0
-    var started = false
-    var pendingSpaceIndex = -1
-
-    fun appendStyled(char: Char, sourceIndex: Int) {
-        val styles = rendered.spanStyles.filter {
-            sourceIndex >= it.start && sourceIndex < it.end
-        }
-        styles.forEach { builder.pushStyle(it.item) }
-        builder.append(char)
-        repeat(styles.size) { builder.pop() }
-    }
-
-    for (index in text.indices) {
-        val char = text[index]
-        if (char.isWhitespace() || char == '\u00A0') {
-            if (started && pendingSpaceIndex < 0) {
-                pendingSpaceIndex = index
-            }
-            continue
-        }
-        if (pendingSpaceIndex >= 0) {
-            if (count >= maxChars) break
-            appendStyled(' ', pendingSpaceIndex)
-            count++
-            pendingSpaceIndex = -1
-            if (count >= maxChars) break
-        }
-        appendStyled(char, index)
-        count++
-        started = true
-        if (count >= maxChars) break
-    }
-    return builder.toAnnotatedString()
-}
-
-/**
  * Nama warna CSS umum yang diterima (point 20). Nilai
  * heksa standar CSS; nama di luar daftar ini ditolak
  * (warna bawaan), tidak ditebak.
