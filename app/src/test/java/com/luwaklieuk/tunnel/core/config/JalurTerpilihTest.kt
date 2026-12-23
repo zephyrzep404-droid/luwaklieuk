@@ -100,12 +100,14 @@ class JalurTerpilihTest {
     }
 
     @Test
-    fun v2rayHysteria2BadgeUdp() {
+    fun v2rayHysteria2BadgeBelumTersedia() {
+        // H1 point 4: selalu ditolak core, badge jujur.
         val jalur = config(
             TunnelMode.V2RAY,
             v2rayProtocol = V2RayProtocol.HYSTERIA2
         ).jalurTerpilih()
-        assertEquals("UDP", jalur.protocolBadge)
+        assertEquals("belum tersedia", jalur.protocolBadge)
+        assertFalse(jalur.engineReady)
     }
 
     @Test

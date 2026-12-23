@@ -1508,7 +1508,6 @@ class HomeViewModel(application: Application) :
         }
         notice("Crash sebelumnya tercatat — lihat LOG")
     }
-    fun toggleAutoScroll() { _uiState.update { it.copy(autoScrollEnabled = !it.autoScrollEnabled, notice = if (!it.autoScrollEnabled) "Auto-scroll ON" else "Auto-scroll OFF") } }
     fun toggleCustomDns() {
         if (connectionLocked()) return
         val on = !_uiState.value.customDnsEnabled

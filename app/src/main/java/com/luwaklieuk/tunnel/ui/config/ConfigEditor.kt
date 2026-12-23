@@ -3256,16 +3256,35 @@ private fun SlowDnsResolverFields(
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold
     )
-    Caption("Jalur DNS ke nameserver: UDP biasa, TCP, DoH lewat HTTPS, DoT lewat TLS.")
+    Caption("Jalur DNS ke nameserver: UDP biasa, DoH lewat HTTPS, DoT lewat TLS.")
+    // H1 point 3: chip TCP tidak ditawarkan lagi —
+    // client DNSTT terpin tidak punya jalur DNS-over-TCP,
+    // memilihnya selalu gagal. Konfig lama tersimpan TCP
+    // tetap gagal jujur saat CONNECT (SlowDnsV2Ray),
+    // tidak diam-diam berubah jalur; chip di bawah
+    // tidak ada yang terpilih untuk nilai lama itu.
+    val offeredSlowDnsTypes = SlowDnsType.entries
+        .filter { it != SlowDnsType.TCP }
     ChipGrid(
-        labels = SlowDnsType.entries.map { it.label },
-        selectedIndex = SlowDnsType.entries.indexOf(draft.slowDnsType),
+        labels = offeredSlowDnsTypes.map { it.label },
+        selectedIndex = offeredSlowDnsTypes
+            .indexOf(draft.slowDnsType),
         onSelect = {
             onDraftChange(
-                draft.copy(slowDnsType = SlowDnsType.entries[it])
+                draft.copy(
+                    slowDnsType = offeredSlowDnsTypes[it]
+                )
             )
         }
     )
+    if (draft.slowDnsType == SlowDnsType.TCP) {
+        Caption(
+            "Konfig lama ini tersimpan resolver TCP — " +
+                "client DNSTT belum mendukungnya, " +
+                "CONNECT gagal jujur. Pilih UDP/DoH/DoT " +
+                "untuk menggantinya."
+        )
+    }
     // Preset resolver publik siap pakai (0.2.27):
     // ketuk mengisi jenis + alamat, tetap bisa diubah
     // manual di kolom bawah. Preset tidak mengganti
@@ -3329,30 +3348,31 @@ private fun SlowDnsResolverFields(
         },
         fieldKey = "slowDnsResolver"
     )
-    Text(
-        tr("Tipe Record"),
-        color = LuwakTokens.Gold,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Bold
-    )
-    Caption(
-        "Otomatis = bawaan client DNSTT. NULL/TXT eksplisit " +
-            "tersimpan — client terpin belum punya pilihan " +
-            "record, CONNECT gagal jujur."
-    )
-    ChipGrid(
-        labels = SlowDnsRecord.entries.map { it.label },
-        selectedIndex = SlowDnsRecord.entries.indexOf(
-            draft.slowDnsRecord
-        ),
-        onSelect = {
-            onDraftChange(
-                draft.copy(
-                    slowDnsRecord = SlowDnsRecord.entries[it]
+    // H1 point 3: record NULL/TXT eksplisit tidak
+    // ditawarkan lagi — client DNSTT terpin tidak punya
+    // pilihan record. Otomatis = bawaan client. Konfig
+    // lama tersimpan NULL/TXT tetap gagal jujur saat
+    // CONNECT, tidak diam-diam berubah.
+    if (draft.slowDnsRecord != SlowDnsRecord.AUTO) {
+        Caption(
+            "Konfig lama ini tersimpan record " +
+                draft.slowDnsRecord.label +
+                " — client DNSTT belum mendukungnya, " +
+                "CONNECT gagal jujur. Ketuk untuk " +
+                "memakai record Otomatis."
+        )
+        ChipGrid(
+            labels = listOf(SlowDnsRecord.AUTO.label),
+            selectedIndex = -1,
+            onSelect = {
+                onDraftChange(
+                    draft.copy(
+                        slowDnsRecord = SlowDnsRecord.AUTO
+                    )
                 )
-            )
-        }
-    )
+            }
+        )
+    }
 }
 
 /** Field khusus mode V2Ray: protokol, kredensial, transport, TLS/REALITY. */

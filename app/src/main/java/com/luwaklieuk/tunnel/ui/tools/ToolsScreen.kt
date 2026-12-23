@@ -398,7 +398,14 @@ fun ToolsScreen(
                 // dibagikan. Di daftar cukup baris inti ini;
                 // teks penuhnya tetap di halaman fokus
                 // Hotspot (drawer langsung ke sana).
-                caption = if (state.hotspotStarting) {
+                caption = if (
+                    Build.VERSION.SDK_INT <
+                        Build.VERSION_CODES.O
+                ) {
+                    // H1 point 20: batas disebut jujur.
+                    "Tidak bisa jalan di Android 7 — " +
+                        "hotspot lokal butuh Android 8+."
+                } else if (state.hotspotStarting) {
                     "Sedang dinyalakan… ketuk lagi untuk " +
                         "membatalkan."
                 } else {
@@ -600,18 +607,35 @@ fun ToolsScreen(
         // ----------------------- Ganti IP Terjadwal (0.2.29) ---
         ToolsSectionTitle("GANTI IP TERJADWAL")
         ToolsGroupCard {
+            // H1 point 18: Android 7-9 tidak bisa peran
+            // asisten digital (butuh Android 10+), jadi
+            // switch tidak boleh ON palsu di sana.
+            val ipRenewSupported =
+                Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.Q
             ToolSwitchRow(
                 label = "Ganti IP Terjadwal",
-                caption = "Mode pesawat otomatis berkala " +
-                    "supaya IP seluler berganti. Jadwal " +
-                    "dipasang ulang sesudah HP restart " +
-                    "bila switch ON (kecuali aplikasi " +
-                    "di-force stop).",
-                checked = state.ipRenew.enabled,
+                caption = if (ipRenewSupported) {
+                    "Mode pesawat otomatis berkala " +
+                        "supaya IP seluler berganti. " +
+                        "Jadwal dipasang ulang sesudah " +
+                        "HP restart bila switch ON " +
+                        "(kecuali aplikasi di-force stop)."
+                } else {
+                    "Tidak bisa otomatis di Android " +
+                        "7-9 (peran asisten digital " +
+                        "butuh Android 10+). Pakai " +
+                        "Buka Pengaturan Mode Pesawat " +
+                        "di bawah untuk cara manual."
+                },
+                checked = ipRenewSupported &&
+                    state.ipRenew.enabled,
                 onToggle = {
-                    viewModel.setIpRenewEnabled(
-                        !state.ipRenew.enabled
-                    )
+                    if (ipRenewSupported) {
+                        viewModel.setIpRenewEnabled(
+                            !state.ipRenew.enabled
+                        )
+                    }
                 }
             )
             IntervalChips(
@@ -702,6 +726,9 @@ fun ToolsScreen(
                     fontSize = 11.sp
                 )
             }
+            if (Build.VERSION.SDK_INT >=
+                Build.VERSION_CODES.Q
+            ) {
             ToolRowDivider()
             ToolActionRow(
                 label = "Aktifkan Asisten Digital",
@@ -738,6 +765,7 @@ fun ToolsScreen(
                     }
                 }
             )
+            }
             ToolRowDivider()
             ToolActionRow(
                 label = "Ganti IP Sekarang",

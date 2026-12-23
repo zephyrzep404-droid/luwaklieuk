@@ -50,8 +50,7 @@ data class LogSettings(
 
 data class ConnectionSettings(
     val killSwitch: Boolean = true,
-    val autoReconnect: Boolean = true,
-    val keepAlive: Boolean = true
+    val autoReconnect: Boolean = true
 )
 
 object AppSettingsStore {
@@ -87,7 +86,6 @@ object AppSettingsStore {
     // Kunci Keamanan & Koneksi 0.1.47.
     private const val KEY_KILL_SWITCH = "kill_switch_enabled"
     private const val KEY_AUTO_RECONNECT = "auto_reconnect_enabled"
-    private const val KEY_KEEP_ALIVE = "keep_alive_enabled"
 
     // Kunci Pengaturan Log 0.1.50.
     private const val KEY_LOG_AUTO_DELETE = "log_auto_delete_enabled"
@@ -379,7 +377,6 @@ object AppSettingsStore {
                 autoReconnect = prefs.safeBoolean(
                     KEY_AUTO_RECONNECT, true
                 ),
-                keepAlive = prefs.safeBoolean(KEY_KEEP_ALIVE, true)
             )
         }.getOrDefault(ConnectionSettings())
 
@@ -529,7 +526,6 @@ object AppSettingsStore {
             .edit()
             .putBoolean(KEY_KILL_SWITCH, settings.killSwitch)
             .putBoolean(KEY_AUTO_RECONNECT, settings.autoReconnect)
-            .putBoolean(KEY_KEEP_ALIVE, settings.keepAlive)
             .apply()
     }
 }

@@ -48,7 +48,6 @@ data class HomeUiState(
      * manual (ringkasan config tampil "—"). */
     val config: TunnelConfig? = null,
     val logs: List<LogLine> = emptyList(),
-    val autoScrollEnabled: Boolean = true,
     val customDnsEnabled: Boolean = false,
     val logOverlayEnabled: Boolean = true,
     /** Urutan kartu Home (0.2.16, tekan tahan seret tukar
@@ -147,8 +146,6 @@ data class HomeUiState(
     // DISCONNECTED = CONNECT, selain itu DISCONNECT
     // saja; proses terbaca dari statusText/log/
     // stateDescription TalkBack.
-    val liveText: String
-        get() = if (autoScrollEnabled) "● LIVE • AUTO-SCROLL" else "○ PAUSED"
 
     /** Port yang ditampilkan: port config impor kalau ada,
      * kalau belum ada — port default mode yang dipilih. */

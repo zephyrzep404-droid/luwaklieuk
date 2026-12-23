@@ -130,7 +130,6 @@ fun HomeScreen(
     onToggleConnection: () -> Unit,
     onMenuClick: () -> Unit,
     onModeSelected: (TunnelMode) -> Unit,
-    onToggleAutoScroll: () -> Unit,
     onCopyLogs: () -> Unit,
     onClearLogs: () -> Unit,
     onExportLogs: () -> Unit,

@@ -7,17 +7,19 @@ sudah dihapus. Ditulis Batch 5 release (0.2.49, point
 
 ## Keadaan sekarang (jujur)
 
-- Kode kandidat: **v0.2.49 (versionCode 249)**, Batch 5
-  release. Belum rilis publik, belum terbukti di HP.
+- Kode kandidat: **v0.2.59 (versionCode 259)**, Batch H1
+  hapus mati aman. Belum rilis publik, belum terbukti
+  di HP. (Dokumen diperbarui H1 point 25; sebelumnya
+  basi di v0.2.49.)
 - Release publik + `update.json`: masih **v0.2.30
   (versionCode 230)**, file arm64 (64-bit) di Sfile.
   Ini BENAR selama file release baru belum diupload:
   `update.json` tidak boleh di-bump sebelum file ada,
   dan file v0.2.30 tidak boleh dihapus sebelum manifest
   berpindah ke file baru.
-- Ukuran release v0.2.49 **belum terukur**. Angka yang
-  ada baru debug arm64 v0.2.48 = 41.067.605 byte (CI run
-  270). Ukuran release terukur dari log task
+- Ukuran release kandidat **belum terukur**. Angka yang
+  ada baru debug arm64 v0.2.58 = 41.011.606 byte (CI run
+  290). Ukuran release terukur dari log task
   `verifyReleaseArtifacts` saat workflow manual jalan
   (tiap file dicetak ukuran + SHA256-nya), bukan dari
   angka debug.
@@ -36,9 +38,9 @@ sudah dihapus. Ditulis Batch 5 release (0.2.49, point
    lewat singkatan task Gradle lokal.
 3. Artefak `luwaklieuk-release-apk` berisi file bernama
    jelas versi + ABI, contoh:
-   `Luwaklieuk-v0.2.49-arm64-v8a-release.apk`,
-   `Luwaklieuk-v0.2.49-armeabi-v7a-release.apk`,
-   `Luwaklieuk-v0.2.49-universal-release.apk`.
+   `Luwaklieuk-v0.2.59-arm64-v8a-release.apk`,
+   `Luwaklieuk-v0.2.59-armeabi-v7a-release.apk`,
+   `Luwaklieuk-v0.2.59-universal-release.apk`.
    Tidak ada lagi duplikat universal bernama lama.
    Sebelum artefak diupload, task
    `verifyReleaseArtifacts` sudah memeriksa tiap APK
@@ -73,8 +75,8 @@ membaca manifest:
 
 ```json
 {
-  "versionCode": 249,
-  "versionName": "0.2.49",
+  "versionCode": 259,
+  "versionName": "0.2.59",
   "downloadUrl": "https://sfile.co/<file-arm64>",
   "downloadUrlArm64": "https://sfile.co/<file-arm64>",
   "downloadUrlArmeabiV7a": "https://sfile.co/<file-armeabi-v7a>",

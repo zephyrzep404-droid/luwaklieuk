@@ -164,11 +164,17 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
                 // mKCP hanya nyata untuk protokol stream
                 // (transport tersimpan protokol lain tidak
                 // dibangun streamSettings-nya).
+                // H1 point 4: Hysteria2 di dalam V2Ray
+                // selalu ditolak core — badge jujur
+                // "belum tersedia", bukan UDP seolah siap.
                 protocolBadge = if (
                     v2rayProtocol ==
-                        V2RayProtocol.WIREGUARD ||
+                        V2RayProtocol.HYSTERIA2
+                ) {
+                    "belum tersedia"
+                } else if (
                     v2rayProtocol ==
-                        V2RayProtocol.HYSTERIA2 ||
+                        V2RayProtocol.WIREGUARD ||
                     (stream &&
                         v2rayTransport ==
                             V2RayTransport.MKCP) ||
@@ -180,7 +186,8 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
                 } else {
                     "TCP"
                 },
-                engineReady = true
+                engineReady = v2rayProtocol !=
+                    V2RayProtocol.HYSTERIA2
             )
         }
     }

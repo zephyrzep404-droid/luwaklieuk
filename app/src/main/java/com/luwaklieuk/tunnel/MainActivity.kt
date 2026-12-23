@@ -1827,7 +1827,6 @@ class MainActivity : ComponentActivity() {
                             // mode yang sama; chip-nya sendiri
                             // pindah ke drawer 0.1.84).
                             onModeSelected = ::openModeEditor,
-                            onToggleAutoScroll = homeViewModel::toggleAutoScroll,
                             onCopyLogs = ::copyLogsToClipboard,
                             onClearLogs = homeViewModel::clearLogs,
                             onExportLogs = ::exportLogs,
