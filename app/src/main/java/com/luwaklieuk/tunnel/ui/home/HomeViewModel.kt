@@ -1306,11 +1306,9 @@ class HomeViewModel(application: Application) :
                     insecureReasons = insecureReasons
                 )
             }
-            insecureReasons.forEach { reason ->
-                appendLog(
-                    LogLine("PERINGATAN: $reason", LogKind.PINK)
-                )
-            }
+            // Koreksi v0.2.51: blok peringatan panjang
+            // TIDAK disalin ke Panel Log — isi yang sama
+            // sudah dibaca/diputuskan di dialog ini.
             return
         }
         val confirmedEffective = effective.copy(

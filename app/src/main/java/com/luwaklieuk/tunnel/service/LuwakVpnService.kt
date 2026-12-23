@@ -481,6 +481,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     @Volatile private var sessionStartId: Int = 0
     @Volatile private var connectedAtMs: Long = 0L
     @Volatile private var killSwitchFd: ParcelFileDescriptor? = null
+    // Koreksi v0.2.51: asal TUN pemblokir. True hanya
+    // bila dinaikkan untuk connect pertama (point 3
+    // Batch 2) — gagal final sesudah itu melepasnya.
+    // False bila dinaikkan sesudah putus tak terduga /
+    // sambung ulang: blokir tetap sampai user
+    // DISCONNECT sendiri (pengecualian mock).
+    @Volatile private var killSwitchFirstConnectOnly = false
     private val dropToken = AtomicInteger(0)
 
     /** Ubah status + sinkronkan widget home screen. */
@@ -609,6 +616,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
 
     private fun establishKillSwitch(firstConnect: Boolean = false) {
         if (killSwitchFd != null) return
+        killSwitchFirstConnectOnly = firstConnect
         try {
             val builder = Builder()
                 .setSession("Luwaklieuk Kill Switch")
@@ -670,6 +678,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     private fun closeKillSwitchFd() {
         val fd = killSwitchFd
         killSwitchFd = null
+        killSwitchFirstConnectOnly = false
         try { fd?.close() } catch (_: Exception) { }
     }
 
@@ -754,11 +763,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         if (insecureReasons.isNotEmpty() &&
             !config.insecureConfirmed && !approvedStored
         ) {
-            insecureReasons.forEach { reason ->
-                TunnelLogBus.emit(
-                    LogLine("PERINGATAN: $reason", LogKind.PINK)
-                )
-            }
+            // Koreksi v0.2.51: alasan panjang tidak
+            // disalin ke log; dialog di aplikasi yang
+            // menampilkannya. Baris gagal singkat di
+            // bawah tetap jujur menyebut sebabnya.
             TunnelLogBus.emit(
                 LogLine(
                     "Connection failed: konfig insecure belum " +
@@ -1034,16 +1042,26 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         ) {
             return
         }
-        // TUN pemblokir kill switch masih naik (mis. sambung
-        // ulang Reset gagal): tetap blokir + foreground
-        // sampai user CONNECT manual / DISCONNECT.
-        if (killSwitchFd != null && !autoPingUserStop.get()) {
+        // TUN pemblokir dari putus tak terduga / sambung
+        // ulang (mis. Reset gagal) masih naik: tetap
+        // blokir + foreground sampai user CONNECT manual
+        // / DISCONNECT — pengecualian mock v0.2.51.
+        if (killSwitchFd != null &&
+            !killSwitchFirstConnectOnly &&
+            !autoPingUserStop.get()
+        ) {
             updateNotification(
                 "Kill switch aktif — internet diblokir, " +
                     "tunnel terputus"
             )
             return
         }
+        // Koreksi v0.2.51: gagal final connect pertama
+        // (termasuk Auth fail) — TUN pemblokir yang
+        // dinaikkan sebelum engine jalan dilepas di
+        // sini, notifikasi tidak nyangkut dan internet
+        // kembali lewat jaringan biasa.
+        closeKillSwitchFd()
         cancelTunnelNotification()
         // stopSelf(startId): kalau user sudah CONNECT lagi dan
         // start command baru sudah diterima, kegagalan lama ini

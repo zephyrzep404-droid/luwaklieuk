@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -60,7 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.LogKind
@@ -558,6 +556,22 @@ fun HomeScreen(
                                 }
                             )
                             "BANNER" -> BannerPromosiCard(
+                                // Koreksi v0.2.51: banner
+                                // kosong = aurora latar
+                                // seluruh kartu. Banner HTML
+                                // / kedaluwarsa tidak.
+                                auroraBackground =
+                                    (state.config == null ||
+                                        state.config.promoHtml
+                                            .isBlank()) &&
+                                        !(state.config != null &&
+                                            state.config
+                                                .expiresAtEpochMs >
+                                                0L &&
+                                            state.config
+                                                .expiresAtEpochMs <
+                                                System
+                                                    .currentTimeMillis()),
                                 expanded = bannerExpanded,
                                 onToggleExpanded = {
                                     bannerExpanded =
@@ -1120,14 +1134,64 @@ private fun BannerPromosiCard(
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
     modifier: Modifier = Modifier,
+    auroraBackground: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            // 0.1.115 mock koreksi nomor 1: transparan,
-            // sudut emas saja.
+            // Koreksi v0.2.51 (mock disetujui conk):
+            // aurora memenuhi SELURUH kartu tepi ke
+            // tepi, termasuk belakang pill judul +
+            // panah lipat — bukan kotak di tengah.
+            .clip(RoundedCornerShape(20.dp))
             .goldCornerLines()
+    ) {
+        if (auroraBackground) {
+            Image(
+                painter = painterResource(
+                    R.drawable.aurora_banner
+                ),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = 0.45f,
+                modifier = Modifier
+                    .matchParentSize()
+                    // Zoom seragam potong tepi gelap
+                    // gambar asli, tidak gepeng.
+                    .graphicsLayer(
+                        scaleX = 1.6f, scaleY = 1.6f
+                    )
+            )
+            // Lapisan gelap tipis gradasi supaya pill,
+            // panah, dan teks tetap terbaca di atas
+            // aurora (mock: gelap di atas + bawah).
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                androidx.compose.ui.graphics
+                                    .Color.Black
+                                    .copy(alpha = 0.55f),
+                                androidx.compose.ui.graphics
+                                    .Color.Black
+                                    .copy(alpha = 0.18f),
+                                androidx.compose.ui.graphics
+                                    .Color.Black
+                                    .copy(alpha = 0.18f),
+                                androidx.compose.ui.graphics
+                                    .Color.Black
+                                    .copy(alpha = 0.60f)
+                            )
+                        )
+                    )
+            )
+        }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
             .padding(
                 horizontal = 11.dp,
                 vertical = if (expanded) 9.dp else 5.dp
@@ -1138,8 +1202,8 @@ private fun BannerPromosiCard(
         Box(modifier = Modifier.fillMaxWidth()) {
             // Target sentuh pill 48dp (point 14),
             // visual pill tetap ramping di tengah;
-            // judul tetap di atas latar kartu, tidak
-            // di atas aurora (point 43). Font besar:
+            // sejak koreksi v0.2.51 pill di atas
+            // aurora dengan latar gelap tipis. Font besar:
             // judul membungkus maks 2 baris (point 15).
             Box(
                 modifier = Modifier
@@ -1158,6 +1222,16 @@ private fun BannerPromosiCard(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
+                        .background(
+                            if (auroraBackground) {
+                                androidx.compose.ui.graphics
+                                    .Color.Black
+                                    .copy(alpha = 0.55f)
+                            } else {
+                                androidx.compose.ui.graphics
+                                    .Color.Transparent
+                            }
+                        )
                         .border(
                             1.dp, LuwakTokens.Gold,
                             RoundedCornerShape(999.dp)
@@ -1184,6 +1258,7 @@ private fun BannerPromosiCard(
             // tetap lewat menu Ekspor Konfig.
             content()
         }
+    }
     }
 }
 
@@ -1216,17 +1291,16 @@ private fun PromoBody(config: TunnelConfig?) {
                 .padding(vertical = 10.dp)
         )
         config == null || config.promoHtml.isBlank() ->
-            // Point 43 Batch 3 (pilihan A): aurora
-            // mengisi penuh kotak banner tepi ke tepi
-            // kartu (melebar melewati padding kartu
-            // 11dp kiri-kanan), termasuk area tulisan
-            // kecil di dalamnya. Banner HTML di bawah
+            // Koreksi v0.2.51: aurora digambar kartu
+            // sebagai latar seluruh kartu (belakang
+            // pill + panah juga); di sini teks 3D +
+            // caption saja. Banner HTML di bawah
             // tidak ditimpa aurora.
             AuroraBannerArt(
                 caption = tr(
                     "Belum ada banner dari konfig aktif."
                 ),
-                modifier = Modifier.bleedHorizontal(11.dp)
+                drawBackground = false
             )
         else -> HtmlBannerFrame {
             // Point 17: teks HTML pembuat konfig apa
@@ -1290,24 +1364,3 @@ private fun PromoBody(config: TunnelConfig?) {
     }
 }
 
-/**
- * Melebarkan isi [amount] ke kiri dan kanan melewati
- * padding induk tanpa mengubah lebar terukur induk
- * (point 43: aurora sampai tepi kartu, judul pill dan
- * isi lain tetap ber-padding). Hanya untuk induk
- * berlebar pasti (fillMaxWidth).
- */
-private fun Modifier.bleedHorizontal(amount: Dp): Modifier =
-    layout { measurable, constraints ->
-        val extra = amount.roundToPx() * 2
-        val placeable = measurable.measure(
-            constraints.copy(
-                minWidth = (constraints.maxWidth + extra)
-                    .coerceAtLeast(0),
-                maxWidth = constraints.maxWidth + extra
-            )
-        )
-        layout(constraints.maxWidth, placeable.height) {
-            placeable.place(-extra / 2, 0)
-        }
-    }

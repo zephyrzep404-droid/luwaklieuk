@@ -128,7 +128,12 @@ private fun rememberVisibleModifier(): Pair<Modifier, Boolean> {
 @Composable
 fun AuroraBannerArt(
     modifier: Modifier = Modifier,
-    caption: String? = null
+    caption: String? = null,
+    // Koreksi v0.2.51: false bila aurora sudah digambar
+    // pemanggil sebagai latar SELURUH kartu (termasuk
+    // belakang pill judul + panah) — di sini tinggal
+    // teks 3D + caption, gambar tidak digambar dobel.
+    drawBackground: Boolean = true
 ) {
     val animationsOn = animationsEnabled()
     val (visibleModifier, visible) = rememberVisibleModifier()
@@ -164,7 +169,7 @@ fun AuroraBannerArt(
             },
         contentAlignment = Alignment.Center
     ) {
-        Image(
+        if (drawBackground) Image(
             painter = painterResource(R.drawable.aurora_banner),
             contentDescription = null,
             contentScale = ContentScale.Crop,
@@ -176,9 +181,11 @@ fun AuroraBannerArt(
                 // tepi tanpa gepeng.
                 .graphicsLayer(scaleX = 1.6f, scaleY = 1.6f)
         )
-        if (lightTheme) {
+        if (lightTheme && drawBackground) {
             // Lapisan gelap khusus tema terang di
-            // belakang huruf/caption (point 16).
+            // belakang huruf/caption (point 16). Bila
+            // latar digambar pemanggil, lapisan gelap
+            // kartunya yang menjaga keterbacaan.
             Box(
                 modifier = Modifier
                     .matchParentSize()

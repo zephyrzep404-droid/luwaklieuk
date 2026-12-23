@@ -1483,6 +1483,10 @@ object LuwakI18n {
         "hari (bukan sisa nyata dari sekarang)" to "days (not the real remaining time from now)",
         "termasuk opsi V2Ray sementara — belum tersimpan ke konfig" to "including temporary V2Ray options — not yet saved to the config",
         "titik emas: internet belum terbukti" to "gold dot: internet not proven yet",
+        "titik hijau: internet terbukti" to "green dot: internet proven",
+        "titik emas: sedang menghubungkan" to "gold dot: connecting",
+        "titik emas: sedang memutus koneksi" to "gold dot: disconnecting",
+        "titik merah: belum terhubung" to "red dot: not connected yet",
         "⚠ Masa berlaku ini sudah lewat — konfig hasil ekspor langsung tidak bisa connect. Ekspor/QR ditolak sampai tanggal diganti sesudah sekarang, atau dikosongkan semua untuk tanpa batas." to "⚠ This expiry has already passed — the exported config could not connect right away. Export/QR is rejected until the date is changed to after now, or all cleared for no limit.",
         "⚠ Tersembunyi hanya terkunci bila pakai kata sandi. Tanpa kata sandi, semua isi file terbaca." to "⚠ Hidden is only locked when a password is used. Without a password, the whole file is readable.",
         // --- v0.2.43 Batch 5 English point 14: kamus dilengkapi ---

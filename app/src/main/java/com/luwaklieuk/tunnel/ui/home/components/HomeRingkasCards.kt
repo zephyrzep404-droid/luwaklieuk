@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,28 +80,24 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
         ConnectionState.DISCONNECTING -> LuwakTokens.Gold
         ConnectionState.DISCONNECTED -> LuwakTokens.Danger
     }
-    // Point 18 Batch 3: keterangan arti titik untuk
-    // semua status (dulu hanya emas-belum-terbukti).
-    // Teks status utama tetap polos CONNECTED/
-    // DISCONNECTED/dst, tidak berkedip.
-    val (legendText, legendColor) = when (state.connectionState) {
+    // Koreksi v0.2.51 (mock disetujui conk): keterangan
+    // arti titik TIDAK tampil visual lagi — status
+    // kembali polos titik + CONNECTED/DISCONNECTED
+    // seperti sedia kala. Arti titik tetap dibaca
+    // TalkBack lewat contentDescription di bawah.
+    val legendText = when (state.connectionState) {
         ConnectionState.CONNECTED ->
             if (state.internetProof == InternetProof.VERIFIED) {
-                tr("titik hijau: internet terbukti") to
-                    LuwakTokens.Green
+                tr("titik hijau: internet terbukti")
             } else {
-                tr("titik emas: internet belum terbukti") to
-                    LuwakTokens.Gold
+                tr("titik emas: internet belum terbukti")
             }
         ConnectionState.CONNECTING ->
-            tr("titik emas: sedang menghubungkan") to
-                LuwakTokens.Gold
+            tr("titik emas: sedang menghubungkan")
         ConnectionState.DISCONNECTING ->
-            tr("titik emas: sedang memutus koneksi") to
-                LuwakTokens.Gold
+            tr("titik emas: sedang memutus koneksi")
         ConnectionState.DISCONNECTED ->
-            tr("titik merah: belum terhubung") to
-                LuwakTokens.Danger
+            tr("titik merah: belum terhubung")
     }
     val lightTheme = LuwakTokens.resolved != ResolvedTheme.DARK
     Row(
@@ -108,7 +105,10 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
         // sebagai satu baris (point 14).
         modifier = modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {},
+            .semantics(mergeDescendants = true) {
+                contentDescription =
+                    "${state.statusText}. $legendText"
+            },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -140,14 +140,6 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
                 // Font besar: membungkus maks 2 baris,
                 // ellipsis jelas bila tetap tidak muat
                 // (point 15), tidak terpotong diam-diam.
-                maxLines = 2,
-                softWrap = true,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = legendText,
-                color = legendColor,
-                fontSize = 10.5.sp,
                 maxLines = 2,
                 softWrap = true,
                 overflow = TextOverflow.Ellipsis
