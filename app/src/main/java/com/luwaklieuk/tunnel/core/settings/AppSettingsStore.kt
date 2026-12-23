@@ -97,7 +97,7 @@ object AppSettingsStore {
     private const val KEY_APP_THEME = "app_theme"
 
     // Kunci panel log mini 0.1.105: jumlah baris tampil
-    // (5/10/15/20) + saklar utama Auto Ping di panel.
+    // (25/50/75/100) + saklar utama Auto Ping di panel.
     private const val KEY_LOG_PANEL_MINI_COUNT =
         "log_panel_mini_count"
     private const val KEY_AUTO_PING_MASTER_ENABLED =
@@ -463,17 +463,17 @@ object AppSettingsStore {
     }
 
     /** Jumlah baris Panel Log Mini tampil (0.1.105,
-     * pilihan 5/10/15/20, default 5 seperti sebelumnya). */
+     * pilihan 25/50/75/100, default 25 seperti sebelumnya). */
     fun readLogPanelMiniCount(context: Context): Int =
         runCatching {
             val stored = context.getSharedPreferences(
                 PREFS_NAME, Context.MODE_PRIVATE
-            ).safeInt(KEY_LOG_PANEL_MINI_COUNT, 5)
-            if (stored in setOf(5, 10, 15, 20)) stored else 5
-        }.getOrDefault(5)
+            ).safeInt(KEY_LOG_PANEL_MINI_COUNT, 25)
+            if (stored in setOf(25, 50, 75, 100)) stored else 25
+        }.getOrDefault(25)
 
     fun saveLogPanelMiniCount(context: Context, count: Int) {
-        val safe = if (count in setOf(5, 10, 15, 20)) count else 5
+        val safe = if (count in setOf(25, 50, 75, 100)) count else 25
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putInt(KEY_LOG_PANEL_MINI_COUNT, safe)
             .apply()

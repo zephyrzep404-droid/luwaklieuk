@@ -839,7 +839,7 @@ private fun HomeWatermark() {
  * overlay sistem: kartu biasa di dalam scroll Home,
  * tanpa izin SYSTEM_ALERT_WINDOW.
  * 0.1.105 (mock disetujui conk): jumlah baris tampil
- * bisa dipilih 5/10/15/20 (tersimpan, scroll di dalam
+ * bisa dipilih 25/50/75/100 (tersimpan, scroll di dalam
  * panel), dan switch Auto Ping kanan bawah adalah
  * saklar utama — OFF menghentikan ping sungguhan di
  * service, bukan sekadar mengubah mode.
@@ -933,7 +933,7 @@ private fun LogOverlayPanel(
             // v0.2.57 (mock disetujui conk): kolom
             // kapsul "10 TERAKHIR" dihapus, tinggal
             // teks kecil sejajar judul, tetap bisa
-            // diketuk ganti 5/10/15/20.
+            // diketuk ganti 25/50/75/100.
             Text(
                 text = "$count " + tr("terakhir") + " \u25be",
                 color = if (hasLogs) {
@@ -971,7 +971,7 @@ private fun LogOverlayPanel(
                     maxLines = 1,
                     softWrap = false
                 )
-                listOf(5, 10, 15, 20).forEach { option ->
+                listOf(25, 50, 75, 100).forEach { option ->
                     val selected = option == count
                     Text(
                         text = option.toString(),
@@ -1244,7 +1244,7 @@ private fun LogOverlayPanel(
                         maxLines = 1,
                         softWrap = false
                     )
-                    listOf(5, 10, 15, 20).forEach { option ->
+                    listOf(25, 50, 75, 100).forEach { option ->
                         val selected = option == count
                         Text(
                             text = option.toString(),
