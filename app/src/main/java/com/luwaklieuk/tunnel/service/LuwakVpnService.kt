@@ -122,7 +122,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // cancel/reconnect): lewat batas ini CONNECT
         // gagal jujur, bukan start dobel di singleton.
         private const val ENGINE_FREE_TIMEOUT_MS = 15_000L
-        private const val CHANNEL_ID = "luwaklieuk_tunnel"
+        // v0.2.55: kanal baru kepentingan normal (tanpa
+        // suara/getar) supaya ikon telapak kaki tampil
+        // di status bar; kanal lama IMPORTANCE_LOW bisa
+        // menyembunyikan ikon dan kepentingannya tidak
+        // bisa dinaikkan sesudah kanal terbuat di HP.
+        private const val CHANNEL_ID = "luwaklieuk_tunnel_v2"
         private const val NOTIF_ID = 1
 
         fun intent(context: Context, config: LuwakConfig): Intent {
@@ -652,14 +657,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 )
                 updateNotification(
                     if (firstConnect) {
-                        "Menghubungkan — kill switch menahan " +
-                            "internet sampai tunnel siap. " +
-                            "Ketuk DISCONNECT untuk membatalkan."
+                        "Menghubungkan…"
                     } else {
-                        "Tunnel terputus — kill switch " +
-                            "menahan internet. Ketuk " +
-                            "DISCONNECT untuk melepas blokir " +
-                            "dan memakai internet biasa."
+                        "Terputus • internet ditahan kill switch"
                     },
                     if (firstConnect) {
                         PawStatus.YELLOW
@@ -1065,8 +1065,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             // untuk coba ulang sesudah jeda: tetap
             // foreground, notifikasi jangan dihapus.
             updateNotification(
-                "Sambung ulang gagal, menunggu jeda " +
-                    "coba ulang..."
+                "Sambung ulang gagal • menunggu"
             )
             return
         }
@@ -1087,9 +1086,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             !autoPingUserStop.get()
         ) {
             updateNotification(
-                "Tunnel terputus — kill switch menahan " +
-                    "internet. Ketuk DISCONNECT untuk " +
-                    "melepas blokir dan memakai internet biasa.",
+                "Terputus • internet ditahan kill switch",
                 PawStatus.RED
             )
             return
@@ -1180,15 +1177,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             )
             updateNotification(
                 if (killSwitchFd != null) {
-                    "Tunnel terputus — kill switch menahan " +
-                        "internet. Sambung ulang otomatis " +
-                        "percobaan $attempt/$maxAttempts. " +
-                        "Ketuk DISCONNECT untuk melepas " +
-                        "blokir dan memakai internet biasa."
+                    "Terputus • menyambung ulang " +
+                        "$attempt/$maxAttempts"
                 } else {
-                    "Tunnel terputus — sambung ulang " +
-                        "otomatis percobaan " +
-                        "$attempt/$maxAttempts..."
+                    "Terputus • menyambung ulang " +
+                        "$attempt/$maxAttempts"
                 }
             )
             var sleptMs = 0L
@@ -1730,7 +1723,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.PINK
                     )
                 )
-                updateNotification("Menghubungkan ulang OpenVPN...")
+                updateNotification("Menghubungkan ulang…")
             }
         }
     }
@@ -3150,7 +3143,19 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         paw: PawStatus = PawStatus.YELLOW
     ): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(CHANNEL_ID, "Luwaklieuk Tunnel", NotificationManager.IMPORTANCE_LOW)
+            // v0.2.55 (pilihan conk): kepentingan normal
+            // supaya ikon telapak kaki tampil di status
+            // bar, tapi tanpa suara/getar/lencana dan
+            // tanpa bunyi ulang (setOnlyAlertOnce).
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Luwaklieuk Tunnel",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            }
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
         // Ketuk notifikasi membuka app (bukan notifikasi mati).
@@ -3182,12 +3187,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             builder.setColorized(true)
         }
+        // v0.2.55 notifikasi ringkas (mock conk): satu
+        // baris status saja. Judul dobel dan gaya
+        // teks-besar yang mengembang dihapus supaya
+        // hemat tempat di panel notifikasi.
         return builder
-            .setContentTitle("Luwaklieuk Tunnel")
-            .setContentText(tr(text))
-            .setStyle(
-                Notification.BigTextStyle().bigText(tr(text))
-            )
+            .setContentTitle(tr(text))
             .setSmallIcon(
                 when (paw) {
                     PawStatus.GREEN -> R.drawable.ic_paw_green
@@ -3203,6 +3208,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }
             )
             .setContentIntent(contentIntent)
+            .setPriority(Notification.PRIORITY_DEFAULT)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(
@@ -3214,7 +3220,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     private fun startForegroundWithNotification(config: LuwakConfig) {
-        val text = "Menghubungkan ${config.mode.label}"
+        val text = "Menghubungkan…"
         notificationBaseText = text
         lastPostedNotificationText = text
         lastPostedPawStatus = PawStatus.YELLOW
@@ -3372,7 +3378,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 )
                 updateNotification(
-                    connectedNotificationText(config) + " • internet OK",
+                    connectedNotificationText(config),
                     PawStatus.GREEN
                 )
             } else {
@@ -3387,8 +3393,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 )
                 updateNotification(
-                    connectedNotificationText(config) +
-                        " • tes internet gagal, lihat log",
+                    "Terhubung • internet belum terbukti",
                     PawStatus.YELLOW
                 )
             }
@@ -3445,7 +3450,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             Triple(mode, fwd, fd)
         }
         stopStatsPolling()
-        updateNotification("Memutuskan koneksi...")
+        updateNotification("Memutuskan…")
         // Teardown asinkron tanpa ANR: stopTunnel dipanggil
         // dari main thread (ACTION_STOP/onDestroy/onRevoke)
         // dan stop engine native (OpenVPN menunggu core
@@ -4290,8 +4295,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         finalizeHistory("Sambung ulang otomatis (Auto Ping)")
         stopStatsPolling()
         updateNotification(
-            "Auto Ping: menyambung ulang tunnel " +
-                "(percobaan $attempt/$AUTO_PING_MAX_RECONNECT_ATTEMPTS)..."
+            "Menyambung ulang " +
+                "$attempt/$AUTO_PING_MAX_RECONNECT_ATTEMPTS"
         )
         try { snapshot.first?.stop() } catch (_: Exception) { }
         try { snapshot.second?.close() } catch (_: Exception) { }
@@ -4557,8 +4562,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         )
                         sessionConfig?.let { cfg ->
                             updateNotification(
-                                connectedNotificationText(cfg) +
-                                    " • internet OK",
+                                connectedNotificationText(cfg),
                                 PawStatus.GREEN
                             )
                         }
@@ -4572,9 +4576,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         )
                         sessionConfig?.let { cfg ->
                             updateNotification(
-                                connectedNotificationText(cfg) +
-                                    " • internet lemah, " +
-                                    "belum terbukti jalan",
+                                "Terhubung • internet lemah",
                                 PawStatus.YELLOW
                             )
                         }

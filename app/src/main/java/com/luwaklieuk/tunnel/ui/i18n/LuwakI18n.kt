@@ -510,6 +510,30 @@ object LuwakI18n {
         Regex("^kode (\\d+)$").matchEntire(text)?.let {
             return "code ${it.groupValues[1]}"
         }
+        // v0.2.55 notifikasi ringkas satu baris.
+        when (text) {
+            "Menghubungkan…" -> return "Connecting…"
+            "Menghubungkan ulang…" -> return "Reconnecting…"
+            "Memutuskan…" -> return "Disconnecting…"
+            "Terputus • internet ditahan kill switch" ->
+                return "Disconnected • internet held by kill switch"
+            "Sambung ulang gagal • menunggu" ->
+                return "Reconnect failed • waiting"
+            "Terhubung • internet belum terbukti" ->
+                return "Connected • internet not proven yet"
+            "Terhubung • internet lemah" ->
+                return "Connected • weak internet"
+        }
+        Regex("^Terputus • menyambung ulang (\\d+)/(\\d+)$")
+            .matchEntire(text)?.let {
+                return "Disconnected • reconnecting " +
+                    "${it.groupValues[1]}/${it.groupValues[2]}"
+            }
+        Regex("^Menyambung ulang (\\d+)/(\\d+)$")
+            .matchEntire(text)?.let {
+                return "Reconnecting " +
+                    "${it.groupValues[1]}/${it.groupValues[2]}"
+            }
         Regex("^Terhubung • (.+)$").matchEntire(text)?.let {
             return "Connected • ${it.groupValues[1]}"
         }

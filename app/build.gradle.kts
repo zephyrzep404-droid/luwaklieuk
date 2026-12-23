@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 254
-        versionName = "0.2.54" // Auto Ping rapi + diet logo WebP lossless (mock conk)
+        versionCode = 255
+        versionName = "0.2.55" // Notifikasi ringkas + ikon kaki status bar (mock conk)
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
