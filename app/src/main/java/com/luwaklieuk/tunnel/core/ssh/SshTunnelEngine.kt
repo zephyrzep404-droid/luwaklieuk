@@ -54,6 +54,50 @@ import java.net.Socket
  * menjalankannya di thread background (LuwakVpnService sudah
  * begitu). stop() memutus SOCKS + session JSch.
  */
+
+/**
+ * Sebab gagal SSH ringkas Indonesia (koreksi mock
+ * v0.2.51): alamat/port mentah dari pesan JSch/socket
+ * ("failed to connect to /x (port ..) from /y (port ..)
+ * after 15000ms") tidak masuk log; sebabnya saja yang
+ * dipertahankan. Auth/host-key tetap jelas apa adanya.
+ * Kata kunci Inggris dipertahankan dalam kurung supaya
+ * klasifikasi retry handshake tidak berubah.
+ */
+internal fun conciseSshFailure(raw: String): String {
+    val lower = raw.lowercase()
+    return when {
+        "failed to connect" in lower -> {
+            val ms = Regex("after (\\d+)ms").find(lower)
+                ?.groupValues?.get(1)?.toLongOrNull()
+            if (ms != null && ms >= 1000) {
+                "server tidak menjawab dalam " +
+                    "${ms / 1000} detik (timeout connect)"
+            } else {
+                "server tidak menjawab (timeout connect)"
+            }
+        }
+        "read timed out" in lower ->
+            "server tidak menjawab (read timed out)"
+        "auth fail" in lower ||
+            "authentication failed" in lower ->
+            "Auth gagal — username/password ditolak " +
+                "server (Auth fail)"
+        "connection refused" in lower ->
+            "server menolak koneksi (connection refused)"
+        "network is unreachable" in lower ->
+            "jaringan tidak terjangkau " +
+                "(network is unreachable)"
+        "connection reset" in lower ->
+            "koneksi direset server/jaringan " +
+                "(connection reset)"
+        "socket is closed" in lower ->
+            "koneksi ditutup sebelum SSH masuk " +
+                "(socket is closed)"
+        else -> raw
+    }
+}
+
 abstract class SshTunnelEngine : BaseTunnelEngine() {
 
     @Volatile
@@ -285,8 +329,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             "closed by foreign host", "connection reset",
             "broken pipe", "eof",
             "sebelum banner ssh",
-            "failed to connect",
-            "connection refused", "network is unreachable",
+            "failed to connect", "tidak menjawab",
+            "connection refused", "menolak koneksi",
+            "network is unreachable", "tidak terjangkau",
             "session is down", "invalid server's version string"
         ).any { it in lower }
     }
@@ -443,7 +488,13 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                 rawReason + " — server menutup koneksi " +
                     "sebelum SSH masuk; cek SNI/port dan " +
                     "akun masih aktif, atau coba server lain"
-            } else rawReason
+            } else if (hostKeyRepo.failureReason != null) {
+                // Pesan host-key membawa panduan reset
+                // lengkap: jangan diringkas.
+                rawReason
+            } else {
+                conciseSshFailure(rawReason)
+            }
             onLog(LogLine("Connection failed: $reason", LogKind.PINK))
             EngineResult.Failed(reason)
         }

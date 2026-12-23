@@ -378,9 +378,12 @@ class TofuHostKeyRepository(
             if (sameKey) {
                 onLog(
                     LogLine(
-                        "Host key SSH cocok untuk $displayTarget: " +
-                            "$fingerprint ($keyType) — sama dengan " +
-                            "yang tersimpan sejak " +
+                        // Log ringkas: fingerprint penuh
+                        // tidak diulang tiap connect;
+                        // pertama kali + BERUBAH tetap
+                        // menampilkan fingerprint penuh.
+                        "Host key SSH cocok untuk $displayTarget " +
+                            "— sama dengan yang tersimpan sejak " +
                             SshHostKeyStore.formatFirstSeen(
                                 stored.firstSeenMillis
                             ) + ".",

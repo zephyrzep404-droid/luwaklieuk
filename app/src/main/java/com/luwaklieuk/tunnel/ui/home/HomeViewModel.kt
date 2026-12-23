@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.luwaklieuk.tunnel.core.LogCompactor
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelConfig
@@ -967,7 +968,12 @@ class HomeViewModel(application: Application) :
 
     private fun appendLog(line: LogLine) {
         showingInitialLogs = false
-        _uiState.update { it.copy(logs = pruneLogs(it.logs + line)) }
+        // Log ringkas (koreksi mock v0.2.51): SOCKS
+        // channel ditolak berulang digabung satu baris
+        // hitungan; baris lain apa adanya.
+        _uiState.update {
+            it.copy(logs = pruneLogs(LogCompactor.append(it.logs, line)))
+        }
     }
     private fun notice(text: String) {
         _uiState.update { it.copy(notice = text) }

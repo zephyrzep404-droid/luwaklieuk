@@ -22,23 +22,23 @@ dokumentasi. Mulai dari [CONTRIBUTING.md](CONTRIBUTING.md), buka Issue
 memakai template, atau langsung fork dan kirim PR satu fokus. Kritik dan
 saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
 
-> **Status sekarang (koreksi mock v0.2.50): kode kandidat
-> v0.2.51 (versionCode 251)** — aurora full seluruh kartu
-> banner, keterangan titik status dihapus, notifikasi
-> kill switch tidak nyangkut sesudah gagal final, blok
-> peringatan panjang keluar dari log (dialog tetap). Ini **kandidat, bukan rilis publik**:
+> **Status sekarang (koreksi mock v0.2.51): kode kandidat
+> v0.2.52 (versionCode 252)** — garis hijau DISCONNECT
+> lebih menyala putaran 2,4 detik, drawer mode rapi,
+> log mini hanya teks perlu detail ringkas, kill switch
+> lepas sendiri sesudah sambung ulang habis. Ini **kandidat, bukan rilis publik**:
 > release publik dan manifest `update.json` masih
 > **v0.2.30 (versionCode 230) arm64**. Jangan menganggap
-> v0.2.51 sudah dirilis ke publik sampai release workflow
+> v0.2.52 sudah dirilis ke publik sampai release workflow
 > manual dijalankan pemilik, APK release-nya terukur dan
 > terverifikasi, lalu manifest diperbarui.
 >
-> Versi sebelumnya, **v0.2.50, hijau di CI run 272**
-> (debug arm64 **41.074.365 byte**). Batch 1–6 audit
+> Versi sebelumnya, **v0.2.51, hijau di CI run 273**
+> (debug arm64 **41.075.229 byte**). Batch 1–6 audit
 > **43 point selesai dibangun** pada v0.2.45–v0.2.50;
 > **tes HP gabungan versi terakhir masih utang** — selesai
 > dibangun di CI bukan berarti sudah terbukti di HP.
-> Ukuran release v0.2.51 **belum terukur** sampai Run
+> Ukuran release v0.2.52 **belum terukur** sampai Run
 > workflow manual dijalankan.
 >
 > **10 dari 12 mode punya engine nyata** (SSH Direct/
@@ -366,7 +366,7 @@ lewat secret CI (`LUWAK_*`, panduan
 `docs/SIGNING_RILIS.md`); tanpa secret itu hasil release
 tidak bertanda tangan rilis dan jangan didistribusikan.
 Release publik yang tercatat di `update.json` masih
-v0.2.30/230 arm64; ukuran release kandidat v0.2.51
+v0.2.30/230 arm64; ukuran release kandidat v0.2.52
 belum terukur sampai Run workflow manual dijalankan
 pemilik (lihat status di atas).
 

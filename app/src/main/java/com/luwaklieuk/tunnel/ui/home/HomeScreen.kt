@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luwaklieuk.tunnel.core.LogCompactor
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogSanitizer
 import com.luwaklieuk.tunnel.core.LogLine
@@ -854,7 +855,11 @@ private fun LogOverlayPanel(
             AppSettingsStore.readAutoPingMasterEnabled(context)
         )
     }
-    val lastLogs = logs.takeLast(count)
+    // Log mini ringkas (tambahan conk 0.2.52): hanya
+    // teks perlu/jelas yang tampil; log penuh tetap
+    // utuh untuk Salin/Ekspor.
+    val lastLogs = LogCompactor.miniDisplay(logs)
+        .takeLast(count)
     // Panel kosong (sebaiknya audit ulang): aksi log
     // dan pilihan jumlah baris nonaktif sampai ada
     // log nyata. Switch Auto Ping TIDAK ikut mati —

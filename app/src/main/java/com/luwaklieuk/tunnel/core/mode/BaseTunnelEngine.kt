@@ -1,6 +1,5 @@
 package com.luwaklieuk.tunnel.core.mode
 
-import com.luwaklieuk.tunnel.BuildConfig
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
@@ -23,8 +22,10 @@ import com.luwaklieuk.tunnel.core.config.LuwakConfig
 abstract class BaseTunnelEngine : TunnelEngine {
 
     protected fun logInit(config: LuwakConfig, onLog: (LogLine) -> Unit) {
-        onLog(LogLine("Luwaklieuk v${BuildConfig.VERSION_NAME} Tunnel", LogKind.NORMAL))
-        onLog(LogLine("Core initialized • Mode: $modeName", LogKind.NORMAL))
+        // Log ringkas (koreksi mock v0.2.51): baris versi +
+        // "Core initialized" berulang tiap percobaan
+        // handshake dibuang — "Connecting • mode" dari
+        // service + "Metode:" di bawah sudah menyebutnya.
         // Metode gabungan 0.1.23: sebut apa adanya, termasuk
         // mana yang nyata dipakai engine ini dan mana yang
         // hanya tersimpan.
@@ -157,9 +158,12 @@ abstract class BaseTunnelEngine : TunnelEngine {
                     LogKind.CYAN
                 )
             )
-        } else {
-            onLog(LogLine("Ready to connect to ${config.serverHost} (${config.serverPort})", LogKind.CYAN))
         }
+        // "Ready to connect to host (port)" generik dibuang
+        // (log ringkas): Handshaking + Metode sudah jelas,
+        // alamat mentah tidak perlu berulang tiap percobaan.
+        // Jalur SlowDNS/Psiphon di atas tetap di-log karena
+        // isinya keterangan jalur, bukan pengulangan.
         // Enhanced (nyata sejak 0.1.32): banner SSH dilepas
         // sebelum handshake. Hanya jalur SSH yang punya
         // banner; mode lain dikatakan apa adanya.
@@ -167,11 +171,8 @@ abstract class BaseTunnelEngine : TunnelEngine {
             if (isSsh || slowDnsPath) {
                 onLog(
                     LogLine(
-                        "Enhanced ON: banner SSH server dibaca " +
-                            "& dilepas sebelum handshake (untuk " +
-                            "server yang macet di banner " +
-                            "SSH-2.0-dropbear/OpenSSH setelah " +
-                            "payload)",
+                        "Enhanced ON: banner SSH dilepas " +
+                            "sebelum handshake",
                         LogKind.CYAN
                     )
                 )

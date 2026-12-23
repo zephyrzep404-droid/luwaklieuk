@@ -516,6 +516,22 @@ object LuwakI18n {
         Regex("^Menghubungkan (.+)$").matchEntire(text)?.let {
             return "Connecting ${it.groupValues[1]}"
         }
+        // Koreksi mock v0.2.51: notifikasi reconnect +
+        // kill switch dengan nomor percobaan.
+        Regex("^Tunnel terputus — kill switch menahan internet\\. Sambung ulang otomatis percobaan (\\d+)/(\\d+)\\. Ketuk DISCONNECT untuk melepas blokir dan memakai internet biasa\\.$")
+            .matchEntire(text)?.let {
+                return "Tunnel dropped — the kill switch is " +
+                    "holding internet. Auto reconnect attempt " +
+                    "${it.groupValues[1]}/${it.groupValues[2]}. " +
+                    "Tap DISCONNECT to release the block and " +
+                    "use normal internet."
+            }
+        Regex("^Tunnel terputus — sambung ulang otomatis percobaan (\\d+)/(\\d+)\\.\\.\\.$")
+            .matchEntire(text)?.let {
+                return "Tunnel dropped — auto reconnect " +
+                    "attempt ${it.groupValues[1]}/" +
+                    "${it.groupValues[2]}..."
+            }
         // Banner Konfig dinamis (Batch 4 point 25 lanjutan).
         val legacySuffix = "\n⚠ Konfig terkunci format lama (v1): " +
             "field yang tampil (nama/mode/host/masa berlaku/promo) " +

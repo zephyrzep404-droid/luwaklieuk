@@ -350,8 +350,8 @@ internal fun wrapTls(
     val session = ssl.session
     onLog(
         LogLine(
-            "TLS handshake OK • ${session.protocol} • " +
-                "cipher: ${session.cipherSuite}",
+            // Log ringkas: cipher tidak di-log berulang.
+            "TLS handshake OK • ${session.protocol}",
             LogKind.CYAN
         )
     )

@@ -20,6 +20,9 @@ internal val EN_NOTICE: Map<String, String> = mapOf(
     "Koneksi gagal — lihat log untuk alasannya" to "Connection failed — see the log for the reason",
     "Koneksi terputus — lihat log" to "Connection dropped — see the log",
     "Memutuskan koneksi..." to "Disconnecting...",
+    // Koreksi mock v0.2.51: notifikasi kill switch jelas.
+    "Menghubungkan — kill switch menahan internet sampai tunnel siap. Ketuk DISCONNECT untuk membatalkan." to "Connecting — the kill switch is holding internet until the tunnel is ready. Tap DISCONNECT to cancel.",
+    "Tunnel terputus — kill switch menahan internet. Ketuk DISCONNECT untuk melepas blokir dan memakai internet biasa." to "Tunnel dropped — the kill switch is holding internet. Tap DISCONNECT to release the block and use normal internet.",
     "Membatalkan koneksi..." to "Cancelling the connection...",
     "Sedang memutus koneksi — tunggu sebentar" to "Disconnecting — please wait a moment",
     "Belum ada konfig — impor konfig dulu" to "No config yet — import a config first",

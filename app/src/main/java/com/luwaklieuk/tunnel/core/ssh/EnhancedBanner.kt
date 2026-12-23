@@ -99,23 +99,29 @@ internal fun drainSshBanner(
                 Charsets.UTF_8
             ).trim()
             if (text.startsWith("SSH-")) {
+                // Log ringkas (koreksi mock v0.2.51):
+                // baris pra-banner tidak di-log satu-satu,
+                // cukup hitungannya sekali.
+                if (preBannerLines > 0) {
+                    onLog(
+                        LogLine(
+                            "Enhanced: $preBannerLines baris " +
+                                "pra-banner dibuang sebelum " +
+                                "banner SSH",
+                            LogKind.PINK
+                        )
+                    )
+                }
                 onLog(
                     LogLine(
                         "Enhanced: banner SSH server dilepas " +
-                            "sebelum handshake: $text",
+                            "sebelum handshake",
                         LogKind.CYAN
                     )
                 )
                 return ByteArray(line.size) { line[it] }
             }
             preBannerLines++
-            onLog(
-                LogLine(
-                    "Enhanced: baris pra-banner dibuang: " +
-                        text.ifBlank { "(baris kosong)" }.take(120),
-                    LogKind.PINK
-                )
-            )
             if (preBannerLines >= MAX_PRE_BANNER_LINES) {
                 throw IOException(
                     "Enhanced: lebih dari $MAX_PRE_BANNER_LINES " +

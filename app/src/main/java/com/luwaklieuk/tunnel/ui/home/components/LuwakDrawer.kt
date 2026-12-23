@@ -491,28 +491,30 @@ private fun DrawerModeGrid(
     modeLocked: Boolean,
     onModeSelected: (TunnelMode) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         modes.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 pair.forEach { mode ->
                     val selected = mode == selectedMode
                     val unavailable = !mode.engineReady
                     Row(
                         modifier = Modifier.weight(1f)
-                            // Batch 3 point 14: area ketuk
-                            // chip 40dp -> 48dp.
-                            .heightIn(min = 48.dp)
+                            // Koreksi mock v0.2.51: semua
+                            // chip sama tinggi 52dp (font
+                            // sangat besar boleh tumbuh),
+                            // nama satu baris sejajar.
+                            .heightIn(min = 52.dp)
                             .alpha(
                                 when {
-                                    unavailable -> 0.45f
+                                    unavailable -> 0.55f
                                     modeLocked -> 0.55f
                                     else -> 1f
                                 }
                             )
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(13.dp))
                             .background(
                                 if (selected) LuwakTokens.Gold.copy(alpha = 0.16f)
                                 else LuwakTokens.InnerCard
@@ -520,7 +522,7 @@ private fun DrawerModeGrid(
                             .border(
                                 if (selected) 2.dp else 1.dp,
                                 if (selected) LuwakTokens.GoldSolid else LuwakTokens.CardBorder,
-                                RoundedCornerShape(10.dp)
+                                RoundedCornerShape(13.dp)
                             )
                             // Batch 3 point 14: selectable
                             // (peran radio + keadaan
@@ -536,33 +538,34 @@ private fun DrawerModeGrid(
                             ) {
                                 onModeSelected(mode)
                             }
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Image(
                             painter = painterResource(R.drawable.luwak_logo),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(20.dp)
                                 .clip(CircleShape)
                                 .border(1.dp, LuwakTokens.Gold, CircleShape)
                         )
                         Text(
-                            // Batch 3 point 15: nama mode
-                            // TIDAK boleh terpotong badge
-                            // DIPILIH/BELUM di chip 2 kolom
-                            // (mis. "SSH Websocket") —
-                            // boleh membungkus 2 baris,
-                            // ellipsis hanya pengaman HP
-                            // sangat sempit. Font 10sp ->
-                            // 10,5sp.
+                            // Koreksi mock v0.2.51: nama
+                            // mode SATU baris sejajar,
+                            // tidak lagi membungkus
+                            // ("SSH" di atas "SSL/TLS").
+                            // Badge dikecilkan supaya nama
+                            // + badge muat; ellipsis hanya
+                            // pengaman HP/font sangat besar.
                             tr(mode.drawerLabel()),
                             color = LuwakTokens.White,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2,
+                            maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(start = 5.dp)
+                            modifier = Modifier.weight(1f)
+                                .padding(start = 6.dp, end = 4.dp)
                         )
                         // Badge DIPILIH (dulu AKTIF yang
                         // menyesatkan: menandai mode
@@ -596,11 +599,10 @@ private fun DrawerModeBadge(label: String) {
     Text(
         tr(label),
         color = LuwakTokens.Gold,
-        // 0.2.37 (sisa audit 26): badge 7,5sp terlalu
-        // kecil dibaca; Batch 3 point 15: 9sp -> 10sp
-        // (nama mode sekarang boleh membungkus 2 baris,
-        // jadi badge lebih besar tidak memotong nama).
-        fontSize = 10.sp,
+        // Koreksi mock v0.2.51: badge kecil 8,5sp di
+        // kanan supaya tidak menabrak/memotong nama
+        // mode satu baris (mock badge 8,5px).
+        fontSize = 8.5.sp,
         fontWeight = FontWeight.ExtraBold,
         maxLines = 1,
         softWrap = false,
@@ -610,7 +612,7 @@ private fun DrawerModeBadge(label: String) {
                 1.dp, LuwakTokens.GoldSolid,
                 RoundedCornerShape(99.dp)
             )
-            .padding(horizontal = 4.dp, vertical = 1.dp)
+            .padding(horizontal = 6.dp, vertical = 3.dp)
     )
 }
 

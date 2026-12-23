@@ -650,8 +650,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 )
                 updateNotification(
-                    "Kill switch aktif — internet diblokir, " +
-                        "tunnel terputus"
+                    if (firstConnect) {
+                        "Menghubungkan — kill switch menahan " +
+                            "internet sampai tunnel siap. " +
+                            "Ketuk DISCONNECT untuk membatalkan."
+                    } else {
+                        "Tunnel terputus — kill switch " +
+                            "menahan internet. Ketuk " +
+                            "DISCONNECT untuk melepas blokir " +
+                            "dan memakai internet biasa."
+                    }
                 )
             } else {
                 TunnelLogBus.emit(
@@ -673,6 +681,28 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 )
             )
         }
+    }
+
+    /**
+     * Koreksi mock v0.2.51: percobaan sambung ulang habis
+     * / konfig kedaluwarsa di tengah reconnect = blokir
+     * kill switch + notifikasi dilepas sendiri, internet
+     * kembali lewat jaringan biasa. Selama reconnect
+     * masih jalan blokir tetap (guna kill switch), dan
+     * kill-switch-saja tanpa sambung ulang otomatis tetap
+     * menahan sampai DISCONNECT manual (keputusan lama).
+     */
+    private fun releaseKillSwitchAndStop(
+        startId: Int,
+        logText: String
+    ) {
+        if (killSwitchFd != null) {
+            TunnelLogBus.emit(LogLine(logText, LogKind.PINK))
+        }
+        closeKillSwitchFd()
+        cancelTunnelNotification()
+        setState(ConnectionState.DISCONNECTED)
+        stopSelf(startId)
     }
 
     private fun closeKillSwitchFd() {
@@ -1051,8 +1081,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             !autoPingUserStop.get()
         ) {
             updateNotification(
-                "Kill switch aktif — internet diblokir, " +
-                    "tunnel terputus"
+                "Tunnel terputus — kill switch menahan " +
+                    "internet. Ketuk DISCONNECT untuk " +
+                    "melepas blokir dan memakai internet biasa."
             )
             return
         }
@@ -1126,17 +1157,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.PINK
                     )
                 )
-                if (killSwitchFd != null) {
-                    updateNotification(
-                        "Kill switch aktif — internet " +
-                            "diblokir, konfig kedaluwarsa"
-                    )
-                    setState(ConnectionState.DISCONNECTED)
-                } else {
-                    cancelTunnelNotification()
-                    setState(ConnectionState.DISCONNECTED)
-                    stopSelf(startId)
-                }
+                releaseKillSwitchAndStop(
+                    startId,
+                    "Kill switch dilepas: konfig kedaluwarsa, " +
+                        "internet kembali lewat jaringan biasa"
+                )
                 return
             }
             TunnelLogBus.emit(
@@ -1147,8 +1172,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 )
             )
             updateNotification(
-                "Tunnel terputus — sambung ulang otomatis " +
-                    "$attempt/$maxAttempts..."
+                if (killSwitchFd != null) {
+                    "Tunnel terputus — kill switch menahan " +
+                        "internet. Sambung ulang otomatis " +
+                        "percobaan $attempt/$maxAttempts. " +
+                        "Ketuk DISCONNECT untuk melepas " +
+                        "blokir dan memakai internet biasa."
+                } else {
+                    "Tunnel terputus — sambung ulang " +
+                        "otomatis percobaan " +
+                        "$attempt/$maxAttempts..."
+                }
             )
             var sleptMs = 0L
             while (sleptMs < 5_000L) {
@@ -1241,19 +1275,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 LogKind.PINK
             )
         )
-        if (killSwitchFd != null) {
-            // Kill switch tetap memblokir sampai user
-            // memutuskan sendiri.
-            updateNotification(
-                "Kill switch aktif — internet diblokir, " +
-                    "sambung ulang gagal"
-            )
-            setState(ConnectionState.DISCONNECTED)
-        } else {
-            cancelTunnelNotification()
-            setState(ConnectionState.DISCONNECTED)
-            stopSelf(startId)
-        }
+        // Koreksi mock v0.2.51: percobaan habis = blokir
+        // + notifikasi dilepas sendiri, tidak nyangkut
+        // menunggu DISCONNECT manual.
+        releaseKillSwitchAndStop(
+            startId,
+            "Kill switch dilepas: sambung ulang gagal " +
+                "$maxAttempts kali, internet kembali lewat " +
+                "jaringan biasa"
+        )
     }
 
     /**
@@ -3135,6 +3165,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         return builder
             .setContentTitle("Luwaklieuk Tunnel")
             .setContentText(tr(text))
+            .setStyle(
+                Notification.BigTextStyle().bigText(tr(text))
+            )
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentIntent(contentIntent)
             .setOngoing(true)
@@ -3456,7 +3489,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 }
                 TunnelLogBus.emit(
                     LogLine(
-                        "Status: Idle • Waiting for user action...",
+                        "Status: diam • menunggu CONNECT",
                         LogKind.PINK
                     )
                 )
@@ -4151,20 +4184,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.PINK
                     )
                 )
-                // Percobaan habis. Kill switch masih
-                // memblokir: service tetap foreground
-                // sampai user memutuskan; tanpa kill
-                // switch service benar-benar berhenti.
-                if (killSwitchFd != null) {
-                    updateNotification(
-                        "Kill switch aktif — internet " +
-                            "diblokir, sambung ulang gagal"
-                    )
-                    setState(ConnectionState.DISCONNECTED)
-                } else {
-                    cancelTunnelNotification()
-                    stopSelf(startId)
-                }
+                // Percobaan habis (koreksi mock v0.2.51):
+                // blokir kill switch + notifikasi dilepas
+                // sendiri, sama seperti jalur putus tak
+                // terduga.
+                releaseKillSwitchAndStop(
+                    startId,
+                    "Kill switch dilepas: sambung ulang " +
+                        "gagal, internet kembali lewat " +
+                        "jaringan biasa"
+                )
                 return
             }
         }

@@ -68,9 +68,10 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * teks tombol — kode tebakan teks lama dihapus.
  *
  * Garis keliling: DISCONNECTED emas tipis 2dp diam.
- * CONNECTED hijau menyala sekitar 4dp, cahayanya
- * berjalan pelan mengitari kolom (satu putaran
- * ~3,2 detik) di atas garis hijau redup penuh.
+ * CONNECTED hijau menyala #00FF66 sekitar 4dp,
+ * cahayanya berjalan mengitari kolom (satu putaran
+ * ~2,4 detik, koreksi mock v0.2.51) di atas garis
+ * hijau redup penuh dengan cahaya luar lebih lebar.
  * Point 17 Batch 3: animasi hijau HANYA dibuat saat
  * CONNECTED + animasi sistem hidup; selain itu tidak
  * ada transisi berjalan sama sekali. Animasi sistem
@@ -120,7 +121,7 @@ fun ConnectButton(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(3200, easing = LinearEasing),
+                animation = tween(2400, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "connectRingPhase"
@@ -139,8 +140,8 @@ fun ConnectButton(
                 elevation = 12.dp,
                 shape = shape,
                 clip = false,
-                ambientColor = if (connected) Color(0xFF22C55E) else LuwakTokens.Cyan,
-                spotColor = if (connected) Color(0xFF22C55E) else LuwakTokens.Pink
+                ambientColor = if (connected) Color(0xFF00FF66) else LuwakTokens.Cyan,
+                spotColor = if (connected) Color(0xFF00FF66) else LuwakTokens.Pink
             ),
         contentPadding = PaddingValues(0.dp),
         shape = shape,
@@ -172,7 +173,17 @@ fun ConnectButton(
                             )
                         )
                     }
-                    val bright = Color(0xFF4ADE80)
+                    val bright = Color(0xFF00FF66)
+                    // Cahaya luar lebar (mock: drop-shadow
+                    // hijau) digambar sebagai stroke lebih
+                    // tebal transparan di bawah garis utama.
+                    drawPath(
+                        path, bright.copy(alpha = 0.28f),
+                        style = Stroke(
+                            width = stroke * 2.2f,
+                            cap = StrokeCap.Round
+                        )
+                    )
                     if (!animateRing) {
                         drawPath(
                             path, bright,
@@ -180,7 +191,7 @@ fun ConnectButton(
                         )
                     } else {
                         drawPath(
-                            path, bright.copy(alpha = 0.45f),
+                            path, Color(0xFF00C853).copy(alpha = 0.55f),
                             style = Stroke(width = stroke, cap = StrokeCap.Round)
                         )
                         val measure = PathMeasure()
@@ -189,7 +200,7 @@ fun ConnectButton(
                         val segment = Path()
                         // Fase dibaca di fase gambar saja.
                         val start = phaseState.value * length
-                        val segLen = length * 0.30f
+                        val segLen = length * 0.38f
                         if (start + segLen <= length) {
                             measure.getSegment(start, start + segLen, segment, true)
                         } else {
@@ -199,7 +210,14 @@ fun ConnectButton(
                             segment.addPath(rest)
                         }
                         drawPath(
-                            segment, Color(0xFFBBF7D0),
+                            segment, bright.copy(alpha = 0.55f),
+                            style = Stroke(
+                                width = stroke * 2.0f,
+                                cap = StrokeCap.Round
+                            )
+                        )
+                        drawPath(
+                            segment, Color(0xFFCCFFDD),
                             style = Stroke(width = stroke, cap = StrokeCap.Round)
                         )
                     }
