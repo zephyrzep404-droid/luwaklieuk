@@ -319,7 +319,7 @@ object AutoPingEngine {
             return if (statusLine != null) {
                 Outcome(
                     true,
-                    "HTTP OK • $statusLine • ${ms}ms",
+                    "HTTP OK • ${ms}ms",
                     ms
                 )
             } else {

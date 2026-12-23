@@ -261,7 +261,9 @@ object ConnectivityTest {
                     val statusLine = httpGet(socket, host)
                     val ms = System.currentTimeMillis() - t0
                     if (statusLine != null) {
-                        return true to "HTTP OK • $host • $statusLine • ${ms}ms"
+                        // Status HTTP (mis. 404) tidak masuk log:
+                        // cukup bukti HTTP menjawab + ms.
+                        return true to "HTTP OK • $host • ${ms}ms"
                     }
                     lastError = "$host tidak membalas HTTP"
                 }
@@ -285,7 +287,9 @@ object ConnectivityTest {
                     val statusLine = httpGet(socket, host)
                     val ms = System.currentTimeMillis() - t0
                     if (statusLine != null) {
-                        return true to "HTTP OK • $host • $statusLine • ${ms}ms"
+                        // Status HTTP (mis. 404) tidak masuk log:
+                        // cukup bukti HTTP menjawab + ms.
+                        return true to "HTTP OK • $host • ${ms}ms"
                     }
                     lastError = "$host tidak membalas HTTP"
                 }

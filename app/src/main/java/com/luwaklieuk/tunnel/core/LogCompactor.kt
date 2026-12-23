@@ -70,7 +70,11 @@ object LogCompactor {
         }
 
     private fun miniText(text: String): String? {
-        val t = text.trim()
+        // Status HTTP (mis. "HTTP/1.0 404 Not Found")
+        // tidak tampil di log mini (tambahan conk).
+        val t = text.trim().replace(
+            Regex(" • HTTP/\\d\\.\\d \\d{3}[^•]*"), ""
+        )
         return when {
             t.startsWith("TERHUBUNG") ->
                 if (t.contains("internet OK")) {
