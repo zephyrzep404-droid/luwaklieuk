@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 248
-        versionName = "0.2.48" // Batch 4 English point 23-29 (coba build lagi, run 269 merah layanan cache)
+        versionCode = 249
+        versionName = "0.2.49" // Batch 5 release point 30-37,40,41
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -120,6 +120,47 @@ android {
                     "docs/SIGNING_RILIS.md), atau build " +
                     "debug saja: assembleDebug."
             )
+        }
+    }
+    // Batch 5 point 36 (0.2.49): singkatan task Gradle
+    // lokal (mis. `gradle aR` = assembleRelease) lolos
+    // dari cek nama task di atas karena nama yang
+    // diketik bukan nama penuh. Cek kedua di task graph:
+    // bila graph benar-benar memuat task pemaket release,
+    // secret wajib lengkap, apa pun singkatan yang
+    // diketik. CI memakai nama penuh dan sudah tertangkap
+    // cek pertama; ini menutup celah lokal saja.
+    // test/lint release tidak memuat task pemaket ini,
+    // jadi tetap tidak butuh secret.
+    gradle.taskGraph.whenReady {
+        val packagingTasks = setOf(
+            "assembleRelease", "bundleRelease",
+            "packageRelease", "signRelease",
+            "installRelease"
+        )
+        val inGraph = allTasks.any {
+            it.project == project &&
+                it.name in packagingTasks
+        }
+        if (inGraph) {
+            val missing = releaseSigningEnv
+                .filterValues { it.isNullOrBlank() }
+                .keys
+            if (missing.isNotEmpty()) {
+                throw GradleException(
+                    "Build release dibatalkan: secret " +
+                        "signing belum lengkap, yang " +
+                        "kosong: " +
+                        missing.joinToString(", ") +
+                        ". Task pemaket release ada di " +
+                        "task graph (termasuk lewat " +
+                        "singkatan task), jadi build " +
+                        "dihentikan supaya tidak " +
+                        "menghasilkan APK unsigned. " +
+                        "Panduan docs/SIGNING_RILIS.md, " +
+                        "atau build debug: assembleDebug."
+                )
+            }
         }
     }
     val releaseKeystoreFile =
@@ -223,6 +264,22 @@ android {
         compose = true
     }
 
+    // Batch 5 point 41 (0.2.49): lint masuk CI sebagai
+    // baseline laporan dulu, bukan gerbang merah:
+    // abortOnError=false supaya temuan lama tidak
+    // memblokir batch; laporan lint tetap dihasilkan
+    // dan bisa dibaca. lintDebug diikat ke
+    // testDebugUnitTest di bawah supaya CI yang ada
+    // (test + assembleDebug) menjalankannya tanpa
+    // edit workflow. checkReleaseBuilds=false: lint
+    // release tidak memperlambat/menggagalkan rilis.
+    lint {
+        abortOnError = false
+        warningsAsErrors = false
+        checkReleaseBuilds = false
+        checkDependencies = false
+    }
+
     // Hysteria2 + SlowDNS memakai biner client sebagai
     // subprocess (libhysteria.so diunduh task downloadHysteria,
     // libdnstt.so dibangun dari source task buildDnstt, keduanya
@@ -296,42 +353,239 @@ android {
     ndkVersion = "27.2.12479018"
 }
 
-// Salin APK universal hasil split ke nama lama yang
-// diambil workflow (app-debug.apk / app-release.apk) dan
-// cetak ukuran tiap split ke log CI sebagai bukti split
-// benar-benar dihasilkan, walau artifact upload belum
-// mengambil file split-nya (perlu edit workflow manual).
+// Batch 5 point 34-35,37 (0.2.49): nama APK hasil
+// build jelas versi + ABI + varian, tanpa duplikat
+// universal bernama lama. Dulu universal disalin ke
+// app-debug.apk/app-release.apk sehingga artefak
+// berisi 4 APK dengan universal dobel dan nama tanpa
+// versi — risiko salah ambil 32/64-bit. Workflow
+// sudah mengambil wildcard *.apk, jadi nama lama
+// tidak dibutuhkan lagi. File DIPINDAH (rename),
+// bukan disalin, jadi tidak ada duplikat isi.
+val appVersionNameForApk =
+    android.defaultConfig.versionName ?: "0.0.0"
+val appVersionCodeForApk =
+    android.defaultConfig.versionCode ?: 0
 for (variant in listOf("debug", "release")) {
-    val copyTask = tasks.register("copyUniversal${variant.replaceFirstChar { it.uppercaseChar() }}Apk") {
-        description = "Copies universal $variant APK to legacy workflow name, prints split sizes"
+    val variantCap =
+        variant.replaceFirstChar { it.uppercaseChar() }
+    val renameTask = tasks.register(
+        "rename${variantCap}Apks"
+    ) {
+        description =
+            "Renames $variant APKs to version+ABI names, prints sizes and SHA256"
         doLast {
             val outDir = File(
                 layout.buildDirectory.get().asFile,
                 "outputs/apk/$variant"
             )
-            val universal = File(outDir, "app-universal-$variant.apk")
-            if (!universal.exists()) {
-                throw GradleException(
-                    "APK universal tidak ditemukan: " +
-                        universal.absolutePath + " isi folder: " +
-                        (outDir.list()?.joinToString(", ") ?: "-")
-                )
-            }
-            universal.copyTo(
-                File(outDir, "app-$variant.apk"), overwrite = true
-            )
-            outDir.listFiles()
+            val apks = outDir.listFiles()
                 ?.filter { it.name.endsWith(".apk") }
                 ?.sortedBy { it.name }
-                ?.forEach {
-                    println("APK $variant ${it.name}: ${it.length()} bytes")
+                ?: emptyList()
+            if (apks.isEmpty()) {
+                throw GradleException(
+                    "Tidak ada APK $variant di " +
+                        outDir.absolutePath
+                )
+            }
+            for (apk in apks) {
+                val abi = when {
+                    apk.name.contains("arm64-v8a") ->
+                        "arm64-v8a"
+                    apk.name.contains("armeabi-v7a") ->
+                        "armeabi-v7a"
+                    apk.name.contains("universal") ->
+                        "universal"
+                    else -> apk.name
+                        .removePrefix("app-")
+                        .removeSuffix("-$variant.apk")
+                        .removeSuffix(".apk")
                 }
+                val target = File(
+                    outDir,
+                    "Luwaklieuk-v$appVersionNameForApk-" +
+                        "$abi-$variant.apk"
+                )
+                if (apk.absolutePath !=
+                    target.absolutePath
+                ) {
+                    if (target.exists()) target.delete()
+                    if (!apk.renameTo(target)) {
+                        apk.copyTo(target, overwrite = true)
+                        apk.delete()
+                    }
+                }
+                println(
+                    "APK $variant ${target.name}: " +
+                        "${target.length()} bytes " +
+                        "sha256=${sha256Hex(target)}"
+                )
+            }
         }
     }
     tasks.matching {
-        it.name == "assemble${variant.replaceFirstChar { c -> c.uppercaseChar() }}"
-    }.configureEach { finalizedBy(copyTask) }
+        it.name == "assemble$variantCap"
+    }.configureEach { finalizedBy(renameTask) }
 }
+
+// Batch 5 point 34+37 (0.2.49): verifikasi artefak
+// release di dalam build sendiri, supaya workflow
+// manual yang ada (assembleRelease) otomatis gagal
+// merah bila artefak tidak layak rilis, tanpa edit
+// workflow: apksigner verify lolos, sertifikat BUKAN
+// debug, zipalign lolos, versionCode/Name cocok,
+// ABI terbaca, tidak debuggable, ukuran + SHA256
+// tiap file dicetak ke log (ukuran release terukur
+// dari artefak release beneran, bukan tebakan debug).
+val verifyReleaseArtifacts by tasks.registering {
+    description =
+        "Verifies release APK signing, alignment, version, ABI; prints size and SHA256"
+    dependsOn("renameReleaseApks")
+    doLast {
+        val outDir = File(
+            layout.buildDirectory.get().asFile,
+            "outputs/apk/release"
+        )
+        val apks = outDir.listFiles()
+            ?.filter { it.name.endsWith(".apk") }
+            ?.sortedBy { it.name }
+            ?: emptyList()
+        if (apks.isEmpty()) {
+            throw GradleException(
+                "Verifikasi release gagal: tidak ada " +
+                    "APK release di ${outDir.absolutePath}"
+            )
+        }
+        val sdkDir = listOf(
+            System.getenv("ANDROID_HOME"),
+            System.getenv("ANDROID_SDK_ROOT")
+        ).firstOrNull { !it.isNullOrBlank() }
+            ?.let { File(it) }
+            ?: File(
+                System.getProperty("user.home"),
+                "Android/Sdk"
+            )
+        val buildTools = File(sdkDir, "build-tools")
+            .listFiles()
+            ?.filter { it.isDirectory }
+            ?.maxByOrNull { it.name }
+            ?: throw GradleException(
+                "Verifikasi release gagal: build-tools " +
+                    "tidak ditemukan di $sdkDir"
+            )
+        fun tool(name: String): File {
+            val f = File(buildTools, name)
+            if (!f.exists()) {
+                throw GradleException(
+                    "Verifikasi release gagal: $name " +
+                        "tidak ada di $buildTools"
+                )
+            }
+            return f
+        }
+        fun runTool(
+            vararg command: String
+        ): Pair<Int, String> {
+            val process = ProcessBuilder(*command)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream
+                .bufferedReader().readText()
+            val exit = process.waitFor()
+            return exit to output
+        }
+        for (apk in apks) {
+            val (signExit, signOut) = runTool(
+                tool("apksigner").absolutePath,
+                "verify", "--verbose",
+                "--print-certs", apk.absolutePath
+            )
+            if (signExit != 0) {
+                throw GradleException(
+                    "Verifikasi release gagal: " +
+                        "apksigner menolak ${apk.name}\n" +
+                        signOut
+                )
+            }
+            if (signOut.contains(
+                    "Android Debug", ignoreCase = true
+                )
+            ) {
+                throw GradleException(
+                    "Verifikasi release gagal: " +
+                        "${apk.name} ditandatangani " +
+                        "sertifikat DEBUG, bukan rilis"
+                )
+            }
+            val (alignExit, alignOut) = runTool(
+                tool("zipalign").absolutePath,
+                "-c", "-p", "4", apk.absolutePath
+            )
+            if (alignExit != 0) {
+                throw GradleException(
+                    "Verifikasi release gagal: " +
+                        "zipalign menolak ${apk.name}\n" +
+                        alignOut
+                )
+            }
+            val (badgeExit, badgeOut) = runTool(
+                tool("aapt").absolutePath,
+                "dump", "badging", apk.absolutePath
+            )
+            if (badgeExit != 0) {
+                throw GradleException(
+                    "Verifikasi release gagal: aapt " +
+                        "tidak bisa membaca ${apk.name}\n" +
+                        badgeOut
+                )
+            }
+            if (badgeOut.contains(
+                    "application-debuggable"
+                )
+            ) {
+                throw GradleException(
+                    "Verifikasi release gagal: " +
+                        "${apk.name} debuggable"
+                )
+            }
+            val versionOk = badgeOut.contains(
+                "versionCode='$appVersionCodeForApk'"
+            ) && badgeOut.contains(
+                "versionName='$appVersionNameForApk'"
+            )
+            if (!versionOk) {
+                throw GradleException(
+                    "Verifikasi release gagal: versi " +
+                        "${apk.name} tidak cocok " +
+                        "$appVersionNameForApk/" +
+                        "$appVersionCodeForApk\n" +
+                        badgeOut.lineSequence()
+                            .firstOrNull().orEmpty()
+                )
+            }
+            val nativeLine = badgeOut.lineSequence()
+                .firstOrNull {
+                    it.startsWith("native-code:")
+                } ?: ""
+            println(
+                "RELEASE TERverifikasi ${apk.name}: " +
+                    "${apk.length()} bytes " +
+                    "sha256=${sha256Hex(apk)} " +
+                    nativeLine
+            )
+        }
+    }
+}
+tasks.matching { it.name == "assembleRelease" }
+    .configureEach {
+        finalizedBy(verifyReleaseArtifacts)
+    }
+
+// Batch 5 point 41: lintDebug ikut jalan di CI lewat
+// task test yang sudah dipanggil workflow.
+tasks.matching { it.name == "testDebugUnitTest" }
+    .configureEach { dependsOn("lintDebug") }
 
 val decodeLogoResources by tasks.registering {
     description =

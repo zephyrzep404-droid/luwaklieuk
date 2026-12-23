@@ -1,85 +1,79 @@
-# Status build APK (diperbarui untuk v0.1.112 + batch keamanan A di kode, 2026-12-19)
+# Status build APK — kandidat v0.2.49/249 (Batch 5 release, point 40)
 
-**APK debug ADA dan sudah dites di HP pengembang.**
-Versi di kode: **0.1.112 (versionCode 113)**; batch
-keamanan A sesudahnya sudah masuk kode lokal tapi versi
-belum dinaikkan, **belum dibangun CI, belum dites di
-HP**. Jalur build yang terbukti adalah **GitHub
-Actions** (`.github/workflows/build-apk.yml`, JDK 17
-Temurin, SDK 34, NDK 27.2.12479018, Gradle 8.7): push
-ke `main` hanya job debug (`assembleDebug`, artifact
-`luwaklieuk-debug-apk`, path `debug/*.apk`); Run
-workflow manual (`workflow_dispatch`) juga job release
-(`assembleRelease` dengan secret `LUWAK_*`, artifact
-`luwaklieuk-release-apk`, path `release/*.apk`).
-Retensi artifact 14 hari. Workflow lokal sudah
-disinkronkan persis dengan versi di GitHub (edit path
-`*.apk` oleh pemilik repo, terbukti sejak 0.1.111).
+**Status sekarang:** kode kandidat **v0.2.49
+(versionCode 249)**, Batch 5 release point **30–37, 40,
+dan 41**. Ini **kandidat, bukan rilis publik**: release
+publik dan manifest `update.json` masih **v0.2.30
+(versionCode 230) arm64**. Jangan menganggap v0.2.49
+sudah dirilis ke publik sampai release workflow manual
+dijalankan pemilik, APK release-nya terukur dan
+terverifikasi, lalu manifest diperbarui.
 
-Status jujur 0.1.112 + keamanan A (kode):
+Versi sebelumnya, **v0.2.48, hijau di CI run 270**
+(debug arm64 **41.067.605 byte**). Batch 1–4 audit
+**43 point selesai dibangun** pada v0.2.45–v0.2.48;
+**tes HP gabungan versi terakhir masih utang** — selesai
+dibangun di CI bukan berarti sudah terbukti di HP.
+Ukuran release v0.2.49 **belum terukur** sampai Run
+workflow manual dijalankan.
+
+Jalur build yang terbukti adalah **GitHub Actions**
+(`.github/workflows/build-apk.yml`, JDK 17 Temurin,
+SDK 34, NDK 27.2.12479018, Gradle 8.7): push ke `main`
+= **debug + unit test** (`assembleDebug`, artifact
+`luwaklieuk-debug-apk`, path `debug/*.apk`); **Run
+workflow manual** (`workflow_dispatch`) juga membangun
+**release** (`assembleRelease` dengan signing secret
+milik pemilik repo, artifact `luwaklieuk-release-apk`,
+path `release/*.apk`). Retensi artifact 14 hari.
+
+Status jujur kandidat v0.2.49:
 
 - **10 mode engine nyata**: SSH Direct, SSH Websocket,
   SSH SSL/TLS, SSH Payload, V2Ray, SlowDNS, OpenVPN,
-  Shadowsocks, WireGuard, Hysteria2. **2 skeleton**:
-  UDP Custom (client resmi tertutup — fork Hysteria v1
-  ber-obfs/sertifikat hard-coded; butuh source/izin
-  resmi atau akun/server uji) dan Psiphon (fondasi
-  config saja; rencana server sendiri di VPS pengembang
-  dengan core GPL proses terpisah, menunggu VPS siap).
-  CONNECT kedua mode itu gagal presisi, tidak fake.
-- **Terbukti di perangkat pengembang: CONNECT +
-  browsing nyata lewat tunnel SSH TLS/SNI saja** (termasuk
-  IP + provider tampil otomatis). Engine lain baru
-  terbukti kode + build CI hijau, belum semuanya
-  terverifikasi ke server asli di perangkat — "engine
-  nyata" berarti jalur kode tersambung penuh dan gagal
-  jujur, bukan semua sudah dites server asli. Bukti
-  perangkat yang masih ditunggu antara lain: Home
-  0.1.112 vs mock, dua baris IP tunnel/provider benar
-  saat ganti kartu/Wi-Fi/mode pesawat berulang, dan
-  mode-mode lain satu per satu.
-- **Debug vs release**: debug bertanda tangan keystore
-  debug tetap (`app/debug.keystore.b64`, kredensial
-  debug standar) supaya bisa menimpa debug sebelumnya —
-  jangan dibagikan luas. Signing release sudah terbukti
-  di CI (run manual, secret pemilik repo), tetapi build
-  release hasil perbaikan crash R8 (0.1.103) **belum**
-  dibangun ulang manual + dibuka di HP pengembang, jadi
-  release belum dinyatakan siap publik. Pindah
-  debug <-> release wajib uninstall (backup konfig
-  dulu). Belum rilis Play Store (targetSdk 34 — syarat
-  Play saat ini lebih tinggi, plus kewajiban lain:
-  akun Organization + D-U-N-S untuk VpnService, privacy
+  Shadowsocks, WireGuard, Hysteria2. **2 skeleton
+  jujur**: UDP Custom (client resmi tertutup — fork
+  Hysteria v1 ber-obfs/sertifikat hard-coded; butuh
+  source/izin pengembang aslinya atau akun/server uji)
+  dan Psiphon (fondasi config saja; rencana server
+  sendiri di VPS pengembang dengan core GPL proses
+  terpisah, menunggu VPS siap). CONNECT kedua mode itu
+  gagal presisi, tidak pura-pura terhubung.
+- **Terbukti browsing nyata lewat tunnel: SSH SSL/TLS
+  di HP conk** dan **V2Ray VMess gRPC + TLS dari
+  laporan publik**. Mode lain **belum terbukti** ke
+  server asli di perangkat — "engine nyata" berarti
+  jalur kode tersambung penuh dan gagal jujur, bukan
+  semua sudah dites server asli.
+- **Debug vs release**: APK **debug jangan dibagikan
+  luas**. Pindah debug <-> release wajib **uninstall
+  dulu** (tanda tangan beda) dan **backup/ekspor konfig
+  sebelum uninstall** karena konfig ikut terhapus.
+  Release hanya dari Run workflow manual dengan signing
+  secret milik pemilik repo; ukuran release v0.2.49
+  belum terukur sampai workflow manual itu dijalankan.
+  Release publik/`update.json` masih v0.2.30/230 arm64.
+- **Belum rilis Play Store**: **targetSdk 34** — syarat
+  Play saat ini lebih tinggi, plus kewajiban lain
+  (akun Organization + D-U-N-S untuk VpnService, privacy
   policy/Data Safety, AAB rilis bertanda tangan,
   corresponding source OpenVPN3 MPL-2.0 lengkap sebelum
-  distribusi publik).
+  distribusi Play).
 - **Bahasa English parsial**: pilihan Sistem/Indonesia/
-  English ada, UI utama diterjemahkan, sebagian teks
-  masih Indonesia dan dilabeli "English (parsial)".
+  English ada, sebagian teks masih Indonesia dan
+  dilabeli apa adanya di app.
 - APK hanya ARM (armeabi-v7a + arm64-v8a), minSdk 24
-  (Android 7), targetSdk 34, split per ABI + universal
-  sejak 0.1.109. Ukuran terukur 0.1.111: arm64
-  40.326.771 B, armeabi-v7a 42.130.739 B, universal
-  69.528.664 B; arm64 0.1.112 = 40.329.639 B (run CI
-  hijau). Geo files sengaja dipertahankan untuk rule
-  geoip/geosite JSON mentah.
-- **Batch keamanan A (kode lokal, belum build/tes)**:
-  hostname TLS SSH diverifikasi hanya bila SNI == host
-  domain, selain itu masuk gerbang peringatan CONNECT;
-  gerbang raw JSON diperkeras (rule direct bermatcher
-  semu network/protocol/inboundTag/user, security "TLS"
-  huruf besar, chaining dialerProxy/proxySettings ke
-  freedom); sanitasi log Copy/Export diperluas (UUID,
-  IPv6, token/password/Bearer/userinfo/link konfig,
-  hostname TLD apa pun); masa berlaku ditegakkan di
-  service, loop sambung ulang, Auto Ping, dan sesi
-  berjalan. Label sertifikat Jalur Terpilih mengikuti.
-- Unit test JVM di `app/src/test`: **68 test** (parser
-  impor, kripto .lwk terkunci, gerbang insecure,
-  sanitasi log, Jalur Terpilih, IP publik; JUnit 4.13.2
-  + org.json test-only). **Belum jalan di CI** karena
-  workflow hanya assemble; jalankan manual
-  `gradle testDebugUnitTest`.
+  (Android 7), targetSdk 34, split per ABI + universal.
+  Ukuran terukur terakhir yang dicatat di sini: debug
+  arm64 v0.2.48 = 41.067.605 byte (CI run 270 hijau).
+  Ukuran release v0.2.49 belum terukur (lihat di atas).
+- Unit test JVM di `app/src/test` dijalankan CI pada
+  push ke `main` bersama build debug; lokal bisa
+  dijalankan dengan `gradle testDebugUnitTest`.
+
+Catatan versi lama di bawah (termasuk v0.1.112) adalah
+**riwayat**, bukan status sekarang — angka/status di
+sana adalah status saat itu.
 
 Ringkas perjalanan sesudah catatan lama di bawah
 (0.1.28): 0.1.29 chip-ke-editor + SNI jelas; 0.1.30-0.1.31
@@ -138,8 +132,10 @@ tidak bisa lewat push snapshot teks ke GitHub.
 - File workflow tidak bisa diubah lewat API GitHub (integrasi
   tidak punya izin Workflows); perubahan workflow harus lewat
   web UI GitHub. Workflow lokal disinkronkan dari GitHub
-  2026-12-19 (push = debug saja, manual = debug + release,
-  artifact path `debug/*.apk` + `release/*.apk`).
+  2026-12-19 (saat itu push = debug saja, manual =
+  debug + release, artifact path `debug/*.apk` +
+  `release/*.apk`) — riwayat; status sekarang push ke
+  `main` = debug + unit test (lihat atas).
 
 
 ## Audit menyeluruh 0.1.10 (2026-12-14)
@@ -234,7 +230,7 @@ dites di perangkat. Kecepatan tunnel DNS memang lambat.
 
 UDP Custom TIDAK jadi engine di batch ini — dan itu
 keputusan jujurnya. Temuan riset: UDP Custom
-adalah fork tertutup Hysteria v1 (ePro), auth PAM
+adalah fork tertutup Hysteria v1, auth PAM
 username/password akun SSH, format akun
 `host:1-65535@username:password` (range port UDP
 di-redirect server ke port layanannya), obfs +
@@ -268,7 +264,7 @@ username — tanpa password); ringkasan Home mode UDP
 menampilkan Server, Akun, dan Range Port bila ada.
 Helper bersama: `core/config/UdpCustom.kt`.
 
-Kebutuhan untuk engine sungguhan: source/izin ePro,
+Kebutuhan untuk engine sungguhan: source/izin pengembang aslinya,
 atau akun/server uji dari user lewat file config untuk
 verifikasi perilaku. Kerangka tersisa tetap 3 mode:
 UDP Custom, OpenVPN, Psiphon (9 engine nyata). Belum
@@ -281,8 +277,8 @@ perangkat.
 Keputusan riset lisensi: OpenVPN3 kini dual-license
 AGPLv3 ATAU MPL-2.0 (sejak Sep 2024). Jalur bersih
 closed-source = pilih MPL-2.0, bangun dari source
-OpenVPN3 terpin + JNI sendiri, TANPA kode ics-openvpn
-(GPL). Engine native adalah batch berikutnya (spike
+OpenVPN3 terpin + JNI sendiri, TANPA kode GPL
+pihak lain. Engine native adalah batch berikutnya (spike
 build C++); batch ini fondasi config saja dan CONNECT
 OpenVPN tetap gagal jujur (engineReady tetap false).
 

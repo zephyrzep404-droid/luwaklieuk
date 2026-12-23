@@ -60,9 +60,15 @@ fun ManualUpdateDialog(
                         "v${BuildConfig.VERSION_NAME}."
                 }
         },
-        downloadUrl = if (newer) {
+        // Batch 5 point 31: file yang tidak cocok ABI
+        // HP ini tidak diberi tombol Download sama
+        // sekali (tombol utama jadi Tutup), supaya
+        // user 32-bit tidak mengunduh file 64-bit.
+        downloadUrl = if (newer &&
             (result as UpdateChecker.Result.Ok)
-                .latest.downloadUrl
+                .latest.downloadMatchesDevice
+        ) {
+            result.latest.downloadUrl
         } else {
             null
         },
@@ -94,7 +100,11 @@ fun AutoUpdateDialog(
             "\n\nNanti = diingatkan lagi " +
             "dalam 3 hari. Cek Update " +
             "manual tetap bisa kapan saja.",
-        downloadUrl = latest.downloadUrl,
+        downloadUrl = if (latest.downloadMatchesDevice) {
+            latest.downloadUrl
+        } else {
+            null
+        },
         onDownload = { url ->
             onDismiss()
             UpdateChecker.openDownload(context, url)
@@ -105,8 +115,8 @@ fun AutoUpdateDialog(
 
 private fun updateAvailableMessage(
     latest: UpdateChecker.Latest
-): String =
-    "Versi baru v" + latest.versionName +
+): String {
+    val base = "Versi baru v" + latest.versionName +
         " tersedia (terpasang v" +
         BuildConfig.VERSION_NAME + ")." +
         if (latest.notes.isNotBlank()) {
@@ -114,6 +124,31 @@ private fun updateAvailableMessage(
         } else {
             ""
         }
+    // Batch 5 point 31-32: ABI file Download disebut
+    // apa adanya; ukuran/SHA256 manifest ditampilkan
+    // untuk dicek manual sesudah unduh (app membuka
+    // tautan di browser, tidak mengklaim memverifikasi
+    // file hasil unduhan).
+    val abiLine = if (latest.downloadMatchesDevice) {
+        "\n\n" + tr("File Download:") + " " +
+            latest.downloadAbiLabel + ", " +
+            tr("sesuai HP ini.")
+    } else {
+        "\n\n" + tr(
+            "Peringatan: file Download di dialog ini " +
+                "tidak cocok dengan HP ini, jadi tombol " +
+                "Download dimatikan. Pakai link manual " +
+                "sesuai bit HP ini dari pengembang."
+        ) + " (" + latest.downloadAbiLabel + ")"
+    }
+    val sizeLine = latest.sizeBytes?.let {
+        " " + tr("Ukuran:") + " " + it + " byte."
+    } ?: ""
+    val shaLine = latest.sha256?.let {
+        " SHA256: " + it + "."
+    } ?: ""
+    return base + abiLine + sizeLine + shaLine
+}
 
 @Composable
 private fun UpdateDialogCore(

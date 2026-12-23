@@ -1588,6 +1588,10 @@ object LuwakI18n {
         "Data seluler" to "Mobile data",
         "Sistem (English/Indonesia)" to "System (English/Indonesia)",
         "kode" to "code",
+        "File Download:" to "Download file:",
+        "sesuai HP ini." to "matches this phone.",
+        "Ukuran:" to "Size:",
+        "Peringatan: file Download di dialog ini tidak cocok dengan HP ini, jadi tombol Download dimatikan. Pakai link manual sesuai bit HP ini dari pengembang." to "Warning: the Download file in this dialog does not match this phone, so the Download button is disabled. Use the manual link for this phone's bit size from the developer.",
     )
 
     // Batch 4 English (0.2.48): kamus dipecah tiga file

@@ -22,63 +22,53 @@ dokumentasi. Mulai dari [CONTRIBUTING.md](CONTRIBUTING.md), buka Issue
 memakai template, atau langsung fork dan kirim PR satu fokus. Kritik dan
 saran juga bisa dikirim dari menu Kritik & Saran di dalam app.
 
-> **Status: v0.1.112 (versionCode 113) di kode; APK debug
-> arm64 v0.1.112 sudah dibangun GitHub Actions (run hijau)
-> dan dikirim untuk dites di HP pengembang.** 10 dari 12
-> mode punya engine nyata (SSH Direct/Websocket/SSL-TLS/
-> Payload, V2Ray, SlowDNS, OpenVPN, Shadowsocks,
-> WireGuard, Hysteria2); **UDP Custom dan Psiphon masih
-> skeleton** — config-nya bisa diimpor/diedit/tersimpan,
-> tapi CONNECT gagal dengan pesan jelas, tidak pura-pura
-> terhubung (alasan di bagian mode di bawah). CONNECT +
-> browsing nyata lewat tunnel **baru terbukti di HP
-> pengembang untuk SSH TLS/SNI**; engine lain jalur
-> kodenya tersambung dan lolos build CI, tapi belum
-> semuanya terverifikasi ke server asli di perangkat —
-> batas jujurnya per mode ada di bawah dan di
-> `BUILD_STATUS.md`.
+> **Status sekarang (Batch 5, point 40): kode kandidat
+> v0.2.49 (versionCode 249)** — Batch 5 release point
+> 30–37, 40, dan 41. Ini **kandidat, bukan rilis publik**:
+> release publik dan manifest `update.json` masih
+> **v0.2.30 (versionCode 230) arm64**. Jangan menganggap
+> v0.2.49 sudah dirilis ke publik sampai release workflow
+> manual dijalankan pemilik, APK release-nya terukur dan
+> terverifikasi, lalu manifest diperbarui.
 >
-> **Debug vs release:** yang dites sehari-hari APK
-> **debug** bertanda tangan keystore debug tetap supaya
-> bisa menimpa versi debug sebelumnya — debug jangan
-> dibagikan luas (siapa pun bisa menandatangani APK
-> palsu sebagai update sah). Signing **release** sudah
-> terbukti jalan di CI (secret keystore milik pemilik
-> repo, job release hanya pada Run workflow manual),
-> tapi build release hasil perbaikan crash R8 belum
-> dibuka/dibuktikan di HP pengembang, jadi release
-> belum dinyatakan siap dibagikan ke publik. Pindah
-> debug <-> release wajib uninstall dulu (tanda tangan
-> beda, konfig ikut terhapus — ekspor/backup dulu).
-> Belum rilis Play Store (targetSdk masih 34; syarat
-> Play saat ini lebih tinggi, plus kewajiban lain —
-> pekerjaan tersendiri).
+> Versi sebelumnya, **v0.2.48, hijau di CI run 270**
+> (debug arm64 **41.067.605 byte**). Batch 1–4 audit
+> **43 point selesai dibangun** pada v0.2.45–v0.2.48;
+> **tes HP gabungan versi terakhir masih utang** — selesai
+> dibangun di CI bukan berarti sudah terbukti di HP.
+> Ukuran release v0.2.49 **belum terukur** sampai Run
+> workflow manual dijalankan.
+>
+> **10 dari 12 mode punya engine nyata** (SSH Direct/
+> Websocket/SSL-TLS/Payload, V2Ray, SlowDNS, OpenVPN,
+> Shadowsocks, WireGuard, Hysteria2); **UDP Custom dan
+> Psiphon masih skeleton jujur** — config-nya bisa
+> diimpor/diedit/tersimpan, tapi CONNECT gagal dengan
+> pesan jelas, tidak pura-pura terhubung (alasan di
+> bagian mode di bawah). CONNECT + browsing nyata lewat
+> tunnel **terbukti untuk SSH SSL/TLS di HP conk** dan
+> **V2Ray VMess gRPC + TLS dari laporan publik**; mode
+> lain **belum terbukti** ke server asli di perangkat,
+> walaupun jalur kodenya tersambung dan lolos build CI.
+>
+> **Build:** push ke `main` = **debug + unit test**;
+> **Run workflow manual** = release dengan signing
+> secret milik pemilik repo. APK **debug jangan
+> dibagikan luas**. Pindah debug <-> release wajib
+> **uninstall dulu** (tanda tangan beda) dan **backup/
+> ekspor konfig sebelum uninstall** karena konfig ikut
+> terhapus. Belum rilis Play Store (**targetSdk 34**;
+> syarat Play saat ini lebih tinggi, plus kewajiban
+> lain — pekerjaan tersendiri).
 >
 > Android 7 (API 24) sampai terbaru; APK hanya ARM
 > dengan split per ABI (arm64-v8a + armeabi-v7a +
-> universal, sejak 0.1.109; terukur 0.1.111: arm64
-> 40.326.771 B, armeabi-v7a 42.130.739 B, universal
-> 69.528.664 B; arm64 0.1.112 = 40.329.639 B). Bahasa UI
-> utama Indonesia; pilihan English ada tapi **parsial**
-> (sebagian teks masih Indonesia, dilabeli apa adanya
-> di app).
+> universal). Bahasa UI utama Indonesia; pilihan
+> English ada tapi **parsial** (sebagian teks masih
+> Indonesia, dilabeli apa adanya di app).
 >
-> Sejak status lama di file ini (v0.1.68) yang sudah
-> mendarat antara lain: gerbang insecure tunggal untuk
-> semua jalur CONNECT (Home/widget/service, 0.1.100),
-> Home ringkas + Jalur Terpilih + label sertifikat jujur
-> (0.1.109-0.1.112), IP tunnel + IP provider dua baris
-> yang dicek terpisah dan diperbarui saat jaringan fisik
-> berubah (0.1.110-0.1.112, bukti perangkat lanjutan
-> masih ditunggu), toggle DNS Cloudflare 1.1.1.1 terlihat
-> di Home (default OFF), preset TLS polos (stunnel) di
-> editor SSH, dan split APK per ABI. Batch keamanan A
-> sesudah 0.1.112 (gerbang hostname TLS SSH, pengerasan
-> gerbang raw JSON, sanitasi log Copy/Export, penegakan
-> masa berlaku di service/reconnect/sesi berjalan) sudah
-> di kode + unit test, tapi **belum dibangun CI dan
-> belum dites di HP** — jangan dianggap terbukti sampai
-> build hijau + tes perangkat.
+> Catatan versi lama di file ini (termasuk v0.1.112)
+> adalah **riwayat**, bukan status sekarang.
 
 ## Mode tunneling (12)
 
@@ -145,7 +135,7 @@ Yang mesinnya **beneran**:
   AGPL/MPL) + Asio 1.32.0 + mbedTLS 3.6.8 + LZ4 1.11.1,
   dibangun Gradle dari 4 tarball terpin URL+ukuran+SHA256
   dengan glue JNI tulisan sendiri (tanpa kode
-  ics-openvpn/GPL). Jalur non-hev: core memegang TUN
+  GPL pihak lain). Jalur non-hev: core memegang TUN
   sendiri lewat callback tun_builder (alamat v4/v6,
   route/reroute/exclude prefix-splitting, DNS push vs
   toggle Cloudflare, MTU, session, per-app VPN),
@@ -173,7 +163,7 @@ channel/entry pihak lain. Detail: `docs/PSIPHON.md`.
 
 **UDP Custom (persiapan jujur 0.1.14, engine belum ada):**
 riset menemukan UDP Custom adalah fork
-tertutup Hysteria v1 (ePro) — auth PAM username/password
+tertutup Hysteria v1 — auth PAM username/password
 akun SSH, format akun `host:1-65535@username:password`
 (range port UDP di-redirect server ke port layanannya),
 obfs + sertifikat hard-coded di client tertutup, dan
@@ -192,15 +182,16 @@ impor akun polos `host:1-65535@username:password` /
 Range Port), dan log CONNECT yang menyebut field terbaca
 (host, range, username — tanpa password) lalu gagal
 presisi. Engine baru bisa dibuat bila ada source/izin
-ePro atau akun/server uji dari user (lewat file config).
+pengembang aslinya atau akun/server uji dari user
+(lewat file config).
 
 **OpenVPN (fondasi config 0.1.15, engine native 0.1.20):**
 riset lisensi menemukan OpenVPN3 kini dual-license
 AGPLv3 ATAU MPL-2.0 (sejak Sep 2024) — jalur bersih
 untuk Luwaklieuk closed-source adalah memilih MPL-2.0,
 dan engine 0.1.20 dibangun persis begitu: source
-OpenVPN3 terpin + JNI sendiri, TANPA kode ics-openvpn
-(GPL). Fondasi 0.1.15 tetap dipakai: field
+OpenVPN3 terpin + JNI sendiri, TANPA kode GPL
+pihak lain. Fondasi 0.1.15 tetap dipakai: field
 `rawOvpnConfig`, importer `.ovpn` (remote/proto/CA inline
 wajib, `dev tap` ditolak, direktif berbahaya dibuang +
 dicatat), config semi-terbaca tipe OPENVPN menyimpan teks .ovpn
@@ -306,9 +297,10 @@ Detail mode + impor: `docs/MODES_AND_IMPORT.md`.
   Android Keystore; riwayat koneksi; widget + Quick
   Settings Tile (membuka app + status nyata, bukan toggle
   pura-pura); share config tanpa kredensial.
-- Tanpa navigasi bawah: Config/Tools lewat drawer, log
-  lewat tab LOG. Tanpa ringkasan konfig aktif di Home
-  (dihapus 0.1.60 — duplikat dan mengekspos server/SNI).
+- Navigasi dan menu mengikuti build kandidat terakhir;
+  rincian tampilan per versi ada di `BUILD_STATUS.md`.
+  (Catatan lama soal tanpa navigasi bawah adalah riwayat
+  versi lama, bukan status sekarang.)
 
 ## Struktur project
 
@@ -348,8 +340,9 @@ HomeScreen (stateless) -> komponen`. Detail:
 
 Jalur yang terbukti: **GitHub Actions**
 (`.github/workflows/build-apk.yml`, JDK 17, SDK 34,
-NDK 27.2.12479018, Gradle 8.7). Push ke `main` hanya
-membangun **debug** (`assembleDebug`, artifact
+NDK 27.2.12479018, Gradle 8.7). Push ke `main`
+membangun **debug + menjalankan unit test**
+(`assembleDebug`, artifact
 `luwaklieuk-debug-apk`, path `debug/*.apk` berisi split
 arm64/armeabi-v7a/universal); **Run workflow manual**
 (`workflow_dispatch`) juga membangun **release**
@@ -363,21 +356,24 @@ Status build terakhir: `BUILD_STATUS.md`.
 APK debug ditandatangani keystore debug tetap
 (`app/debug.keystore.b64`, kredensial debug standar
 android/android) supaya APK baru bisa menimpa yang lama
-— hanya untuk tes, jangan dibagikan luas. Release
+— hanya untuk tes, jangan dibagikan luas. Pindah
+debug <-> release wajib uninstall dulu dan backup/
+ekspor konfig sebelum uninstall. Release
 ditandatangani keystore rilis rahasia pemilik repo
 lewat secret CI (`LUWAK_*`, panduan
 `docs/SIGNING_RILIS.md`); tanpa secret itu hasil release
 tidak bertanda tangan rilis dan jangan didistribusikan.
-Signing release sudah terbukti di CI, tetapi build
-release terbaru belum dibuktikan terbuka di HP
-pengembang (lihat status di atas).
+Release publik yang tercatat di `update.json` masih
+v0.2.30/230 arm64; ukuran release kandidat v0.2.49
+belum terukur sampai Run workflow manual dijalankan
+pemilik (lihat status di atas).
 
-Unit test JVM ada di `app/src/test` (68 test: parser
-impor URI/JSON/.lwk, kripto ekspor terkunci, gerbang
-insecure, sanitasi log, Jalur Terpilih, IP publik):
-jalankan `gradle testDebugUnitTest`. Workflow CI saat
-ini **belum menjalankan unit test/lint** — test masih
-manual/lokal sampai workflow ditambah langkah test.
+Unit test JVM ada di `app/src/test` (parser impor
+URI/JSON/.lwk, kripto ekspor terkunci, gerbang
+insecure, sanitasi log, Jalur Terpilih, IP publik, dan
+lainnya): jalankan `gradle testDebugUnitTest` lokal,
+dan unit test juga dijalankan CI pada push ke `main`
+bersama build debug.
 
 ## Keamanan
 
@@ -415,8 +411,8 @@ source terpin commit 4f3bdef7 tanpa modifikasi file
 upstream + glue JNI sendiri di repo; corresponding
 source = tarball terpin persis + glue itu (kewajiban
 MPL-2.0 dicatat di `docs/OPENVPN_CORE.md` dan halaman
-Lisensi & Tentang di app, drawer > TENTANG). Kode
-ics-openvpn (GPL) tidak dipakai. Dependensi OpenVPN:
+Lisensi & Tentang di app, drawer > TENTANG). Kode GPL
+pihak lain tidak dipakai. Dependensi OpenVPN:
 Asio 1.32.0 (Boost-1.0), mbedTLS 3.6.8 (Apache-2.0
 dipilih), LZ4 1.11.1 (BSD-2-Clause). Komponen pihak
 ketiga lain: hev-socks5-tunnel (MIT), Hysteria client
