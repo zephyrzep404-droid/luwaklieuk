@@ -726,6 +726,19 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                     config, host, port, protect, onLog
                 )
             },
+            // Lapisan gabungan di atas SlowDNS mengikuti
+            // batas percobaan SlowDNS; TCP biasa null =
+            // timeout lama per lapisan di factory.
+            layerTimeoutMs = if (listenerPort != null) {
+                connectTimeoutMs
+            } else {
+                null
+            },
+            establishedTimeoutMs = if (listenerPort != null) {
+                connectTimeoutMs
+            } else {
+                null
+            },
             openSlowDnsStream = listenerPort?.let { port ->
                 {
                     onLog(

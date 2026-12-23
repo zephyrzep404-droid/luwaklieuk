@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
+import com.luwaklieuk.tunnel.core.SshMode
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.SlowDnsV2Ray
 import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
@@ -330,6 +331,13 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 "-pubkey", publicKey,
                 "-record-type", attempt.recordArg
             )
+            val maxQnameLen = maxQnameLenForMtu(
+                nameserver, config.slowDnsMtu, attempt.compat
+            )
+            if (maxQnameLen != null) {
+                argv.add("-max-qname-len")
+                argv.add(maxQnameLen.toString())
+            }
             if (attempt.compat) argv.add("-dnstt-compat")
             argv.add("-domain")
             argv.add(nameserver)
@@ -338,7 +346,14 @@ class SlowDnsEngine : BaseTunnelEngine() {
             onLog(
                 LogLine(
                     "SlowDNS: record ${attempt.label} • resolver " +
-                        "${resolverType.label}",
+                        "${resolverType.label}" +
+                        if (config.slowDnsMtu > 0) {
+                            " • MTU diminta ${config.slowDnsMtu}" +
+                                " • max-qname-len $maxQnameLen" +
+                                " (MTU efektif di log client)"
+                        } else {
+                            " • MTU otomatis"
+                        },
                     LogKind.NORMAL
                 )
             )
@@ -376,8 +391,9 @@ class SlowDnsEngine : BaseTunnelEngine() {
         val listenerProblem = waitForListener(procState, localPort)
         if (listenerProblem != null) {
             cleanupAfterFailure(procState)
-            onLog(LogLine("Connection failed: $listenerProblem", LogKind.PINK))
-            return null to (listenerProblem)
+            val reason = listenerProblem + dotPortHint(resolverType)
+            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
+            return null to reason
         }
         if (generation.get() != myGeneration) {
             cleanupAfterFailure(procState)
@@ -404,6 +420,16 @@ class SlowDnsEngine : BaseTunnelEngine() {
 
     override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         stopRequested = false
+        if (config.sshMode == SshMode.HCR) {
+            onLog(
+                LogLine(
+                    "⚠ HCR di atas SlowDNS biasanya gagal: ujung " +
+                        "stream DNSTT adalah SSH, bukan HTTP proxy. " +
+                        "Pakai SSH Mode Standard untuk SlowDNS.",
+                    LogKind.PINK
+                )
+            )
+        }
         val attempts = Attempts.forRecord(config.slowDnsRecord)
         var lastFailure: EngineResult.Failed? = null
         for ((index, attempt) in attempts.withIndex()) {
@@ -488,6 +514,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                                 "terbentuk (record ${attempt.label}) — " +
                                 "periksa nameserver, public key, " +
                                 "resolver, dan akun SSH" +
+                                dotPortHint(config.effectiveSlowDnsType) +
                                 (if (detail != null) {
                                     " — terakhir dari client: $detail"
                                 } else {
@@ -734,6 +761,13 @@ class SlowDnsEngine : BaseTunnelEngine() {
             return "SlowDNS: username/password SSH kosong — SlowDNS " +
                 "adalah SSH over DNSTT, akun SSH tetap wajib"
         }
+        if (config.slowDnsMtu != 0 &&
+            config.slowDnsMtu !in MIN_SLOWDNS_MTU..MAX_SLOWDNS_MTU
+        ) {
+            return "SlowDNS: MTU ${config.slowDnsMtu} di luar " +
+                "$MIN_SLOWDNS_MTU-$MAX_SLOWDNS_MTU — isi 0 " +
+                "(otomatis) atau MTU dalam rentang itu"
+        }
         if (config.socksPort !in 1..65535) {
             return "SlowDNS: SOCKS port lokal tidak valid (${config.socksPort})"
         }
@@ -796,6 +830,62 @@ class SlowDnsEngine : BaseTunnelEngine() {
             "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?" +
                 "(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$"
         )
+
+        const val MIN_SLOWDNS_MTU = 25
+        const val MAX_SLOWDNS_MTU = 255
+
+        /**
+         * MTU efektif client terpin untuk [nameserver] dan
+         * [maxQnameLen]: kapasitas raw QNAME base32 dikurangi
+         * overhead framing (compat 13 byte, VayDNS 3 byte).
+         * Rumus cermin perilaku client terpin supaya field
+         * MTU benar-benar menggerakkan -max-qname-len.
+         */
+        fun effectiveMtu(
+            nameserver: String,
+            maxQnameLen: Int,
+            compat: Boolean
+        ): Int {
+            val qnameLen = if (maxQnameLen <= 0 || maxQnameLen > 253) {
+                253
+            } else {
+                maxQnameLen
+            }
+            val domainWireLen = nameserver.trim().removeSuffix(".")
+                .split('.').sumOf { it.length + 1 }
+            val available = qnameLen - domainWireLen
+            if (available <= 0) return -if (compat) 13 else 3
+            val encodedCapacity = available * 63 / 64
+            val rawCapacity = encodedCapacity * 5 / 8
+            return rawCapacity - if (compat) 13 else 3
+        }
+
+        /**
+         * QNAME terpendek yang mencapai [requestedMtu], atau
+         * 253 bila nameserver terlalu panjang untuk MTU itu
+         * (client lalu me-log MTU efektif yang lebih kecil).
+         * Null = MTU otomatis, flag tidak dikirim.
+         */
+        fun maxQnameLenForMtu(
+            nameserver: String,
+            requestedMtu: Int,
+            compat: Boolean
+        ): Int? {
+            if (requestedMtu <= 0) return null
+            return (1..253).firstOrNull { qnameLen ->
+                effectiveMtu(nameserver, qnameLen, compat) >= requestedMtu
+            } ?: 253
+        }
+
+        /** Petunjuk port 853 khusus kegagalan resolver DoT. */
+        fun dotPortHint(type: SlowDnsType): String =
+            if (type == SlowDnsType.DOT) {
+                " — DoT memakai port 853; jaringan/resolver " +
+                    "bisa memblokir atau mengalihkan 853, coba " +
+                    "resolver UDP/DoH atau DoT lain"
+            } else {
+                ""
+            }
 
         /** Public key DNSTT: tepat 64 karakter hex (32 byte). */
         fun isValidPublicKey(value: String): Boolean =

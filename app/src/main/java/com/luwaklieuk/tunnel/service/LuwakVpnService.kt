@@ -206,6 +206,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 putExtra("slowDnsType", config.slowDnsType.name)
                 putExtra("slowDnsResolver", config.slowDnsResolver)
                 putExtra("slowDnsRecord", config.slowDnsRecord.name)
+                putExtra("slowDnsMtu", config.slowDnsMtu)
                 putExtra("proxyScheme", config.proxyScheme)
                 putExtra("v2rayAlpn", config.v2rayAlpn)
                 putExtra("udpGwHost", config.udpGwHost)
@@ -353,6 +354,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         intent.getStringExtra("slowDnsRecord") ?: "AUTO"
                     )
                 }.getOrDefault(SlowDnsRecord.AUTO),
+                slowDnsMtu = intent.getIntExtra("slowDnsMtu", 0),
                 proxyScheme = intent.getStringExtra("proxyScheme") ?: "",
                 v2rayAlpn = intent.getStringExtra("v2rayAlpn") ?: "",
                 udpGwHost = intent.getStringExtra("udpGwHost") ?: "",

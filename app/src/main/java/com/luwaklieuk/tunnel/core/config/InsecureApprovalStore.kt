@@ -73,6 +73,7 @@ object InsecureApprovalStore {
             config.effectiveSlowDnsResolver.trim().lowercase(),
             config.effectiveSlowDnsType.name,
             config.slowDnsRecord.name,
+            config.slowDnsMtu.toString(),
             config.dnsttPublicKey.trim().lowercase(),
             config.rawV2rayJson.trim()
         )

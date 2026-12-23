@@ -183,6 +183,20 @@ private val GUIDE_ENTRIES = listOf(
         true
     ),
     GuideEntry(
+        "SlowDNS MTU, HCR & DoT",
+        "MTU SlowDNS di editor: 0 = otomatis, atau " +
+            "25-255. MTU yang diminta diterjemahkan ke " +
+            "panjang qname client; MTU efektif sebenarnya " +
+            "tertulis di log client dan bisa lebih kecil " +
+            "bila nameserver panjang. HCR di atas SlowDNS " +
+            "biasanya gagal karena ujung stream DNSTT " +
+            "adalah SSH, bukan HTTP proxy — pakai SSH Mode " +
+            "Standard. DoT memakai port 853; bila gagal, " +
+            "jaringan/resolver bisa memblokir atau " +
+            "mengalihkan 853, coba UDP/DoH atau DoT lain.",
+        true
+    ),
+    GuideEntry(
         "Batas jujur metode",
         "V2Ray: TLS/SNI/allowInsecure/REALITY nyata lewat " +
             "Xray hanya untuk VMess/VLESS/Trojan; sub-protokol " +

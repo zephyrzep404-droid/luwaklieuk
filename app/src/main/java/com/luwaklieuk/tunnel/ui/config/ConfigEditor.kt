@@ -217,7 +217,9 @@ data class ConfigDraft(
     val udpGwHost: String = "",
     val udpGwPort: String = "",
     // Tipe record SlowDNS 0.2.25 (ekor draft).
-    val slowDnsRecord: SlowDnsRecord = SlowDnsRecord.AUTO
+    val slowDnsRecord: SlowDnsRecord = SlowDnsRecord.AUTO,
+    // MTU SlowDNS 0.2.64: ""/0 = otomatis.
+    val slowDnsMtu: String = ""
 ) {
     companion object {
         /**
@@ -325,6 +327,11 @@ data class ConfigDraft(
             slowDnsType = config.slowDnsType,
             slowDnsResolver = config.slowDnsResolver,
             slowDnsRecord = config.slowDnsRecord,
+            slowDnsMtu = if (config.slowDnsMtu == 0) {
+                ""
+            } else {
+                config.slowDnsMtu.toString()
+            },
             proxyScheme = config.proxyScheme,
             v2rayAlpn = config.v2rayAlpn,
             udpGwHost = config.udpGwHost,
@@ -698,6 +705,21 @@ fun validateDraftDetailed(
         if (resolver.any { it.isWhitespace() }) {
             return DraftValidationError("slowDnsResolver", "Resolver SlowDNS tidak boleh mengandung spasi.")
         }
+        val slowDnsMtu = draft.slowDnsMtu.trim()
+        if (slowDnsMtu.isNotEmpty()) {
+            val mtu = slowDnsMtu.toIntOrNull()
+            if (mtu == null ||
+                (mtu != 0 && mtu !in SlowDnsEngine.MIN_SLOWDNS_MTU..
+                    SlowDnsEngine.MAX_SLOWDNS_MTU)
+            ) {
+                return DraftValidationError(
+                    "slowDnsMtu",
+                    "MTU SlowDNS harus 0 (otomatis) atau angka " +
+                        "${SlowDnsEngine.MIN_SLOWDNS_MTU}–" +
+                        "${SlowDnsEngine.MAX_SLOWDNS_MTU}."
+                )
+            }
+        }
     }
     if (draft.mode == TunnelMode.V2RAY && draft.useSlowDns) {
         // Kombinasi wajib WS tanpa TLS/REALITY/flow
@@ -1020,6 +1042,7 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
         slowDnsType = draft.slowDnsType,
         slowDnsResolver = draft.slowDnsResolver.trim(),
         slowDnsRecord = draft.slowDnsRecord,
+        slowDnsMtu = draft.slowDnsMtu.trim().toIntOrNull() ?: 0,
         proxyScheme = parsedProxy?.scheme?.ifBlank { draft.proxyScheme }
             ?: draft.proxyScheme,
         v2rayAlpn = draft.v2rayAlpn.trim()
@@ -1153,11 +1176,12 @@ private fun configDraftSaver(
                 it.v2rayAlpn,
                 it.udpGwHost,
                 it.udpGwPort,
-                it.slowDnsRecord.name
+                it.slowDnsRecord.name,
+                it.slowDnsMtu
             )
         },
         restore = { list ->
-            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73 && list.size != 74 && list.size != 76 && list.size != 77) || list[0] != identityKey) {
+            if ((list.size != 54 && list.size != 57 && list.size != 63 && list.size != 73 && list.size != 74 && list.size != 76 && list.size != 77 && list.size != 78) || list[0] != identityKey) {
                 fresh
             } else {
                 ConfigDraft(
@@ -1244,6 +1268,11 @@ private fun configDraftSaver(
                         .getOrDefault(SlowDnsRecord.AUTO)
                 } else {
                     fresh.slowDnsRecord
+                },
+                slowDnsMtu = if (list.size > 77) {
+                    list[77] as String
+                } else {
+                    fresh.slowDnsMtu
                 }
                 )
             }
@@ -1386,7 +1415,7 @@ fun ConfigEditorForm(
         // kolomnya ada untuk ditandai + di-scroll.
         val advancedFieldKeys = setOf(
             "proxyHost", "proxyPort", "udpGwPort",
-            "slowDnsNs", "slowDnsKey", "slowDnsResolver",
+            "slowDnsNs", "slowDnsKey", "slowDnsResolver", "slowDnsMtu",
             "sni", "dns", "dns2", "customIp"
         )
         // Error payload selalu membuka Lanjutan (0.1.81):
@@ -2927,6 +2956,32 @@ private fun SlowDnsResolverFields(
             )
         }
     )
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        EditorField(
+            label = "MTU SlowDNS",
+            value = draft.slowDnsMtu,
+            onValueChange = {
+                onDraftChange(draft.copy(slowDnsMtu = it))
+            },
+            placeholder = "0",
+            keyboardType = KeyboardType.Number,
+            helper = "0 = otomatis.",
+            fieldKey = "slowDnsMtu",
+            modifier = Modifier.weight(1f)
+        )
+        // Ruang kosong sebelahan menjaga field tetap kecil
+        // seperti mock Batch B, bukan melebar penuh.
+        Box(Modifier.weight(1f))
+    }
+    if (draft.sshMode == SshMode.HCR &&
+        draft.mode != TunnelMode.V2RAY
+    ) {
+        Text(
+            tr("⚠ HCR di atas SlowDNS biasanya gagal — pakai Standard."),
+            color = LuwakTokens.Danger,
+            fontSize = 12.sp
+        )
+    }
 }
 
 /** Field khusus mode V2Ray: protokol, kredensial, transport, TLS/REALITY. */

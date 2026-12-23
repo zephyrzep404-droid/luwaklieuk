@@ -52,7 +52,8 @@ class LuwakRoundTripTest {
             sniVersion = "TLSv1.3",
             allowInsecure = true,
             promoHtml = "<b>promo dummy</b>",
-            expiresAtEpochMs = 4_102_444_800_000L
+            expiresAtEpochMs = 4_102_444_800_000L,
+            slowDnsMtu = 180
         )
         val restored = success(importLwk(ConfigExporter.toLwkJson(original)))
         assertEquals(original.name, restored.name)
@@ -72,6 +73,7 @@ class LuwakRoundTripTest {
         assertTrue(restored.allowInsecure)
         assertEquals(original.promoHtml, restored.promoHtml)
         assertEquals(original.expiresAtEpochMs, restored.expiresAtEpochMs)
+        assertEquals(180, restored.slowDnsMtu)
         assertFalse(restored.isExpired)
     }
 

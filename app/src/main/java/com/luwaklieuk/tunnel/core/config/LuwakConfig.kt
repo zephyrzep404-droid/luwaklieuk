@@ -229,10 +229,16 @@ data class LuwakConfig(
     // diisi); 0 = tanpa masa berlaku. Lewat waktu ini CONNECT
     // ditolak jujur (bergantung jam HP).
     val expiresAtEpochMs: Long = 0L,
-    // Tipe record SlowDNS (0.2.25, ekor): AUTO = bawaan
-    // client DNSTT; NULL/TXT eksplisit tersimpan dan
-    // CONNECT gagal jujur sampai biner mendukungnya.
-    val slowDnsRecord: SlowDnsRecord = SlowDnsRecord.AUTO
+    // Tipe record SlowDNS (0.2.25, ekor): AUTO mencoba
+    // TXT-compat -> NULL -> TXT alternatif; NULL/TXT
+    // eksplisit dipakai apa adanya (0.2.63).
+    val slowDnsRecord: SlowDnsRecord = SlowDnsRecord.AUTO,
+    // MTU SlowDNS yang diminta (0.2.64, ekor): 0 =
+    // otomatis bawaan client. Client terpin tidak punya
+    // flag MTU langsung; engine menerjemahkannya ke
+    // -max-qname-len dari nameserver + framing percobaan,
+    // lalu client me-log MTU efektif sebenarnya.
+    val slowDnsMtu: Int = 0
 ) {
     val isExpired: Boolean
         get() = expiresAtEpochMs > 0L &&

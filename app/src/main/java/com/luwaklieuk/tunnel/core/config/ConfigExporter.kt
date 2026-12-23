@@ -136,6 +136,7 @@ object ConfigExporter {
         json.put("slowdns_type", config.slowDnsType.name)
         json.put("slowdns_resolver", config.slowDnsResolver)
         json.put("slowdns_record", config.slowDnsRecord.name)
+        json.put("slowdns_mtu", config.slowDnsMtu)
         json.put("proxy_scheme", config.proxyScheme)
         json.put("v2ray_alpn", config.v2rayAlpn)
 

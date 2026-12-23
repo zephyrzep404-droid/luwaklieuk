@@ -118,6 +118,36 @@ class ConfigEditorValidationTest {
     }
 
     @Test
+    fun slowDnsMtuValidDanDitolakDiLuarRentang() {
+        val base = ConfigDraft(
+            name = "Dummy SlowDNS MTU",
+            mode = TunnelMode.SLOW_DNS,
+            serverHost = "ssh.example.com", serverPort = "22",
+            sshUsername = "user", sshPassword = "pass",
+            dnsttServerName = "ns.example.com",
+            dnsttPublicKey = "a".repeat(64),
+            slowDnsType = SlowDnsType.UDP,
+            slowDnsResolver = "8.8.8.8"
+        )
+        assertNull(validateDraftDetailed(base.copy(slowDnsMtu = "")))
+        assertNull(validateDraftDetailed(base.copy(slowDnsMtu = "0")))
+        assertNull(validateDraftDetailed(base.copy(slowDnsMtu = "25")))
+        assertNull(validateDraftDetailed(base.copy(slowDnsMtu = "255")))
+        assertEquals(
+            "slowDnsMtu",
+            validateDraftDetailed(base.copy(slowDnsMtu = "24"))?.fieldKey
+        )
+        assertEquals(
+            "slowDnsMtu",
+            validateDraftDetailed(base.copy(slowDnsMtu = "256"))?.fieldKey
+        )
+        assertEquals(
+            "slowDnsMtu",
+            validateDraftDetailed(base.copy(slowDnsMtu = "abc"))?.fieldKey
+        )
+    }
+
+    @Test
     fun slowDnsDotTanpa853Ditolak() {
         val error = validateDraftDetailed(
             ConfigDraft(

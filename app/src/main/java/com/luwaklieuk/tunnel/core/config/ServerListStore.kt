@@ -389,6 +389,7 @@ object ServerListStore {
             // dedup, jadi impor yang hanya beda record
             // bisa menimpa entri lama diam-diam.
             config.slowDnsRecord.name,
+            config.slowDnsMtu.toString(),
             config.usePayload.toString(),
             config.useEnhanced.toString(),
             config.payloadEnhanced.toString(),
@@ -556,6 +557,7 @@ object ServerListStore {
             obj.put("slowdns_type", config.slowDnsType.name)
             obj.put("slowdns_resolver", config.slowDnsResolver)
             obj.put("slowdns_record", config.slowDnsRecord.name)
+            obj.put("slowdns_mtu", config.slowDnsMtu)
             obj.put("proxy_scheme", config.proxyScheme)
             obj.put("v2ray_alpn", config.v2rayAlpn)
             if (config.expiredInDays != null) {
@@ -780,6 +782,7 @@ object ServerListStore {
                         obj.optString("slowdns_record", "AUTO")
                     )
                 }.getOrDefault(SlowDnsRecord.AUTO),
+                slowDnsMtu = obj.optInt("slowdns_mtu", 0),
                 proxyScheme = obj.optString("proxy_scheme"),
                 v2rayAlpn = obj.optString("v2ray_alpn")
             )

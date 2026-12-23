@@ -49,7 +49,17 @@ internal class CombinedSshSocketFactory(
     private val openSocket: (host: String, port: Int) -> Socket,
     private val openDirectTcp: (host: String, port: Int) -> Socket,
     /** Dial stream SlowDNS (listener dnstt lokal); null = TCP. */
-    private val openSlowDnsStream: (() -> Socket)? = null
+    private val openSlowDnsStream: (() -> Socket)? = null,
+    /**
+     * Batas baca lapisan HCR/TLS/payload. Jalur SlowDNS
+     * mengisinya dengan batas percobaan SlowDNS (40/120
+     * detik) supaya HCR tidak mati diam di 15 detik;
+     * null = perilaku TCP lama per lapisan (HCR 15
+     * detik, TLS 30 detik, payload mewarisi socket).
+     */
+    private val layerTimeoutMs: Int? = null,
+    /** Timeout socket sesudah lapisan selesai; null = 30 detik. */
+    private val establishedTimeoutMs: Int? = null
 ) : SocketFactory {
 
     private var wsFactory: WebSocketSocketFactory? = null
@@ -88,11 +98,22 @@ internal class CombinedSshSocketFactory(
         }
         try {
             if (config.sshMode == SshMode.HCR) {
-                socket = sendHttpConnect(socket, config, host, port, onLog)
+                socket = sendHttpConnect(
+                    socket, config, host, port, onLog,
+                    layerTimeoutMs ?: 15_000,
+                    establishedTimeoutMs ?: 30_000
+                )
             }
             if (config.useTls) {
-                socket = wrapTls(socket, config, host, port, onLog)
+                socket = wrapTls(
+                    socket, config, host, port, onLog,
+                    layerTimeoutMs ?: 30_000,
+                    establishedTimeoutMs ?: 30_000
+                )
             }
+            // Payload/WebSocket membaca respons di atas socket
+            // ini: batasnya mengikuti lapisan gabungan.
+            layerTimeoutMs?.let { socket.soTimeout = it }
             socket = when {
                 config.mode == TunnelMode.SSH_WEBSOCKET -> {
                     val layered = socket
@@ -105,6 +126,7 @@ internal class CombinedSshSocketFactory(
                 config.usePayload -> injectPayload(socket, config, onLog)
                 else -> socket
             }
+            socket.soTimeout = establishedTimeoutMs ?: 30_000
             if (config.useEnhanced || config.payloadEnhanced) {
                 if (config.mode == TunnelMode.SSH_WEBSOCKET &&
                     config.wsUseFraming
@@ -150,7 +172,9 @@ internal fun sendHttpConnect(
     config: LuwakConfig,
     host: String,
     port: Int,
-    onLog: (LogLine) -> Unit
+    onLog: (LogLine) -> Unit,
+    layerTimeoutMs: Int = 15_000,
+    establishedTimeoutMs: Int = 30_000
 ): Socket {
     val authority = if (':' in host && !host.startsWith("[")) {
         "[$host]:$port"
@@ -176,7 +200,7 @@ internal fun sendHttpConnect(
         "User-Agent: ${PayloadExpander.USER_AGENT}\r\n" +
         "Proxy-Connection: keep-alive\r\n" +
         "\r\n"
-    socket.soTimeout = 15_000
+    socket.soTimeout = layerTimeoutMs
     socket.getOutputStream().write(request.toByteArray(Charsets.UTF_8))
     socket.getOutputStream().flush()
     val header = readHttpHeaderBlock(socket.getInputStream())
@@ -190,7 +214,7 @@ internal fun sendHttpConnect(
         )
     }
     onLog(LogLine("HCR CONNECT OK: $statusLine", LogKind.CYAN))
-    socket.soTimeout = 30_000
+    socket.soTimeout = establishedTimeoutMs
     return socket
 }
 
@@ -216,7 +240,9 @@ internal fun wrapTls(
     config: LuwakConfig,
     host: String,
     port: Int,
-    onLog: (LogLine) -> Unit
+    onLog: (LogLine) -> Unit,
+    layerTimeoutMs: Int = 30_000,
+    establishedTimeoutMs: Int = 30_000
 ): Socket {
     val sni = config.sni.trim().ifBlank { host.trim() }
     val sniSource = if (config.sni.isBlank()) {
@@ -255,7 +281,7 @@ internal fun wrapTls(
     } catch (e: Exception) {
         throw IOException("TLS gagal dibuat ke $host:$port: ${e.message}", e)
     }
-    ssl.soTimeout = 30_000
+    ssl.soTimeout = layerTimeoutMs
     if (config.sniVersion.isNotBlank()) {
         try {
             ssl.enabledProtocols = arrayOf(config.sniVersion)
@@ -347,6 +373,7 @@ internal fun wrapTls(
             e
         )
     }
+    ssl.soTimeout = establishedTimeoutMs
     val session = ssl.session
     onLog(
         LogLine(

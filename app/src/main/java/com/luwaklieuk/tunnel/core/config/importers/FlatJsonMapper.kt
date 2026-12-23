@@ -795,6 +795,10 @@ internal object FlatJsonMapper {
             ),
             slowDnsType = slowDnsType,
             slowDnsResolver = slowDnsResolver,
+            slowDnsMtu = JsonLenient.firstInt(
+                objects, 0, "slowDnsMtu", "slowdns_mtu",
+                "slowdnsMtu"
+            ),
             proxyScheme = proxyScheme
         )
     }

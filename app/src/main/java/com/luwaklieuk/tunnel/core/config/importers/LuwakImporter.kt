@@ -254,6 +254,7 @@ class LuwakImporter : ConfigImporter {
                         json.optString("slowdns_record", "AUTO")
                     )
                 }.getOrDefault(SlowDnsRecord.AUTO),
+                slowDnsMtu = json.optInt("slowdns_mtu", 0),
                 proxyScheme = json.optString("proxy_scheme"),
                 v2rayAlpn = json.optString("v2ray_alpn")
             )

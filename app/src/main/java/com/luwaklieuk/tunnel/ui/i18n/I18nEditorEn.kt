@@ -22,6 +22,7 @@ internal val EN_EDITOR: Map<String, String> = mapOf(
     "Preshared key WireGuard harus Base64 32 byte (44 karakter, diakhiri '=')." to "WireGuard preshared key must be Base64 32 bytes (44 characters, ending with '=').",
     "Address WireGuard harus CIDR, mis. 10.0.0.2/32, atau kosongkan (default 10.0.0.2/32)." to "WireGuard address must be CIDR, e.g. 10.0.0.2/32, or leave it empty (default 10.0.0.2/32).",
     "MTU WireGuard harus angka 576–9000, atau kosongkan (default 1420)." to "WireGuard MTU must be a number 576–9000, or leave it empty (default 1420).",
+    "MTU SlowDNS harus 0 (otomatis) atau angka 25–255." to "SlowDNS MTU must be 0 (automatic) or a number 25–255.",
     "Auth/kata sandi Hysteria2 tidak boleh kosong." to "Hysteria2 auth/password must not be empty.",
     "Kata sandi obfs terisi tapi tipe obfs kosong — pilih salamander/gecko, atau kosongkan kata sandi obfs." to "Obfs password is filled but the obfs type is empty — choose salamander/gecko, or clear the obfs password.",
     "Pin SHA256 harus hex 64 karakter (boleh dipisah ':'), atau kosongkan = tanpa pinning." to "SHA256 pin must be 64 hex characters (may be separated by ':'), or leave it empty = no pinning.",
