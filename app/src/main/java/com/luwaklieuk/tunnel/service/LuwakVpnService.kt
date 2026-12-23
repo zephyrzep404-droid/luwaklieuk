@@ -3580,9 +3580,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * Toggle "Tampilkan laporan di log" OFF menyembunyikan
      * baris laporan ini (dan baris hasil Auto Ping) —
      * monitor tetap jalan.
-     * 0.1.65: laporan pertama ditahan sampai tes
-     * konektivitas selesai + jeda 3 detik sesudah baris
-     * TERHUBUNG (permintaan user); ping monitor sendiri
+     * Laporan pertama ditahan sampai tes konektivitas
+     * selesai + jeda 2 detik sesudah baris TERHUBUNG
+     * (tambahan conk 0.2.52); sesudahnya mengikuti
+     * interval Auto Ping user (minimal 3 detik, sedikit
+     * lebih lambat dari awal). Ping monitor sendiri
      * tetap jalan dan kartu status tetap diperbarui.
      * Batas tunggu 30 detik: bila tes tidak pernah selesai
      * (thread mati), laporan tetap keluar sesudahnya.
@@ -3752,9 +3754,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     if (outcome.ok) outcome.latencyMs else -1L
                 )
                 if (settings.showReportInLog) {
-                    // Jeda 0.1.65 di thread daemon ini saja
+                    // Jeda di thread daemon ini saja
                     // (bukan thread utama): tunggu tes
-                    // konektivitas selesai, lalu 3 detik
+                    // konektivitas selesai, lalu 2 detik
                     // sesudah TERHUBUNG, sebelum laporan
                     // ping pertama. Sesudah itu syarat ini
                     // selalu lewat tanpa menunggu. Tes gagal
@@ -3765,7 +3767,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         val nowMs = System.currentTimeMillis()
                         val terhubung = terhubungAtMs
                         val readyAtMs = when {
-                            terhubung > 0L -> terhubung + 3_000L
+                            terhubung > 0L -> terhubung + 2_000L
                             connectivitySettledAtMs > 0L -> nowMs
                             nowMs - loopStartedAtMs >= 30_000L ->
                                 nowMs
@@ -3844,8 +3846,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     break
                 }
                 val targetMs = if (connectedNow) {
-                    AppSettingsStore.readAutoPingSettings(this)
-                        .intervalSec * 1000L
+                    // Sesudah ping log awal 2 detik,
+                    // berikutnya sedikit lebih lambat:
+                    // interval user, minimal 3 detik.
+                    maxOf(
+                        3_000L,
+                        AppSettingsStore
+                            .readAutoPingSettings(this)
+                            .intervalSec * 1000L
+                    )
                 } else {
                     3_000L
                 }
