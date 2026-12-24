@@ -658,9 +658,9 @@ fun ExportScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        Caption(
+        Text(
             tr(
-"⚠ Tanpa kunci: semua isi terbaca, pilihan Tersembunyi diabaikan."
+                "⚠ Tanpa kunci: semua isi terbaca, pilihan Tersembunyi diabaikan."
             ),
             color = LuwakTokens.Danger,
             fontWeight = FontWeight.Bold,
@@ -700,9 +700,9 @@ fun ExportScreen(
                 )
             }
         }
-        Caption(
+        Text(
             tr(
-"⚠ QR tanpa kunci berisi kredensial utuh. " +
+                "⚠ QR tanpa kunci berisi kredensial utuh. " +
                     "QR terkunci: penerima harus tahu kata sandi, " +
                     "jangan bagikan di tempat sama. Isi besar: pakai .lwk."
             ),
