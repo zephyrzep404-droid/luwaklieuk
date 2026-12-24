@@ -235,6 +235,25 @@ object TunnelLogBus {
         _sessionSocks.value = value
     }
 
+    /**
+     * Channel direct-tcpip ditolak server sesi ini
+     * (0.2.68): dihitung SocksProxyServer tiap percobaan
+     * channel gagal, ditampilkan Diagnostik/Utilitas
+     * tanpa host/IP tujuan. Direset saat sesi SOCKS baru
+     * mulai, jadi angkanya milik sesi CONNECTED ini.
+     */
+    private val _channelRejectedCount = MutableStateFlow(0)
+    val channelRejectedCount: StateFlow<Int> =
+        _channelRejectedCount.asStateFlow()
+
+    fun resetChannelRejectedCount() {
+        _channelRejectedCount.value = 0
+    }
+
+    fun incrementChannelRejectedCount() {
+        _channelRejectedCount.value += 1
+    }
+
     private val _internetProof =
         MutableStateFlow(InternetProof.CHECKING)
     val internetProof: StateFlow<InternetProof> =

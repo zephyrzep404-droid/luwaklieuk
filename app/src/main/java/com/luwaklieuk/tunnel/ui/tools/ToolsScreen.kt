@@ -386,6 +386,35 @@ fun ToolsScreen(
                 enabled = !state.dnsRunning,
                 onClick = viewModel::testDns
             )
+            ToolRowDivider()
+            // 0.2.68: Tes DNS Aman (DoH) Google +
+            // Cloudflare via tunnel, persis mock.
+            ToolActionRow(
+                label = "Tes DNS Aman (DoH)",
+                caption = "Google · Cloudflare via tunnel",
+                value = when {
+                    state.dohRunning -> "berjalan…"
+                    state.lastDoh == "—" -> null
+                    else -> state.lastDoh
+                },
+                enabled = !state.dohRunning,
+                onClick = viewModel::testDoh
+            )
+            ToolRowDivider()
+            // 0.2.68: hitungan channel ditolak sesi ini,
+            // tanpa host/IP tujuan. Baris info, bukan
+            // tombol — ketuk menjalankan Diagnostik.
+            val channelRejected by
+                com.luwaklieuk.tunnel.core.mode
+                    .TunnelLogBus.channelRejectedCount
+                    .collectAsState()
+            ToolActionRow(
+                label = "Channel ditolak sesi ini",
+                caption = "Sejak CONNECTED",
+                value = "${channelRejected}×",
+                enabled = !state.diagnosticsRunning,
+                onClick = viewModel::runDiagnostics
+            )
         }
 
         // -------------------------------------------------- Hotspot lokal ---

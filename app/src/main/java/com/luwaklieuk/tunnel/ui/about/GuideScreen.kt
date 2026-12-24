@@ -234,6 +234,26 @@ private val GUIDE_ENTRIES = listOf(
         true
     ),
     GuideEntry(
+        "Chrome tidak bisa buka, app lain jalan",
+        "Kalau Chrome menampilkan sambungan direset " +
+            "padahal app lain (mis. YouTube) jalan, DNS " +
+            "aman Chrome mungkin direset server tunnel " +
+            "ini. Buktikan tanpa mengubah setelan " +
+            "Chrome: Utilitas > Tes DNS Aman (DoH) " +
+            "menguji Google dan Cloudflare lewat " +
+            "tunnel, dan baris Channel ditolak sesi ini " +
+            "menunjukkan berapa kali server menolak " +
+            "koneksi baru. Channel yang ditolak dicoba " +
+            "ulang otomatis sampai 3 kali. Bila tes " +
+            "tetap reset, server/akun tunnel ini " +
+            "menolak DNS aman — ganti server/akun, atau " +
+            "matikan DNS aman Chrome sebagai jalan " +
+            "sementara. Luwaklieuk tidak mencegat TLS " +
+            "dan tidak mengalihkan DNS aman ke DNS " +
+            "biasa diam-diam.",
+        true
+    ),
+    GuideEntry(
         "Batas jujur metode",
         "V2Ray: TLS/SNI/allowInsecure/REALITY nyata lewat " +
             "Xray hanya untuk VMess/VLESS/Trojan; sub-protokol " +

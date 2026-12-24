@@ -853,6 +853,14 @@ object LuwakI18n {
         "Ping Semua Server" to "Ping All Servers",
         "Cek IP Publik" to "Check Public IP",
         "Tes DNS" to "DNS Test",
+        "Tes DNS Aman (DoH)" to "Secure DNS Test (DoH)",
+        "Google · Cloudflare via tunnel" to
+            "Google · Cloudflare via tunnel",
+        "Channel ditolak sesi ini" to
+            "Channels rejected this session",
+        "Sejak CONNECTED" to "Since CONNECTED",
+        "Chrome tidak bisa buka, app lain jalan" to
+            "Chrome cannot load, other apps work",
         "Hotspot Lokal" to "Local Hotspot",
         "Bersihkan Cache Aplikasi" to "Clear App Cache",
         "Ping Host" to "Ping Host",

@@ -13,6 +13,7 @@ import com.luwaklieuk.tunnel.core.mode.ConnectionState
 import com.luwaklieuk.tunnel.core.mode.SessionSocks
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
+import com.luwaklieuk.tunnel.core.net.DohTest
 import com.luwaklieuk.tunnel.core.net.Ping
 import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.tools.DnsClient
@@ -64,6 +65,11 @@ data class ToolsUiState(
     val ipRunning: Boolean = false,
     val dnsResult: String? = null,
     val dnsRunning: Boolean = false,
+    // 0.2.68: Tes DNS Aman (DoH) Google + Cloudflare
+    // via SOCKS sesi tunnel.
+    val dohResult: String? = null,
+    val dohRunning: Boolean = false,
+    val lastDoh: String = "—",
     val cacheResult: String? = null,
     val cacheRunning: Boolean = false,
     /** SSID + password asli hotspot lokal (null kalau hotspot mati). */
@@ -463,6 +469,61 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 }
+            }
+        }
+    }
+
+    // ------------------------------------------------- Tes DNS Aman (DoH) ---
+
+    /**
+     * Tes DNS Aman nyata (0.2.68): TLS ke DoH Google +
+     * Cloudflare lewat SOCKS sesi tunnel, jalur yang sama
+     * dengan Chrome DNS aman. Tidak CONNECTED / sesi
+     * tidak tersedia = dinyatakan belum tersedia, TIDAK
+     * dites lewat jaringan asli berlabel tunnel.
+     */
+    fun testDoh() {
+        if (_uiState.value.dohRunning) return
+        _uiState.update {
+            it.copy(
+                dohRunning = true,
+                dohResult = "Menguji DNS aman via tunnel…"
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val socks = tunnelSocks()
+            if (socks == null) {
+                val text = "Tes DNS Aman belum tersedia: " +
+                    "tunnel tidak terhubung"
+                _uiState.update {
+                    it.copy(
+                        dohRunning = false,
+                        dohResult = text,
+                        lastDoh = "belum tersedia",
+                        notice = text
+                    )
+                }
+                return@launch
+            }
+            val proxy = Proxy(
+                Proxy.Type.SOCKS,
+                InetSocketAddress("127.0.0.1", socks.port)
+            )
+            val results = DohTest.run(proxy)
+            val summary = DohTest.summary(results)
+            val allOk = results.all { it.ok }
+            val text = "DNS Aman via tunnel: $summary"
+            _uiState.update {
+                it.copy(
+                    dohRunning = false,
+                    dohResult = text,
+                    lastDoh = if (allOk) {
+                        "OK"
+                    } else {
+                        "Gagal"
+                    },
+                    notice = text
+                )
             }
         }
     }
@@ -1094,6 +1155,26 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                             result.reason
                 }
             }
+            // DNS Aman (DoH) nyata via tunnel (0.2.68) +
+            // hitungan channel ditolak sesi ini, tanpa
+            // host/IP tujuan.
+            val socksForDoh = tunnelSocks()
+            if (socksForDoh != null) {
+                val dohProxy = Proxy(
+                    Proxy.Type.SOCKS,
+                    InetSocketAddress(
+                        "127.0.0.1", socksForDoh.port
+                    )
+                )
+                lines += "DNS Aman (DoH) via tunnel: " +
+                    DohTest.summary(DohTest.run(dohProxy))
+            } else {
+                lines += "DNS Aman (DoH): belum tersedia " +
+                    "(tunnel tidak terhubung)"
+            }
+            lines += "Channel ditolak sesi ini: " +
+                "${TunnelLogBus.channelRejectedCount.value}× " +
+                "(sejak CONNECTED)"
             // Ping nyata.
             val (pingMs, pingError) = Ping.pingHost("1.1.1.1")
             lines += if (pingMs != null) {

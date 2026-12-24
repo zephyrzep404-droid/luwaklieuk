@@ -4,6 +4,7 @@ import com.jcraft.jsch.ChannelDirectTCPIP
 import com.jcraft.jsch.Session
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import java.io.DataInputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -103,6 +104,13 @@ class SocksProxyServer(
     private val udpDroppedCount = AtomicLong(0)
     private val udpGwUpCount = AtomicLong(0)
     private val udpGwDownCount = AtomicLong(0)
+
+    // 0.2.68: percobaan channel direct-tcpip yang
+    // ditolak/gagal sesi ini, termasuk yang akhirnya
+    // berhasil sesudah coba ulang. Ditampilkan
+    // Diagnostik/Utilitas lewat TunnelLogBus, tanpa
+    // host/IP tujuan.
+    private val channelRejectedCount = AtomicLong(0)
     private val udpDomainDropLogged = AtomicBoolean(false)
     private val ipv6RejectLogged = AtomicBoolean(false)
     private val aaaaFilterLogged = AtomicBoolean(false)
@@ -150,10 +158,15 @@ class SocksProxyServer(
         "SOCKS TCP ↑${tcpUpBytes.get()}B ↓${tcpDownBytes.get()}B • " +
             "DNS UDP ok ${dnsOkCount.get()} gagal ${dnsFailCount.get()} • " +
             "UDPGW ↑${udpGwUpCount.get()} ↓${udpGwDownCount.get()} paket • " +
-            "UDP non-DNS dibuang ${udpDroppedCount.get()}"
+            "UDP non-DNS dibuang ${udpDroppedCount.get()} • " +
+            "channel ditolak ${channelRejectedCount.get()}×"
 
     fun start() {
         if (running.getAndSet(true)) return
+        // Sesi SOCKS baru = hitungan channel ditolak
+        // mulai dari nol lagi (0.2.68).
+        channelRejectedCount.set(0)
+        TunnelLogBus.resetChannelRejectedCount()
         val server = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
         serverSocket = server
         val thread = Thread({
@@ -324,26 +337,84 @@ class SocksProxyServer(
             }
             return null
         }
-        val ch: ChannelDirectTCPIP
-        val channelIn: InputStream
-        val channelOut: OutputStream
-        try {
-            ch = session.openChannel("direct-tcpip") as ChannelDirectTCPIP
-            activeChannels.add(ch)
-            ch.setHost(host)
-            ch.setPort(destPort)
-            ch.setOrgIPAddress("127.0.0.1")
-            ch.setOrgPort(socket.localPort)
-            // Stream diambil SEBELUM connect (0.1.30): pola
-            // contoh resmi JSch. Diambil sesudah connect, byte
-            // pertama dari server (banner/ServerHello) bisa
-            // tiba sebelum io channel terpasang dan hilang.
-            channelIn = ch.inputStream
-            channelOut = ch.outputStream
-            ch.connect(10_000)
-        } catch (e: Exception) {
+        // Coba ulang channel yang ditolak cepat (0.2.68):
+        // bukti HP conk, satu channel ditolak server
+        // membuat Chrome DNS aman reset total padahal
+        // tunnel sehat. Penolakan cepat dicoba sampai
+        // ChannelRetryPolicy.MAX_ATTEMPTS kali jeda
+        // pendek; kegagalan lama (timeout) dan
+        // DISCONNECT/batal user tidak dicoba ulang.
+        // Host/IP tujuan tidak ditulis ke log.
+        var opened: Triple<
+            ChannelDirectTCPIP, InputStream, OutputStream
+            >? = null
+        var lastError: Exception? = null
+        var attempt = 0
+        while (attempt < ChannelRetryPolicy.MAX_ATTEMPTS) {
+            attempt++
+            val attemptStarted = System.currentTimeMillis()
+            var candidate: ChannelDirectTCPIP? = null
+            try {
+                candidate = session.openChannel(
+                    "direct-tcpip"
+                ) as ChannelDirectTCPIP
+                activeChannels.add(candidate)
+                candidate.setHost(host)
+                candidate.setPort(destPort)
+                candidate.setOrgIPAddress("127.0.0.1")
+                candidate.setOrgPort(socket.localPort)
+                // Stream diambil SEBELUM connect (0.1.30):
+                // pola contoh resmi JSch. Diambil sesudah
+                // connect, byte pertama dari server
+                // (banner/ServerHello) bisa tiba sebelum
+                // io channel terpasang dan hilang.
+                val candidateIn = candidate.inputStream
+                val candidateOut = candidate.outputStream
+                candidate.connect(10_000)
+                opened = Triple(
+                    candidate, candidateIn, candidateOut
+                )
+                break
+            } catch (e: Exception) {
+                lastError = e
+                candidate?.let {
+                    activeChannels.remove(it)
+                    try { it.disconnect() } catch (_: Exception) { }
+                }
+                channelRejectedCount.incrementAndGet()
+                TunnelLogBus.incrementChannelRejectedCount()
+                val elapsed =
+                    System.currentTimeMillis() - attemptStarted
+                val stillRunning = running.get() &&
+                    !socket.isClosed
+                if (!ChannelRetryPolicy.shouldRetry(
+                        attempt, elapsed, stillRunning
+                    )
+                ) {
+                    break
+                }
+                try {
+                    Thread.sleep(
+                        ChannelRetryPolicy.delayAfter(attempt)
+                    )
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+        }
+        val (ch, channelIn, channelOut) = opened ?: run {
             replyError(output, 0x05)
-            onLog(LogLine("SOCKS $host:$destPort gagal: ${e.message}", LogKind.PINK))
+            onLog(
+                LogLine(
+                    "SOCKS gagal: channel ditolak server " +
+                        "sesudah $attempt percobaan " +
+                        "(${lastError?.message ?: "tanpa sebab"})" +
+                        " — sebagian koneksi gagal, " +
+                        "sesi tetap jalan",
+                    LogKind.PINK
+                )
+            )
             return null
         }
 
