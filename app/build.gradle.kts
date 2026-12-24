@@ -1458,6 +1458,38 @@ logging.addStandardErrorListener { line ->
     }
 }
 gradle.buildFinished {
+    // Hasil unit test gagal dibaca dari XML supaya nama
+    // test + sebabnya jadi annotation, bukan tebakan.
+    runCatching {
+        val resultsDir = File(
+            layout.buildDirectory.get().asFile,
+            "test-results/testDebugUnitTest"
+        )
+        val failures = mutableListOf<String>()
+        resultsDir.listFiles()
+            ?.filter { it.name.endsWith(".xml") }
+            ?.forEach { xml ->
+                val text = xml.readText()
+                Regex(
+                    "<testcase name=\"([^\"]+)\" " +
+                        "classname=\"([^\"]+)\"[\s\S]*?" +
+                        "<failure message=\"([^\"]*)\""
+                ).findAll(text).forEach { m ->
+                    failures += m.groupValues[2] + "." +
+                        m.groupValues[1] + ": " +
+                        m.groupValues[3]
+                }
+            }
+        if (failures.isNotEmpty()) {
+            val text = failures.take(6)
+                .joinToString(" | ")
+                .replace("%", "%25")
+                .replace("\n", "%0A")
+                .replace("\r", "%0D")
+                .take(1500)
+            println("::error::TESTFAIL $text")
+        }
+    }
     if (ciErrorLines.isNotEmpty()) {
         val text = ciErrorLines.joinToString(" | ")
             .replace("%", "%25")
