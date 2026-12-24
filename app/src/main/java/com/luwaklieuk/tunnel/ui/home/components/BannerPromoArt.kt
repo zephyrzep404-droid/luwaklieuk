@@ -157,19 +157,24 @@ fun DefaultBannerBackground(modifier: Modifier = Modifier) {
 }
 
 /**
- * v0.2.81 (mock disetujui conk): banner bawaan APK =
- * logo Luwaklieuk bulat besar (hampir menyentuh garis
- * atas-bawah kolom), full emas, efek hidup 3D
- * (cincin emas gradien, kilau cahaya bergerak,
- * bayangan jatuh emas), berputar lambat SEARAH JARUM
- * JAM satu putaran 16 detik, flat menghadap depan
- * (bukan putaran koin menyamping). Tanpa teks
- * "BANNER PROMOSI"/"Luwaklieuk", tanpa ikon pensil:
- * ketuk banner membuka edit promo HTML (diatur
- * pemanggil). Banner HTML pengguna tidak memakai ini.
- * Animasi hanya saat terlihat + animasi sistem hidup;
- * kartu dilipat = tidak dikomposisi pemanggil, jadi
- * putaran berhenti sendiri (hemat baterai).
+ * v0.2.83 (mock nomor 4 bersih disetujui conk):
+ * banner bawaan = emblem bersih mata merah-biru
+ * warna emas tua antik (lebih cokelat, kalem, bukan
+ * kuning mencolok), terlihat jelas tanpa lapisan
+ * kilau emas yang menutupi jadi blur. Logo 282dp
+ * pas tengah kolom banner 312dp: jarak tepat
+ * kurang lebih 15dp dari garis atas dan 15dp dari
+ * garis bawah (padding kartu 9dp + ruang art 6dp
+ * di tiap sisi logo). Berputar lambat searah jarum
+ * jam 16 detik flat menghadap depan. Lebih hidup
+ * tanpa blur: pita kilau cahaya tipis menyapu
+ * permukaan tiap 4,5 detik, cincin penuh emas tua
+ * antik dan cahaya sekeliling logo bernapas 4,5
+ * detik. TANPA busur/garis seperempat mengitari
+ * logo (cacat mock lama, dihapus total).
+ * Tanpa pensil/teks judul; ketuk banner membuka edit
+ * promo (pemanggil). Animasi hanya saat terlihat +
+ * animasi sistem hidup; dilipat = berhenti sendiri.
  */
 @Composable
 fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
@@ -191,115 +196,148 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-    val shineState: State<Float> = if (animate) {
+    // Kilau tipis: satu sapuan 4,5 detik lalu jeda
+    // (mock: cahaya lewat di 55% pertama siklus).
+    val sheenState: State<Float> = if (animate) {
         val transition =
             rememberInfiniteTransition(label = "bannerLogoKilau")
         transition.animateFloat(
-            initialValue = 0.30f,
-            targetValue = 0.62f,
+            initialValue = 0f,
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
                 animation = tween(4500, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
+                repeatMode = RepeatMode.Restart
             ),
             label = "bannerLogoKilauPhase"
         )
     } else {
-        remember { mutableFloatStateOf(0.42f) }
+        remember { mutableFloatStateOf(1f) }
+    }
+    // Cahaya emas sekeliling logo bernapas.
+    val glowState: State<Float> = if (animate) {
+        val transition =
+            rememberInfiniteTransition(label = "bannerLogoCahaya")
+        transition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.60f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(2250, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bannerLogoCahayaPhase"
+        )
+    } else {
+        remember { mutableFloatStateOf(0.45f) }
     }
     BoxWithConstraints(
         modifier = modifier
             .then(visibleModifier)
             .fillMaxWidth()
-            .heightIn(min = 262.dp)
             .clearAndSetSemantics {
                 contentDescription = "Logo Luwaklieuk"
             },
         contentAlignment = Alignment.Center
     ) {
-        // Logo emblem 220dp pas tengah, jarak kecil
-        // dari garis kolom seperti mock gabungan;
-        // layar sempit
-        // menyesuaikan lebar supaya tidak terpotong.
-        val logoSize = minOf(220.dp, maxWidth - 28.dp)
+        // Logo 282dp (mock 282px) di kolom banner
+        // 312dp: jarak atas-bawah 15dp termasuk
+        // padding kartu 9dp + ruang art 6dp tiap sisi.
+        // Layar sempit: logo mengecil mengikuti lebar,
+        // jarak 15dp tetap dipertahankan.
+        val logoSize = minOf(282.dp, maxWidth)
+        val logoOuter = logoSize
         Box(
-            modifier = Modifier.size(logoSize + 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = logoOuter + 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Cincin emas gradien ikut berputar searah
-            // jarum jam bersama logo.
-            Canvas(
-                Modifier
-                    .size(logoSize + 14.dp)
-                    .graphicsLayer {
-                        rotationZ = spinState.value
-                    }
-            ) {
+            // Cahaya emas bernapas di belakang logo,
+            // fase dibaca di fase gambar Canvas.
+            Canvas(Modifier.size(logoOuter + 36.dp)) {
                 drawCircle(
-                    brush = Brush.sweepGradient(
+                    brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF6B4300),
-                            Color(0xFFFFF0A0),
-                            Color(0xFFFFB400),
-                            Color(0xFF7A4D00),
-                            Color(0xFFFFE97A),
-                            Color(0xFFB97A00),
-                            Color(0xFFFFF6C0),
-                            Color(0xFF6B4300)
-                        )
+                            Color(0xFFBE872D)
+                                .copy(alpha = glowState.value),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = size.minDimension / 2f
                     ),
-                    style = Stroke(width = 7.dp.toPx())
+                    radius = size.minDimension / 2f,
+                    center = center
                 )
             }
-            Image(
-                painter = painterResource(R.drawable.luwak_logo_emblem),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                colorFilter = androidx.compose.ui.graphics
-                    .ColorFilter.colorMatrix(
-                        androidx.compose.ui.graphics.ColorMatrix()
-                            .apply { setToSaturation(1.7f) }
-                    ),
-                modifier = Modifier
-                    .size(logoSize)
-                    .graphicsLayer {
-                        rotationZ = spinState.value
-                        shape =
-                            androidx.compose.foundation.shape
-                                .CircleShape
-                        clip = true
-                        shadowElevation = 22f
-                        spotShadowColor = Color(0xFFFFBE1E)
-                        ambientShadowColor = Color(0xFFFFBE1E)
-                    }
-                    .border(
-                        5.dp, Color(0xFFFFCF33),
-                        androidx.compose.foundation.shape.CircleShape
-                    )
-            )
-            // Kilau cahaya permukaan 3D: sorotan putih
-            // kiri-atas memudar, napas pelan 4,5 detik.
             Box(
-                modifier = Modifier
-                    .size(logoSize)
-                    .clip(
-                        androidx.compose.foundation.shape.CircleShape
-                    )
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.50f),
-                                Color(0xFFFFDC5A)
-                                    .copy(alpha = 0.16f),
-                                Color.Transparent
-                            ),
-                            center = Offset(0.30f, 0.18f),
-                            radius = 420f
+                modifier = Modifier.size(logoOuter),
+                contentAlignment = Alignment.Center
+            ) {
+                // Emblem bersih emas tua antik nomor 4
+                // (aset drawable sudah berwarna itu,
+                // tanpa saturasi tambahan jadi kuning),
+                // jelas tanpa lapisan blur; berputar
+                // searah jarum jam.
+                Image(
+                    painter = painterResource(
+                        R.drawable.luwak_logo_emblem
+                    ),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(logoSize)
+                        .graphicsLayer {
+                            rotationZ = spinState.value
+                            shape =
+                                androidx.compose.foundation
+                                    .shape.CircleShape
+                            clip = true
+                            shadowElevation = 22f
+                            spotShadowColor =
+                                Color(0xFFBE872D)
+                            ambientShadowColor =
+                                Color(0xFFBE872D)
+                        }
+                        .border(
+                            3.dp, Color(0xFFD8A94E),
+                            androidx.compose.foundation
+                                .shape.CircleShape
                         )
-                    )
-                    .graphicsLayer {
-                        alpha = shineState.value
-                    }
-            )
+                )
+                // Pita kilau cahaya TIPIS menyapu
+                // permukaan; logo tetap terlihat jelas.
+                Box(
+                    modifier = Modifier
+                        .size(logoSize)
+                        .clip(
+                            androidx.compose.foundation
+                                .shape.CircleShape
+                        )
+                        .graphicsLayer {
+                            val p = (sheenState.value / 0.55f)
+                                .coerceIn(0f, 1f)
+                            translationX =
+                                (p * 2f - 1f) * size.width
+                            alpha =
+                                if (sheenState.value < 0.55f) {
+                                    1f
+                                } else {
+                                    0f
+                                }
+                        }
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color(0xFFFFF4C8)
+                                        .copy(alpha = 0.20f),
+                                    Color.Transparent
+                                ),
+                                start = Offset(0f, 0f),
+                                end = Offset(420f, 180f)
+                            )
+                        )
+                )
+            }
         }
     }
 }

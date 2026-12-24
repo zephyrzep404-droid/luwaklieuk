@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 282
-        versionName = "0.2.82" // Logo mata merah-biru semua menu/launcher, splash loading emas dari bawah, banner emblem tengah
+        versionCode = 283
+        versionName = "0.2.83" // Banner logo emas tua antik nomor 4 bersih jarak 15dp atas-bawah, tanpa busur seperempat
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

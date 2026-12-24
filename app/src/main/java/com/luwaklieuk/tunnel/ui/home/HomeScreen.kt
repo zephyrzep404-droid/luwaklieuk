@@ -1455,26 +1455,23 @@ private fun BannerPromosiCard(
                     // banner; panah lipat sendiri kanan
                     // atas, area ketuk 40dp, ketukannya
                     // melipat (bukan membuka edit).
+                    // v0.2.83: panah lipat overlay kanan
+                    // atas (mock), tidak lagi baris 40dp
+                    // yang mendorong logo banner turun.
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        Row(
+                        content()
+                        Box(
                             modifier = Modifier
-                                .align(Alignment.CenterEnd),
-                            verticalAlignment =
-                                Alignment.CenterVertically
+                                .align(Alignment.TopEnd)
+                                .size(40.dp)
+                                .clickable {
+                                    onToggleExpanded()
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clickable {
-                                        onToggleExpanded()
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CollapseChevron(expanded = true)
-                            }
+                            CollapseChevron(expanded = true)
                         }
                     }
-                    content()
                 }
             }
         }
