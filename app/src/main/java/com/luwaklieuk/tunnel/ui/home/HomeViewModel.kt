@@ -862,6 +862,28 @@ class HomeViewModel(application: Application) :
                 reportActive()
             }
 
+            override fun onLinkPropertiesChanged(
+                network: Network,
+                linkProperties: android.net.LinkProperties
+            ) {
+                // 0.2.74: alamat jaringan yang sama berubah
+                // (mode pesawat singkat/ganti kartu handle
+                // sama) ikut memicu cek ulang ter-debounce.
+                reportActive()
+                if (network == currentNetwork &&
+                    currentNetworkValidated
+                ) {
+                    networkChangeJob?.cancel()
+                    networkChangeJob = viewModelScope.launch {
+                        delay(NETWORK_DEBOUNCE_MS)
+                        refreshLocalIp(
+                            manual = false, notify = false,
+                            force = true
+                        )
+                    }
+                }
+            }
+
             override fun onLost(network: Network) {
                 synchronized(physicalNetworks) {
                     physicalNetworks.remove(network)
@@ -870,6 +892,24 @@ class HomeViewModel(application: Application) :
             }
         }
         physicalCallback = callback
+        try {
+            connectivity.registerNetworkCallback(
+                NetworkRequest.Builder()
+                    .addCapability(
+                        NetworkCapabilities.NET_CAPABILITY_INTERNET
+                    )
+                    .addCapability(
+                        NetworkCapabilities.NET_CAPABILITY_NOT_VPN
+                    )
+                    .build(),
+                callback
+            )
+        } catch (_: Exception) {
+            // Tanpa callback, refresh manual + balik ke
+            // Home tetap mengecek — bukan alasan crash.
+            physicalCallback = null
+            refreshLocalIp(manual = false, force = true)
+        }
         // Seed jaringan yang sudah ada (0.2.16) supaya cek
         // awal terikat jaringan aktif, bukan menunggu
         // perubahan berikutnya.
@@ -890,24 +930,7 @@ class HomeViewModel(application: Application) :
             }
             reportActive()
         } catch (_: Exception) { }
-        try {
-            connectivity.registerNetworkCallback(
-                NetworkRequest.Builder()
-                    .addCapability(
-                        NetworkCapabilities.NET_CAPABILITY_INTERNET
-                    )
-                    .addCapability(
-                        NetworkCapabilities.NET_CAPABILITY_NOT_VPN
-                    )
-                    .build(),
-                callback
-            )
-        } catch (_: Exception) {
-            // Tanpa callback, refresh manual + balik ke
-            // Home tetap mengecek — bukan alasan crash.
-            physicalCallback = null
-            refreshLocalIp(manual = false, force = true)
-        }
+
     }
 
     override fun onCleared() {
@@ -1805,6 +1828,19 @@ class HomeViewModel(application: Application) :
                 )
             }
         }
+        if (!validated && currentNetworkValidated &&
+            network == currentNetwork
+        ) {
+            // VALIDATED turun: IP lama basi, ikatan lepas.
+            currentNetworkValidated = false
+            validatedNetwork = null
+            _uiState.update {
+                it.copy(
+                    localIpStale = !it.localIp.isNullOrEmpty(),
+                    providerIpRefreshing = true
+                )
+            }
+        }
         if (captive) {
             localIpGeneration++
             localIpFetcher?.cancel()
@@ -2045,8 +2081,22 @@ class HomeViewModel(application: Application) :
                 }
             )
         }
-        val network = validatedNetwork
-        lastCheckedPhysicalNetwork = currentNetwork
+        // 0.2.74: fetch WAJIB terikat jaringan fisik.
+        // Belum VALIDATED pun ikat jaringan fisik aktif;
+        // tidak ada jaringan = jangan fetch tanpa ikatan
+        // (saat VPN aktif itu membaca IP tunnel).
+        val network = validatedNetwork ?: currentNetwork
+        if (network == null && networkKnown) {
+            _uiState.update {
+                it.copy(
+                    localIpError = "tidak ada jaringan — menunggu…",
+                    providerIpRefreshing = false
+                )
+            }
+            return
+        }
+        val fetchSource = currentNetworkSource
+        val fetchNetwork = currentNetwork
         val fetcher = PublicIpInfo.Fetcher()
         localIpFetcher = fetcher
         localIpJob = viewModelScope.launch {
@@ -2062,6 +2112,7 @@ class HomeViewModel(application: Application) :
             }
             when (result) {
                 is PublicIpInfo.Result.Ok -> {
+                    lastCheckedPhysicalNetwork = fetchNetwork
                     localIpRetryJob?.cancel()
                     localIpRetryJob = null
                     pausedRetryAttempt = -1
@@ -2069,7 +2120,7 @@ class HomeViewModel(application: Application) :
                         it.copy(
                             localIp = result.info.ip,
                             localProvider = result.info.provider,
-                            localIpSource = currentNetworkSource,
+                            localIpSource = fetchSource,
                             localIpError = null,
                             localIpCheckedAtMs =
                                 System.currentTimeMillis(),

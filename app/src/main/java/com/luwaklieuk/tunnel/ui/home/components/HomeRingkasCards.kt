@@ -205,7 +205,15 @@ fun JalurConfigCard(
                 state.tunnelIpStale, state.tunnelIpCheckedAtMs
             )
     }
+    // 0.2.74 IP akurat: IP lama TIDAK tampil seolah
+    // berlaku saat jaringan berubah/mengecek/offline.
     val providerIpLine = when {
+        state.localIpError?.contains("tidak ada jaringan") == true ->
+            tr("IP provider: tidak ada jaringan")
+        state.localIpStale || state.providerIpRefreshing ->
+            "IP provider" +
+                (state.localIpSource?.let { " (${tr(it)})" } ?: "") +
+                tr(": mengecek jaringan baru…")
         state.localIp == null -> tr("IP provider: mengecek…")
         state.localIp.isEmpty() ->
             tr("IP provider: gagal dicek") +
@@ -213,10 +221,7 @@ fun JalurConfigCard(
         else -> "IP provider" +
             (state.localIpSource?.let { " (${tr(it)})" } ?: "") +
             ": ${state.localIp}" +
-            providerSuffix(state.localProvider) +
-            staleSuffix(
-                state.localIpStale, state.localIpCheckedAtMs
-            )
+            providerSuffix(state.localProvider)
     }
     // Masa aktif SELALU tampil (0.2.1, koreksi conk):
     // dulu baris ini hilang diam-diam kalau konfig tidak

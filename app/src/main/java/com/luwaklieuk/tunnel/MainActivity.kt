@@ -388,6 +388,10 @@ class MainActivity : ComponentActivity() {
                 // supaya hasil ping jelas beda dari sekadar
                 // membuka daftar.
                 var configTitle by remember { mutableStateOf("Konfig") }
+                // 0.2.74: aksi tombol konfig dari drawer.
+                var pendingConfigAction by remember {
+                    mutableStateOf<String?>(null)
+                }
                 var toolsTitle by remember { mutableStateOf("Utilitas") }
 
                 // Target editor manual (0.1.29): "new" = drawer
@@ -1712,19 +1716,11 @@ class MainActivity : ComponentActivity() {
                             onModeSelected = { mode ->
                                 drawerAction { openModeEditor(mode) }
                             },
-                            onLicensesClick = {
+                            onConfigAction = { action ->
                                 drawerAction {
-                                    navigateSub(Screen.LICENSES)
-                                }
-                            },
-                            onGuideClick = {
-                                drawerAction {
-                                    navigateSub(Screen.GUIDE)
-                                }
-                            },
-                            onFeedbackClick = {
-                                drawerAction {
-                                    navigateSub(Screen.FEEDBACK)
+                                    configTitle = "Konfig"
+                                    navigateTab(Screen.CONFIG)
+                                    pendingConfigAction = action
                                 }
                             }
                         )
@@ -1880,6 +1876,11 @@ class MainActivity : ComponentActivity() {
                                     restoreLauncher.launch("*/*")
                                 },
                                 onBackToHome = { goBack() },
+                                pendingAction = pendingConfigAction,
+                                onPendingActionConsumed = {
+                                    pendingConfigAction = null
+                                },
+                                onAddConfigClick = ::openDrawer,
                                 onEditorOpenChanged = {
                                     configEditorOpen = it
                                 },
