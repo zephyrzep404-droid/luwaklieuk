@@ -170,8 +170,7 @@ internal val EN_EDITOR: Map<String, String> = mapOf(
     // Editor ringkas 0.2.62:
     "Nama konfig" to "Config name",
     "Nama bebas" to "Any name",
-    "Server SSH · info saja" to "SSH server · info only",
-    "Port · info saja" to "Port · info only",
+    "Server SSH" to "SSH server",
     "Host server" to "Server host",
     "Port" to "Port",
     "Endpoint peer" to "Peer endpoint",
@@ -182,7 +181,6 @@ internal val EN_EDITOR: Map<String, String> = mapOf(
     "Payload wajib ON. Token: [host] [port] [sni] [ua] [auth] [crlf]" to "Payload must be ON. Tokens: [host] [port] [sni] [ua] [auth] [crlf]",
     "SNI / bug host" to "SNI / bug host",
     "Kosong = host server." to "Empty = server host.",
-    "Info saja." to "Info only.",
     "Tepat 64 hex." to "Exactly 64 hex.",
     "Nameserver (NS)" to "Nameserver (NS)",
     "Kunci publik · 64 hex" to "Public key · 64 hex",

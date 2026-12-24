@@ -1568,7 +1568,7 @@ fun ConfigEditorForm(
                 // DNSTT (dijelaskan di seksi SlowDNS di bawah).
                 label = when {
                     draft.mode == TunnelMode.SLOW_DNS ->
-                        "Server SSH · info saja"
+                        "Server SSH"
                     draft.mode == TunnelMode.WIREGUARD ||
                         (draft.mode == TunnelMode.V2RAY &&
                             draft.v2rayProtocol ==
@@ -1589,8 +1589,7 @@ fun ConfigEditorForm(
                     !(draft.mode == TunnelMode.OPEN_VPN &&
                         draft.rawOvpnConfig.isNotBlank()),
                 helper = when {
-                    draft.mode == TunnelMode.SLOW_DNS ->
-                        "Info akun saja — tidak dihubungi langsung."
+                    draft.mode == TunnelMode.SLOW_DNS -> ""
                     draft.mode == TunnelMode.WIREGUARD ||
                         (draft.mode == TunnelMode.V2RAY &&
                             draft.v2rayProtocol ==
@@ -1609,7 +1608,7 @@ fun ConfigEditorForm(
             EditorField(
                 label = when {
                     draft.mode == TunnelMode.SLOW_DNS ->
-                        "Port · info saja"
+                        "Port"
                     draft.mode == TunnelMode.WIREGUARD ||
                         (draft.mode == TunnelMode.V2RAY &&
                             draft.v2rayProtocol ==
@@ -1627,11 +1626,7 @@ fun ConfigEditorForm(
                         draft.rawOvpnConfig.isNotBlank() &&
                         OpenVpn.parse(draft.rawOvpnConfig).hasRemote),
                 helper = when {
-                    draft.mode == TunnelMode.SLOW_DNS ->
-                        "Satu angka saja, mis. 5300. Info " +
-                            "akun saja — tidak menentukan " +
-                            "tujuan, server DNSTT yang " +
-                            "menentukan."
+                    draft.mode == TunnelMode.SLOW_DNS -> ""
                     draft.mode == TunnelMode.OPEN_VPN &&
                         draft.rawOvpnConfig.isNotBlank() &&
                         OpenVpn.parse(draft.rawOvpnConfig).hasRemote ->
@@ -3734,7 +3729,6 @@ private fun compactEditorHelper(helper: String): String {
     return when {
         h.isBlank() -> ""
         h.contains("64 karakter hex") -> "Tepat 64 hex."
-        h.contains("Info akun saja") -> "Info saja."
         h.contains("Kosong = otomatis pakai server host") ||
             h.contains("kosong = host di atas") ||
             h.contains("Kosong = host server") -> "Kosong = host server."
@@ -3754,7 +3748,6 @@ private fun compactEditorHelper(helper: String): String {
         h.contains("OFF = kolom proxy") -> ""
         h.contains("Format: host, host:port") -> "host:port / URL proxy."
         h.contains("Angka 1–65535") -> "1–65535."
-        h.contains("Satu angka saja") -> "Info saja."
         h.contains("Diambil dari baris remote") -> "Dari profil .ovpn."
         h.contains("Endpoint peer") || h.contains("endpoint peer") -> ""
         h.contains("Kosong = 127.0.0.1") -> "Kosong = 127.0.0.1."
