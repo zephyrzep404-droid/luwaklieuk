@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -40,12 +38,14 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 /**
  * Splash screen Luwaklieuk v0.2.83: logo PP nomor 4
  * emas tua antik persis (mata merah-biru, teks putih
- * melengkung "2026 © aconk&bhod team" di tengah, loading
- * lingkaran FULL EMAS mulai tepat dari BAWAH logo,
- * berjalan mengitari logo searah jarum jam 360 derajat,
+ * melengkung "2026 © aconk&bhod team" di tengah,
+ * background transparan bergradasi tanpa bayangan
+ * kotak. Loading lingkaran FULL EMAS TUA ANTIK
+ * berada DI DALAM teks putih melengkung, di celah
+ * antara tepi emblem dan teks, mulai tepat dari
+ * BAWAH logo, berjalan searah jarum jam 360 derajat,
  * bertemu lagi di bawah logo, lalu pemanggil
- * (MainActivity) otomatis masuk menu VPN. Ada jarak
- * kecil antara pinggir logo dan lingkaran loading.
+ * (MainActivity) otomatis masuk menu VPN.
  * Tanpa loading bar lurus, tanpa teks team terpisah
  * (sudah menyatu di logo). Background hitam pekat samar
  * merah-emas-biru cyan menyeimbangi logo.
@@ -142,23 +142,34 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         )
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // Logo 268dp di dalam ring 300dp: jarak kecil
-            // antara pinggir logo dan lingkaran loading.
+            // Mock terakhir 364x340, diskala ke
+            // 340x318dp: gambar PP transparan 332dp,
+            // ring di dalam teks putih (pusat mock
+            // 180,2/157,8 r145,1 -> 168,3/147,4
+            // r135,5), celah sempit ke emblem/teks.
             Box(
-                modifier = Modifier.size(300.dp),
-                contentAlignment = Alignment.Center
+                modifier = Modifier.size(
+                    width = 340.dp, height = 318.dp
+                )
             ) {
+                Image(
+                    painter = painterResource(R.drawable.luwak_logo),
+                    contentDescription = "Logo Luwaklieuk",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .offset(x = 4.dp, y = (-6).dp)
+                        .size(332.dp)
+                )
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 7.dp.toPx()
-                    val radius = size.minDimension / 2f - stroke
+                    val stroke = 4.7.dp.toPx()
+                    val radius = 135.5.dp.toPx()
                     val topLeft = Offset(
-                        size.width / 2f - radius,
-                        size.height / 2f - radius
+                        168.3.dp.toPx() - radius,
+                        147.4.dp.toPx() - radius
                     )
                     val arcSize = Size(radius * 2f, radius * 2f)
-                    // Jalur samar emas penuh sebagai rel.
                     drawArc(
-                        color = Color(0xFFD8A94E)
+                        color = Color(0xFFD4A03C)
                             .copy(alpha = 0.16f),
                         startAngle = 90f,
                         sweepAngle = 360f,
@@ -169,7 +180,6 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                             width = stroke, cap = StrokeCap.Round
                         )
                     )
-                    // Glow emas di bawah garis utama.
                     drawArc(
                         brush = goldBrush,
                         startAngle = 90f,
@@ -183,9 +193,6 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                             cap = StrokeCap.Round
                         )
                     )
-                    // Garis loading: mulai dari bawah
-                    // (90 derajat), searah jarum jam,
-                    // bertemu lagi di bawah di p=1.
                     drawArc(
                         brush = goldBrush,
                         startAngle = 90f,
@@ -197,18 +204,27 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                             width = stroke, cap = StrokeCap.Round
                         )
                     )
+                    // Titik cahaya kecil di ujung loading,
+                    // mulai dan bertemu di bawah logo.
+                    val angle = Math.toRadians(
+                        (90f + 360f * p).toDouble()
+                    )
+                    drawCircle(
+                        color = Color(0xFFF2C14E),
+                        radius = 3.7.dp.toPx(),
+                        center = Offset(
+                            168.3.dp.toPx() +
+                                radius * kotlin.math.cos(angle)
+                                    .toFloat(),
+                            147.4.dp.toPx() +
+                                radius * kotlin.math.sin(angle)
+                                    .toFloat()
+                        )
+                    )
                 }
-                Image(
-                    painter = painterResource(R.drawable.luwak_logo),
-                    contentDescription = "Logo Luwaklieuk",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(268.dp)
-                        .clip(CircleShape)
-                )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Text(
                 text = "LUWAKLIEUK",
