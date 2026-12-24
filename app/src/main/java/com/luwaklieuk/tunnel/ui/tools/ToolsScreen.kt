@@ -441,7 +441,7 @@ fun ToolsScreen(
                     .collectAsState()
             ToolActionRow(
                 label = "TCP IPv6 ditolak cepat sesi ini",
-                caption = "Jalur SSH memakai IPv4",
+                caption = "Chrome memakai IPv4",
                 value = "${tcpIpv6Rejected}×",
                 enabled = !state.diagnosticsRunning,
                 onClick = viewModel::runDiagnostics

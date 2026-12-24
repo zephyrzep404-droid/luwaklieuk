@@ -486,6 +486,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     // Tolak QUIC cepat 0.2.71: baris log mini sekali
     // per sesi CONNECT, direset tiap connectInBackground.
     private val quicRejectLogged = AtomicBoolean(false)
+    // Tolak TCP IPv6 cepat 0.2.72: log mini sekali per
+    // sesi saat RST SYN pertama teramati polling.
+    private val ipv6TcpRejectLogged = AtomicBoolean(false)
 
     /** Jalur yang SOCKS-nya SocksProxyServer (SSH/SlowDNS). */
     private fun isSshQuicPath(config: LuwakConfig): Boolean =
@@ -542,6 +545,33 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         try {
             TProxyService.TProxySetQuicReject(false)
         } catch (_: Throwable) {
+        }
+        try {
+            TProxyService.TProxySetIpv6TcpReject(false)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Terapkan flag native Tolak TCP IPv6 cepat menurut
+     * pengaturan (0.2.72): hanya jalur SSH/SlowDNS,
+     * berlaku CONNECT berikutnya karena dibaca saat
+     * connectInBackground mulai.
+     */
+    private fun applyIpv6TcpReject(config: LuwakConfig) {
+        val setting = AppSettingsStore
+            .readConnectionSettings(this)
+            .ipv6TcpRejectEnabled
+        val enabled = com.luwaklieuk.tunnel.core.net
+            .Ipv6TcpRejectPolicy.shouldReject(
+                setting, isSshQuicPath(config)
+            )
+        try {
+            TProxyService.TProxySetIpv6TcpReject(enabled)
+        } catch (_: Throwable) {
+            // Native lama/tidak ada: penolakan IPv6
+            // kembali ke jalur SOCKS seperti sebelum
+            // 0.2.72, bukan crash.
         }
     }
 
@@ -1439,6 +1469,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         quicRejectLogged.set(false)
         TunnelLogBus.setQuicRejectedCount(0)
         applyQuicReject(config, null, announce = false)
+        ipv6TcpRejectLogged.set(false)
+        TunnelLogBus.resetTcpIpv6RejectedCount()
+        applyIpv6TcpReject(config)
         TunnelLogBus.onUdpGwAvailability = { available ->
             if (isCurrent(generation)) {
                 applyQuicReject(
@@ -4851,6 +4884,34 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             .coerceIn(0L, Int.MAX_VALUE.toLong())
                             .toInt()
                     )
+                } catch (_: Throwable) {
+                }
+                // Counter RST TCP IPv6 native (0.2.72)
+                // seirama polling yang sama; log mini
+                // sekali per sesi saat pertama teramati.
+                try {
+                    val ipv6Rejected = TProxyService
+                        .TProxyGetIpv6TcpRejectedCount()
+                        .coerceIn(0L, Int.MAX_VALUE.toLong())
+                        .toInt()
+                    TunnelLogBus
+                        .setTcpIpv6NativeRejectedCount(
+                            ipv6Rejected
+                        )
+                    if (ipv6Rejected > 0 &&
+                        ipv6TcpRejectLogged
+                            .compareAndSet(false, true)
+                    ) {
+                        TunnelLogBus.emit(
+                            LogLine(
+                                "TCP IPv6 ditolak cepat — " +
+                                    "jalur SSH memakai IPv4, " +
+                                    "Chrome langsung " +
+                                    "memakai IPv4",
+                                LogKind.CYAN
+                            )
+                        )
+                    }
                 } catch (_: Throwable) {
                 }
                 val raw = try { statsSupplier() } catch (_: Exception) { null }

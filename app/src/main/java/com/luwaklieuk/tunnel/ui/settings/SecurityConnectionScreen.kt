@@ -130,6 +130,27 @@ fun SecurityConnectionScreen(
                     update(settings.copy(quicRejectMode = it))
                 }
             )
+            // Tolak TCP IPv6 cepat 0.2.72 (mock IPv6 RST):
+            // default ON hanya SSH/SlowDNS, berlaku
+            // CONNECT berikutnya.
+            ToggleRow(
+                label = "Tolak TCP IPv6 cepat",
+                detail = "Server SSH memakai IPv4. " +
+                    "Alamat IPv6 dari DNS aman ditolak " +
+                    "seketika supaya Chrome langsung " +
+                    "memakai IPv4, bukan reset. IPv6 " +
+                    "tetap tidak bocor ke jaringan asli. " +
+                    "Hanya SSH/SlowDNS. Berlaku CONNECT " +
+                    "berikutnya.",
+                checked = settings.ipv6TcpRejectEnabled,
+                onCheckedChange = {
+                    update(
+                        settings.copy(
+                            ipv6TcpRejectEnabled = it
+                        )
+                    )
+                }
+            )
             // 0.2.32 item 3: toggle Keep-alive lama di sini
             // mati total (tidak ada konsumen di service) —
             // dihapus, diganti teks jujur. Nilai tersimpan

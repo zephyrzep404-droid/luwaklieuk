@@ -36,6 +36,14 @@ class TProxyService {
         @JvmStatic
         external fun TProxyGetQuicRejectedCount(): Long
 
+        /** Tolak TCP IPv6 cepat runtime (0.2.72). */
+        @JvmStatic
+        external fun TProxySetIpv6TcpReject(enabled: Boolean)
+
+        /** RST SYN TCP IPv6 sesi ini (0.2.72). */
+        @JvmStatic
+        external fun TProxyGetIpv6TcpRejectedCount(): Long
+
         init {
             System.loadLibrary("hev-socks5-tunnel")
         }

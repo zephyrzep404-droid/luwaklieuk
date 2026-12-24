@@ -299,12 +299,37 @@ object TunnelLogBus {
     val tcpIpv6RejectedCount: StateFlow<Int> =
         _tcpIpv6RejectedCount.asStateFlow()
 
-    fun resetTcpIpv6RejectedCount() {
-        _tcpIpv6RejectedCount.value = 0
+    // 0.2.72: dua sumber satu angka jujur — penolakan
+    // di SOCKS (toggle mati / jalur lama) + RST SYN
+    // native di TUN. Keduanya tidak pernah menghitung
+    // paket yang sama: SYN yang dijawab RST di TUN
+    // tidak sampai ke SOCKS.
+    private var tcpIpv6SocksRejected = 0
+    private var tcpIpv6NativeRejected = 0
+
+    @Synchronized
+    private fun publishTcpIpv6Rejected() {
+        _tcpIpv6RejectedCount.value =
+            tcpIpv6SocksRejected + tcpIpv6NativeRejected
     }
 
+    @Synchronized
+    fun resetTcpIpv6RejectedCount() {
+        tcpIpv6SocksRejected = 0
+        tcpIpv6NativeRejected = 0
+        publishTcpIpv6Rejected()
+    }
+
+    @Synchronized
     fun incrementTcpIpv6RejectedCount() {
-        _tcpIpv6RejectedCount.value += 1
+        tcpIpv6SocksRejected += 1
+        publishTcpIpv6Rejected()
+    }
+
+    @Synchronized
+    fun setTcpIpv6NativeRejectedCount(value: Int) {
+        tcpIpv6NativeRejected = value.coerceAtLeast(0)
+        publishTcpIpv6Rejected()
     }
 
     /**

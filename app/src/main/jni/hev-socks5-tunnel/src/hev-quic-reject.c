@@ -14,6 +14,7 @@
 #include "hev-quic-reject.h"
 
 #define QUIC_PORT 443
+#define IP_PROTO_TCP 6
 #define IP_PROTO_UDP 17
 #define IP_PROTO_ICMP 1
 #define IP_PROTO_ICMPV6 58
@@ -27,6 +28,8 @@
 
 static atomic_int quic_reject_enabled;
 static atomic_size_t quic_reject_counter;
+static atomic_int ipv6_tcp_reject_enabled;
+static atomic_size_t ipv6_tcp_reject_counter;
 
 typedef struct
 {
@@ -36,6 +39,7 @@ typedef struct
 } RateEntry;
 
 static RateEntry rate_table[RATE_TABLE_SIZE];
+static RateEntry ipv6_rate_table[RATE_TABLE_SIZE];
 
 void
 hev_quic_reject_set_enabled (int enabled)
@@ -105,9 +109,9 @@ now_ms (void)
 /* True when this flow may still receive a reply in its window. Only
  * called from the single lwip io task, so the table needs no lock. */
 static int
-rate_allow (uint64_t flow_hash)
+rate_allow_in (RateEntry *table, uint64_t flow_hash)
 {
-    RateEntry *e = &rate_table[flow_hash % RATE_TABLE_SIZE];
+    RateEntry *e = &table[flow_hash % RATE_TABLE_SIZE];
     int64_t now = now_ms ();
 
     if (e->flow_hash != flow_hash ||
@@ -168,7 +172,7 @@ reject_ipv4 (const uint8_t *pkt, size_t len, uint8_t *out,
         return 0;
 
     src_port = read_be16 (pkt + ihl);
-    if (!rate_allow (flow_hash (pkt + 12, pkt + 16, 4, src_port))) {
+    if (!rate_allow_in (rate_table, flow_hash (pkt + 12, pkt + 16, 4, src_port))) {
         *out_len = 0;
         return 1;
     }
@@ -217,7 +221,7 @@ reject_ipv6 (const uint8_t *pkt, size_t len, uint8_t *out,
         return 0;
 
     src_port = read_be16 (pkt + 40);
-    if (!rate_allow (flow_hash (pkt + 8, pkt + 24, 16, src_port))) {
+    if (!rate_allow_in (rate_table, flow_hash (pkt + 8, pkt + 24, 16, src_port))) {
         *out_len = 0;
         return 1;
     }
@@ -278,4 +282,124 @@ hev_quic_reject_maybe (const uint8_t *pkt, size_t len, uint8_t *out,
     default:
         return 0;
     }
+}
+
+/* ---- Luwaklieuk 0.2.72: TCP IPv6 SYN fast-reject ---- */
+
+void
+hev_ipv6_tcp_reject_set_enabled (int enabled)
+{
+    atomic_store_explicit (&ipv6_tcp_reject_enabled, enabled ? 1 : 0,
+                           memory_order_release);
+}
+
+int
+hev_ipv6_tcp_reject_is_enabled (void)
+{
+    return atomic_load_explicit (&ipv6_tcp_reject_enabled,
+                                 memory_order_acquire);
+}
+
+size_t
+hev_ipv6_tcp_reject_count (void)
+{
+    return atomic_load_explicit (&ipv6_tcp_reject_counter,
+                                 memory_order_acquire);
+}
+
+void
+hev_ipv6_tcp_reject_reset (void)
+{
+    atomic_store_explicit (&ipv6_tcp_reject_counter, 0,
+                           memory_order_release);
+    memset (ipv6_rate_table, 0, sizeof (ipv6_rate_table));
+}
+
+static uint32_t
+read_be32 (const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+           ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+}
+
+static void
+write_be32 (uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
+}
+
+int
+hev_ipv6_tcp_reject_maybe (const uint8_t *pkt, size_t len, uint8_t *out,
+                           size_t *out_len)
+{
+    const uint8_t *tcp;
+    uint8_t flags;
+    uint16_t src_port;
+    uint32_t pseudo;
+    size_t i;
+    uint32_t sum = 0;
+    uint8_t tail[8];
+
+    *out_len = 0;
+    if (!hev_ipv6_tcp_reject_is_enabled () || !pkt || len < 40 + 20)
+        return 0;
+    if ((pkt[0] >> 4) != 6)
+        return 0;
+    /* Extension headers are not walked: TCP directly after the
+     * fixed header is the normal browser SYN case; anything
+     * else passes through to lwIP/SOCKS as before. */
+    if (pkt[6] != IP_PROTO_TCP)
+        return 0;
+    tcp = pkt + 40;
+    if ((tcp[12] >> 4) < 5)
+        return 0;
+    flags = tcp[13];
+    /* Only the opening SYN (SYN set, ACK clear) is refused at
+     * connect stage. Every other segment passes through. */
+    if (!(flags & 0x02) || (flags & 0x10))
+        return 0;
+
+    src_port = read_be16 (tcp);
+    if (!rate_allow_in (ipv6_rate_table,
+                        flow_hash (pkt + 8, pkt + 24, 16, src_port))) {
+        *out_len = 0;
+        return 1;
+    }
+
+    memset (out, 0, 60);
+    out[0] = 0x60;
+    write_be16 (out + 4, 20);
+    out[6] = IP_PROTO_TCP;
+    out[7] = 64; /* hop limit */
+    memcpy (out + 8, pkt + 24, 16);  /* src = original dst */
+    memcpy (out + 24, pkt + 8, 16);  /* dst = original src */
+
+    /* TCP RST+ACK answering the SYN: seq 0, ack = SYN seq + 1.
+     * The peer stack reports connection refused at connect
+     * stage, so Happy Eyeballs falls back to IPv4. */
+    write_be16 (out + 40, read_be16 (tcp + 2));
+    write_be16 (out + 42, src_port);
+    write_be32 (out + 44, 0);
+    write_be32 (out + 48, read_be32 (tcp + 4) + 1);
+    out[52] = 0x50; /* data offset 5 */
+    out[53] = 0x14; /* RST + ACK */
+    /* window 0, urgent pointer 0 (already zeroed) */
+
+    for (i = 0; i + 1 < 32; i += 2)
+        sum += (uint32_t)((out[8 + i] << 8) | out[8 + i + 1]);
+    memset (tail, 0, sizeof (tail));
+    write_be16 (tail + 2, 20);
+    tail[7] = IP_PROTO_TCP;
+    for (i = 0; i + 1 < sizeof (tail); i += 2)
+        sum += (uint32_t)((tail[i] << 8) | tail[i + 1]);
+    pseudo = sum;
+    write_be16 (out + 56, checksum (out + 40, 20, pseudo));
+
+    *out_len = 60;
+    atomic_fetch_add_explicit (&ipv6_tcp_reject_counter, 1,
+                               memory_order_relaxed);
+    return 1;
 }

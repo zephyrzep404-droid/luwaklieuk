@@ -166,7 +166,7 @@ class SocksProxyServer(
             "UDP non-DNS dibuang ${udpDroppedCount.get()} • " +
             "UDP 443/QUIC dibuang ${quicDroppedCount.get()} • " +
             "TCP IPv6 ditolak cepat " +
-            "${tcpIpv6RejectedCount.get()}× • " +
+            "${TunnelLogBus.tcpIpv6RejectedCount.value}× • " +
             "channel aktif ${activeChannels.size} " +
             "puncak ${TunnelLogBus.channelPeakCount.value} • " +
             "channel ditolak ${channelRejectedCount.get()}× " +

@@ -40,4 +40,22 @@ void hev_quic_reject_reset (void);
 int hev_quic_reject_maybe (const uint8_t *pkt, size_t len, uint8_t *out,
                            size_t *out_len);
 
+/* Luwaklieuk 0.2.72: TCP IPv6 fast-reject. On the SSH/SlowDNS
+ * path IPv6 cannot be forwarded (blackhole ::/0 so it never
+ * leaks to the physical network), but rejecting at the SOCKS
+ * layer happens after lwIP already answered SYN-ACK, so the
+ * browser sees ERR_CONNECTION_RESET mid-connection and does
+ * not fall back to IPv4 cleanly. Answering the SYN itself
+ * with RST+ACK in the TUN makes it a connect-stage refusal:
+ * Happy Eyeballs moves to IPv4 immediately. */
+void hev_ipv6_tcp_reject_set_enabled (int enabled);
+int hev_ipv6_tcp_reject_is_enabled (void);
+size_t hev_ipv6_tcp_reject_count (void);
+void hev_ipv6_tcp_reject_reset (void);
+
+/* Same contract as hev_quic_reject_maybe, for IPv6 TCP SYN
+ * (SYN set, ACK clear). out must hold at least 60 bytes. */
+int hev_ipv6_tcp_reject_maybe (const uint8_t *pkt, size_t len,
+                               uint8_t *out, size_t *out_len);
+
 #endif /* __HEV_QUIC_REJECT_H__ */

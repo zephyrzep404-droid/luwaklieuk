@@ -250,8 +250,14 @@ private val GUIDE_ENTRIES = listOf(
             "UDPGW (Chrome langsung jatuh ke TCP), " +
             "dan baris TCP IPv6 ditolak cepat " +
             "menunjukkan alamat IPv6 dari DNS aman " +
-            "yang ditolak karena jalur SSH memakai " +
-            "IPv4. Tolak QUIC cepat diatur di " +
+            "yang ditolak seketika di awal koneksi " +
+            "supaya Chrome langsung memakai IPv4 " +
+            "(DNS aman tetap menyala, isinya tidak " +
+            "diintip). Tolak TCP IPv6 cepat diatur " +
+            "di Pengaturan > Keamanan & Koneksi " +
+            "(bawaan ON, hanya SSH/SlowDNS; IPv6 " +
+            "tetap tidak bocor ke jaringan asli). " +
+            "Tolak QUIC cepat diatur di " +
             "Pengaturan > Keamanan & Koneksi " +
             "(Otomatis/Selalu/Mati, bawaan Otomatis " +
             "hanya SSH/SlowDNS sesudah UDPGW terbukti " +

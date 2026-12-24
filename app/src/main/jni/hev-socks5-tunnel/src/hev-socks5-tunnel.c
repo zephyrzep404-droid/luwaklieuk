@@ -448,7 +448,8 @@ lwip_io_task_entry (void *data)
          * TUN dan tidak diteruskan ke lwIP/SOCKS (di sana paket
          * itu dibuang diam-diam bila server tanpa UDPGW).
          * Buffer statis: task io ini satu-satunya pembaca TUN. */
-        if (hev_quic_reject_is_enabled ()) {
+        if (hev_quic_reject_is_enabled () ||
+            hev_ipv6_tcp_reject_is_enabled ()) {
             static uint8_t pkt_buf[2048];
             static uint8_t reply_buf[1280];
             size_t pkt_len = buf->tot_len;
@@ -463,7 +464,10 @@ lwip_io_task_entry (void *data)
                 pkt = buf->payload;
             if (hev_quic_reject_maybe (buf->next ? pkt_buf : pkt,
                                        pkt_len, reply_buf,
-                                       &reply_len)) {
+                                       &reply_len) ||
+                hev_ipv6_tcp_reject_maybe (
+                    buf->next ? pkt_buf : pkt, pkt_len,
+                    reply_buf, &reply_len)) {
                 pbuf_free (buf);
                 if (reply_len > 0) {
                     struct pbuf *reply = pbuf_alloc (
@@ -852,6 +856,7 @@ hev_socks5_tunnel_init (int tun_fd)
     /* Hitungan QUIC ditolak cepat milik sesi ini (0.2.71);
      * flag aktifnya diatur runtime lewat JNI, tidak direset. */
     hev_quic_reject_reset ();
+    hev_ipv6_tcp_reject_reset ();
 
     res = tunnel_init (tun_fd);
     if (res < 0)

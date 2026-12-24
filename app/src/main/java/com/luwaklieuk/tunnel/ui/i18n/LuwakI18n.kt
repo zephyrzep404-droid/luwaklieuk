@@ -866,6 +866,10 @@ object LuwakI18n {
             "TCP IPv6 fast-rejected this session",
         "Jalur SSH memakai IPv4" to
             "SSH path uses IPv4",
+        "Chrome memakai IPv4" to
+            "Chrome uses IPv4",
+        "Tolak TCP IPv6 cepat" to
+            "Fast-reject TCP IPv6",
         "Tolak QUIC cepat bila UDP tidak tersedia" to
             "Fast-reject QUIC when UDP is unavailable",
         "Selalu" to "Always",

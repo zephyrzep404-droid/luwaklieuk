@@ -59,6 +59,10 @@ static jlongArray native_get_stats (JNIEnv *env, jobject thiz);
 static void native_set_quic_reject (JNIEnv *env, jobject thiz,
                                     jboolean enabled);
 static jlong native_get_quic_rejected_count (JNIEnv *env, jobject thiz);
+static void native_set_ipv6_tcp_reject (JNIEnv *env, jobject thiz,
+                                        jboolean enabled);
+static jlong native_get_ipv6_tcp_rejected_count (JNIEnv *env,
+                                                 jobject thiz);
 
 static JNINativeMethod native_methods[] = {
     { "TProxyStartService", "(Ljava/lang/String;I)Z",
@@ -69,6 +73,10 @@ static JNINativeMethod native_methods[] = {
     { "TProxySetQuicReject", "(Z)V", (void *)native_set_quic_reject },
     { "TProxyGetQuicRejectedCount", "()J",
       (void *)native_get_quic_rejected_count },
+    { "TProxySetIpv6TcpReject", "(Z)V",
+      (void *)native_set_ipv6_tcp_reject },
+    { "TProxyGetIpv6TcpRejectedCount", "()J",
+      (void *)native_get_ipv6_tcp_rejected_count },
 };
 
 static void
@@ -230,6 +238,21 @@ static jlong
 native_get_quic_rejected_count (JNIEnv *env, jobject thiz)
 {
     return (jlong)hev_quic_reject_count ();
+}
+
+/* Luwaklieuk 0.2.72: flag runtime tolak TCP IPv6 cepat
+ * (RST SYN di TUN) + counter, pola sama QUIC 0.2.71. */
+static void
+native_set_ipv6_tcp_reject (JNIEnv *env, jobject thiz,
+                            jboolean enabled)
+{
+    hev_ipv6_tcp_reject_set_enabled (enabled == JNI_TRUE);
+}
+
+static jlong
+native_get_ipv6_tcp_rejected_count (JNIEnv *env, jobject thiz)
+{
+    return (jlong)hev_ipv6_tcp_reject_count ();
 }
 
 #endif /* ANDROID */
