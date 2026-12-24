@@ -1577,6 +1577,10 @@ private fun PromoBody(config: TunnelConfig?) {
                         renderPromoHtml(config.promoHtml),
                         color = LuwakTokens.White,
                         fontSize = 11.5.sp,
+                        // v0.2.82: teks promo di tengah
+                        // horizontal kolom banner
+                        // (vertikal diatur HtmlBannerFrame).
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

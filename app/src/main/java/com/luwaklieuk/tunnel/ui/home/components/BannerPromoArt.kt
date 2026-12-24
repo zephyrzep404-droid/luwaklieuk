@@ -567,10 +567,17 @@ fun HtmlBannerFrame(
                 }
             }
         }
+        // v0.2.82 (permintaan conk): hasil teks promo
+        // HTML pengguna di tengah-tengah kolom banner,
+        // horizontal dan vertikal. Tinggi minimum
+        // memberi ruang tengah; promo panjang tetap
+        // membesarkan kartu mengikuti isi.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .heightIn(min = 180.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center
         ) {
             content()
         }
