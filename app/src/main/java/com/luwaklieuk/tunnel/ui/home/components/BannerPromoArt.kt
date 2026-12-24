@@ -210,15 +210,17 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
         modifier = modifier
             .then(visibleModifier)
             .fillMaxWidth()
-            .heightIn(min = 220.dp)
+            .heightIn(min = 262.dp)
             .clearAndSetSemantics {
                 contentDescription = "Logo Luwaklieuk"
             },
         contentAlignment = Alignment.Center
     ) {
-        // Logo 200dp seperti mock; layar sempit
+        // Logo emblem 220dp pas tengah, jarak kecil
+        // dari garis kolom seperti mock gabungan;
+        // layar sempit
         // menyesuaikan lebar supaya tidak terpotong.
-        val logoSize = minOf(200.dp, maxWidth - 28.dp)
+        val logoSize = minOf(220.dp, maxWidth - 28.dp)
         Box(
             modifier = Modifier.size(logoSize + 14.dp),
             contentAlignment = Alignment.Center
@@ -249,7 +251,7 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
                 )
             }
             Image(
-                painter = painterResource(R.drawable.luwak_logo),
+                painter = painterResource(R.drawable.luwak_logo_emblem),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 colorFilter = androidx.compose.ui.graphics
