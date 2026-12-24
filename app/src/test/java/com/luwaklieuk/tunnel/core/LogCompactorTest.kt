@@ -95,11 +95,35 @@ class LogCompactorTest {
         )
         assertEquals(
             listOf(
-                "Konfig aktif: contoh.lwk • SSH SSL/TLS",
                 "Gagal: server tidak menjawab"
             ),
             padat.map { it.text }
         )
+    }
+
+    @Test
+    fun `log mini sembunyikan counter dan istilah teknis`() {
+        val lines = listOf(
+            LogLine("Menghubungkan • SSH SSL/TLS", LogKind.CYAN, 1L),
+            LogLine("Metode: TLS/SNI", LogKind.CYAN, 2L),
+            LogLine("QUIC ditolak cepat", LogKind.CYAN, 3L),
+            LogLine("TCP IPv6 ditolak cepat", LogKind.CYAN, 4L),
+            LogLine("SOCKS gagal: channel is not opened", LogKind.PINK, 5L),
+            LogLine("TERHUBUNG", LogKind.GREEN, 6L),
+            LogLine("IP tunnel: 203.0.113.1", LogKind.GREEN, 7L),
+            LogLine("Ping: 400 ms", LogKind.CYAN, 8L),
+            LogLine("Auto Ping: HTTP OK", LogKind.CYAN, 9L)
+        )
+        assertEquals(
+            listOf(
+                "Menghubungkan • SSH SSL/TLS",
+                "TERHUBUNG",
+                "IP tunnel: 203.0.113.1",
+                "Ping: 400 ms"
+            ),
+            LogCompactor.miniDisplay(lines).map { it.text }
+        )
+        assertEquals(9, lines.size)
     }
 
     @Test

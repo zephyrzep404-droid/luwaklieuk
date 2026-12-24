@@ -277,7 +277,7 @@ fun ConfigScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        tr("Link, akun, atau JSON — satu atau banyak baris. Yang terbaca masuk daftar, yang pertama jadi aktif."),
+                        tr("Link, akun, atau JSON."),
                         color = LuwakTokens.Muted,
                         fontSize = 12.sp
                     )

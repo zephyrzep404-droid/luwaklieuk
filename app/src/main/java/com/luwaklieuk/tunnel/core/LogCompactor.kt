@@ -78,34 +78,22 @@ object LogCompactor {
         return when {
             // Tambahan conk: log cukup TERHUBUNG saja.
             t.startsWith("TERHUBUNG") -> "TERHUBUNG"
-            t.startsWith("Auth SSH OK. Membuktikan") ->
-                "Auth SSH OK — membuktikan forwarding"
-            t.startsWith("Forwarding terbukti") ->
-                "Forwarding terbukti jalan"
-            t.startsWith("IP tunnel:") -> "IP tunnel terbukti"
+            t.startsWith("IP tunnel:") -> t
             t.startsWith("Engine mati sesudah CONNECTED") ->
                 "Tunnel terputus"
             // Teks perlu saja, dipadatkan (tambahan conk):
             t.startsWith("Connecting •") ->
                 "Menghubungkan • " +
                     t.removePrefix("Connecting •").trim()
-            t.startsWith("Handshaking •") ->
-                "Handshake • " +
-                    t.removePrefix("Handshaking •").trim()
             t.startsWith("Connection failed:") ->
                 "Gagal: " +
                     t.removePrefix("Connection failed:").trim()
-            t.startsWith("Auth OK") -> "Auth SSH OK"
             t.startsWith("Kill switch aktif sejak awal") ->
                 "Kill switch aktif — internet ditahan " +
                     "sampai tunnel siap"
             t.startsWith("Kill switch aktif:") ->
                 "Kill switch aktif — internet ditahan " +
                     "sampai tersambung lagi"
-            t.startsWith("Konfig aktif:") ->
-                // Nama + mode saja; host:port tidak perlu
-                // tampil di log mini.
-                t.substringBeforeLast(" •")
             // Baris sambutan/petunjuk awal tidak perlu
             // memenuhi log mini.
             t.startsWith("Luwaklieuk v") &&
@@ -116,48 +104,38 @@ object LogCompactor {
             // Tes internal sudah diringkas baris TERHUBUNG.
             t.startsWith("Tes koneksi") -> null
             t.startsWith("Tunnel naik") -> null
-            isChannelRejected(t) -> t
+            // Channel/QUIC/IPv6 counter: detail log
+            // lengkap saja, tidak tampil di mini.
+            isChannelRejected(t) -> null
+            t.startsWith("Auto Ping: HTTP OK") -> null
+            t.startsWith("Ping:") -> t
             ESSENTIAL_PREFIXES.any { t.startsWith(it) } -> t
             else -> null
         }
     }
 
     private val ESSENTIAL_PREFIXES = listOf(
-        "Luwaklieuk v",
         "Belum ada konfig",
-        "Konfig aktif:",
         "Status: diam",
-        "Ketuk CONNECT",
-        "Connecting •",
         "Menghubungkan •",
-        "Handshake •",
-        "Handshaking •",
-        "Metode:",
-        "Auth OK",
         "Auth gagal",
-        "Connection failed:",
         "Gagal:",
         "Handshake belum dapat",
         "Kill switch",
         "Sambung ulang",
         "Tunnel terputus",
         "Sesi SSH terputus",
+        "Sesi berakhir:",
         "CONNECT dibatalkan",
         "Dibatalkan",
-        "Total trafik sesi:",
-        "Auto Ping:",
         "Auto Ping Agresif:",
         "Auto Ping Reset:",
-        "QUIC ditolak cepat",
-        "TCP IPv6 ditolak cepat",
         "SlowDNS gagal:",
         "Bisa jadi server SlowDNS ini custom",
         "Koneksi gagal",
         "Koneksi terputus",
-        "Mode dipilih:",
-        "Load Balance:",
         "Konfig sudah lewat masa berlaku",
         "Menunggu engine sesi sebelumnya",
         "Service tidak mengonfirmasi berhenti"
     )
-}
+}}

@@ -1954,7 +1954,6 @@ fun ConfigEditorForm(
                     onValueChange = { draft = draft.copy(dnsttPublicKey = it) },
                     placeholder = "64 karakter hex dari server DNSTT",
                     required = true,
-                    helper = "Tepat 64 karakter hex (32 byte).",
                     fieldKey = "slowDnsKey"
                 )
                 SlowDnsResolverFields(
@@ -2793,7 +2792,6 @@ private fun MethodSection(
             },
             placeholder = "64 karakter hex dari server DNSTT",
             required = true,
-            helper = "Tepat 64 karakter hex (32 byte).",
             fieldKey = "slowDnsKey"
         )
         SlowDnsResolverFields(draft, onDraftChange)

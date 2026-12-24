@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 272
-        versionName = "0.2.72" // Batch tolak TCP IPv6 cepat: RST SYN di TUN, toggle Keamanan default ON SSH/SlowDNS, counter gabungan
+        versionCode = 273
+        versionName = "0.2.73" // Batch tampilan+teks+log sederhana: log mini perlu saja, counter Diagnostik disembunyikan, helper berulang dihapus
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
