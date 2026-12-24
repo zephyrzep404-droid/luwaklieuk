@@ -196,9 +196,9 @@ fun CoinLogoArt(size: Dp, animate: Boolean, modifier: Modifier = Modifier) {
                         Color(0xFFFFE196).copy(alpha = 0.10f * a),
                         Color.Transparent
                     ),
-                    center = Offset(size.width * 0.34f, size.height * 0.24f),
-                    radius = size.width * 0.62f
-                ), radius = size.minDimension / 2f, center = center
+                    center = Offset(this.size.width * 0.34f, this.size.height * 0.24f),
+                    radius = this.size.width * 0.62f
+                ), radius = this.size.minDimension / 2f, center = center
             )
             drawCircle(
                 brush = Brush.radialGradient(
@@ -206,9 +206,9 @@ fun CoinLogoArt(size: Dp, animate: Boolean, modifier: Modifier = Modifier) {
                         Color.Transparent,
                         Color.Black.copy(alpha = 0.42f * a)
                     ),
-                    center = Offset(size.width * 0.5f, size.height * 1.12f),
-                    radius = size.width * 0.75f
-                ), radius = size.minDimension / 2f, center = center
+                    center = Offset(this.size.width * 0.5f, this.size.height * 1.12f),
+                    radius = this.size.width * 0.75f
+                ), radius = this.size.minDimension / 2f, center = center
             )
         }
     }
