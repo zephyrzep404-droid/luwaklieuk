@@ -1693,8 +1693,6 @@ object LuwakI18n {
         "Ubah promo" to "Edit promo",
         "● terpilih · terkunci saat terhubung" to "● selected · locked while connected",
         "Profil & strategi" to "Profiles & strategy",
-        "Atur" to "Set up",
-        "Tutup" to "Close",
         "Contoh & warna" to "Examples & colors",
         "Keamanan promo" to "Promo security",
         "Gambar, script, tautan klik dibuang." to "Images, scripts, clickable links are dropped.",
