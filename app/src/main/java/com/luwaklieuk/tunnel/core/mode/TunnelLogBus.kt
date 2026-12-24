@@ -254,6 +254,26 @@ object TunnelLogBus {
         _channelRejectedCount.value += 1
     }
 
+    /**
+     * Paket UDP 443/QUIC yang dibuang sesi ini
+     * (0.2.70): dihitung SocksProxyServer jalur SSH
+     * saat UDP 443 tidak diteruskan (IPv6/domain/
+     * UDPGW tidak tersedia atau kirim gagal), tanpa
+     * alamat tujuan. Direset saat sesi SOCKS baru.
+     * Mode non-SSH tidak mengisi counter ini.
+     */
+    private val _quicDroppedCount = MutableStateFlow(0)
+    val quicDroppedCount: StateFlow<Int> =
+        _quicDroppedCount.asStateFlow()
+
+    fun resetQuicDroppedCount() {
+        _quicDroppedCount.value = 0
+    }
+
+    fun incrementQuicDroppedCount() {
+        _quicDroppedCount.value += 1
+    }
+
     private val _internetProof =
         MutableStateFlow(InternetProof.CHECKING)
     val internetProof: StateFlow<InternetProof> =

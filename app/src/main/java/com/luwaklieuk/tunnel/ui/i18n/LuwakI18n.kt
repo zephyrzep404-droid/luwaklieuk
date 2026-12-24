@@ -858,6 +858,15 @@ object LuwakI18n {
             "Google · Cloudflare via tunnel",
         "Channel ditolak sesi ini" to
             "Channels rejected this session",
+        "UDP 443 / QUIC dibuang sesi ini" to
+            "UDP 443 / QUIC dropped this session",
+        "Server tanpa UDPGW: Chrome jatuh ke TCP" to
+            "Server without UDPGW: Chrome falls " +
+            "back to TCP",
+        "Tes HTTPS via tunnel" to
+            "HTTPS Test via tunnel",
+        "TCP 443 beberapa host, OK/reset + ms" to
+            "TCP 443 several hosts, OK/reset + ms",
         "Sejak CONNECTED" to "Since CONNECTED",
         "Chrome tidak bisa buka, app lain jalan" to
             "Chrome cannot load, other apps work",

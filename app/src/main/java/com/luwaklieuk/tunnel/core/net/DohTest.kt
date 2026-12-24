@@ -24,9 +24,13 @@ object DohTest {
         val detail: String
     )
 
-    private val PROVIDERS = listOf(
+    // 0.2.70: endpoint JSON Google adalah /resolve;
+    // /dns-query Google format kawat RFC 8484 dan
+    // menjawab HTTP 400 untuk query name/type (terbukti
+    // HP conk). Cloudflare JSON memang di /dns-query.
+    val PROVIDERS = listOf(
         "Google" to
-            "https://dns.google/dns-query?name=example.com&type=A",
+            "https://dns.google/resolve?name=example.com&type=A",
         "Cloudflare" to
             "https://cloudflare-dns.com/dns-query" +
             "?name=example.com&type=A"

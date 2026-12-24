@@ -14,6 +14,7 @@ import com.luwaklieuk.tunnel.core.mode.SessionSocks
 import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.net.DohTest
+import com.luwaklieuk.tunnel.core.net.HttpsTunnelTest
 import com.luwaklieuk.tunnel.core.net.Ping
 import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.tools.DnsClient
@@ -70,6 +71,10 @@ data class ToolsUiState(
     val dohResult: String? = null,
     val dohRunning: Boolean = false,
     val lastDoh: String = "—",
+    // 0.2.70: Tes HTTPS via tunnel TCP 443 per host.
+    val httpsResult: String? = null,
+    val httpsRunning: Boolean = false,
+    val lastHttps: String = "—",
     val cacheResult: String? = null,
     val cacheRunning: Boolean = false,
     /** SSID + password asli hotspot lokal (null kalau hotspot mati). */
@@ -518,6 +523,61 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
                     dohRunning = false,
                     dohResult = text,
                     lastDoh = if (allOk) {
+                        "OK"
+                    } else {
+                        "Gagal"
+                    },
+                    notice = text
+                )
+            }
+        }
+    }
+
+    // ------------------------------------------------- Tes HTTPS via tunnel ---
+
+    /**
+     * Tes HTTPS nyata (0.2.70): TCP 443 + handshake TLS
+     * ke beberapa host umum lewat SOCKS sesi tunnel,
+     * tanpa membuka isi TLS. Tidak CONNECTED / sesi
+     * tidak tersedia = belum tersedia, TIDAK dites
+     * lewat jaringan fisik berlabel tunnel.
+     */
+    fun testHttps() {
+        if (_uiState.value.httpsRunning) return
+        _uiState.update {
+            it.copy(
+                httpsRunning = true,
+                httpsResult = "Menguji HTTPS via tunnel…"
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val socks = tunnelSocks()
+            if (socks == null) {
+                val text = "Tes HTTPS belum tersedia: " +
+                    "tunnel tidak terhubung"
+                _uiState.update {
+                    it.copy(
+                        httpsRunning = false,
+                        httpsResult = text,
+                        lastHttps = "belum tersedia",
+                        notice = text
+                    )
+                }
+                return@launch
+            }
+            val proxy = Proxy(
+                Proxy.Type.SOCKS,
+                InetSocketAddress("127.0.0.1", socks.port)
+            )
+            val results = HttpsTunnelTest.run(proxy)
+            val summary = HttpsTunnelTest.summary(results)
+            val allOk = results.all { it.ok }
+            val text = "HTTPS via tunnel: $summary"
+            _uiState.update {
+                it.copy(
+                    httpsRunning = false,
+                    httpsResult = text,
+                    lastHttps = if (allOk) {
                         "OK"
                     } else {
                         "Gagal"
@@ -1175,6 +1235,26 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             lines += "Channel ditolak sesi ini: " +
                 "${TunnelLogBus.channelRejectedCount.value}× " +
                 "(sejak CONNECTED)"
+            // 0.2.70: QUIC dibuang + HTTPS per host.
+            lines += "UDP 443/QUIC dibuang sesi ini: " +
+                "${TunnelLogBus.quicDroppedCount.value}× " +
+                "(jalur SSH, sejak CONNECTED)"
+            val socksForHttps = tunnelSocks()
+            if (socksForHttps != null) {
+                val httpsProxy = Proxy(
+                    Proxy.Type.SOCKS,
+                    InetSocketAddress(
+                        "127.0.0.1", socksForHttps.port
+                    )
+                )
+                lines += "HTTPS via tunnel: " +
+                    HttpsTunnelTest.summary(
+                        HttpsTunnelTest.run(httpsProxy)
+                    )
+            } else {
+                lines += "HTTPS via tunnel: belum " +
+                    "tersedia (tunnel tidak terhubung)"
+            }
             // Ping nyata.
             val (pingMs, pingError) = Ping.pingHost("1.1.1.1")
             lines += if (pingMs != null) {

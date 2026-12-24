@@ -415,6 +415,35 @@ fun ToolsScreen(
                 enabled = !state.diagnosticsRunning,
                 onClick = viewModel::runDiagnostics
             )
+            ToolRowDivider()
+            // 0.2.70: counter QUIC dibuang sesi ini,
+            // tanpa alamat tujuan. Ketuk = Diagnostik.
+            val quicDropped by
+                com.luwaklieuk.tunnel.core.mode
+                    .TunnelLogBus.quicDroppedCount
+                    .collectAsState()
+            ToolActionRow(
+                label = "UDP 443 / QUIC dibuang sesi ini",
+                caption = "Server tanpa UDPGW: " +
+                    "Chrome jatuh ke TCP",
+                value = "${quicDropped}×",
+                enabled = !state.diagnosticsRunning,
+                onClick = viewModel::runDiagnostics
+            )
+            ToolRowDivider()
+            // 0.2.70: Tes HTTPS via tunnel per host.
+            ToolActionRow(
+                label = "Tes HTTPS via tunnel",
+                caption = "TCP 443 beberapa host, " +
+                    "OK/reset + ms",
+                value = when {
+                    state.httpsRunning -> "berjalan…"
+                    state.lastHttps == "—" -> null
+                    else -> state.lastHttps
+                },
+                enabled = !state.httpsRunning,
+                onClick = viewModel::testHttps
+            )
         }
 
         // -------------------------------------------------- Hotspot lokal ---

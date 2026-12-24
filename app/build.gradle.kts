@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 269
-        versionName = "0.2.69" // Batch handshake SSH: jeda naik + metode diingat
+        versionCode = 270
+        versionName = "0.2.70" // Batch diagnostik DoH+QUIC: URL Google, counter QUIC, tes HTTPS
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

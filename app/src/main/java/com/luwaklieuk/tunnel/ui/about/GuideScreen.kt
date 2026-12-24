@@ -236,21 +236,22 @@ private val GUIDE_ENTRIES = listOf(
     GuideEntry(
         "Chrome tidak bisa buka, app lain jalan",
         "Kalau Chrome menampilkan sambungan direset " +
-            "padahal app lain (mis. YouTube) jalan, DNS " +
-            "aman Chrome mungkin direset server tunnel " +
-            "ini. Buktikan tanpa mengubah setelan " +
+            "padahal app lain (mis. YouTube) jalan, " +
+            "buktikan sebabnya tanpa mengubah setelan " +
             "Chrome: Utilitas > Tes DNS Aman (DoH) " +
             "menguji Google dan Cloudflare lewat " +
-            "tunnel, dan baris Channel ditolak sesi ini " +
-            "menunjukkan berapa kali server menolak " +
-            "koneksi baru. Channel yang ditolak dicoba " +
-            "ulang otomatis sampai 3 kali. Bila tes " +
-            "tetap reset, server/akun tunnel ini " +
-            "menolak DNS aman — ganti server/akun, atau " +
-            "matikan DNS aman Chrome sebagai jalan " +
-            "sementara. Luwaklieuk tidak mencegat TLS " +
-            "dan tidak mengalihkan DNS aman ke DNS " +
-            "biasa diam-diam.",
+            "tunnel, Tes HTTPS via tunnel menguji " +
+            "TCP 443 beberapa host, baris Channel " +
+            "ditolak sesi ini menunjukkan penolakan " +
+            "koneksi baru server, dan baris UDP 443 / " +
+            "QUIC dibuang sesi ini menunjukkan paket " +
+            "QUIC Chrome yang dibuang karena server " +
+            "tanpa UDPGW (Chrome lalu jatuh ke TCP). " +
+            "Channel yang ditolak dicoba ulang " +
+            "otomatis sampai 3 kali. Luwaklieuk tidak " +
+            "mencegat TLS, tidak mengalihkan DNS aman " +
+            "ke DNS biasa diam-diam, dan belum " +
+            "memblokir QUIC.",
         true
     ),
     GuideEntry(

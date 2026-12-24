@@ -102,6 +102,8 @@ class SocksProxyServer(
     private val dnsOkCount = AtomicLong(0)
     private val dnsFailCount = AtomicLong(0)
     private val udpDroppedCount = AtomicLong(0)
+    // 0.2.70: subset UDP dibuang khusus port 443/QUIC.
+    private val quicDroppedCount = AtomicLong(0)
     private val udpGwUpCount = AtomicLong(0)
     private val udpGwDownCount = AtomicLong(0)
 
@@ -159,6 +161,7 @@ class SocksProxyServer(
             "DNS UDP ok ${dnsOkCount.get()} gagal ${dnsFailCount.get()} • " +
             "UDPGW ↑${udpGwUpCount.get()} ↓${udpGwDownCount.get()} paket • " +
             "UDP non-DNS dibuang ${udpDroppedCount.get()} • " +
+            "UDP 443/QUIC dibuang ${quicDroppedCount.get()} • " +
             "channel ditolak ${channelRejectedCount.get()}×"
 
     fun start() {
@@ -167,6 +170,8 @@ class SocksProxyServer(
         // mulai dari nol lagi (0.2.68).
         channelRejectedCount.set(0)
         TunnelLogBus.resetChannelRejectedCount()
+        quicDroppedCount.set(0)
+        TunnelLogBus.resetQuicDroppedCount()
         val server = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
         serverSocket = server
         val thread = Thread({
@@ -511,6 +516,15 @@ class SocksProxyServer(
         }
     }
 
+    /** Hitung UDP dibuang; port 443 juga counter QUIC. */
+    private fun noteUdpDropped(destPort: Int) {
+        udpDroppedCount.incrementAndGet()
+        if (destPort == 443) {
+            quicDroppedCount.incrementAndGet()
+            TunnelLogBus.incrementQuicDroppedCount()
+        }
+    }
+
     private fun handleUdpPacket(udp: DatagramSocket, packet: DatagramPacket) {
         val data = packet.data
         val length = packet.length
@@ -561,7 +575,7 @@ class SocksProxyServer(
             if (atyp == 0x04) {
                 // IPv6 UDP dibuang cepat (0.1.42) supaya
                 // aplikasi (mis. QUIC) jatuh ke IPv4.
-                udpDroppedCount.incrementAndGet()
+                noteUdpDropped(destPort)
                 if (ipv6RejectLogged.compareAndSet(false, true)) {
                     onLog(
                         LogLine(
@@ -575,7 +589,7 @@ class SocksProxyServer(
                 return
             }
             if (atyp == 0x03) {
-                udpDroppedCount.incrementAndGet()
+                noteUdpDropped(destPort)
                 if (udpDomainDropLogged.compareAndSet(false, true)) {
                     onLog(
                         LogLine(
@@ -668,7 +682,7 @@ class SocksProxyServer(
     ) {
         val client = udpGw
         if (client == null) {
-            udpDroppedCount.incrementAndGet()
+            noteUdpDropped(destPort)
             startUdpGwConnect()
             return
         }
@@ -690,7 +704,7 @@ class SocksProxyServer(
         if (client.send(conid, destIp, destPort, payload, rebind)) {
             udpGwUpCount.incrementAndGet()
         } else {
-            udpDroppedCount.incrementAndGet()
+            noteUdpDropped(destPort)
             // Koneksi mati; reader memanggil onUdpGwClosed
             // yang me-log + menjadwalkan percobaan ulang.
             try { client.close() } catch (_: Exception) { }
