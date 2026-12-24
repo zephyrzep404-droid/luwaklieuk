@@ -416,17 +416,33 @@ fun ToolsScreen(
                 onClick = viewModel::runDiagnostics
             )
             ToolRowDivider()
-            // 0.2.70: counter QUIC dibuang sesi ini,
-            // tanpa alamat tujuan. Ketuk = Diagnostik.
-            val quicDropped by
+            // 0.2.71: counter QUIC ditolak cepat sesi
+            // ini (mock Chrome reset), tanpa alamat
+            // tujuan. Angka dibuang diam-diam tetap ada
+            // di Diagnostik. Ketuk = Diagnostik.
+            val quicRejected by
                 com.luwaklieuk.tunnel.core.mode
-                    .TunnelLogBus.quicDroppedCount
+                    .TunnelLogBus.quicRejectedCount
                     .collectAsState()
             ToolActionRow(
-                label = "UDP 443 / QUIC dibuang sesi ini",
+                label = "UDP 443 / QUIC ditolak cepat sesi ini",
                 caption = "Server tanpa UDPGW: " +
                     "Chrome jatuh ke TCP",
-                value = "${quicDropped}×",
+                value = "${quicRejected}×",
+                enabled = !state.diagnosticsRunning,
+                onClick = viewModel::runDiagnostics
+            )
+            ToolRowDivider()
+            // 0.2.71: TCP IPv6 ditolak cepat (AAAA dari
+            // DNS aman Chrome), terpisah channel ditolak.
+            val tcpIpv6Rejected by
+                com.luwaklieuk.tunnel.core.mode
+                    .TunnelLogBus.tcpIpv6RejectedCount
+                    .collectAsState()
+            ToolActionRow(
+                label = "TCP IPv6 ditolak cepat sesi ini",
+                caption = "Jalur SSH memakai IPv4",
+                value = "${tcpIpv6Rejected}×",
                 enabled = !state.diagnosticsRunning,
                 onClick = viewModel::runDiagnostics
             )

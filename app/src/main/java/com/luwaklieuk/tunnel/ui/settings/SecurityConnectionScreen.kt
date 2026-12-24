@@ -120,6 +120,16 @@ fun SecurityConnectionScreen(
                     update(settings.copy(autoReconnect = it))
                 }
             )
+            // Tolak QUIC cepat 0.2.71 (mock Chrome reset):
+            // Otomatis/Selalu/Mati, berlaku CONNECT
+            // berikutnya karena service membaca pengaturan
+            // saat connectInBackground mulai.
+            QuicRejectChoiceRow(
+                selected = settings.quicRejectMode,
+                onSelect = {
+                    update(settings.copy(quicRejectMode = it))
+                }
+            )
             // 0.2.32 item 3: toggle Keep-alive lama di sini
             // mati total (tidak ada konsumen di service) —
             // dihapus, diganti teks jujur. Nilai tersimpan
@@ -492,6 +502,68 @@ private fun SecurityCard(
             fontWeight = FontWeight.Bold
         )
         content()
+    }
+}
+
+@Composable
+@Composable
+private fun QuicRejectChoiceRow(
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            tr("Tolak QUIC cepat bila UDP tidak tersedia"),
+            color = LuwakTokens.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            tr(
+                "Otomatis: hanya SSH/SlowDNS tanpa UDPGW, " +
+                    "sesudah UDPGW terbukti gagal di sesi " +
+                    "itu. Chrome langsung memakai TCP. " +
+                    "App UDP 443 lain juga gagal cepat dan " +
+                    "memakai TCP bila bisa. Bila server " +
+                    "punya UDPGW, QUIC diteruskan normal " +
+                    "dan tidak ditolak. Berlaku CONNECT " +
+                    "berikutnya."
+            ),
+            color = LuwakTokens.Muted,
+            fontSize = 11.sp
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                "AUTO" to "Otomatis",
+                "ALWAYS" to "Selalu",
+                "OFF" to "Mati"
+            ).forEach { (value, label) ->
+                val active = selected == value
+                Text(
+                    tr(label),
+                    color = if (active) {
+                        LuwakTokens.Cyan
+                    } else {
+                        LuwakTokens.Muted
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (active) {
+                                LuwakTokens.InnerCard
+                            } else {
+                                LuwakTokens.Card
+                            }
+                        )
+                        .clickable { onSelect(value) }
+                        .padding(
+                            horizontal = 10.dp, vertical = 6.dp
+                        )
+                )
+            }
+        }
     }
 }
 

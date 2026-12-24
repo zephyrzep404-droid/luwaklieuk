@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "hev-main.h"
+#include "hev-quic-reject.h"
 
 #include "hev-jni.h"
 
@@ -55,6 +56,9 @@ static jboolean native_start_service (JNIEnv *env, jobject thiz,
 static jboolean native_stop_service (JNIEnv *env, jobject thiz);
 static jboolean native_is_running (JNIEnv *env, jobject thiz);
 static jlongArray native_get_stats (JNIEnv *env, jobject thiz);
+static void native_set_quic_reject (JNIEnv *env, jobject thiz,
+                                    jboolean enabled);
+static jlong native_get_quic_rejected_count (JNIEnv *env, jobject thiz);
 
 static JNINativeMethod native_methods[] = {
     { "TProxyStartService", "(Ljava/lang/String;I)Z",
@@ -62,6 +66,9 @@ static JNINativeMethod native_methods[] = {
     { "TProxyStopService", "()Z", (void *)native_stop_service },
     { "TProxyIsRunning", "()Z", (void *)native_is_running },
     { "TProxyGetStats", "()[J", (void *)native_get_stats },
+    { "TProxySetQuicReject", "(Z)V", (void *)native_set_quic_reject },
+    { "TProxyGetQuicRejectedCount", "()J",
+      (void *)native_get_quic_rejected_count },
 };
 
 static void
@@ -208,6 +215,21 @@ native_get_stats (JNIEnv *env, jobject thiz)
     (*env)->SetLongArrayRegion (env, res, 0, 4, array);
 
     return res;
+}
+
+/* Luwaklieuk 0.2.71: flag runtime QUIC fast-reject + counter.
+ * Aman dipanggil kapan pun, termasuk sebelum/sesudah tunnel jalan;
+ * flag hanya berpengaruh pada paket yang dibaca task io TUN. */
+static void
+native_set_quic_reject (JNIEnv *env, jobject thiz, jboolean enabled)
+{
+    hev_quic_reject_set_enabled (enabled == JNI_TRUE);
+}
+
+static jlong
+native_get_quic_rejected_count (JNIEnv *env, jobject thiz)
+{
+    return (jlong)hev_quic_reject_count ();
 }
 
 #endif /* ANDROID */

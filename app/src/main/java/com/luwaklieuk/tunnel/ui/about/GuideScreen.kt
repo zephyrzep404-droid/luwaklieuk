@@ -243,15 +243,25 @@ private val GUIDE_ENTRIES = listOf(
             "tunnel, Tes HTTPS via tunnel menguji " +
             "TCP 443 beberapa host, baris Channel " +
             "ditolak sesi ini menunjukkan penolakan " +
-            "koneksi baru server, dan baris UDP 443 / " +
-            "QUIC dibuang sesi ini menunjukkan paket " +
-            "QUIC Chrome yang dibuang karena server " +
-            "tanpa UDPGW (Chrome lalu jatuh ke TCP). " +
+            "koneksi baru server, baris UDP 443 / " +
+            "QUIC ditolak cepat sesi ini menunjukkan " +
+            "paket QUIC Chrome yang dijawab sinyal " +
+            "port tidak terjangkau karena server tanpa " +
+            "UDPGW (Chrome langsung jatuh ke TCP), " +
+            "dan baris TCP IPv6 ditolak cepat " +
+            "menunjukkan alamat IPv6 dari DNS aman " +
+            "yang ditolak karena jalur SSH memakai " +
+            "IPv4. Tolak QUIC cepat diatur di " +
+            "Pengaturan > Keamanan & Koneksi " +
+            "(Otomatis/Selalu/Mati, bawaan Otomatis " +
+            "hanya SSH/SlowDNS sesudah UDPGW terbukti " +
+            "gagal; server ber-UDPGW meneruskan QUIC " +
+            "normal). App UDP 443 lain juga gagal " +
+            "cepat dan memakai TCP bila bisa. " +
             "Channel yang ditolak dicoba ulang " +
             "otomatis sampai 3 kali. Luwaklieuk tidak " +
-            "mencegat TLS, tidak mengalihkan DNS aman " +
-            "ke DNS biasa diam-diam, dan belum " +
-            "memblokir QUIC.",
+            "mencegat TLS dan tidak mengalihkan DNS " +
+            "aman ke DNS biasa diam-diam.",
         true
     ),
     GuideEntry(

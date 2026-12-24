@@ -113,6 +113,9 @@ class SocksProxyServer(
     // Diagnostik/Utilitas lewat TunnelLogBus, tanpa
     // host/IP tujuan.
     private val channelRejectedCount = AtomicLong(0)
+    // 0.2.71: diagnostik channel + IPv6 terpisah.
+    private val tcpIpv6RejectedCount = AtomicLong(0)
+    private val channelFailedAfterRetryCount = AtomicLong(0)
     private val udpDomainDropLogged = AtomicBoolean(false)
     private val ipv6RejectLogged = AtomicBoolean(false)
     private val aaaaFilterLogged = AtomicBoolean(false)
@@ -162,7 +165,13 @@ class SocksProxyServer(
             "UDPGW ↑${udpGwUpCount.get()} ↓${udpGwDownCount.get()} paket • " +
             "UDP non-DNS dibuang ${udpDroppedCount.get()} • " +
             "UDP 443/QUIC dibuang ${quicDroppedCount.get()} • " +
-            "channel ditolak ${channelRejectedCount.get()}×"
+            "TCP IPv6 ditolak cepat " +
+            "${tcpIpv6RejectedCount.get()}× • " +
+            "channel aktif ${activeChannels.size} " +
+            "puncak ${TunnelLogBus.channelPeakCount.value} • " +
+            "channel ditolak ${channelRejectedCount.get()}× " +
+            "(gagal sesudah coba ulang " +
+            "${channelFailedAfterRetryCount.get()}×)"
 
     fun start() {
         if (running.getAndSet(true)) return
@@ -172,6 +181,11 @@ class SocksProxyServer(
         TunnelLogBus.resetChannelRejectedCount()
         quicDroppedCount.set(0)
         TunnelLogBus.resetQuicDroppedCount()
+        tcpIpv6RejectedCount.set(0)
+        TunnelLogBus.resetTcpIpv6RejectedCount()
+        channelFailedAfterRetryCount.set(0)
+        TunnelLogBus.resetChannelDiagnostics()
+        TunnelLogBus.setQuicRejectedCount(0)
         val server = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
         serverSocket = server
         val thread = Thread({
@@ -308,7 +322,12 @@ class SocksProxyServer(
             // Koneksi klien putus / handshake gagal — tutup saja.
         } finally {
             try { channel?.disconnect() } catch (_: Exception) { }
-            channel?.let { activeChannels.remove(it) }
+            channel?.let {
+                activeChannels.remove(it)
+                TunnelLogBus.setChannelActiveCount(
+                    activeChannels.size
+                )
+            }
             try { socket.close() } catch (_: Exception) { }
             activeSockets.remove(socket)
         }
@@ -324,6 +343,8 @@ class SocksProxyServer(
         isIpv6: Boolean = false
     ): ChannelDirectTCPIP? {
         if (isIpv6) {
+            tcpIpv6RejectedCount.incrementAndGet()
+            TunnelLogBus.incrementTcpIpv6RejectedCount()
             // Tolak cepat (0.1.42): channel IPv6 ke server
             // SSH akun gagal berulang di perangkat; balas
             // connection refused sekarang juga supaya
@@ -364,6 +385,9 @@ class SocksProxyServer(
                     "direct-tcpip"
                 ) as ChannelDirectTCPIP
                 activeChannels.add(candidate)
+                TunnelLogBus.setChannelActiveCount(
+                    activeChannels.size
+                )
                 candidate.setHost(host)
                 candidate.setPort(destPort)
                 candidate.setOrgIPAddress("127.0.0.1")
@@ -384,6 +408,9 @@ class SocksProxyServer(
                 lastError = e
                 candidate?.let {
                     activeChannels.remove(it)
+                    TunnelLogBus.setChannelActiveCount(
+                        activeChannels.size
+                    )
                     try { it.disconnect() } catch (_: Exception) { }
                 }
                 channelRejectedCount.incrementAndGet()
@@ -409,6 +436,9 @@ class SocksProxyServer(
             }
         }
         val (ch, channelIn, channelOut) = opened ?: run {
+            channelFailedAfterRetryCount.incrementAndGet()
+            TunnelLogBus
+                .incrementChannelFailedAfterRetryCount()
             replyError(output, 0x05)
             onLog(
                 LogLine(
@@ -746,6 +776,7 @@ class SocksProxyServer(
                     return@Thread
                 }
                 udpGw = client
+                TunnelLogBus.notifyUdpGwAvailability(true)
                 onLog(
                     LogLine(
                         "UDPGW tersambung — UDP non-DNS " +
@@ -755,6 +786,7 @@ class SocksProxyServer(
                 )
             } catch (e: Exception) {
                 udpGwLastFailMs = System.currentTimeMillis()
+                TunnelLogBus.notifyUdpGwAvailability(false)
                 if (udpGwFailLogged.compareAndSet(false, true)) {
                     onLog(
                         LogLine(
@@ -803,6 +835,7 @@ class SocksProxyServer(
 
     private fun onUdpGwClosed(reason: String) {
         udpGw = null
+        TunnelLogBus.notifyUdpGwAvailability(false)
         udpGwLastFailMs = System.currentTimeMillis()
         if (!running.get()) return
         onLog(
@@ -866,6 +899,9 @@ class SocksProxyServer(
             val channel = session.openChannel("direct-tcpip") as ChannelDirectTCPIP
             ch = channel
             activeChannels.add(channel)
+            TunnelLogBus.setChannelActiveCount(
+                activeChannels.size
+            )
             channel.setHost(host)
             channel.setPort(53)
             channel.setOrgIPAddress("127.0.0.1")

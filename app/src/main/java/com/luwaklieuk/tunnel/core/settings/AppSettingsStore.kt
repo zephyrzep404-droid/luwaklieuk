@@ -50,7 +50,10 @@ data class LogSettings(
 
 data class ConnectionSettings(
     val killSwitch: Boolean = true,
-    val autoReconnect: Boolean = true
+    val autoReconnect: Boolean = true,
+    // Tolak QUIC cepat 0.2.71: AUTO/ALWAYS/OFF,
+    // default AUTO (hanya SSH tanpa UDPGW).
+    val quicRejectMode: String = "AUTO"
 )
 
 object AppSettingsStore {
@@ -86,6 +89,7 @@ object AppSettingsStore {
     // Kunci Keamanan & Koneksi 0.1.47.
     private const val KEY_KILL_SWITCH = "kill_switch_enabled"
     private const val KEY_AUTO_RECONNECT = "auto_reconnect_enabled"
+    private const val KEY_QUIC_REJECT_MODE = "quic_reject_mode"
 
     // Kunci Pengaturan Log 0.1.50.
     private const val KEY_LOG_AUTO_DELETE = "log_auto_delete_enabled"
@@ -377,6 +381,13 @@ object AppSettingsStore {
                 autoReconnect = prefs.safeBoolean(
                     KEY_AUTO_RECONNECT, true
                 ),
+                quicRejectMode =
+                    com.luwaklieuk.tunnel.core.net
+                        .QuicRejectPolicy.sanitized(
+                            prefs.safeString(
+                                KEY_QUIC_REJECT_MODE, "AUTO"
+                            )
+                        )
             )
         }.getOrDefault(ConnectionSettings())
 
@@ -526,6 +537,13 @@ object AppSettingsStore {
             .edit()
             .putBoolean(KEY_KILL_SWITCH, settings.killSwitch)
             .putBoolean(KEY_AUTO_RECONNECT, settings.autoReconnect)
+            .putString(
+                KEY_QUIC_REJECT_MODE,
+                com.luwaklieuk.tunnel.core.net
+                    .QuicRejectPolicy.sanitized(
+                        settings.quicRejectMode
+                    )
+            )
             .apply()
     }
 }

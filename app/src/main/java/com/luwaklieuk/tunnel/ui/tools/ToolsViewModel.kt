@@ -1239,6 +1239,18 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
             lines += "UDP 443/QUIC dibuang sesi ini: " +
                 "${TunnelLogBus.quicDroppedCount.value}× " +
                 "(jalur SSH, sejak CONNECTED)"
+            // 0.2.71: QUIC ditolak cepat + IPv6 + channel.
+            lines += "UDP 443/QUIC ditolak cepat sesi ini: " +
+                "${TunnelLogBus.quicRejectedCount.value}× " +
+                "(sejak CONNECTED)"
+            lines += "TCP IPv6 ditolak cepat sesi ini: " +
+                "${TunnelLogBus.tcpIpv6RejectedCount.value}× " +
+                "(jalur SSH memakai IPv4)"
+            lines += "Channel aktif/puncak sesi ini: " +
+                "${TunnelLogBus.channelActiveCount.value}/" +
+                "${TunnelLogBus.channelPeakCount.value} • " +
+                "gagal sesudah coba ulang: " +
+                "${TunnelLogBus.channelFailedAfterRetryCount.value}×"
             val socksForHttps = tunnelSocks()
             if (socksForHttps != null) {
                 val httpsProxy = Proxy(

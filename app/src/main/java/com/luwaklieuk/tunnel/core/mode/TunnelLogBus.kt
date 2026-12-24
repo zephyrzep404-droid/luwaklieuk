@@ -274,6 +274,96 @@ object TunnelLogBus {
         _quicDroppedCount.value += 1
     }
 
+    /**
+     * Paket UDP 443/QUIC yang ditolak cepat sesi ini
+     * (0.2.71): dihitung native hev saat ICMP
+     * port-unreachable disintesis ke TUN, dipolling
+     * service tiap detik ke sini. Terpisah dari
+     * [quicDroppedCount] (dibuang diam-diam).
+     */
+    private val _quicRejectedCount = MutableStateFlow(0)
+    val quicRejectedCount: StateFlow<Int> =
+        _quicRejectedCount.asStateFlow()
+
+    fun setQuicRejectedCount(value: Int) {
+        _quicRejectedCount.value = value.coerceAtLeast(0)
+    }
+
+    /**
+     * TCP IPv6 yang ditolak cepat sesi ini (0.2.71):
+     * alamat AAAA dari DNS aman Chrome tidak bisa
+     * disaring, jadi penolakan IPv6 di SOCKS dihitung
+     * terpisah dari channel ditolak server.
+     */
+    private val _tcpIpv6RejectedCount = MutableStateFlow(0)
+    val tcpIpv6RejectedCount: StateFlow<Int> =
+        _tcpIpv6RejectedCount.asStateFlow()
+
+    fun resetTcpIpv6RejectedCount() {
+        _tcpIpv6RejectedCount.value = 0
+    }
+
+    fun incrementTcpIpv6RejectedCount() {
+        _tcpIpv6RejectedCount.value += 1
+    }
+
+    /**
+     * Channel direct-tcpip aktif + puncak sesi ini dan
+     * yang gagal sesudah coba ulang habis (0.2.71),
+     * untuk membedakan batas konkurensi server dari
+     * penolakan sesaat. Tanpa host/IP tujuan.
+     */
+    private val _channelActiveCount = MutableStateFlow(0)
+    val channelActiveCount: StateFlow<Int> =
+        _channelActiveCount.asStateFlow()
+
+    private val _channelPeakCount = MutableStateFlow(0)
+    val channelPeakCount: StateFlow<Int> =
+        _channelPeakCount.asStateFlow()
+
+    private val _channelFailedAfterRetryCount =
+        MutableStateFlow(0)
+    val channelFailedAfterRetryCount: StateFlow<Int> =
+        _channelFailedAfterRetryCount.asStateFlow()
+
+    fun resetChannelDiagnostics() {
+        _channelActiveCount.value = 0
+        _channelPeakCount.value = 0
+        _channelFailedAfterRetryCount.value = 0
+    }
+
+    fun setChannelActiveCount(value: Int) {
+        val safe = value.coerceAtLeast(0)
+        _channelActiveCount.value = safe
+        if (safe > _channelPeakCount.value) {
+            _channelPeakCount.value = safe
+        }
+    }
+
+    fun incrementChannelFailedAfterRetryCount() {
+        _channelFailedAfterRetryCount.value += 1
+    }
+
+    /**
+     * Jembatan status UDPGW (0.2.71): SocksProxyServer
+     * melaporkan UDPGW tersambung/gagal, service yang
+     * memutuskan Tolak QUIC cepat AUTO menyala/mati.
+     * Callback milik sesi CONNECT berjalan; service
+     * memasang saat CONNECT dan melepas saat berhenti
+     * supaya sesi lama tidak menyalakan flag sesi baru.
+     */
+    @Volatile
+    var onUdpGwAvailability: ((Boolean) -> Unit)? = null
+
+    fun notifyUdpGwAvailability(available: Boolean) {
+        try {
+            onUdpGwAvailability?.invoke(available)
+        } catch (_: Exception) {
+            // Keputusan QUIC gagal tidak boleh mematikan
+            // relay UDP yang sedang melaporkan.
+        }
+    }
+
     private val _internetProof =
         MutableStateFlow(InternetProof.CHECKING)
     val internetProof: StateFlow<InternetProof> =

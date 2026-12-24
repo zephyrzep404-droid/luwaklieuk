@@ -483,6 +483,68 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     @Volatile private var killSwitchFirstConnectOnly = false
     private val dropToken = AtomicInteger(0)
 
+    // Tolak QUIC cepat 0.2.71: baris log mini sekali
+    // per sesi CONNECT, direset tiap connectInBackground.
+    private val quicRejectLogged = AtomicBoolean(false)
+
+    /** Jalur yang SOCKS-nya SocksProxyServer (SSH/SlowDNS). */
+    private fun isSshQuicPath(config: LuwakConfig): Boolean =
+        config.mode in SSH_MODES ||
+            config.mode == TunnelMode.SLOW_DNS
+
+    /**
+     * Terapkan flag native Tolak QUIC cepat menurut
+     * pengaturan + bukti UDPGW sesi ini (0.2.71).
+     * AUTO hanya menyala sesudah UDPGW terbukti tidak
+     * tersedia; UDPGW tersambung lagi mematikannya.
+     * Log mini sekali per sesi saat pertama menyala
+     * sesudah TUN naik ([announce]).
+     */
+    private fun applyQuicReject(
+        config: LuwakConfig,
+        udpGwAvailable: Boolean?,
+        announce: Boolean
+    ) {
+        val setting = AppSettingsStore
+            .readConnectionSettings(this).quicRejectMode
+        val enabled = com.luwaklieuk.tunnel.core.net
+            .QuicRejectPolicy.shouldReject(
+                setting, isSshQuicPath(config), udpGwAvailable
+            )
+        try {
+            TProxyService.TProxySetQuicReject(enabled)
+        } catch (_: Throwable) {
+            // Native lama/tidak ada: QUIC kembali dibuang
+            // diam-diam seperti sebelum 0.2.71, bukan crash.
+            return
+        }
+        if (enabled && announce &&
+            quicRejectLogged.compareAndSet(false, true)
+        ) {
+            TunnelLogBus.emit(
+                LogLine(
+                    if (udpGwAvailable == false) {
+                        "QUIC ditolak cepat — server tanpa " +
+                            "UDPGW, Chrome memakai TCP"
+                    } else {
+                        "QUIC ditolak cepat — Chrome " +
+                            "memakai TCP (pengaturan Selalu)"
+                    },
+                    LogKind.CYAN
+                )
+            )
+        }
+    }
+
+    /** Matikan flag + lepas callback UDPGW sesi ini. */
+    private fun clearQuicReject() {
+        TunnelLogBus.onUdpGwAvailability = null
+        try {
+            TProxyService.TProxySetQuicReject(false)
+        } catch (_: Throwable) {
+        }
+    }
+
     /** Ubah status + sinkronkan widget home screen. */
     private fun setState(state: ConnectionState) {
         if (state == ConnectionState.DISCONNECTED) {
@@ -1098,6 +1160,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             )
         }
         stopStatsPolling()
+        clearQuicReject()
         // Teardown asinkron: stop engine (OpenVPN native bisa
         // menunggu core berhenti) tidak boleh memblokir thread
         // pemanggil — failConnect bisa datang dari main thread
@@ -1368,6 +1431,21 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         fromAutoPingRestart: Boolean = false
     ) {
         if (!isCurrent(generation)) return
+        // Tolak QUIC cepat 0.2.71: flag awal sesi ini
+        // (Selalu = nyala sejak TUN naik; Otomatis
+        // menunggu bukti UDPGW gagal lewat callback;
+        // Mati/non-SSH = mati, membersihkan sisa sesi
+        // sebelumnya). Callback terikat generasi ini.
+        quicRejectLogged.set(false)
+        TunnelLogBus.setQuicRejectedCount(0)
+        applyQuicReject(config, null, announce = false)
+        TunnelLogBus.onUdpGwAvailability = { available ->
+            if (isCurrent(generation)) {
+                applyQuicReject(
+                    config, available, announce = true
+                )
+            }
+        }
         // Kedaluwarsa di tengah jeda reconnect (keamanan A):
         // semua jalur sambung ulang (putus tak terduga,
         // Auto Ping Reset/Agresif) masuk lewat sini, jadi
@@ -1648,6 +1726,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         generation, startId, config, fwd
                     ) { fwd.stats() }
                     TunnelLogBus.emit(LogLine("Tunnel naik • ${effectiveConfig.mode.engineName} — tes koneksi internal berjalan", LogKind.CYAN))
+                    // Selalu: umumkan sekali sesudah TUN naik
+                    // (Otomatis mengumumkan saat UDPGW gagal).
+                    applyQuicReject(
+                        effectiveConfig, null, announce = true
+                    )
                     updateNotification(connectedNotificationText(effectiveConfig))
                     runConnectivityTestAsync(generation, effectiveConfig, fwd)
                     // Supervisor Auto Ping yang menyambung ulang
@@ -3512,6 +3595,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             Triple(mode, fwd, fd)
         }
         stopStatsPolling()
+        clearQuicReject()
         updateNotification("Memutuskan…")
         // Teardown asinkron tanpa ANR: stopTunnel dipanggil
         // dari main thread (ACTION_STOP/onDestroy/onRevoke)
@@ -4757,6 +4841,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             break
                         }
                     }
+                }
+                // Counter QUIC ditolak cepat native (0.2.71)
+                // dipolling seirama statistik trafik.
+                try {
+                    TunnelLogBus.setQuicRejectedCount(
+                        TProxyService
+                            .TProxyGetQuicRejectedCount()
+                            .coerceIn(0L, Int.MAX_VALUE.toLong())
+                            .toInt()
+                    )
+                } catch (_: Throwable) {
                 }
                 val raw = try { statsSupplier() } catch (_: Exception) { null }
                 if (raw != null && raw.size >= 4) {

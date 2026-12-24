@@ -860,6 +860,15 @@ object LuwakI18n {
             "Channels rejected this session",
         "UDP 443 / QUIC dibuang sesi ini" to
             "UDP 443 / QUIC dropped this session",
+        "UDP 443 / QUIC ditolak cepat sesi ini" to
+            "UDP 443 / QUIC fast-rejected this session",
+        "TCP IPv6 ditolak cepat sesi ini" to
+            "TCP IPv6 fast-rejected this session",
+        "Jalur SSH memakai IPv4" to
+            "SSH path uses IPv4",
+        "Tolak QUIC cepat bila UDP tidak tersedia" to
+            "Fast-reject QUIC when UDP is unavailable",
+        "Selalu" to "Always",
         "Server tanpa UDPGW: Chrome jatuh ke TCP" to
             "Server without UDPGW: Chrome falls " +
             "back to TCP",

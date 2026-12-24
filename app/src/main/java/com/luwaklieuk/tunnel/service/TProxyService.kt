@@ -28,6 +28,14 @@ class TProxyService {
         @JvmStatic
         external fun TProxyGetStats(): LongArray?
 
+        /** Tolak QUIC cepat runtime (0.2.71). */
+        @JvmStatic
+        external fun TProxySetQuicReject(enabled: Boolean)
+
+        /** ICMP port-unreachable QUIC sesi ini (0.2.71). */
+        @JvmStatic
+        external fun TProxyGetQuicRejectedCount(): Long
+
         init {
             System.loadLibrary("hev-socks5-tunnel")
         }

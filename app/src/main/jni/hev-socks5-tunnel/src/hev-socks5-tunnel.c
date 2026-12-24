@@ -44,6 +44,7 @@
 #include "hev-config-const.h"
 #include "hev-socks5-session-tcp.h"
 #include "hev-socks5-session-udp.h"
+#include "hev-quic-reject.h"
 
 #include "hev-socks5-tunnel.h"
 
@@ -442,6 +443,47 @@ lwip_io_task_entry (void *data)
 
         buf = tunnel_compact_pbuf (buf);
 
+        /* Luwaklieuk 0.2.71 QUIC fast-reject: bila aktif, UDP
+         * tujuan 443 dijawab ICMP port-unreachable langsung ke
+         * TUN dan tidak diteruskan ke lwIP/SOCKS (di sana paket
+         * itu dibuang diam-diam bila server tanpa UDPGW).
+         * Buffer statis: task io ini satu-satunya pembaca TUN. */
+        if (hev_quic_reject_is_enabled ()) {
+            static uint8_t pkt_buf[2048];
+            static uint8_t reply_buf[1280];
+            size_t pkt_len = buf->tot_len;
+            size_t reply_len = 0;
+            const uint8_t *pkt = buf->payload;
+
+            if (pkt_len > sizeof (pkt_buf))
+                pkt_len = sizeof (pkt_buf);
+            if (buf->next)
+                pbuf_copy_partial (buf, pkt_buf, pkt_len, 0);
+            else
+                pkt = buf->payload;
+            if (hev_quic_reject_maybe (buf->next ? pkt_buf : pkt,
+                                       pkt_len, reply_buf,
+                                       &reply_len)) {
+                pbuf_free (buf);
+                if (reply_len > 0) {
+                    struct pbuf *reply = pbuf_alloc (
+                        PBUF_RAW, reply_len, PBUF_RAM);
+                    if (reply) {
+                        ssize_t s;
+                        memcpy (reply->payload, reply_buf,
+                                reply_len);
+                        s = hev_tunnel_write (tun_fd, reply);
+                        if (s > 0) {
+                            stat_rx_packets++;
+                            stat_rx_bytes += s;
+                        }
+                        pbuf_free (reply);
+                    }
+                }
+                continue;
+            }
+        }
+
         data = buf->payload;
         if ((data[0] >> 4) == 4 ? (data[9] == IP_PROTO_UDP) :
                                   (data[6] == IP_PROTO_UDP))
@@ -806,6 +848,10 @@ hev_socks5_tunnel_init (int tun_fd)
     int res;
 
     LOG_D ("socks5 tunnel init");
+
+    /* Hitungan QUIC ditolak cepat milik sesi ini (0.2.71);
+     * flag aktifnya diatur runtime lewat JNI, tidak direset. */
+    hev_quic_reject_reset ();
 
     res = tunnel_init (tun_fd);
     if (res < 0)
