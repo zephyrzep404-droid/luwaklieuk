@@ -1450,7 +1450,22 @@ dependencies {
 // luar, jadi kegagalan build dicetak sebagai annotation
 // GitHub (::error::) supaya sebab merah terbaca apa
 // adanya, bukan ditebak. Tidak mengubah hasil build.
+val ciErrorLines = mutableListOf<String>()
+logging.addStandardErrorListener { line ->
+    val text = line.toString()
+    if (text.startsWith("e: ") && ciErrorLines.size < 12) {
+        ciErrorLines += text.trim()
+    }
+}
 gradle.buildFinished {
+    if (ciErrorLines.isNotEmpty()) {
+        val text = ciErrorLines.joinToString(" | ")
+            .replace("%", "%25")
+            .replace("\n", "%0A")
+            .replace("\r", "%0D")
+            .take(1500)
+        println("::error::KOTLINERR $text")
+    }
     val failure = this.failure
     if (failure != null) {
         var cause: Throwable? = failure

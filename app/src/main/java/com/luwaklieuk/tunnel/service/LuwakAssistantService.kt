@@ -87,9 +87,9 @@ class LuwakAssistantSession(
         super.onHide()
     }
 
-    override fun onFinish() {
+    override fun onDestroy() {
         IpRenewDiag.log("$label: sesi selesai")
-        super.onFinish()
+        super.onDestroy()
     }
 
     override fun onCreate() {
