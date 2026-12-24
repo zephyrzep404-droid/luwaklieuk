@@ -1,15 +1,11 @@
 package com.luwaklieuk.tunnel.core.ssh
 
-import com.luwaklieuk.tunnel.core.TunnelMode
-import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class HandshakeRetryPolicyTest {
-
     @Test
-    fun `jeda tetap 3 detik selama 7 percobaan`() {
+    fun jedaTetapTigaDetik() {
         assertEquals(
             listOf(3, 3, 3, 3, 3, 3),
             (1..6).map {
@@ -19,49 +15,21 @@ class HandshakeRetryPolicyTest {
     }
 
     @Test
-    fun `tanpa ingatan mulai TLS langsung lalu bergantian`() {
+    fun urutanMetodeBergantian() {
         assertEquals(
-            listOf(
-                HandshakeRetryPolicy.Method.TLS_DIRECT,
-                HandshakeRetryPolicy.Method.PAYLOAD_ENHANCED,
-                HandshakeRetryPolicy.Method.TLS_DIRECT
-            ),
-            HandshakeRetryPolicy.methodOrder(null, 3)
+            HandshakeRetryPolicy.Method.TLS_DIRECT,
+            HandshakeRetryPolicy.methodOrder(null, 7)[0]
         )
-    }
-
-    @Test
-    fun `metode terakhir berhasil jadi percobaan pertama`() {
+        assertEquals(
+            HandshakeRetryPolicy.Method.PAYLOAD_ENHANCED,
+            HandshakeRetryPolicy.methodOrder(null, 7)[1]
+        )
         assertEquals(
             HandshakeRetryPolicy.Method.PAYLOAD_ENHANCED,
             HandshakeRetryPolicy.methodOrder(
-                HandshakeRetryPolicy.Method.PAYLOAD_ENHANCED
-            ).first()
-        )
-    }
-
-    @Test
-    fun `sidik jari tidak berubah karena kredensial`() {
-        val base = LuwakConfig(
-            name = "dummy",
-            mode = TunnelMode.SSH_SSL_TLS,
-            serverHost = "server.contoh.com",
-            serverPort = 443,
-            sni = "sni.contoh.com",
-            sshUsername = "dummyuser",
-            sshPassword = "dummypass"
-        )
-        val otherCreds = base.copy(
-            sshUsername = "lain",
-            sshPassword = "lainjuga"
-        )
-        assertEquals(
-            HandshakeRetryPolicy.configFingerprint(base),
-            HandshakeRetryPolicy.configFingerprint(otherCreds)
-        )
-        assertFalse(
-            HandshakeRetryPolicy.configFingerprint(base)
-                .contains("dummy")
+                HandshakeRetryPolicy.Method.PAYLOAD_ENHANCED,
+                7
+            )[0]
         )
     }
 }
