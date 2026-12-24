@@ -120,37 +120,9 @@ fun SecurityConnectionScreen(
                     update(settings.copy(autoReconnect = it))
                 }
             )
-            // Tolak QUIC cepat 0.2.71 (mock Chrome reset):
-            // Otomatis/Selalu/Mati, berlaku CONNECT
-            // berikutnya karena service membaca pengaturan
-            // saat connectInBackground mulai.
-            QuicRejectChoiceRow(
-                selected = settings.quicRejectMode,
-                onSelect = {
-                    update(settings.copy(quicRejectMode = it))
-                }
-            )
-            // Tolak TCP IPv6 cepat 0.2.72 (mock IPv6 RST):
-            // default ON hanya SSH/SlowDNS, berlaku
-            // CONNECT berikutnya.
-            ToggleRow(
-                label = "Tolak TCP IPv6 cepat",
-                detail = "Server SSH memakai IPv4. " +
-                    "Alamat IPv6 dari DNS aman ditolak " +
-                    "seketika supaya Chrome langsung " +
-                    "memakai IPv4, bukan reset. IPv6 " +
-                    "tetap tidak bocor ke jaringan asli. " +
-                    "Hanya SSH/SlowDNS. Berlaku CONNECT " +
-                    "berikutnya.",
-                checked = settings.ipv6TcpRejectEnabled,
-                onCheckedChange = {
-                    update(
-                        settings.copy(
-                            ipv6TcpRejectEnabled = it
-                        )
-                    )
-                }
-            )
+            // 0.2.72 perintah conk: pilihan QUIC/IPv6
+            // tidak ditampilkan rumit; perilakunya
+            // otomatis bawaan jalan di service.
             // 0.2.32 item 3: toggle Keep-alive lama di sini
             // mati total (tidak ada konsumen di service) —
             // dihapus, diganti teks jujur. Nilai tersimpan
@@ -523,67 +495,6 @@ private fun SecurityCard(
             fontWeight = FontWeight.Bold
         )
         content()
-    }
-}
-
-@Composable
-private fun QuicRejectChoiceRow(
-    selected: String,
-    onSelect: (String) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            tr("Tolak QUIC cepat bila UDP tidak tersedia"),
-            color = LuwakTokens.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            tr(
-                "Otomatis: hanya SSH/SlowDNS tanpa UDPGW, " +
-                    "sesudah UDPGW terbukti gagal di sesi " +
-                    "itu. Chrome langsung memakai TCP. " +
-                    "App UDP 443 lain juga gagal cepat dan " +
-                    "memakai TCP bila bisa. Bila server " +
-                    "punya UDPGW, QUIC diteruskan normal " +
-                    "dan tidak ditolak. Berlaku CONNECT " +
-                    "berikutnya."
-            ),
-            color = LuwakTokens.Muted,
-            fontSize = 11.sp
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(
-                "AUTO" to "Otomatis",
-                "ALWAYS" to "Selalu",
-                "OFF" to "Mati"
-            ).forEach { (value, label) ->
-                val active = selected == value
-                Text(
-                    tr(label),
-                    color = if (active) {
-                        LuwakTokens.Cyan
-                    } else {
-                        LuwakTokens.Muted
-                    },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            if (active) {
-                                LuwakTokens.InnerCard
-                            } else {
-                                LuwakTokens.Card
-                            }
-                        )
-                        .clickable { onSelect(value) }
-                        .padding(
-                            horizontal = 10.dp, vertical = 6.dp
-                        )
-                )
-            }
-        }
     }
 }
 

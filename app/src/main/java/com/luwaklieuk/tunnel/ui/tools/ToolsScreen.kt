@@ -386,80 +386,12 @@ fun ToolsScreen(
                 enabled = !state.dnsRunning,
                 onClick = viewModel::testDns
             )
-            ToolRowDivider()
-            // 0.2.68: Tes DNS Aman (DoH) Google +
-            // Cloudflare via tunnel, persis mock.
-            ToolActionRow(
-                label = "Tes DNS Aman (DoH)",
-                caption = "Google · Cloudflare via tunnel",
-                value = when {
-                    state.dohRunning -> "berjalan…"
-                    state.lastDoh == "—" -> null
-                    else -> state.lastDoh
-                },
-                enabled = !state.dohRunning,
-                onClick = viewModel::testDoh
-            )
-            ToolRowDivider()
-            // 0.2.68: hitungan channel ditolak sesi ini,
-            // tanpa host/IP tujuan. Baris info, bukan
-            // tombol — ketuk menjalankan Diagnostik.
-            val channelRejected by
-                com.luwaklieuk.tunnel.core.mode
-                    .TunnelLogBus.channelRejectedCount
-                    .collectAsState()
-            ToolActionRow(
-                label = "Channel ditolak sesi ini",
-                caption = "Sejak CONNECTED",
-                value = "${channelRejected}×",
-                enabled = !state.diagnosticsRunning,
-                onClick = viewModel::runDiagnostics
-            )
-            ToolRowDivider()
-            // 0.2.71: counter QUIC ditolak cepat sesi
-            // ini (mock Chrome reset), tanpa alamat
-            // tujuan. Angka dibuang diam-diam tetap ada
-            // di Diagnostik. Ketuk = Diagnostik.
-            val quicRejected by
-                com.luwaklieuk.tunnel.core.mode
-                    .TunnelLogBus.quicRejectedCount
-                    .collectAsState()
-            ToolActionRow(
-                label = "UDP 443 / QUIC ditolak cepat sesi ini",
-                caption = "Server tanpa UDPGW: " +
-                    "Chrome jatuh ke TCP",
-                value = "${quicRejected}×",
-                enabled = !state.diagnosticsRunning,
-                onClick = viewModel::runDiagnostics
-            )
-            ToolRowDivider()
-            // 0.2.71: TCP IPv6 ditolak cepat (AAAA dari
-            // DNS aman Chrome), terpisah channel ditolak.
-            val tcpIpv6Rejected by
-                com.luwaklieuk.tunnel.core.mode
-                    .TunnelLogBus.tcpIpv6RejectedCount
-                    .collectAsState()
-            ToolActionRow(
-                label = "TCP IPv6 ditolak cepat sesi ini",
-                caption = "Chrome memakai IPv4",
-                value = "${tcpIpv6Rejected}×",
-                enabled = !state.diagnosticsRunning,
-                onClick = viewModel::runDiagnostics
-            )
-            ToolRowDivider()
-            // 0.2.70: Tes HTTPS via tunnel per host.
-            ToolActionRow(
-                label = "Tes HTTPS via tunnel",
-                caption = "TCP 443 beberapa host, " +
-                    "OK/reset + ms",
-                value = when {
-                    state.httpsRunning -> "berjalan…"
-                    state.lastHttps == "—" -> null
-                    else -> state.lastHttps
-                },
-                enabled = !state.httpsRunning,
-                onClick = viewModel::testHttps
-            )
+            // 0.2.72 perintah conk: TES JARINGAN cukup
+            // Ping Host, Cek IP Publik, Tes DNS yang
+            // wajar. Baris diagnostik rumit (Tes DNS
+            // Aman, Channel/QUIC/TCP IPv6 ditolak, Tes
+            // HTTPS) dihapus dari Utilitas; counter
+            // tetap internal + Diagnostik.
         }
 
         // -------------------------------------------------- Hotspot lokal ---

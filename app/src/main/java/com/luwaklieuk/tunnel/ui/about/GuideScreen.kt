@@ -235,39 +235,21 @@ private val GUIDE_ENTRIES = listOf(
     ),
     GuideEntry(
         "Chrome tidak bisa buka, app lain jalan",
-        "Kalau Chrome menampilkan sambungan direset " +
-            "padahal app lain (mis. YouTube) jalan, " +
-            "buktikan sebabnya tanpa mengubah setelan " +
-            "Chrome: Utilitas > Tes DNS Aman (DoH) " +
-            "menguji Google dan Cloudflare lewat " +
-            "tunnel, Tes HTTPS via tunnel menguji " +
-            "TCP 443 beberapa host, baris Channel " +
-            "ditolak sesi ini menunjukkan penolakan " +
-            "koneksi baru server, baris UDP 443 / " +
-            "QUIC ditolak cepat sesi ini menunjukkan " +
-            "paket QUIC Chrome yang dijawab sinyal " +
-            "port tidak terjangkau karena server tanpa " +
-            "UDPGW (Chrome langsung jatuh ke TCP), " +
-            "dan baris TCP IPv6 ditolak cepat " +
-            "menunjukkan alamat IPv6 dari DNS aman " +
-            "yang ditolak seketika di awal koneksi " +
-            "supaya Chrome langsung memakai IPv4 " +
-            "(DNS aman tetap menyala, isinya tidak " +
-            "diintip). Tolak TCP IPv6 cepat diatur " +
-            "di Pengaturan > Keamanan & Koneksi " +
-            "(bawaan ON, hanya SSH/SlowDNS; IPv6 " +
-            "tetap tidak bocor ke jaringan asli). " +
-            "Tolak QUIC cepat diatur di " +
-            "Pengaturan > Keamanan & Koneksi " +
-            "(Otomatis/Selalu/Mati, bawaan Otomatis " +
-            "hanya SSH/SlowDNS sesudah UDPGW terbukti " +
-            "gagal; server ber-UDPGW meneruskan QUIC " +
-            "normal). App UDP 443 lain juga gagal " +
-            "cepat dan memakai TCP bila bisa. " +
-            "Channel yang ditolak dicoba ulang " +
-            "otomatis sampai 3 kali. Luwaklieuk tidak " +
-            "mencegat TLS dan tidak mengalihkan DNS " +
-            "aman ke DNS biasa diam-diam.",
+        "Chrome dengan DNS aman tetap menyala " +
+            "seharusnya bisa browsing lewat SSH: " +
+            "paket QUIC yang servernya tanpa UDPGW " +
+            "dan alamat IPv6 dari DNS aman ditolak " +
+            "seketika di awal koneksi secara otomatis, " +
+            "supaya Chrome langsung memakai TCP dan " +
+            "IPv4, bukan sambungan direset. Tidak ada " +
+            "pengaturan yang perlu diubah, setelan " +
+            "Chrome tidak disentuh, isi DNS aman tidak " +
+            "diintip, dan IPv6 tetap tidak bocor ke " +
+            "jaringan asli. Channel yang ditolak " +
+            "dicoba ulang otomatis sampai 3 kali. " +
+            "Luwaklieuk tidak mencegat TLS dan tidak " +
+            "mengalihkan DNS aman ke DNS biasa " +
+            "diam-diam.",
         true
     ),
     GuideEntry(

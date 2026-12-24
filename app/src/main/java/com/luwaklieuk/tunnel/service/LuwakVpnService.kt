@@ -508,11 +508,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         udpGwAvailable: Boolean?,
         announce: Boolean
     ) {
-        val setting = AppSettingsStore
-            .readConnectionSettings(this).quicRejectMode
+        // 0.2.72 perintah conk: tanpa pilihan rumit di
+        // Pengaturan, QUIC selalu otomatis bawaan.
         val enabled = com.luwaklieuk.tunnel.core.net
             .QuicRejectPolicy.shouldReject(
-                setting, isSshQuicPath(config), udpGwAvailable
+                com.luwaklieuk.tunnel.core.net
+                    .QuicRejectPolicy.AUTO,
+                isSshQuicPath(config), udpGwAvailable
             )
         try {
             TProxyService.TProxySetQuicReject(enabled)
@@ -531,7 +533,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             "UDPGW, Chrome memakai TCP"
                     } else {
                         "QUIC ditolak cepat — Chrome " +
-                            "memakai TCP (pengaturan Selalu)"
+                            "memakai TCP"
                     },
                     LogKind.CYAN
                 )
@@ -559,12 +561,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * connectInBackground mulai.
      */
     private fun applyIpv6TcpReject(config: LuwakConfig) {
-        val setting = AppSettingsStore
-            .readConnectionSettings(this)
-            .ipv6TcpRejectEnabled
+        // 0.2.72 perintah conk: tanpa toggle rumit,
+        // tolak TCP IPv6 selalu otomatis di jalur SSH.
         val enabled = com.luwaklieuk.tunnel.core.net
             .Ipv6TcpRejectPolicy.shouldReject(
-                setting, isSshQuicPath(config)
+                true, isSshQuicPath(config)
             )
         try {
             TProxyService.TProxySetIpv6TcpReject(enabled)
