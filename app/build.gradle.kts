@@ -1472,7 +1472,7 @@ gradle.buildFinished {
                 val text = xml.readText()
                 Regex(
                     "<testcase name=\"([^\"]+)\" " +
-                        "classname=\"([^\"]+)\"[\s\S]*?" +
+                        "classname=\"([^\"]+)\"[\\s\\S]*?" +
                         "<failure message=\"([^\"]*)\""
                 ).findAll(text).forEach { m ->
                     failures += m.groupValues[2] + "." +
