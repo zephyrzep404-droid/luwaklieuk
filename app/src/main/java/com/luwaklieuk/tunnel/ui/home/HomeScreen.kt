@@ -1459,7 +1459,9 @@ private fun BannerPromosiCard(
                     // atas (mock), tidak lagi baris 40dp
                     // yang mendorong logo banner turun.
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        content()
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            content()
+                        }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)

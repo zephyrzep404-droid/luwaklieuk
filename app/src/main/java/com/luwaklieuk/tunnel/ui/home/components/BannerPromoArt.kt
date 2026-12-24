@@ -243,7 +243,7 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
         // padding kartu 9dp + ruang art 6dp tiap sisi.
         // Layar sempit: logo mengecil mengikuti lebar,
         // jarak 15dp tetap dipertahankan.
-        val logoSize = minOf(282.dp, maxWidth)
+        val logoSize = if (maxWidth < 282.dp) maxWidth else 282.dp
         val logoOuter = logoSize
         Box(
             modifier = Modifier
@@ -305,38 +305,40 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
                 )
                 // Pita kilau cahaya TIPIS menyapu
                 // permukaan; logo tetap terlihat jelas.
-                Box(
+                Canvas(
                     modifier = Modifier
                         .size(logoSize)
                         .clip(
                             androidx.compose.foundation
                                 .shape.CircleShape
                         )
-                        .graphicsLayer {
-                            val p = (sheenState.value / 0.55f)
-                                .coerceIn(0f, 1f)
-                            translationX =
-                                (p * 2f - 1f) * size.width
-                            alpha =
-                                if (sheenState.value < 0.55f) {
-                                    1f
-                                } else {
-                                    0f
-                                }
-                        }
-                        .background(
-                            Brush.linearGradient(
+                ) {
+                    val p = (sheenState.value / 0.55f)
+                        .coerceIn(0f, 1f)
+                    if (sheenState.value < 0.55f) {
+                        val bandWidth = size.width * 0.45f
+                        val startX = -bandWidth +
+                            p * (size.width + bandWidth)
+                        drawRect(
+                            brush = Brush.linearGradient(
                                 colors = listOf(
                                     Color.Transparent,
                                     Color(0xFFFFF4C8)
                                         .copy(alpha = 0.20f),
                                     Color.Transparent
                                 ),
-                                start = Offset(0f, 0f),
-                                end = Offset(420f, 180f)
-                            )
+                                start = Offset(startX, 0f),
+                                end = Offset(
+                                    startX + bandWidth,
+                                    size.height * 0.45f
+                                )
+                            ),
+                            topLeft = Offset(startX, 0f),
+                            size = androidx.compose.ui.geometry
+                                .Size(bandWidth, size.height)
                         )
-                )
+                    }
+                }
             }
         }
     }
