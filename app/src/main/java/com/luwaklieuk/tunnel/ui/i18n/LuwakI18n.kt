@@ -1464,7 +1464,6 @@ object LuwakI18n {
         "Sidik jari SHA256 sertifikat dari penyedia (hex 64 karakter, boleh dipisah ':'). Kosong = tanpa pinning." to "Certificate SHA256 fingerprint from the provider (64 hex characters, may be separated by ':'). Empty = no pinning.",
         "Sidik jari browser untuk TLS; umum chrome." to "Browser fingerprint for TLS; commonly chrome.",
         "Teks kosong = request bawaan; chip Payload di atas yang wajib ON." to "Empty text = default request; the Payload chip above must be ON.",
-        "Tepat 64 karakter hex (32 byte)." to "Exactly 64 hex characters (32 bytes).",
         "Tersimpan; pakai mode Hysteria2 untuk connect." to "Stored; use Hysteria2 mode to connect.",
         "Tidak didukung — kosongkan. Terisi = konfig ditolak saat simpan." to "Unsupported — leave empty. Filled = config rejected on save.",
         "UUID akun VLESS dari penyedia, bentuk 8-4-4-4-12 hex." to "VLESS account UUID from the provider, 8-4-4-4-12 hex form.",
