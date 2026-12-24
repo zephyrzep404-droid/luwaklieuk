@@ -100,6 +100,10 @@ internal fun conciseSshFailure(raw: String): String {
 
 abstract class SshTunnelEngine : BaseTunnelEngine() {
 
+    private companion object {
+        const val HANDSHAKE_PREFS = "luwak_handshake_method"
+    }
+
     @Volatile
     private var session: Session? = null
 
@@ -246,6 +250,20 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             config.mode == TunnelMode.SSH_SSL_TLS &&
             slowDnsListenerPort == null
         ) 6 else 1
+        // v0.2.69: mulai dari metode terakhir yang berhasil
+        // untuk konfig ini (diingat per sidik jari tanpa
+        // kredensial), lalu bergantian. Konfig berpayload
+        // selalu payload+Enhanced seperti sebelumnya.
+        val alternating = maxAttempts > 1 &&
+            config.payload.isBlank() && !config.usePayload
+        val remembered = if (alternating) {
+            rememberedHandshakeMethod(config)
+        } else {
+            null
+        }
+        val methods = HandshakeRetryPolicy.methodOrder(
+            remembered, maxAttempts
+        )
         var lastFailure: EngineResult.Failed? = null
         for (attempt in 1..maxAttempts) {
             if (stopRequested) {
@@ -253,29 +271,55 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                 onLog(LogLine("Connection failed: $reason", LogKind.PINK))
                 return EngineResult.Failed(reason)
             }
-            val attemptConfig = attemptConfig(config, attempt)
+            val method = methods[attempt - 1]
+            val attemptConfig = attemptConfig(config, method)
             lastAttemptAuthOk = false
             when (val result = startOnce(
-                attemptConfig, onLog, attempt, maxAttempts
+                attemptConfig, onLog, attempt, maxAttempts,
+                rememberedFirst = attempt == 1 &&
+                    remembered != null
             )) {
-                EngineResult.Started -> return result
+                EngineResult.Started -> {
+                    if (alternating) {
+                        rememberHandshakeMethod(config, method)
+                    }
+                    return result
+                }
                 is EngineResult.Failed -> {
                     lastFailure = result
                     if (stopRequested) return result
-                    if (attempt >= maxAttempts ||
-                        lastAttemptAuthOk ||
+                    if (lastAttemptAuthOk ||
                         !isRetryableHandshakeFailure(result.reason)
                     ) return result
+                    if (attempt >= maxAttempts) {
+                        onLog(
+                            LogLine(
+                                "Gagal sesudah $maxAttempts " +
+                                    "percobaan: server menutup " +
+                                    "koneksi sebelum SSH masuk. " +
+                                    "Tunggu sebentar lalu " +
+                                    "CONNECT lagi.",
+                                LogKind.PINK
+                            )
+                        )
+                        return result
+                    }
+                    val delaySec = HandshakeRetryPolicy
+                        .delayAfterAttemptSec(attempt)
                     onLog(
                         LogLine(
                             "Handshake belum dapat — coba lagi " +
-                                "otomatis (${attempt + 1}/$maxAttempts), " +
-                                "DISCONNECT untuk berhenti",
+                                "otomatis (${attempt + 1}/" +
+                                "$maxAttempts) dalam " +
+                                "$delaySec dtk, DISCONNECT " +
+                                "untuk berhenti",
                             LogKind.PINK
                         )
                     )
                     var sleptMs = 0
-                    while (sleptMs < 1_500 && !stopRequested) {
+                    while (sleptMs < delaySec * 1_000 &&
+                        !stopRequested
+                    ) {
                         Thread.sleep(100)
                         sleptMs += 100
                     }
@@ -285,9 +329,47 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         return lastFailure ?: EngineResult.Failed(genericFailure)
     }
 
+    /** Ingatan metode handshake terakhir berhasil (v0.2.69). */
+    private fun rememberedHandshakeMethod(
+        config: LuwakConfig
+    ): HandshakeRetryPolicy.Method? {
+        val context = appContext ?: return null
+        val name = try {
+            context.getSharedPreferences(
+                HANDSHAKE_PREFS, Context.MODE_PRIVATE
+            ).getString(
+                HandshakeRetryPolicy.configFingerprint(config),
+                null
+            )
+        } catch (_: Exception) {
+            null
+        }
+        return HandshakeRetryPolicy.Method.entries
+            .firstOrNull { it.name == name }
+    }
+
+    private fun rememberHandshakeMethod(
+        config: LuwakConfig,
+        method: HandshakeRetryPolicy.Method
+    ) {
+        val context = appContext ?: return
+        try {
+            context.getSharedPreferences(
+                HANDSHAKE_PREFS, Context.MODE_PRIVATE
+            ).edit().putString(
+                HandshakeRetryPolicy.configFingerprint(config),
+                method.name
+            ).apply()
+        } catch (_: Exception) {
+            // Ingatan metode hanya optimasi urutan; gagal
+            // menyimpan tidak boleh menggagalkan CONNECT
+            // yang sudah berhasil.
+        }
+    }
+
     private fun attemptConfig(
         config: LuwakConfig,
-        attempt: Int
+        method: HandshakeRetryPolicy.Method
     ): LuwakConfig {
         if (config.mode != TunnelMode.SSH_SSL_TLS) return config
         if (config.payload.isNotBlank()) {
@@ -302,7 +384,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         if (config.usePayload) {
             return config.copy(useTls = true, useEnhanced = true)
         }
-        return if (attempt % 2 == 0) {
+        return if (
+            method == HandshakeRetryPolicy.Method.PAYLOAD_ENHANCED
+        ) {
             config.copy(
                 payload = "GET / HTTP/1.1[crlf]" +
                     "Host: [sni][crlf]" +
@@ -340,7 +424,8 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         config: LuwakConfig,
         onLog: (LogLine) -> Unit,
         attempt: Int = 1,
-        maxAttempts: Int = 1
+        maxAttempts: Int = 1,
+        rememberedFirst: Boolean = false
     ): EngineResult {
         if (config.sshUsername.isBlank() || config.sshPassword.isBlank()) {
             val reason = "Username/password SSH kosong — isi di Konfig atau impor ekspor terbuka/.lwk yang berisi akun"
@@ -365,6 +450,11 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                                 " • TLS + payload otomatis + Enhanced"
                             } else {
                                 " • TLS langsung"
+                            } +
+                            if (rememberedFirst) {
+                                " (metode terakhir berhasil)"
+                            } else {
+                                ""
                             }
                     } else {
                         ""

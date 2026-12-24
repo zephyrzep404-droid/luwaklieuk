@@ -165,7 +165,16 @@ object LogSanitizer {
         "merespons", "dijangkau", "ditemukan", "sama",
         "lain", "sendiri", "resmi", "publik", "penuh",
         "timeout", "error", "respon", "diputus",
-        "memutuskan", "menunggu", "berjalan", "selesai"
+        "memutuskan", "menunggu", "berjalan", "selesai",
+        // Kata kerja kalimat log nyata (v0.2.69): "server
+        // menutup koneksi", "banner SSH server dilepas"
+        // dulu tampil "server host-tersamar koneksi".
+        "menutup", "ditutup", "dilepas", "melepas",
+        "menjawab", "menolak", "ditolak", "memutus",
+        "terputus", "mengirim", "dikirim", "menerima",
+        "diterima", "membuka", "dibuka", "berhenti",
+        "dihentikan", "menghentikan", "memblokir",
+        "diblokir", "memeriksa", "meminta", "diminta"
     )
 
     /**

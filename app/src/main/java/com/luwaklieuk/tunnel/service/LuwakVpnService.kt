@@ -1088,7 +1088,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             tunFd = null
             fwd to fd
         }
-        if (wasConnected) finalizeHistory(reason)
+        if (wasConnected) {
+            finalizeHistory(reason)
+            TunnelLogBus.emit(
+                LogLine(
+                    "Sesi berakhir: gagal.",
+                    LogKind.PINK
+                )
+            )
+        }
         stopStatsPolling()
         // Teardown asinkron: stop engine (OpenVPN native bisa
         // menunggu core berhenti) tidak boleh memblokir thread
@@ -3466,7 +3474,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * mengulang log Idle dan tidak menyentuh status generasi
      * yang lebih baru.
      */
-    fun stopTunnel() {
+    fun stopTunnel(endReason: String = "diputus user") {
         // Stop user/sistem selalu menang atas Auto Ping:
         // supervisor (termasuk yang sedang jeda coba ulang
         // Agresif saat status DISCONNECTED) berhenti dan
@@ -3475,7 +3483,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         autoPingToken.incrementAndGet()
         autoPingKeepService.set(false)
         dropToken.incrementAndGet()
-        finalizeHistory("Diputuskan user")
+        finalizeHistory("Sesi berakhir: $endReason")
         var generationAfter = -1
         val snapshot = synchronized(stateLock) {
             val state = TunnelLogBus.connectionState.value
@@ -3569,6 +3577,12 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 }
                 cancelTunnelNotification()
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Sesi berakhir: $endReason.",
+                        LogKind.PINK
+                    )
+                )
                 val totals = lastStatsTotals
                 if (totals != null) {
                     TunnelLogBus.emit(
@@ -4100,7 +4114,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.PINK
                     )
                 )
-                stopTunnel()
+                stopTunnel("konfig kedaluwarsa")
                 stopSelf(startId)
                 return
             }
@@ -4448,7 +4462,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     LogKind.PINK
                 )
             )
-            stopTunnel()
+            stopTunnel("konfig kedaluwarsa")
             stopSelf(startId)
             return null
         }
@@ -4684,7 +4698,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         )
                     )
                     val expiryStartId = sessionStartId
-                    stopTunnel()
+                    stopTunnel("konfig kedaluwarsa")
                     stopSelf(expiryStartId)
                     break
                 }
@@ -4826,13 +4840,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 LogKind.PINK
             )
         )
-        stopTunnel()
+        stopTunnel("dihentikan sistem")
         stopSelf()
         super.onRevoke()
     }
 
     override fun onDestroy() {
-        stopTunnel()
+        stopTunnel("dihentikan sistem")
         super.onDestroy()
     }
 }

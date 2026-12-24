@@ -65,4 +65,23 @@ class LogSanitizerTest {
         assertFalse(out.contains("abcdef0123456789"))
         assertFalse(out.contains("dummy@contoh.com"))
     }
+
+    @Test
+    fun `kata kerja sesudah server tidak ikut tersamar`() {
+        val out = LogSanitizer.sanitize(
+            "server menutup koneksi sebelum SSH masuk; " +
+                "banner SSH server dilepas sebelum handshake; " +
+                "connect to serverku (443)"
+        )
+        assertEquals(
+            true,
+            out.contains("server menutup koneksi")
+        )
+        assertEquals(
+            true,
+            out.contains("server dilepas")
+        )
+        // Host asli satu label tetap disamarkan.
+        assertFalse(out.contains("serverku"))
+    }
 }
