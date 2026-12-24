@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 277
-        versionName = "0.2.77" // Satu Sistem Tenang: token desain semua layar
+        versionCode = 278
+        versionName = "0.2.78" // hapus token nol pemakaian, tampilan tidak berubah
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

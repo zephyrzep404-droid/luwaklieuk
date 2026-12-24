@@ -75,15 +75,16 @@ object LuwakTokens {
     val OnConnectGradient = Color.White
     var AccentGradient by mutableStateOf(Brush.linearGradient(listOf(Color(0xFFFF1E2D), Color(0xFF00E5FF))))
 
-    // Satu Sistem Tenang (v0.2.77, Pilihan 1 mock desain
-    // modis): satu skala untuk semua layar — tepi 16,
-    // antar kartu 10, radius kartu 16 / kolom 12 / chip
-    // dan tombol pill, baris 52, chip 40, tombol utama
-    // 48 / kedua 44, kolom 48. Warna berani tetap:
-    // emas judul, cyan aksi, merah bahaya/utama, hijau
-    // terhubung/terpilih. Kontras teks tema terang dan
-    // gelap terhitung di atas 4,5:1.
-    val ScreenPadding = 16.dp
+    // Token ukuran yang BENAR dipakai (audit v0.2.77:
+    // perubahan terlihat kecil, mayoritas layar masih
+    // angka hardcoded per layar). Token di bawah ini
+    // hanya yang ada pemakaiannya; jangan mengira
+    // token ini sudah berlaku semua layar. Token nol
+    // pemakaian (tepi layar, tinggi tombol utama/kedua,
+    // ukuran peringatan) dihapus v0.2.78 supaya tidak
+    // membingungkan. Warna berani tetap: emas judul,
+    // cyan aksi, merah bahaya/utama, hijau
+    // terhubung/terpilih.
     val CardPadding = 12.dp
     val CardRadius = 16.dp
     val CardSpacing = 10.dp
@@ -92,19 +93,16 @@ object LuwakTokens {
     val ButtonRadius = 999.dp
     val FieldRadius = 12.dp
     val RowHeight = 52.dp
-    val ButtonHeight = 48.dp
-    val SecondaryButtonHeight = 44.dp
     val FieldHeight = 48.dp
     val ConnectHeight = 52.dp
     val ConnectRadius = 26.dp
     // Tipografi satu skala: judul layar 20, judul
     // bagian 11 huruf besar emas, baris 14 tebal,
-    // caption 11,5 abu, peringatan 12,5 merah tebal.
+    // caption 11,5 abu.
     val TitleSize = 20.sp
     val SectionSize = 11.sp
     val RowSize = 14.sp
     val CaptionSize = 11.5.sp
-    val WarningSize = 12.5.sp
 
     fun applyTheme(theme: ResolvedTheme) {
         if (resolved == theme && appliedOnce) return
