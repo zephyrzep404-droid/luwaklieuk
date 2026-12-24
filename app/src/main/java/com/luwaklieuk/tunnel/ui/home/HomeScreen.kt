@@ -27,8 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import android.content.Context
 import android.net.Network
@@ -74,7 +72,8 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.home.components.goldCornerLines
 import com.luwaklieuk.tunnel.ui.home.components.HomeHeader
 import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
-import com.luwaklieuk.tunnel.ui.home.components.AuroraBannerArt
+import com.luwaklieuk.tunnel.ui.home.components.DefaultBannerBackground
+import com.luwaklieuk.tunnel.ui.home.components.DefaultBannerLogoArt
 import com.luwaklieuk.tunnel.ui.home.components.HtmlBannerFrame
 import com.luwaklieuk.tunnel.ui.home.components.CollapseChevron
 import com.luwaklieuk.tunnel.ui.home.components.HomeStatusLine
@@ -94,7 +93,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.update.AutoUpdateDialog
-import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -1316,11 +1314,20 @@ private fun LogLines(
     }
 }
 /**
- * BANNER PROMOSI 0.1.86 (A1, mock disetujui conk): tab
- * PROMO, tab LOG, dan judul PESAN KONFIG lama digabung
- * jadi satu kartu ini — kiri judul emas BANNER PROMOSI,
- * kanan tombol kecil PROMO | LOG. Isi bawah berganti
- * sesuai tab; log tidak hilang.
+ * BANNER PROMOSI v0.2.81 (mock disetujui conk):
+ * ikon pensil DIHAPUS; ketuk seluruh kolom banner
+ * (saat terbuka) langsung membuka edit promo HTML
+ * konfig aktif di Ekspor Konfig. Banner bawaan:
+ * hitam pekat + warna merah/emas/biru cyan samar
+ * bergerak + logo bulat besar full emas 3D berputar
+ * lambat searah jarum jam, tanpa teks "BANNER
+ * PROMOSI"/"Luwaklieuk" di muka banner. Teks kecil
+ * putih di BAWAH kolom menjelaskan ketukannya.
+ * Banner HTML pengguna tetap tampil apa adanya.
+ * Dilipat: pill judul + panah tetap tampil supaya
+ * kartu yang tertutup tetap dikenali; ketuk pill /
+ * panah membuka lagi. Panah lipat selalu sendiri
+ * kanan atas, ketukannya tidak ikut membuka edit.
  */
 @Composable
 private fun BannerPromosiCard(
@@ -1331,156 +1338,166 @@ private fun BannerPromosiCard(
     auroraBackground: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            // Koreksi v0.2.51 (mock disetujui conk):
-            // aurora memenuhi SELURUH kartu tepi ke
-            // tepi, termasuk belakang pill judul +
-            // panah lipat — bukan kotak di tengah.
-            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
-            .goldCornerLines()
-    ) {
-        if (auroraBackground) {
-            Image(
-                painter = painterResource(
-                    R.drawable.aurora_banner
-                ),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alpha = 0.45f,
-                modifier = Modifier
-                    .matchParentSize()
-                    // Zoom seragam potong tepi gelap
-                    // gambar asli, tidak gepeng.
-                    .graphicsLayer(
-                        scaleX = 1.6f, scaleY = 1.6f
-                    )
-            )
-            // Lapisan gelap tipis gradasi supaya pill,
-            // panah, dan teks tetap terbaca di atas
-            // aurora (mock: gelap di atas + bawah).
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                androidx.compose.ui.graphics
-                                    .Color.Black
-                                    .copy(alpha = 0.55f),
-                                androidx.compose.ui.graphics
-                                    .Color.Black
-                                    .copy(alpha = 0.18f),
-                                androidx.compose.ui.graphics
-                                    .Color.Black
-                                    .copy(alpha = 0.18f),
-                                androidx.compose.ui.graphics
-                                    .Color.Black
-                                    .copy(alpha = 0.60f)
-                            )
-                        )
-                    )
-            )
-        }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = 11.dp,
-                vertical = if (expanded) 9.dp else 5.dp
-            )
-    ) {
-        // Judul tengah atas dibungkus kolom pil garis
-        // emas (0.1.89); panah lipat kanan kayak Trafik.
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Target sentuh pill 48dp (point 14),
-            // visual pill tetap ramping di tengah;
-            // sejak koreksi v0.2.51 pill di atas
-            // aurora dengan latar gelap tipis. Font besar:
-            // judul membungkus maks 2 baris (point 15).
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .heightIn(min = 48.dp)
-                    .clickable { onToggleExpanded() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    tr("BANNER PROMOSI"),
-                    color = LuwakTokens.Gold,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    softWrap = true,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (auroraBackground) {
-                                androidx.compose.ui.graphics
-                                    .Color.Black
-                                    .copy(alpha = 0.55f)
-                            } else {
-                                androidx.compose.ui.graphics
-                                    .Color.Transparent
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(LuwakTokens.CardRadius))
+                .goldCornerLines()
+                .then(
+                    if (expanded) {
+                        Modifier
+                            .semantics {
+                                contentDescription = tr(
+                                    if (auroraBackground) {
+                                        "Ketuk logo untuk " +
+                                            "mengedit banner " +
+                                            "promosi"
+                                    } else {
+                                        "Ketuk banner untuk " +
+                                            "mengedit banner " +
+                                            "promosi"
+                                    }
+                                )
                             }
-                        )
-                        .border(
-                            1.dp, LuwakTokens.Gold,
-                            RoundedCornerShape(999.dp)
-                        )
-                        .padding(
-                            horizontal = 10.dp, vertical = 6.dp
-                        )
+                            .clickable(
+                                interactionSource = androidx
+                                    .compose.foundation
+                                    .interaction
+                                    .MutableInteractionSource(),
+                                indication = null
+                            ) { onEditPromo() }
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
+            if (auroraBackground) {
+                // v0.2.81: hitam pekat diam + warna
+                // samar bergerak memenuhi SELURUH
+                // kartu, termasuk belakang panah.
+                DefaultBannerBackground(
+                    Modifier.matchParentSize()
                 )
             }
-            Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = 11.dp,
+                        vertical = if (expanded) 9.dp else 5.dp
+                    )
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clickable { onToggleExpanded() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    CollapseChevron(expanded = expanded)
+                if (!expanded) {
+                    // Dilipat: pill judul tengah + panah
+                    // kanan, sama seperti kartu lain.
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .heightIn(min = 48.dp)
+                                .clickable { onToggleExpanded() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                tr("BANNER PROMOSI"),
+                                color = LuwakTokens.Gold,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                softWrap = true,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .clip(
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .background(
+                                        if (auroraBackground) {
+                                            androidx.compose.ui
+                                                .graphics.Color.Black
+                                                .copy(alpha = 0.55f)
+                                        } else {
+                                            androidx.compose.ui
+                                                .graphics.Color
+                                                .Transparent
+                                        }
+                                    )
+                                    .border(
+                                        1.dp, LuwakTokens.Gold,
+                                        RoundedCornerShape(999.dp)
+                                    )
+                                    .padding(
+                                        horizontal = 10.dp,
+                                        vertical = 6.dp
+                                    )
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd),
+                            verticalAlignment =
+                                Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clickable {
+                                        onToggleExpanded()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CollapseChevron(expanded = false)
+                            }
+                        }
+                    }
+                } else {
+                    // Terbuka: tanpa teks judul di muka
+                    // banner; panah lipat sendiri kanan
+                    // atas, area ketuk 40dp, ketukannya
+                    // melipat (bukan membuka edit).
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd),
+                            verticalAlignment =
+                                Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clickable {
+                                        onToggleExpanded()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CollapseChevron(expanded = true)
+                            }
+                        }
+                    }
+                    content()
                 }
             }
         }
         if (expanded) {
-            Spacer(Modifier.height(3.dp))
-            // Pensil edit HTML dihilangkan 0.1.104
-            // (mock disetujui conk); edit teks HTML
-            // tetap lewat menu Ekspor Konfig.
-            content()
-        }
-    }
-        // 0.2.79: pensil pindah kanan bawah banner
-        // (kotak hijau conk), ikon existing sama
-        // cyan 20dp area 40dp lingkaran gelap tipis
-        // supaya terlihat di promo warna apa pun.
-        if (expanded) {
-            IconButton(
-                onClick = onEditPromo,
+            // v0.2.81: keterangan kecil putih di bawah
+            // kolom banner (mock conk).
+            Text(
+                tr(
+                    if (auroraBackground) {
+                        "Ketuk logo untuk mengedit " +
+                            "banner promosi"
+                    } else {
+                        "Ketuk banner untuk mengedit " +
+                            "banner promosi"
+                    }
+                ),
+                color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 12.dp)
-                    .size(40.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(
-                        androidx.compose.ui.graphics.Color.Black
-                            .copy(alpha = 0.45f)
-                    )
-            ) {
-                Icon(
-                    imageVector = LuwakIcons.Edit,
-                    contentDescription = tr("Ubah promo"),
-                    tint = LuwakTokens.Cyan,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+            )
         }
     }
 }
@@ -1515,17 +1532,15 @@ private fun PromoBody(config: TunnelConfig?) {
                 .padding(vertical = 10.dp)
         )
         config == null || config.promoHtml.isBlank() ->
-            // Koreksi v0.2.51: aurora digambar kartu
-            // sebagai latar seluruh kartu (belakang
-            // pill + panah juga); di sini teks 3D +
-            // caption saja. Banner HTML di bawah
-            // tidak ditimpa aurora.
-            AuroraBannerArt(
-                caption = tr(
-                    "Belum ada banner dari konfig aktif."
-                ),
-                drawBackground = false
-            )
+            // v0.2.81: latar hitam pekat + warna
+            // samar bergerak digambar kartu sebagai
+            // latar seluruh kartu; di sini logo
+            // putarnya saja. Banner HTML di bawah
+            // tidak ditimpa latar bawaan.
+            // v0.2.81: logo bulat besar full emas 3D
+            // berputar searah jarum jam; latar hitam
+            // pekat + warna samar digambar kartu.
+            DefaultBannerLogoArt()
         else -> HtmlBannerFrame {
             // v0.2.60: teks HTML pembuat konfig apa
             // adanya paling depan, tanpa background;

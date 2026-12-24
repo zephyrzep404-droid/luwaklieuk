@@ -1101,6 +1101,8 @@ object LuwakI18n {
         "TEKS PROMO (HTML)" to "PROMO TEXT (HTML)",
         "PESAN KONFIG" to "CONFIG MESSAGE",
         "BANNER PROMOSI" to "PROMOTION BANNER",
+        "Ketuk logo untuk mengedit banner promosi" to "Tap the logo to edit the promotion banner",
+        "Ketuk banner untuk mengedit banner promosi" to "Tap the banner to edit the promotion banner",
         "JALUR\nTERPILIH" to "SELECTED\nPATH",
         "JALUR TERPILIH" to "SELECTED PATH",
         "mesin belum tersedia" to "engine not available yet",

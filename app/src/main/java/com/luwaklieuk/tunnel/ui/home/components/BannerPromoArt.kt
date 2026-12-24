@@ -10,16 +10,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -30,14 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,21 +41,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.R
-import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
-import com.luwaklieuk.tunnel.ui.theme.ResolvedTheme
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 @Composable
 private fun animationsEnabled(): Boolean {
@@ -96,215 +82,222 @@ private fun rememberVisibleModifier(): Pair<Modifier, Boolean> {
 }
 
 /**
- * Banner kosong: gambar aurora kiriman conk transparan
- * ~45% + teks "Luwaklieuk" 3D huruf bergelombang halus
- * kiri ke kanan, kilau gradasi emas-merah-cyan.
- * Banner HTML konfig tidak memakai ini.
- *
- * Point 43 Batch 3 (pilihan A conk): aurora mengisi
- * penuh kotak banner dari tepi ke tepi — pemanggil
- * melebarkan kotak ini sampai tepi kartu (judul pill
- * BANNER PROMOSI tetap di atas latar kartu, di luar
- * kotak ini) dan tulisan kecil [caption] kini di
- * DALAM area aurora, bukan di bawahnya. Gambar
- * di-zoom seragam 1,6x (crop-to-fill, tidak gepeng):
- * tepi kiri-kanan gambar aslinya gelap, zoom memotong
- * tepi gelap itu supaya aurora terang mengisi penuh;
- * sudut ikut lengkung clip.
- *
- * Point 16 Batch 3: tema terang diberi lapisan gelap
- * di belakang huruf + bayangan lebih kuat supaya
- * terbaca; tema Gelap utama tidak berubah (tanpa
- * lapisan). Point 14: TalkBack membaca "Luwaklieuk"
- * (+ caption) sekali, bukan huruf satu-satu.
- * Point 15: ukuran huruf menyesuaikan lebar kotak dan
- * skala font sistem supaya tidak terpotong; caption
- * membungkus. Point 17: fase gelombang dibaca di fase
- * layout (offset lambda), node teks tidak
- * dikomposisi ulang per frame; lapisan 3D 2 lapis
- * (dulu 3) — total node teks 30, dulu 40.
+ * v0.2.81 (mock disetujui conk): latar banner bawaan
+ * hitam pekat diam + warna merah, emas, biru cyan
+ * samar-samar bergerak pelan di atasnya (tidak full
+ * warna). Mengisi SELURUH kartu banner, termasuk
+ * belakang panah lipat. Animasi hanya saat kartu
+ * terlihat + animasi sistem hidup; selain itu warna
+ * samar tampil diam. Fase dibaca di fase gambar
+ * Canvas, isi banner tidak recompose per frame.
  */
 @Composable
-fun AuroraBannerArt(
-    modifier: Modifier = Modifier,
-    caption: String? = null,
-    // Koreksi v0.2.51: false bila aurora sudah digambar
-    // pemanggil sebagai latar SELURUH kartu (termasuk
-    // belakang pill judul + panah) — di sini tinggal
-    // teks 3D + caption, gambar tidak digambar dobel.
-    drawBackground: Boolean = true
-) {
+fun DefaultBannerBackground(modifier: Modifier = Modifier) {
     val animationsOn = animationsEnabled()
     val (visibleModifier, visible) = rememberVisibleModifier()
     val animate = animationsOn && visible
     val phaseState: State<Float> = if (animate) {
-        val transition = rememberInfiniteTransition(label = "bannerWave")
+        val transition =
+            rememberInfiniteTransition(label = "bannerWarnaSamar")
         transition.animateFloat(
             initialValue = 0f,
-            targetValue = (2 * Math.PI).toFloat(),
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(2600, easing = LinearEasing),
+                animation = tween(11000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bannerWarnaSamarPhase"
+        )
+    } else {
+        remember { mutableFloatStateOf(0.35f) }
+    }
+    Box(
+        modifier = modifier
+            .then(visibleModifier)
+            .background(Color.Black)
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val t = phaseState.value
+            // Tiga gumpalan warna samar bergeser pelan
+            // berlawanan arah di atas hitam pekat.
+            fun blob(
+                cx: Float, cy: Float, radius: Float,
+                color: Color
+            ) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(color, Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = radius
+                    ),
+                    radius = radius,
+                    center = Offset(cx, cy)
+                )
+            }
+            val w = size.width
+            val h = size.height
+            val r = maxOf(w, h) * 0.55f
+            blob(
+                w * (0.12f + 0.30f * t),
+                h * (0.15f + 0.25f * t), r,
+                Color(0xFFDC1937).copy(alpha = 0.34f)
+            )
+            blob(
+                w * (0.88f - 0.30f * t),
+                h * (0.10f + 0.30f * t), r,
+                Color(0xFF00BEEB).copy(alpha = 0.30f)
+            )
+            blob(
+                w * (0.30f + 0.40f * t),
+                h * (1.02f - 0.28f * t), r,
+                Color(0xFFFFB419).copy(alpha = 0.27f)
+            )
+        }
+    }
+}
+
+/**
+ * v0.2.81 (mock disetujui conk): banner bawaan APK =
+ * logo Luwaklieuk bulat besar (hampir menyentuh garis
+ * atas-bawah kolom), full emas, efek hidup 3D
+ * (cincin emas gradien, kilau cahaya bergerak,
+ * bayangan jatuh emas), berputar lambat SEARAH JARUM
+ * JAM satu putaran 16 detik, flat menghadap depan
+ * (bukan putaran koin menyamping). Tanpa teks
+ * "BANNER PROMOSI"/"Luwaklieuk", tanpa ikon pensil:
+ * ketuk banner membuka edit promo HTML (diatur
+ * pemanggil). Banner HTML pengguna tidak memakai ini.
+ * Animasi hanya saat terlihat + animasi sistem hidup;
+ * kartu dilipat = tidak dikomposisi pemanggil, jadi
+ * putaran berhenti sendiri (hemat baterai).
+ */
+@Composable
+fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
+    val animationsOn = animationsEnabled()
+    val (visibleModifier, visible) = rememberVisibleModifier()
+    val animate = animationsOn && visible
+    val spinState: State<Float> = if (animate) {
+        val transition =
+            rememberInfiniteTransition(label = "bannerLogoPutar")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(16000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "bannerWavePhase"
+            label = "bannerLogoPutarPhase"
         )
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-    val lightTheme = LuwakTokens.resolved != ResolvedTheme.DARK
-    val description = if (caption.isNullOrBlank()) {
-        "Luwaklieuk"
+    val shineState: State<Float> = if (animate) {
+        val transition =
+            rememberInfiniteTransition(label = "bannerLogoKilau")
+        transition.animateFloat(
+            initialValue = 0.30f,
+            targetValue = 0.62f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(4500, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "bannerLogoKilauPhase"
+        )
     } else {
-        "Luwaklieuk. $caption"
+        remember { mutableFloatStateOf(0.42f) }
     }
     BoxWithConstraints(
         modifier = modifier
             .then(visibleModifier)
             .fillMaxWidth()
-            .heightIn(min = 118.dp)
-            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
+            .heightIn(min = 220.dp)
             .clearAndSetSemantics {
-                contentDescription = description
+                contentDescription = "Logo Luwaklieuk"
             },
         contentAlignment = Alignment.Center
     ) {
-        if (drawBackground) Image(
-            painter = painterResource(R.drawable.aurora_banner),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alpha = 0.45f,
-            modifier = Modifier
-                .matchParentSize()
-                // Zoom seragam: potong tepi gelap gambar
-                // asli, aurora terang mengisi tepi ke
-                // tepi tanpa gepeng.
-                .graphicsLayer(scaleX = 1.6f, scaleY = 1.6f)
-        )
-        if (lightTheme && drawBackground) {
-            // Lapisan gelap khusus tema terang di
-            // belakang huruf/caption (point 16). Bila
-            // latar digambar pemanggil, lapisan gelap
-            // kartunya yang menjaga keterbacaan.
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Black.copy(alpha = 0.44f),
-                                Color.Black.copy(alpha = 0.32f)
-                            )
-                        )
-                    )
-            )
-        }
-        val fontScale = LocalDensity.current.fontScale
-        // Huruf muat lebar kotak di skala font berapa
-        // pun: lebar kata ~6,4x ukuran huruf visual.
-        val wordSize = (maxWidth.value / (6.4f * fontScale))
-            .coerceIn(18f, 36f).sp
-        val brush = Brush.horizontalGradient(
-            colors = listOf(
-                Color(0xFFFFE29A),
-                Color(0xFFF5C542),
-                Color(0xFFFF6B4A),
-                Color(0xFF00E5FF),
-                Color(0xFFFFE29A)
-            )
-        )
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(
-                horizontal = 16.dp,
-                vertical = 12.dp
-            )
+        // Logo 200dp seperti mock; layar sempit
+        // menyesuaikan lebar supaya tidak terpotong.
+        val logoSize = minOf(200.dp, maxWidth - 28.dp)
+        Box(
+            modifier = Modifier.size(logoSize + 14.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                "Luwaklieuk".forEachIndexed { index, ch ->
-                    Box(
-                        modifier = Modifier.offset {
-                            // Fase dibaca di fase layout:
-                            // teks tidak recompose per frame.
-                            val dy = if (animate) {
-                                (sin(
-                                    phaseState.value - index * 0.55f
-                                ) * 3f).roundToInt()
-                            } else {
-                                0
-                            }
-                            IntOffset(0, dy)
-                        }
-                    ) {
-                        // Ketebalan 3D: bayangan berlapis
-                        // cokelat-emas.
-                        for (layer in 2 downTo 1) {
-                            Text(
-                                ch.toString(),
-                                color = Color(0xFF5C3A08),
-                                fontSize = wordSize,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.offset(
-                                    x = layer.dp,
-                                    y = layer.dp
-                                )
-                            )
-                        }
-                        Text(
-                            ch.toString(),
-                            fontSize = wordSize,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            style = TextStyle(
-                                brush = brush,
-                                shadow = Shadow(
-                                    color = Color.Black.copy(
-                                        alpha = if (lightTheme) {
-                                            0.85f
-                                        } else {
-                                            0.65f
-                                        }
-                                    ),
-                                    offset = Offset(0f, 2f),
-                                    blurRadius = if (lightTheme) {
-                                        6f
-                                    } else {
-                                        4f
-                                    }
-                                )
-                            )
-                        )
+            // Cincin emas gradien ikut berputar searah
+            // jarum jam bersama logo.
+            Canvas(
+                Modifier
+                    .size(logoSize + 14.dp)
+                    .graphicsLayer {
+                        rotationZ = spinState.value
                     }
-                }
-            }
-            if (!caption.isNullOrBlank()) {
-                Text(
-                    caption,
-                    color = if (lightTheme) {
-                        Color.White
-                    } else {
-                        LuwakTokens.Muted
-                    },
-                    fontSize = 11.sp,
-                    fontWeight = if (lightTheme) {
-                        FontWeight.Bold
-                    } else {
-                        FontWeight.Normal
-                    },
-                    textAlign = TextAlign.Center,
-                    softWrap = true,
-                    style = TextStyle(
-                        shadow = Shadow(
-                            color = Color.Black.copy(alpha = 0.7f),
-                            offset = Offset(0f, 1f),
-                            blurRadius = 3f
+            ) {
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            Color(0xFF6B4300),
+                            Color(0xFFFFF0A0),
+                            Color(0xFFFFB400),
+                            Color(0xFF7A4D00),
+                            Color(0xFFFFE97A),
+                            Color(0xFFB97A00),
+                            Color(0xFFFFF6C0),
+                            Color(0xFF6B4300)
                         )
                     ),
-                    modifier = Modifier.padding(top = 6.dp)
+                    style = Stroke(width = 7.dp.toPx())
                 )
             }
+            Image(
+                painter = painterResource(R.drawable.luwak_logo),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = androidx.compose.ui.graphics
+                    .ColorFilter.colorMatrix(
+                        androidx.compose.ui.graphics.ColorMatrix()
+                            .apply { setToSaturation(1.7f) }
+                    ),
+                modifier = Modifier
+                    .size(logoSize)
+                    .graphicsLayer {
+                        rotationZ = spinState.value
+                        shape =
+                            androidx.compose.foundation.shape
+                                .CircleShape
+                        clip = true
+                        shadowElevation = 22f
+                        spotShadowColor = Color(0xFFFFBE1E)
+                        ambientShadowColor = Color(0xFFFFBE1E)
+                    }
+                    .border(
+                        5.dp, Color(0xFFFFCF33),
+                        androidx.compose.foundation.shape.CircleShape
+                    )
+            )
+            // Kilau cahaya permukaan 3D: sorotan putih
+            // kiri-atas memudar, napas pelan 4,5 detik.
+            Box(
+                modifier = Modifier
+                    .size(logoSize)
+                    .clip(
+                        androidx.compose.foundation.shape.CircleShape
+                    )
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.50f),
+                                Color(0xFFFFDC5A)
+                                    .copy(alpha = 0.16f),
+                                Color.Transparent
+                            ),
+                            center = Offset(0.30f, 0.18f),
+                            radius = 420f
+                        )
+                    )
+                    .graphicsLayer {
+                        alpha = shineState.value
+                    }
+            )
         }
     }
 }
