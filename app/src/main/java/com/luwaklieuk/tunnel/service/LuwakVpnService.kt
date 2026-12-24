@@ -677,6 +677,57 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     }
 
     /**
+     * Ganti IP otomatis saat koneksi macet (0.2.66):
+     * dipanggil sesudah sambung ulang habis. Hanya
+     * kelompok mode yang toggle-nya ON, Sambung Ulang
+     * Otomatis aktif, dan cooldown 10 menit lewat.
+     * Percobaan jalan di thread sendiri supaya pelepasan
+     * kill switch tidak tertahan; hasil dicatat ke
+     * status Ganti IP + log, apa adanya.
+     */
+    private fun maybeAutoRenewIp(config: LuwakConfig) {
+        val settings = IpRenewStore.read(this)
+        val group = IpRenewLogic.groupFor(
+            config.mode, config.useSlowDns
+        )
+        val autoReconnect = AppSettingsStore
+            .readConnectionSettings(this).autoReconnect
+        val now = System.currentTimeMillis()
+        if (!IpRenewLogic.shouldAutoTrigger(
+                settings, group, autoReconnect, now
+            )
+        ) {
+            return
+        }
+        IpRenewStore.save(
+            this, settings.copy(lastAutoAtMs = now)
+        )
+        TunnelLogBus.emit(
+            LogLine(
+                "Ganti IP otomatis: sambung ulang gagal, " +
+                    "mencoba Mode Pesawat sebentar…",
+                LogKind.PINK
+            )
+        )
+        Thread {
+            val result = IpRenewEngine.attempt(this)
+            val current = IpRenewStore.read(this)
+            IpRenewStore.save(
+                this, current.copy(lastResult = result)
+            )
+            TunnelLogBus.emit(
+                LogLine(
+                    "Ganti IP otomatis: $result",
+                    LogKind.PINK
+                )
+            )
+        }.apply {
+            isDaemon = true
+            name = "luwak-auto-ip-renew"
+        }.start()
+    }
+
+    /**
      * Koreksi mock v0.2.51: percobaan sambung ulang habis
      * / konfig kedaluwarsa di tengah reconnect = blokir
      * kill switch + notifikasi dilepas sendiri, internet
