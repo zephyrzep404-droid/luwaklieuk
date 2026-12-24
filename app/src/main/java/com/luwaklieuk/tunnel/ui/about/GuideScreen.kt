@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -298,7 +299,7 @@ fun GuideScreen(
             }
             Text(
                 tr("Panduan Token & Proxy"),
-                fontSize = 18.sp,
+                fontSize = LuwakTokens.TitleSize,
                 fontWeight = FontWeight.Bold,
                 color = LuwakTokens.Gold
             )
@@ -313,7 +314,7 @@ fun GuideScreen(
         ) {
             Text(
                 tr("Ketuk judul untuk membuka isinya."),
-                color = LuwakTokens.Muted, fontSize = 11.sp,
+                color = LuwakTokens.Muted, fontSize = LuwakTokens.CaptionSize,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             Column(
@@ -329,6 +330,7 @@ fun GuideScreen(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
+                            .heightIn(min = LuwakTokens.RowHeight)
                             .clickable {
                                 expanded = if (open) expanded - index else expanded + index
                             }
@@ -345,7 +347,7 @@ fun GuideScreen(
                             } else {
                                 LuwakTokens.Gold
                             },
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            fontSize = LuwakTokens.RowSize, fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
                         Text(if (open) "▴" else "▾", color = LuwakTokens.Cyan, fontSize = 14.sp)

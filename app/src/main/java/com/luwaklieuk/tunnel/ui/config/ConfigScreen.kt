@@ -677,7 +677,7 @@ fun ConfigScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                     .background(LuwakTokens.InnerCard)
                     .border(
                         1.dp,
@@ -686,9 +686,9 @@ fun ConfigScreen(
                             false -> LuwakTokens.Danger
                             null -> LuwakTokens.Gold
                         },
-                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                        RoundedCornerShape(LuwakTokens.CardRadius)
                     )
-                    .goldCornerLines(LuwakTokens.ChipRadius)
+                    .goldCornerLines(LuwakTokens.CardRadius)
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -888,9 +888,9 @@ fun ConfigScreen(
             }
             Column(
                 modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                     .background(LuwakTokens.InnerCard)
-                    .goldCornerLines(LuwakTokens.ChipRadius)
+                    .goldCornerLines(LuwakTokens.CardRadius)
                     .padding(vertical = 2.dp)
             ) {
                 visibleServers.forEachIndexed { index, server ->
@@ -958,7 +958,7 @@ private fun ServerRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .background(
                 if (isActive) LuwakTokens.InnerCardTintCyan else Color.Transparent
             )
@@ -970,7 +970,7 @@ private fun ServerRow(
                     Modifier.border(
                         1.dp,
                         LuwakTokens.Cyan,
-                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                        RoundedCornerShape(LuwakTokens.CardRadius)
                     )
                 } else {
                     Modifier

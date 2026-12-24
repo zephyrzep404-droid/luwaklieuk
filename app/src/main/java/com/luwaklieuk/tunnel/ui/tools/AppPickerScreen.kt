@@ -159,9 +159,9 @@ fun AppPickerScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                 .background(LuwakTokens.Card)
-                .goldCornerLines(LuwakTokens.ChipRadius)
+                .goldCornerLines(LuwakTokens.CardRadius)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -181,9 +181,9 @@ fun AppPickerScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                        .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                         .background(LuwakTokens.InnerCard)
-                        .goldCornerLines(LuwakTokens.ChipRadius)
+                        .goldCornerLines(LuwakTokens.CardRadius)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -304,7 +304,7 @@ fun AppPickerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                        .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                         .background(
                             if (checked) {
                                 LuwakTokens.InnerCardTintCyan
@@ -437,7 +437,7 @@ private fun SplitModeRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .background(
                 if (selected) {
                     LuwakTokens.InnerCardTintCyan
@@ -481,9 +481,9 @@ private fun PickerInfoText(text: String) {
         fontSize = 12.sp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .background(LuwakTokens.InnerCard)
-            .goldCornerLines(LuwakTokens.ChipRadius)
+            .goldCornerLines(LuwakTokens.CardRadius)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     )
 }

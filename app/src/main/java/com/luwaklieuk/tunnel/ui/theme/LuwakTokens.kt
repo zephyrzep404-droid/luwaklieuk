@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Pilihan tema UI (0.2.14). SYSTEM = ikut mode gelap/terang HP. */
 enum class AppThemeChoice { SYSTEM, DARK, LIGHT_CREAM, LIGHT_CYAN }
@@ -74,16 +75,36 @@ object LuwakTokens {
     val OnConnectGradient = Color.White
     var AccentGradient by mutableStateOf(Brush.linearGradient(listOf(Color(0xFFFF1E2D), Color(0xFF00E5FF))))
 
+    // Satu Sistem Tenang (v0.2.77, Pilihan 1 mock desain
+    // modis): satu skala untuk semua layar — tepi 16,
+    // antar kartu 10, radius kartu 16 / kolom 12 / chip
+    // dan tombol pill, baris 52, chip 40, tombol utama
+    // 48 / kedua 44, kolom 48. Warna berani tetap:
+    // emas judul, cyan aksi, merah bahaya/utama, hijau
+    // terhubung/terpilih. Kontras teks tema terang dan
+    // gelap terhitung di atas 4,5:1.
     val ScreenPadding = 16.dp
-    val CardPadding = 16.dp
-    val CardRadius = 20.dp
-    val CardSpacing = 14.dp
-    val ChipRadius = 14.dp
-    val ChipHeight = 42.dp
-    val ButtonRadius = 14.dp
+    val CardPadding = 12.dp
+    val CardRadius = 16.dp
+    val CardSpacing = 10.dp
+    val ChipRadius = 999.dp
+    val ChipHeight = 40.dp
+    val ButtonRadius = 999.dp
     val FieldRadius = 12.dp
+    val RowHeight = 52.dp
+    val ButtonHeight = 48.dp
+    val SecondaryButtonHeight = 44.dp
+    val FieldHeight = 48.dp
     val ConnectHeight = 52.dp
     val ConnectRadius = 26.dp
+    // Tipografi satu skala: judul layar 20, judul
+    // bagian 11 huruf besar emas, baris 14 tebal,
+    // caption 11,5 abu, peringatan 12,5 merah tebal.
+    val TitleSize = 20.sp
+    val SectionSize = 11.sp
+    val RowSize = 14.sp
+    val CaptionSize = 11.5.sp
+    val WarningSize = 12.5.sp
 
     fun applyTheme(theme: ResolvedTheme) {
         if (resolved == theme && appliedOnce) return

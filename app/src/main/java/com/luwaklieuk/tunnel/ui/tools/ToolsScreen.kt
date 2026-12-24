@@ -273,9 +273,9 @@ fun ToolsScreen(
                 verticalAlignment = Alignment.Top,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                     .background(LuwakTokens.InnerCardTintCyan)
-                    .goldCornerLines(LuwakTokens.ChipRadius)
+                    .goldCornerLines(LuwakTokens.CardRadius)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -318,7 +318,7 @@ fun ToolsScreen(
                     .fillMaxWidth()
                     .clip(
                         RoundedCornerShape(
-                            LuwakTokens.ChipRadius
+                            LuwakTokens.CardRadius
                         )
                     )
                     .background(LuwakTokens.InnerCard)
@@ -326,7 +326,7 @@ fun ToolsScreen(
                         1.dp,
                         LuwakTokens.Pink,
                         RoundedCornerShape(
-                            LuwakTokens.ChipRadius
+                            LuwakTokens.CardRadius
                         )
                     )
                     .padding(
@@ -584,7 +584,7 @@ caption = "",
                             " — bisa basi"
                     ),
                     color = LuwakTokens.Muted,
-                    fontSize = 11.sp,
+                    fontSize = LuwakTokens.CaptionSize,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -816,7 +816,7 @@ caption = "",
                             )
                     ),
                     color = LuwakTokens.Muted,
-                    fontSize = 11.sp,
+                    fontSize = LuwakTokens.CaptionSize,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -870,7 +870,7 @@ caption = "",
                             "mikrofon tidak pernah direkam."
                     ),
                     color = LuwakTokens.Muted,
-                    fontSize = 11.sp
+                    fontSize = LuwakTokens.CaptionSize
                 )
             }
         }
@@ -1022,9 +1022,9 @@ private fun ToolsGroupCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .background(LuwakTokens.Card)
-            .goldCornerLines(LuwakTokens.ChipRadius)
+            .goldCornerLines(LuwakTokens.CardRadius)
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         content()
@@ -1049,7 +1049,7 @@ private fun ToolRowTexts(
         Text(
             tr(label),
             color = LuwakTokens.White,
-            fontSize = 13.sp,
+            fontSize = LuwakTokens.RowSize,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -1057,7 +1057,7 @@ private fun ToolRowTexts(
         if (caption.isNotEmpty()) Text(
             tr(caption),
             color = LuwakTokens.Muted,
-            fontSize = 11.sp,
+            fontSize = LuwakTokens.CaptionSize,
             // 0.2.67: keterangan padat maks 2 baris.
             maxLines = 2,
             softWrap = true
@@ -1078,7 +1078,7 @@ private fun ToolSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp)
+            .heightIn(min = LuwakTokens.RowHeight)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1126,7 +1126,7 @@ private fun ToolActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp)
+            .heightIn(min = LuwakTokens.RowHeight)
             .clickable(enabled = enabled) { onClick() }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1252,9 +1252,9 @@ private fun FocusedToolContent(
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                 .background(LuwakTokens.InnerCardTintCyan)
-                .goldCornerLines(LuwakTokens.ChipRadius)
+                .goldCornerLines(LuwakTokens.CardRadius)
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         )
         if (action == ToolsAction.HOTSPOT &&

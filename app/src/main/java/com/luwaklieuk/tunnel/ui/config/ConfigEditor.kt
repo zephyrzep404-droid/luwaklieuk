@@ -3546,7 +3546,7 @@ private fun AdvancedToggleRow(
 
 @Composable
 private fun Caption(text: String) {
-    Text(tr(text), color = LuwakTokens.Muted, fontSize = 10.sp, lineHeight = 12.sp)
+    Text(tr(text), color = LuwakTokens.Muted, fontSize = LuwakTokens.CaptionSize, lineHeight = 14.sp)
 }
 
 @Composable
@@ -3554,7 +3554,7 @@ private fun SectionLabel(text: String) {
     Text(
         tr(text),
         color = LuwakTokens.Gold,
-        fontSize = 12.sp,
+        fontSize = LuwakTokens.SectionSize,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = 4.dp)
     )
@@ -3911,8 +3911,8 @@ private fun CompactEditorField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (singleLine) 42.dp else (42 + (minLines - 1) * 17).dp)
-                .clip(RoundedCornerShape(11.dp))
+                .heightIn(min = if (singleLine) LuwakTokens.FieldHeight else (48 + (minLines - 1) * 17).dp)
+                .clip(RoundedCornerShape(LuwakTokens.FieldRadius))
                 .background(LuwakTokens.InnerCard)
                 .border(
                     1.dp,
@@ -3921,7 +3921,7 @@ private fun CompactEditorField(
                         focused -> LuwakTokens.Cyan
                         else -> LuwakTokens.CardBorder
                     },
-                    RoundedCornerShape(11.dp)
+                    RoundedCornerShape(LuwakTokens.FieldRadius)
                 )
                 .padding(start = 9.dp, end = if (trailing == null) 9.dp else 2.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically

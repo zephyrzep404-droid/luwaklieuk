@@ -358,7 +358,7 @@ private fun DrawerModeGrid(
                             // nama satu baris sejajar.
                             .heightIn(min = 36.dp)
                             .alpha(if (modeLocked) 0.55f else 1f)
-                            .clip(RoundedCornerShape(13.dp))
+                            .clip(RoundedCornerShape(LuwakTokens.FieldRadius))
                             .background(
                                 if (selected) LuwakTokens.Gold.copy(alpha = 0.16f)
                                 else LuwakTokens.InnerCard
@@ -366,7 +366,7 @@ private fun DrawerModeGrid(
                             .border(
                                 if (selected) 2.dp else 1.dp,
                                 if (selected) LuwakTokens.GoldSolid else LuwakTokens.CardBorder,
-                                RoundedCornerShape(13.dp)
+                                RoundedCornerShape(LuwakTokens.FieldRadius)
                             )
                             // Batch 3 point 14: selectable
                             // (peran radio + keadaan

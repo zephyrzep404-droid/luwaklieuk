@@ -21,9 +21,9 @@ val TextMuted: Color get() = LuwakTokens.Muted
 private val LuwakShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(LuwakTokens.FieldRadius),
-    medium = RoundedCornerShape(LuwakTokens.ButtonRadius),
+    medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(LuwakTokens.CardRadius),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
 @Composable

@@ -1338,7 +1338,7 @@ private fun BannerPromosiCard(
             // aurora memenuhi SELURUH kartu tepi ke
             // tepi, termasuk belakang pill judul +
             // panah lipat — bukan kotak di tengah.
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .goldCornerLines()
     ) {
         if (auroraBackground) {

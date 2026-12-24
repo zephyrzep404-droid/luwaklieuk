@@ -770,7 +770,7 @@ private fun ExportCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .background(LuwakTokens.Card)
             .goldCornerLines(14.dp)
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -834,7 +834,7 @@ private fun FieldLabel(text: String) {
 /** Keterangan satu baris abu-abu (0.1.93). */
 @Composable
 private fun Caption(text: String) {
-    Text(text, color = LuwakTokens.Muted, fontSize = 12.sp)
+    Text(text, color = LuwakTokens.Muted, fontSize = LuwakTokens.CaptionSize)
 }
 
 /**

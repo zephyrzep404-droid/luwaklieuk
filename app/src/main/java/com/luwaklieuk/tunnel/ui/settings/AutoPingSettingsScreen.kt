@@ -444,7 +444,7 @@ fun AutoPingSettingsScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
+                    .clip(RoundedCornerShape(LuwakTokens.CardRadius))
                     .background(LuwakTokens.InnerCard)
                     // Border semantik sukses/gagal tetap,
                     // ditambah garis emas sudut.
@@ -455,9 +455,9 @@ fun AutoPingSettingsScreen(
                         } else {
                             LuwakTokens.Cyan
                         },
-                        RoundedCornerShape(LuwakTokens.ChipRadius)
+                        RoundedCornerShape(LuwakTokens.CardRadius)
                     )
-                    .goldCornerLines(LuwakTokens.ChipRadius)
+                    .goldCornerLines(LuwakTokens.CardRadius)
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             )
         }

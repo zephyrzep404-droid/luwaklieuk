@@ -371,7 +371,7 @@ subtitle = null,
                     "(${BuildConfig.VERSION_CODE})"
             ),
             color = LuwakTokens.Muted,
-            fontSize = 11.sp,
+            fontSize = LuwakTokens.CaptionSize,
             modifier = Modifier.padding(start = 4.dp)
         )
     }
@@ -539,7 +539,7 @@ private fun SettingsNavRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = LuwakTokens.RowHeight)
             // Batch 3 point 14: semantics baris digabung
             // — TalkBack membaca label + keterangan +
             // nilai satu kali; dulu ikon ber-content-
@@ -555,21 +555,21 @@ private fun SettingsNavRow(
             // dibaca TalkBack (point 14).
             contentDescription = null,
             tint = LuwakTokens.Cyan,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.size(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 tr(label),
                 color = LuwakTokens.White,
-                fontSize = 13.sp,
+                fontSize = LuwakTokens.RowSize,
                 fontWeight = FontWeight.Bold
             )
             if (subtitle != null) {
                 Text(
                     tr(subtitle),
                     color = LuwakTokens.Muted,
-                    fontSize = 11.sp
+                    fontSize = LuwakTokens.CaptionSize
                 )
             }
         }
@@ -613,7 +613,7 @@ private fun SettingsToggleRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = LuwakTokens.RowHeight)
             // Batch 3 point 14: satu simpul toggleable
             // berperan Switch (keadaan ON/OFF diumumkan
             // TalkBack sekali); dulu baris clickable +
@@ -630,21 +630,21 @@ private fun SettingsToggleRow(
             icon,
             contentDescription = null,
             tint = LuwakTokens.Cyan,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.size(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 tr(label),
                 color = LuwakTokens.White,
-                fontSize = 13.sp,
+                fontSize = LuwakTokens.RowSize,
                 fontWeight = FontWeight.Bold
             )
             if (subtitle != null) {
                 Text(
                     tr(subtitle),
                     color = LuwakTokens.Muted,
-                    fontSize = 11.sp
+                    fontSize = LuwakTokens.CaptionSize
                 )
             }
         }

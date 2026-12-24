@@ -162,7 +162,7 @@ fun AuroraBannerArt(
             .then(visibleModifier)
             .fillMaxWidth()
             .heightIn(min = 118.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(LuwakTokens.CardRadius))
             .clearAndSetSemantics {
                 contentDescription = description
             },

@@ -675,7 +675,7 @@ fun TrafficRingkasCard(
             .fillMaxWidth()
             // 0.1.115 mock koreksi nomor 1: transparan,
             // sudut emas saja.
-            .goldCornerLines(LuwakTokens.ChipRadius)
+            .goldCornerLines(LuwakTokens.CardRadius)
             .padding(horizontal = 11.dp, vertical = 9.dp)
     ) {
         Row(

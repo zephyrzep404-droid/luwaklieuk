@@ -2388,7 +2388,7 @@ private fun ScreenHeader(
         }
         Text(
             tr(title),
-            fontSize = 18.sp,
+            fontSize = LuwakTokens.TitleSize,
             fontWeight = FontWeight.Bold,
             // Judul halaman emas (0.1.79).
             color = LuwakTokens.Gold,
