@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +38,7 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Splash screen Luwaklieuk v0.2.83: logo PP nomor 4
+ * Splash screen Luwaklieuk v0.2.84 mock A: koin 3D miring
  * emas tua antik persis (mata merah-biru, teks putih
  * melengkung "2026 © aconk&bhod team" di tengah,
  * background transparan bergradasi tanpa bayangan
@@ -142,84 +144,83 @@ fun SplashScreen(modifier: Modifier = Modifier) {
         )
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // Mock terakhir 364x340, diskala ke
-            // 340x318dp: gambar PP transparan 332dp,
-            // ring di dalam teks putih (pusat mock
-            // 180,2/157,8 r145,1 -> 168,3/147,4
-            // r135,5), celah sempit ke emblem/teks.
+            // v0.2.84 mock splash A: panggung 372 diskala
+            // 340dp. Koin A 238dp di tengah, ring emas
+            // r133,5dp (jarak koin-ring +-14dp/sisi,
+            // miring terdalam tidak nabrak), teks putih
+            // melengkung DI LUAR ring sedikit pada
+            // lingkaran r151,7dp, tanpa bayangan kotak.
             Box(
-                modifier = Modifier.size(
-                    width = 340.dp, height = 318.dp
-                )
+                modifier = Modifier.size(340.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(R.drawable.luwak_logo),
-                    contentDescription = "Logo Luwaklieuk",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .offset(x = 4.dp, y = (-6).dp)
-                        .size(332.dp)
+                CoinLogoArt(
+                    size = 238.dp,
+                    animate = coinAnimationsEnabled()
                 )
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 4.7.dp.toPx()
-                    val radius = 135.5.dp.toPx()
-                    val topLeft = Offset(
-                        168.3.dp.toPx() - radius,
-                        147.4.dp.toPx() - radius
-                    )
+                    val stroke = 4.6.dp.toPx()
+                    val radius = 133.5.dp.toPx()
+                    val c = center
+                    val topLeft = Offset(c.x - radius, c.y - radius)
                     val arcSize = Size(radius * 2f, radius * 2f)
                     drawArc(
-                        color = Color(0xFFD4A03C)
-                            .copy(alpha = 0.16f),
-                        startAngle = 90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
+                        color = Color(0xFFD4A03C).copy(alpha = 0.16f),
+                        startAngle = 90f, sweepAngle = 360f,
+                        useCenter = false, topLeft = topLeft,
                         size = arcSize,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        brush = goldBrush, startAngle = 90f,
+                        sweepAngle = 360f * p, useCenter = false,
+                        topLeft = topLeft, size = arcSize, alpha = 0.35f,
                         style = Stroke(
-                            width = stroke, cap = StrokeCap.Round
+                            width = stroke * 2.2f, cap = StrokeCap.Round
                         )
                     )
                     drawArc(
-                        brush = goldBrush,
-                        startAngle = 90f,
-                        sweepAngle = 360f * p,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        alpha = 0.35f,
-                        style = Stroke(
-                            width = stroke * 2.2f,
-                            cap = StrokeCap.Round
-                        )
+                        brush = goldBrush, startAngle = 90f,
+                        sweepAngle = 360f * p, useCenter = false,
+                        topLeft = topLeft, size = arcSize,
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
                     )
-                    drawArc(
-                        brush = goldBrush,
-                        startAngle = 90f,
-                        sweepAngle = 360f * p,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(
-                            width = stroke, cap = StrokeCap.Round
-                        )
-                    )
-                    // Titik cahaya kecil di ujung loading,
-                    // mulai dan bertemu di bawah logo.
-                    val angle = Math.toRadians(
-                        (90f + 360f * p).toDouble()
-                    )
+                    val angle = Math.toRadians((90f + 360f * p).toDouble())
                     drawCircle(
-                        color = Color(0xFFF2C14E),
-                        radius = 3.7.dp.toPx(),
+                        color = Color(0xFFF2C14E), radius = 4.6.dp.toPx(),
                         center = Offset(
-                            168.3.dp.toPx() +
-                                radius * kotlin.math.cos(angle)
-                                    .toFloat(),
-                            147.4.dp.toPx() +
-                                radius * kotlin.math.sin(angle)
-                                    .toFloat()
+                            c.x + radius * kotlin.math.cos(angle).toFloat(),
+                            c.y + radius * kotlin.math.sin(angle).toFloat()
                         )
+                    )
+                    // Teks putih melengkung di luar ring:
+                    // busur bawah kiri->kanan, huruf tegak
+                    // mengikuti lengkung, tengah di bawah.
+                    val textRadius = 151.7.dp.toPx()
+                    val textPath = android.graphics.Path().apply {
+                        addArc(
+                            android.graphics.RectF(
+                                c.x - textRadius, c.y - textRadius,
+                                c.x + textRadius, c.y + textRadius
+                            ), 180f, -180f
+                        )
+                    }
+                    val paint = android.graphics.Paint().apply {
+                        color = Color.White.toArgb()
+                        textSize = 12.3.dp.toPx()
+                        isAntiAlias = true
+                        letterSpacing = 0.22f
+                        typeface = android.graphics.Typeface.create(
+                            android.graphics.Typeface.DEFAULT,
+                            android.graphics.Typeface.NORMAL
+                        )
+                    }
+                    val label = "2026 \u00A9 aconk&bhod team"
+                    val measure = android.graphics.PathMeasure(textPath, false)
+                    val hOffset = (measure.length -
+                        paint.measureText(label)) / 2f
+                    drawContext.canvas.nativeCanvas.drawTextOnPath(
+                        label, textPath, hOffset, 0f, paint
                     )
                 }
             }
