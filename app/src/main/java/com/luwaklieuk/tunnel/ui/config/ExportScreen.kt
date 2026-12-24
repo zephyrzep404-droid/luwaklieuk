@@ -525,10 +525,7 @@ fun ExportScreen(
             if (alwaysHidden.isNotEmpty()) {
                 Caption(
                     tr(
-                        "Selalu tersembunyi di ekspor/QR " +
-                            "terkunci (tanpa pilihan " +
-                            "Tampil, hanya terbaca sesudah " +
-                            "kata sandi benar):"
+    "Selalu tersembunyi di ekspor/QR terkunci:"
                     ) + " " + alwaysHidden.joinToString(", ") +
                         "."
                 )
@@ -548,11 +545,7 @@ fun ExportScreen(
             )
             Caption(
                 tr(
-                    "Min. 8 karakter (12+ / frasa lebih " +
-                        "aman). Spasi di awal/akhir diabaikan " +
-                        "(dipotong), sama seperti cadangan. " +
-                        "Ketuk mata untuk lihat isi. " +
-                        "Kosong = tanpa kunci."
+"Min. 8 karakter. Kosong = tanpa kunci."
                 )
             )
         }
@@ -667,10 +660,11 @@ fun ExportScreen(
         }
         Caption(
             tr(
-                "Tanpa kunci: kata sandi & pilihan " +
-                    "Tersembunyi di atas diabaikan, semua " +
-                    "isi terbaca. File .lwk bisa diimpor balik."
-            )
+"⚠ Tanpa kunci: semua isi terbaca, pilihan Tersembunyi diabaikan."
+            ),
+            color = LuwakTokens.Danger,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp
         )
         // 0.2.23 QR konfig: isi sama dengan ekspor .lwk
         // (promo + masa berlaku ikut), bisa disimpan PNG.
@@ -708,17 +702,13 @@ fun ExportScreen(
         }
         Caption(
             tr(
-                "QR ini tanpa kata sandi dan berisi " +
-                    "kredensial utuh. Siapa pun yang " +
-                    "memindai bisa memakai konfig ini — " +
-                    "kata sandi & pilihan Tersembunyi di " +
-                    "atas diabaikan untuk QR polos. QR ini " +
-                    "terkunci kata sandi. Penerima harus " +
-                    "tahu kata sandinya. Jangan bagikan " +
-                    "kata sandi di tempat yang sama. Isi " +
-                    "terlalu besar untuk satu QR ditolak " +
-                    "jujur — pakai file .lwk."
-            )
+"⚠ QR tanpa kunci berisi kredensial utuh. " +
+                    "QR terkunci: penerima harus tahu kata sandi, " +
+                    "jangan bagikan di tempat sama. Isi besar: pakai .lwk."
+            ),
+            color = LuwakTokens.Danger,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp
         )
     }
 }
@@ -745,7 +735,7 @@ private fun ExportActionButton(
                 contentColor = LuwakTokens.OnConnectGradient
             ),
             modifier = modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = 42.dp)
                 .background(
                     LuwakTokens.ConnectGradient,
                     RoundedCornerShape(LuwakTokens.ButtonRadius)
@@ -754,14 +744,14 @@ private fun ExportActionButton(
             Text(
                 tr(label),
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
+                fontSize = 12.sp
             )
         }
     } else {
         OutlinedButton(
             onClick = onClick,
             shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-            modifier = modifier.heightIn(min = 48.dp)
+            modifier = modifier.heightIn(min = 42.dp)
         ) {
             Text(
                 tr(label),

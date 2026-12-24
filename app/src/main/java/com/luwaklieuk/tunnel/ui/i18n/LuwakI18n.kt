@@ -1818,6 +1818,10 @@ object LuwakI18n {
         "Ping saja, tidak sambung ulang." to "Ping only, no reconnect.",
         "Gagal mencapai ambang → sambung ulang." to "Failures reach threshold → reconnect.",
         "Seperti Reset, plus coba ulang berkala." to "Like Reset, plus periodic retries.",
+        "Selalu tersembunyi di ekspor/QR terkunci:" to "Always hidden in locked export/QR:",
+        "Min. 8 karakter. Kosong = tanpa kunci." to "Min. 8 characters. Empty = no lock.",
+        "⚠ Tanpa kunci: semua isi terbaca, pilihan Tersembunyi diabaikan." to "⚠ No lock: all contents readable, Hidden choices ignored.",
+        "⚠ QR tanpa kunci berisi kredensial utuh. QR terkunci: penerima harus tahu kata sandi, jangan bagikan di tempat sama. Isi besar: pakai .lwk." to "⚠ Unlocked QR contains full credentials. Locked QR: recipient must know the password, do not share it in the same place. Large content: use .lwk.",
         "Peringatan: file Download di dialog ini tidak cocok dengan HP ini, jadi tombol Download dimatikan. Pakai link manual sesuai bit HP ini dari pengembang." to "Warning: the Download file in this dialog does not match this phone, so the Download button is disabled. Use the manual link for this phone's bit size from the developer.",
     )
 
