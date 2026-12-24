@@ -1439,20 +1439,6 @@ private fun BannerPromosiCard(
                 modifier = Modifier.align(Alignment.CenterEnd),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 0.2.75: pensil existing yang sama
-                // (cyan 20dp, area 40dp), ketuk
-                // langsung Ekspor Konfig promo.
-                IconButton(
-                    onClick = onEditPromo,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = LuwakIcons.Edit,
-                        contentDescription = tr("Ubah promo"),
-                        tint = LuwakTokens.Cyan,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -1471,6 +1457,31 @@ private fun BannerPromosiCard(
             content()
         }
     }
+        // 0.2.79: pensil pindah kanan bawah banner
+        // (kotak hijau conk), ikon existing sama
+        // cyan 20dp area 40dp lingkaran gelap tipis
+        // supaya terlihat di promo warna apa pun.
+        if (expanded) {
+            IconButton(
+                onClick = onEditPromo,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 12.dp)
+                    .size(40.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(
+                        androidx.compose.ui.graphics.Color.Black
+                            .copy(alpha = 0.45f)
+                    )
+            ) {
+                Icon(
+                    imageVector = LuwakIcons.Edit,
+                    contentDescription = tr("Ubah promo"),
+                    tint = LuwakTokens.Cyan,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
     }
 }
 

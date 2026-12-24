@@ -2294,7 +2294,7 @@ fun ConfigEditorForm(
             // 0.1.82: gradasi merah-cyan kayak CONNECT +
             // outline emas + teks putih; saat tes jalan
             // (disabled) latar InnerCard gelap.
-            border = BorderStroke(1.dp, LuwakTokens.Gold),
+            border = BorderStroke(1.5.dp, LuwakTokens.Gold),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
                 contentColor = LuwakTokens.OnConnectGradient,
@@ -2303,7 +2303,7 @@ fun ConfigEditorForm(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(46.dp)
                 .then(
                     if (testing) {
                         Modifier.background(
@@ -2317,7 +2317,6 @@ fun ConfigEditorForm(
                         )
                     }
                 )
-                .goldCornerLines(LuwakTokens.ButtonRadius)
         ) {
             Text(
                 if (testing) {
@@ -2347,22 +2346,21 @@ fun ConfigEditorForm(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Mock editor: Batal outline pink, Simpan
             // gradien cyan -> pink. Tinggi/radius seragam.
             OutlinedButton(
                 onClick = onCancel,
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                border = BorderStroke(1.dp, LuwakTokens.Pink),
+                border = BorderStroke(1.5.dp, LuwakTokens.Cyan),
                 colors = ButtonDefaults.outlinedButtonColors(
                     // Teks tombol putih; aksen merah di border.
                     contentColor = LuwakTokens.White
                 ),
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp)
-                    .goldCornerLines(LuwakTokens.ButtonRadius)
-            ) {
+                    .height(46.dp)
+                ) {
                 Text(tr("Batal"), fontWeight = FontWeight.Bold)
             }
             Button(
@@ -2379,7 +2377,7 @@ fun ConfigEditorForm(
                     }
                 },
                 shape = RoundedCornerShape(LuwakTokens.ButtonRadius),
-                border = BorderStroke(1.dp, LuwakTokens.Gold),
+                border = BorderStroke(1.5.dp, LuwakTokens.Gold),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.Transparent,
                     contentColor = LuwakTokens.OnConnectGradient
@@ -2387,9 +2385,8 @@ fun ConfigEditorForm(
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp)
-                    .goldCornerLines(LuwakTokens.ButtonRadius)
-            ) {
+                    .height(46.dp)
+                ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -2484,7 +2481,7 @@ private fun UdpGwFields(
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         EditorField(
             label = "Host UDPGW",
             value = draft.udpGwHost,
@@ -2562,7 +2559,7 @@ private fun MethodSection(
             !draft.usePayload && !draft.useEnhanced &&
             !draft.useSlowDns && draft.proxyHost.isBlank() &&
             draft.sshMode == SshMode.STANDARD
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MethodChip(
                 "Preset TLS polos (stunnel)",
                 stunnelActive,
@@ -2586,7 +2583,7 @@ private fun MethodSection(
             }
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         MethodChip("Payload", draft.usePayload, Modifier.weight(1f)) {
             onDraftChange(
                 draft.copy(usePayload = it)
@@ -2968,7 +2965,7 @@ private fun SlowDnsResolverFields(
             )
         }
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         EditorField(
             label = "MTU SlowDNS",
             value = draft.slowDnsMtu,
@@ -3036,7 +3033,7 @@ private fun V2RayFields(
                 helper = "UUID akun VMess dari penyedia, bentuk 8-4-4-4-12 hex.",
                 fieldKey = "uuid"
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 EditorField(
                     label = "AlterId",
                     value = draft.v2rayAlterId,
@@ -3100,7 +3097,7 @@ private fun V2RayFields(
             WireGuardKeyFields(draft = draft, onDraftChange = onDraftChange)
         }
         V2RayProtocol.SOCKS5, V2RayProtocol.HTTP -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EditorField(
                 label = "Username",
                 value = draft.sshUsername,
@@ -3164,7 +3161,7 @@ private fun V2RayFields(
     when (draft.v2rayTransport) {
         V2RayTransport.WEBSOCKET, V2RayTransport.HTTP_UPGRADE,
         V2RayTransport.XHTTP -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 EditorField(
                     label = "Path",
                     value = draft.v2rayPath,
@@ -3288,7 +3285,7 @@ private fun V2RayFields(
         // diam-diam dipakai TLS). ALPN hanya TLS
         // non-REALITY protokol stream; dulu tidak ada
         // field-nya sama sekali padahal impor mengisinya.
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EditorField(
                 label = if (tlsApplies) {
                     "Fingerprint (TLS/REALITY)"

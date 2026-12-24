@@ -193,7 +193,7 @@ fun LuwakDrawerContent(
                 contentDescription = tr("Logo Luwaklieuk"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(72.dp)
                     .clip(CircleShape)
                     .border(
                         2.5.dp,
