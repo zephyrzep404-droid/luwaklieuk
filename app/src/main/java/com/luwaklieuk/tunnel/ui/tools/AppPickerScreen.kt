@@ -170,12 +170,10 @@ fun AppPickerScreen(
                     verticalArrangement =
                         Arrangement.spacedBy(8.dp)
                 ) {
-                Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold)
+                Text(tr("Pilih Aplikasi (Per-app VPN)"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = LuwakTokens.Gold)
                 Text(
                     tr(
-                        "Pilih mode, lalu centang aplikasi. " +
-                            "Perubahan wajib Simpan — Batal/back " +
-                            "tanpa Simpan membuang perubahan. " +
+"Pilih mode, centang aplikasi, lalu Simpan. " +
                             "Berlaku CONNECT berikutnya."
                     ),
                     color = LuwakTokens.Muted, fontSize = 12.sp
@@ -196,17 +194,17 @@ fun AppPickerScreen(
                     )
                     SplitModeRow(
                         title = tr("Semua aplikasi"),
-                        caption = tr("Semua lewat VPN, daftar disimpan tidak dipakai."),
+                        caption = tr("Semua lewat VPN."),
                         selected = splitMode == SplitMode.ALL
                     ) { splitMode = SplitMode.ALL }
                     SplitModeRow(
                         title = tr("Hanya terpilih"),
-                        caption = tr("Hanya yang dicentang lewat VPN."),
+                        caption = tr("Hanya yang dicentang."),
                         selected = splitMode == SplitMode.ONLY_SELECTED
                     ) { splitMode = SplitMode.ONLY_SELECTED }
                     SplitModeRow(
                         title = tr("Kecualikan terpilih"),
-                        caption = tr("Semua lewat VPN kecuali yang dicentang."),
+                        caption = tr("Semua kecuali yang dicentang."),
                         selected = splitMode == SplitMode.EXCLUDE_SELECTED
                     ) { splitMode = SplitMode.EXCLUDE_SELECTED }
                 }
@@ -219,9 +217,7 @@ fun AppPickerScreen(
                 if (splitMode == SplitMode.ALL) {
                     Text(
                         tr(
-                            "Mode Semua aplikasi: daftar di bawah " +
-                                "nonaktif dan pilihan tersimpan " +
-                                "tidak dipakai."
+"Mode Semua: daftar nonaktif, pilihan lama tetap tersimpan."
                         ),
                         color = LuwakTokens.Muted, fontSize = 11.sp
                     )

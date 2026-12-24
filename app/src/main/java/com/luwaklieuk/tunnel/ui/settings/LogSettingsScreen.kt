@@ -90,8 +90,7 @@ fun LogSettingsScreen(
     ) {
         Text(
             tr(
-                "Perubahan di halaman ini wajib Simpan — " +
-                    "keluar tanpa Simpan, perubahan dibuang."
+"Ubah lalu Simpan. Keluar tanpa Simpan = dibuang."
             ),
             color = LuwakTokens.Muted,
             fontSize = 11.sp
@@ -107,7 +106,7 @@ fun LogSettingsScreen(
                 // 0.1.68: radius disamakan kartu lain,
                 // border netral lama diganti garis emas.
                 .goldCornerLines()
-                .padding(12.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
@@ -129,8 +128,7 @@ fun LogSettingsScreen(
                     )
                     Text(
                         tr(
-                            "Baris lama terhapus sendiri sesuai batas. " +
-                                "Mati = maks 1000 baris."
+"Mati = maks 1000 baris."
                         ),
                         color = LuwakTokens.Muted,
                         fontSize = 11.sp
@@ -153,7 +151,7 @@ fun LogSettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 LogNumberField(
-                    label = "Simpan maksimal (baris)",
+                    label = "Maks baris",
                     value = maxLinesText,
                     enabled = autoDelete,
                     onValueChange = {
@@ -163,7 +161,7 @@ fun LogSettingsScreen(
                     modifier = Modifier.weight(1f)
                 )
                 LogNumberField(
-                    label = "Hapus lebih tua (jam)",
+                    label = "Hapus > jam",
                     value = maxAgeText,
                     enabled = autoDelete,
                     onValueChange = {
@@ -175,8 +173,7 @@ fun LogSettingsScreen(
             }
             Text(
                 tr(
-                    "Rentang 10–10000 baris · 1–8760 jam " +
-                            "(24 = log kemarin terhapus)."
+"Rentang 10–10000 baris · 1–8760 jam."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp

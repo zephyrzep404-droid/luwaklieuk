@@ -765,7 +765,7 @@ fun ConfigScreen(
                 Text(
                     "${tr("Daftar Server")} (${state.servers.size})",
                     color = LuwakTokens.Gold,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
@@ -826,7 +826,7 @@ fun ConfigScreen(
                 value = serverSearch,
                 onValueChange = { serverSearch = it },
                 placeholder = {
-                    Text(tr("Cari nama / mode / host / file…"))
+                    Text(tr("Cari nama / mode…"))
                 },
                 singleLine = true,
                 trailingIcon = if (serverSearch.isNotEmpty()) {
@@ -907,7 +907,7 @@ fun ConfigScreen(
                 }
             }
             Text(
-                tr("Ketuk baris = jadikan aktif. Ping Semua = ping host tiap server, bukan kecepatan tunnel."),
+                tr("Ketuk baris = aktif. Ping Semua = ping host, bukan kecepatan tunnel."),
                 color = LuwakTokens.Muted,
                 fontSize = 12.sp
             )
@@ -977,7 +977,7 @@ private fun ServerRow(
                 }
             )
             .clickable(onClick = onSelect)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -1037,14 +1037,6 @@ private fun ServerRow(
             Text(
                 text = buildString {
                     append(config.mode.label)
-                    if (config.serverHost.isNotBlank()) {
-                        append(" · ${config.serverHost}")
-                        if (config.serverPort > 0) {
-                            append(":${config.serverPort}")
-                        }
-                    } else if (config.serverPort > 0) {
-                        append(" · port ${config.serverPort}")
-                    }
                     when {
                         server.lastPingMs != null ->
                             append(" · ping ${server.lastPingMs}ms")
@@ -1054,8 +1046,8 @@ private fun ServerRow(
                     }
                 },
                 color = LuwakTokens.Muted,
-                fontSize = 12.sp,
-                maxLines = 2
+                fontSize = 11.sp,
+                maxLines = 1
             )
             // Badge masa berlaku (sebaiknya batch 5):
             // hanya konfig bermasa berlaku absolut yang
@@ -1126,15 +1118,6 @@ private fun ServerRow(
                             "hari (bukan sisa nyata dari " +
                                 "sekarang)"
                         ),
-                    color = LuwakTokens.Muted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (config.sourceFileName.isNotBlank()) {
-                Text(
-                    tr("File: ") + config.sourceFileName,
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp,
                     maxLines = 1,

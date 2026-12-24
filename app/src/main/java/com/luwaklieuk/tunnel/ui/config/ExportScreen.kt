@@ -434,11 +434,8 @@ fun ExportScreen(
         ExportCard("TAMPIL / TERSEMBUNYI") {
             Caption(
                 tr(
-                    "Tampil = terlihat sebelum kata sandi " +
-                        "dimasukkan. Tersembunyi = baru " +
-                        "terlihat sesudah kata sandi benar. " +
-                        "Hanya berlaku untuk ekspor/QR " +
-                        "terkunci. Ketuk baris untuk mengganti."
+"Tampil terlihat sebelum kata sandi. " +
+                        "Hanya untuk ekspor/QR terkunci."
                 )
             )
             // Sebaiknya batch 5: baris hanya untuk field
@@ -480,7 +477,7 @@ fun ExportScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .height(42.dp)
                         .clickable {
                             visible[field] = visible[field] != true
                         }
@@ -511,9 +508,7 @@ fun ExportScreen(
             }
             Text(
                 tr(
-                    "⚠ Tersembunyi hanya terkunci bila pakai " +
-                        "kata sandi. Tanpa kata sandi, semua " +
-                        "isi file terbaca."
+"⚠ Tanpa kata sandi, semua isi file terbaca."
                 ),
                 color = LuwakTokens.Danger,
                 fontWeight = FontWeight.Bold,

@@ -290,7 +290,7 @@ fun FeedbackScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -301,7 +301,7 @@ fun FeedbackScreen(
                     .padding(LuwakTokens.CardPadding)
             ) {
                 Text(
-                    tr("Email (pribadi) atau Issue repo (publik). Kamu yang menekan kirim/Submit. Jangan tulis kata sandi/kredensial. Judul/isi tetap disaring dari nilai sensitif konfig aktif (host/proxy/payload/pin/shortId/kunci) sebelum dibuka di aplikasi email/browser, tetapi saringan bukan jaminan mutlak — periksa lagi sebelum kirim."),
+                    tr("Jangan tulis kata sandi/kredensial. Isi disaring, tetapi bukan jaminan mutlak — periksa lagi sebelum kirim."),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp
                 )
@@ -400,7 +400,7 @@ fun FeedbackScreen(
                         )
                     },
                     singleLine = false,
-                    minLines = 4,
+                    minLines = 3,
                     colors = feedbackFieldColors(),
                     shape = RoundedCornerShape(LuwakTokens.FieldRadius),
                     modifier = Modifier.fillMaxWidth()
@@ -433,11 +433,11 @@ fun FeedbackScreen(
                         Text(
                             tr("Sertakan info teknis"),
                             color = LuwakTokens.White,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            tr("Versi, mode aktif, $FEEDBACK_MAX_LOG_LINES baris log terakhir yang sudah disanitasi (host/proxy/payload/pin/shortId/kunci disembunyikan). Tanpa centang, hanya kategori, judul, dan isi yang terkirim (email maupun Issue)."),
+                            tr("Versi, mode, $FEEDBACK_MAX_LOG_LINES log terakhir tersaring."),
                             color = LuwakTokens.Muted,
                             fontSize = 11.sp
                         )

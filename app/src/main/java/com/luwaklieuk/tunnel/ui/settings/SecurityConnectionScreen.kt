@@ -98,8 +98,7 @@ fun SecurityConnectionScreen(
         SecurityCard(title = "KEAMANAN & KONEKSI") {
             ToggleRow(
                 label = "Kill switch",
-                detail = "Tunnel putus tak terduga: internet " +
-                    "diblokir, bukan bocor tanpa VPN.",
+                detail = "Tunnel putus: internet diblokir, tidak bocor.",
                 checked = settings.killSwitch,
                 onCheckedChange = {
                     update(settings.copy(killSwitch = it))
@@ -109,12 +108,8 @@ fun SecurityConnectionScreen(
                 label = "Sambung ulang otomatis",
                 // 0.2.32 item 16: efek sampingnya ditulis
                 // jujur, tidak disembunyikan.
-                detail = "Tunnel putus / ping gagal beruntun: " +
-                    "sambung ulang sendiri (maks 5 kali). " +
-                    "ON juga memaksa Auto Ping Agresif " +
-                    "(menimpa Nonaktif/Keep-alive di " +
-                    "Pengaturan Auto Ping) selama saklar " +
-                    "utama Panel Log Mini ON.",
+                detail = "Putus/ping gagal: sambung ulang maks 5×. " +
+                    "ON memaksa Auto Ping Agresif.",
                 checked = settings.autoReconnect,
                 onCheckedChange = {
                     update(settings.copy(autoReconnect = it))
@@ -129,34 +124,12 @@ fun SecurityConnectionScreen(
             // lama tidak disentuh/dihapus.
             Text(
                 tr(
-                    "Keep-alive diatur di Pengaturan Auto " +
-                        "Ping (mode/metode/interval), dan " +
-                        "saklar utama di Panel Log Mini " +
-                        "(Beranda) yang menentukan ping " +
-                        "jalan atau tidak. Tidak ada toggle " +
-                        "Keep-alive terpisah di sini."
-                ),
-                color = LuwakTokens.Muted,
-                fontSize = 11.sp
-            )
-            Text(
-                tr(
                     if (ServerListStore.storageEncrypted) {
-                        "Konfig terenkripsi: ON — daftar server " +
-                                "tersimpan terenkripsi (Android " +
-                                "Keystore), kata sandi/UUID tidak polos."
+"Konfig terenkripsi: tersimpan aman, kata sandi tidak polos."
                     } else {
-                        "Konfig terenkripsi: OFF — Keystore " +
-                            "gagal di perangkat ini. Data " +
-                            "polos lama (bila ada) tetap " +
-                            "seperti sebelumnya dan bisa " +
-                            "dibaca aplikasi lain yang punya " +
-                            "akses root/file, tapi perubahan " +
-                            "baru TIDAK lagi ditulis tanpa " +
-                            "enkripsi: simpan ditolak sampai " +
-                            "enkripsi bisa lagi. Cadangkan " +
-                            "konfig dan laporkan ke " +
-                            "pengembang."
+"Konfig terenkripsi: OFF — Keystore gagal. " +
+                            "Simpan baru ditolak sampai enkripsi bisa lagi. " +
+                            "Cadangkan konfig dan laporkan."
                     }
                 ),
                 color = if (ServerListStore.storageEncrypted) {
@@ -185,13 +158,8 @@ fun SecurityConnectionScreen(
                     )
                     Text(
                         tr(
-                            "Dialog peringatan keamanan " +
-                                "(sertifikat / tanpa " +
-                                "enkripsi) tidak ditampilkan " +
-                                "untuk konfig " +
-                                "tersebut. Reset untuk " +
-                                "menampilkan peringatan lagi " +
-                                "pada CONNECT berikutnya."
+"Peringatan tidak ditampilkan lagi. " +
+                                "Reset untuk menampilkan lagi."
                         ) + if (approvedCount > 0) {
                             " (" + approvedCount +
                                 " konfig disetujui)"
@@ -224,10 +192,7 @@ fun SecurityConnectionScreen(
                 mutableStateOf(false)
             }
             Text(
-                tr("Fingerprint server disimpan saat CONNECT " +
-                    "pertama dan wajib sama berikutnya — " +
-                    "beda = koneksi dibatalkan sebelum " +
-                    "kata sandi dikirim (anti-MITM)."),
+                tr("Fingerprint wajib sama. Beda = batal sebelum kata sandi dikirim."),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp
             )
