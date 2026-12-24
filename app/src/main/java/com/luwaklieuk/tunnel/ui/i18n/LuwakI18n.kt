@@ -1503,7 +1503,6 @@ object LuwakI18n {
         "Jalur manual" to "Manual path",
         "OTOMATIS SAAT MACET" to "AUTO WHEN STUCK",
         "TERJADWAL" to "SCHEDULED",
-        "SlowDNS" to "SlowDNS",
         "SSH + Xray via SlowDNS" to "SSH + Xray via SlowDNS",
         "Direct/WS/TLS/Payload" to "Direct/WS/TLS/Payload",
         "V2Ray saja" to "V2Ray only",
