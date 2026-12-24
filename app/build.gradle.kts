@@ -1445,3 +1445,26 @@ dependencies {
     // hanya untuk preview IDE, tidak ada @Preview di aplikasi,
     // tapi ikut masuk APK debug yang dites user.
 }
+
+// Diagnostik CI (0.2.66): log Actions tidak terbaca dari
+// luar, jadi kegagalan build dicetak sebagai annotation
+// GitHub (::error::) supaya sebab merah terbaca apa
+// adanya, bukan ditebak. Tidak mengubah hasil build.
+gradle.buildFinished {
+    val failure = this.failure
+    if (failure != null) {
+        var cause: Throwable? = failure
+        val parts = mutableListOf<String>()
+        while (cause != null && parts.size < 4) {
+            parts += cause.javaClass.simpleName + ": " +
+                (cause.message ?: "")
+            cause = cause.cause
+        }
+        val text = parts.joinToString(" <- ")
+            .replace("%", "%25")
+            .replace("\n", "%0A")
+            .replace("\r", "%0D")
+            .take(1500)
+        println("::error::BUILDFAIL $text")
+    }
+}
