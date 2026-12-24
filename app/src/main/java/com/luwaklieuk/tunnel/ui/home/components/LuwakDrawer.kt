@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -103,6 +104,7 @@ fun LuwakDrawerContent(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth(0.78f)
+            .widthIn(max = 292.dp)
             .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -120,8 +122,8 @@ fun LuwakDrawerContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     tr("LUWAKLIEUK"),
-                    fontSize = 18.sp,
-                    letterSpacing = 2.sp,
+                    fontSize = 15.sp,
+                    letterSpacing = 1.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = LuwakTokens.Gold,
                     maxLines = 1,
@@ -137,7 +139,7 @@ fun LuwakDrawerContent(
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -153,7 +155,7 @@ fun LuwakDrawerContent(
                             )
                         )
                 )
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     tr("2026 © aconk&bhod team"),
                     fontSize = 11.5.sp,
@@ -162,7 +164,7 @@ fun LuwakDrawerContent(
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(5.dp))
                 Text(
                     tr(
                         "v${BuildConfig.VERSION_NAME} " +
@@ -185,13 +187,13 @@ fun LuwakDrawerContent(
                         )
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(8.dp))
             Image(
                 painter = painterResource(R.drawable.luwak_logo),
                 contentDescription = tr("Logo Luwaklieuk"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .border(
                         2.5.dp,
@@ -200,19 +202,13 @@ fun LuwakDrawerContent(
                     )
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
         Spacer(Modifier.height(5.dp))
 
         DrawerSectionTitle("MODE TUNNELING")
-        Text(tr("SSH"), color = LuwakTokens.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
         DrawerModeGrid(
-            listOf(TunnelMode.SSH_DIRECT, TunnelMode.SSH_WEBSOCKET, TunnelMode.SSH_SSL_TLS, TunnelMode.SSH_PAYLOAD),
-            selectedMode, modeLocked, onModeSelected
-        )
-        Text(tr("LAINNYA"), color = LuwakTokens.Muted, fontSize = 10.sp, modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 3.dp))
-        DrawerModeGrid(
-            listOf(TunnelMode.V2RAY, TunnelMode.SLOW_DNS, TunnelMode.OPEN_VPN, TunnelMode.SHADOWSOCKS, TunnelMode.WIREGUARD, TunnelMode.HYSTERIA2),
+            TunnelMode.entries,
             selectedMode, modeLocked, onModeSelected
         )
         Text(
@@ -221,24 +217,23 @@ fun LuwakDrawerContent(
             // mode beda = buat konfig baru.
             tr(
                 if (modeLocked) {
-                    "Mode terkunci saat terhubung."
+                    "● terpilih · terkunci saat terhubung"
                 } else {
-                    "Ketuk mode sama = edit konfig " +
-                        "aktif. Mode beda = buat " +
-                        "konfig baru mode itu."
+                    "● terpilih · ketuk mode sama = " +
+                        "edit, mode beda = buat baru"
                 }
             ),
             color = LuwakTokens.Muted, fontSize = 11.sp,
-            modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 10.dp)
+            modifier = Modifier.padding(start = 2.dp, top = 4.dp, bottom = 6.dp)
         )
         DrawerSectionTitle("TAMBAH KONFIG")
         DrawerConfigButton("Tempel Link / Akun / JSON", 40, true) {
             onConfigAction("paste")
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             DrawerConfigButton("Impor File", 38, false, Modifier.weight(1f)) {
                 onConfigAction("import")
@@ -247,10 +242,10 @@ fun LuwakDrawerContent(
                 onConfigAction("manual")
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(5.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             DrawerConfigButton("Pindai QR", 38, false, Modifier.weight(1f)) {
                 onConfigAction("scan")
@@ -261,20 +256,20 @@ fun LuwakDrawerContent(
         }
         Spacer(Modifier.height(8.dp))
         DrawerSectionTitle("BAGIKAN · CADANGAN")
-        DrawerConfigButton("Ekspor / Buat QR", 38, false) {
-            onConfigAction("export")
-        }
-        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            DrawerConfigButton("Cadangkan Semua", 38, false, Modifier.weight(1f)) {
-                onConfigAction("backup")
+            DrawerConfigButton("Ekspor / QR", 38, false, Modifier.weight(1f)) {
+                onConfigAction("export")
             }
             DrawerConfigButton("Pulihkan", 38, false, Modifier.weight(1f)) {
                 onConfigAction("restore")
             }
+        }
+        Spacer(Modifier.height(5.dp))
+        DrawerConfigButton("Cadangkan Semua", 38, false) {
+            onConfigAction("backup")
         }
         // 0.2.74: TENTANG dobel dihapus dari drawer;
         // Panduan/Kritik/Telegram/Cek Update/Lisensi
@@ -313,7 +308,7 @@ private fun DrawerConfigButton(
         Text(
             tr(label),
             color = LuwakTokens.White,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
@@ -347,11 +342,11 @@ private fun DrawerModeGrid(
     modeLocked: Boolean,
     onModeSelected: (TunnelMode) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         modes.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 pair.forEach { mode ->
                     val selected = mode == selectedMode
@@ -361,7 +356,7 @@ private fun DrawerModeGrid(
                             // chip sama tinggi 52dp (font
                             // sangat besar boleh tumbuh),
                             // nama satu baris sejajar.
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 36.dp)
                             .alpha(if (modeLocked) 0.55f else 1f)
                             .clip(RoundedCornerShape(13.dp))
                             .background(
@@ -387,14 +382,14 @@ private fun DrawerModeGrid(
                             ) {
                                 onModeSelected(mode)
                             }
-                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Image(
                             painter = painterResource(R.drawable.luwak_logo),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                                 .clip(CircleShape)
                                 .border(1.dp, LuwakTokens.Gold, CircleShape)
                         )
@@ -408,7 +403,7 @@ private fun DrawerModeGrid(
                             // pengaman HP/font sangat besar.
                             tr(mode.drawerLabel()),
                             color = LuwakTokens.White,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
@@ -416,11 +411,18 @@ private fun DrawerModeGrid(
                             modifier = Modifier.weight(1f)
                                 .padding(start = 6.dp, end = 4.dp)
                         )
-                        // Badge DIPILIH (dulu AKTIF yang
-                        // menyesatkan: menandai mode
-                        // terpilih, bukan konfig aktif).
+                        // 0.2.75 Pilihan 1: titik hijau
+                        // terpilih, bukan badge DIPILIH
+                        // yang memotong nama mode.
                         if (selected) {
-                            DrawerModeBadge("DIPILIH")
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        LuwakTokens.Green
+                                    )
+                            )
                         }
                     }
                 }
@@ -428,28 +430,6 @@ private fun DrawerModeGrid(
             }
         }
     }
-}
-
-@Composable
-private fun DrawerModeBadge(label: String) {
-    Text(
-        tr(label),
-        color = LuwakTokens.Gold,
-        // Koreksi mock v0.2.51: badge kecil 8,5sp di
-        // kanan supaya tidak menabrak/memotong nama
-        // mode satu baris (mock badge 8,5px).
-        fontSize = 8.5.sp,
-        fontWeight = FontWeight.ExtraBold,
-        maxLines = 1,
-        softWrap = false,
-        modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
-            .border(
-                1.dp, LuwakTokens.GoldSolid,
-                RoundedCornerShape(99.dp)
-            )
-            .padding(horizontal = 6.dp, vertical = 3.dp)
-    )
 }
 
 private fun TunnelMode.drawerLabel(): String = when (this) {

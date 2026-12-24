@@ -152,22 +152,19 @@ fun SettingsScreen(
                 subtitle = if (
                     effectiveAutoPing != storedAutoPing.mode
                 ) {
-                    "Efektif: ${effectiveAutoPing.label} — " +
-                        "saklar utama Panel Log Mini " +
-                        "(Beranda) yang menentukan."
+                    "Efektif: ${effectiveAutoPing.label}"
                 } else {
-                    "Saklar utama di Panel Log Mini " +
-                        "(Beranda) yang menentukan."
+                    null
                 },
-                value = storedAutoPing.mode.label,
+                value = "${storedAutoPing.mode.label} · " +
+                    "${storedAutoPing.intervalSec} dtk",
                 onClick = onAutoPingSettingsClick
             )
             SettingsDivider()
             SettingsNavRow(
                 icon = LuwakIcons.Security,
                 label = "Keamanan & Koneksi",
-                subtitle = "Kill switch, sambung ulang " +
-                    "otomatis, riwayat koneksi.",
+subtitle = null,
                 value = null,
                 onClick = onSecurityClick
             )
@@ -175,8 +172,7 @@ fun SettingsScreen(
             SettingsNavRow(
                 icon = LuwakIcons.Apps,
                 label = "Per-app VPN",
-                subtitle = "Pilih aplikasi yang lewat VPN. " +
-                    "Berlaku CONNECT berikutnya.",
+subtitle = "Berlaku CONNECT berikutnya.",
                 value = when (perAppMode) {
                     SplitMode.ALL -> "Semua aplikasi"
                     SplitMode.ONLY_SELECTED ->
@@ -191,8 +187,7 @@ fun SettingsScreen(
                 icon = LuwakIcons.Dns,
                 label = "DNS Cloudflare 1.1.1.1",
                 // Subtitle persis mock audit (item 34).
-                subtitle = "ON: VPN pakai 1.1.1.1, bukan " +
-                    "DNS konfig. Berlaku CONNECT berikutnya.",
+subtitle = "Berlaku CONNECT berikutnya.",
                 checked = customDnsEnabled,
                 onToggle = onToggleCustomDns
             )
@@ -202,9 +197,7 @@ fun SettingsScreen(
             SettingsNavRow(
                 icon = LuwakIcons.Palette,
                 label = "Tema",
-                subtitle = "Gelap bawaan utama. Tema " +
-                    "terang bisa tampil gelap di HP mode " +
-                    "gelap agresif.",
+subtitle = null,
                 value = when (LuwakThemeState.choice) {
                     AppThemeChoice.SYSTEM -> "Sistem (ikut HP)"
                     AppThemeChoice.DARK -> "Gelap"
@@ -231,8 +224,7 @@ fun SettingsScreen(
             SettingsNavRow(
                 icon = LuwakIcons.List,
                 label = "Kartu Beranda",
-                subtitle = "Tampil/sembunyi kartu di " +
-                    "Beranda. Ketuk untuk mengatur.",
+subtitle = null,
                 value = "$cardsShown tampil",
                 trailing = if (cardsExpanded) "▴" else "›",
                 onClick = { cardsExpanded = !cardsExpanded }
@@ -278,8 +270,7 @@ fun SettingsScreen(
             SettingsNavRow(
                 icon = LuwakIcons.Terminal,
                 label = "Pengaturan Log",
-                subtitle = "Hapus log otomatis menurut " +
-                    "batas baris + umur.",
+subtitle = null,
                 value = null,
                 onClick = onLogSettingsClick
             )
@@ -288,7 +279,7 @@ fun SettingsScreen(
                 icon = LuwakIcons.Notifications,
                 label = "Suara notifikasi",
                 // Subtitle persis mock audit (item 34).
-                subtitle = "Bunyi saat CONNECTED dan putus.",
+                subtitle = null,
                 checked = soundOn,
                 onToggle = {
                     soundOn = !soundOn

@@ -112,6 +112,7 @@ fun ToolsScreen(
     var showHotspotPassword by remember { mutableStateOf(false) }
     var showShareCode by remember { mutableStateOf(false) }
     var showIpRenewDetail by remember { mutableStateOf(false) }
+    var showLoadBalanceDetail by remember { mutableStateOf(false) }
     val toolsScrollState = rememberScrollState()
     var noticeTime by remember { mutableStateOf<String?>(null) }
     // Balik dari Pengaturan/role asisten = status Asisten
@@ -348,7 +349,7 @@ fun ToolsScreen(
         ToolsGroupCard {
             ToolActionRow(
                 label = "Ping Host",
-                caption = "ICMP host aktif / 1.1.1.1",
+                caption = "",
                 value = if (state.pingRunning) {
                     "berjalan…"
                 } else {
@@ -360,7 +361,7 @@ fun ToolsScreen(
             ToolRowDivider()
             ToolActionRow(
                 label = "Cek IP Publik",
-                caption = "IP + provider kini",
+                caption = "",
                 value = when {
                     state.ipRunning -> "berjalan…"
                     state.lastIp == "—" -> tr("Cek")
@@ -372,7 +373,7 @@ fun ToolsScreen(
             ToolRowDivider()
             ToolActionRow(
                 label = "Tes DNS",
-                caption = "DNS nyata: OK/gagal + ms",
+                caption = "",
                 // lastDns rinci tampil di notice; baris cukup
                 // OK/Gagal supaya tidak dobel.
                 value = when {
@@ -413,8 +414,7 @@ fun ToolsScreen(
                 } else if (state.hotspotStarting) {
 "Sedang dinyalakan… ketuk = batal"
                 } else {
-"Internet & tunnel TIDAK dibagikan\n" +
-                        "Butuh izin Wi-Fi/lokasi"
+"Tidak membagikan internet/tunnel."
                 },
                 checked = state.hotspotEnabled ||
                     state.hotspotStarting,
@@ -457,7 +457,8 @@ fun ToolsScreen(
         ToolsGroupCard {
             ToolSwitchRow(
                 label = "Load Balance",
-caption = "Satu profil sekali jalan",
+caption = "A " + (state.loadBalance.profileAId?.let { state.profileNames[it] } ?: "belum dipilih") +
+                    " · B " + (state.loadBalance.profileBId?.let { state.profileNames[it] } ?: "belum dipilih"),
                 checked = state.loadBalance.enabled,
                 onToggle = {
                     viewModel.setLoadBalanceEnabled(
@@ -465,6 +466,14 @@ caption = "Satu profil sekali jalan",
                     )
                 }
             )
+            ToolRowDivider()
+            ToolActionRow(
+                label = "Profil & strategi",
+                caption = "",
+                value = if (showLoadBalanceDetail) "Tutup" else "Atur",
+                onClick = { showLoadBalanceDetail = !showLoadBalanceDetail }
+            )
+            if (showLoadBalanceDetail) {
             ToolRowDivider()
             ToolActionRow(
                 label = "Profil A",
@@ -504,6 +513,7 @@ caption = "Satu profil sekali jalan",
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            }
         }
 
         // ------------------------------------ Bagikan Tunnel (0.2.28) ---
@@ -511,16 +521,12 @@ caption = "Satu profil sekali jalan",
         ToolsGroupCard {
             ToolSwitchRow(
                 label = "Bagikan Tunnel",
-caption = "SOCKS5 berkode akses",
+caption = "Kode = tunnel + kuotamu.",
                 checked = state.shareEnabled,
                 onToggle = viewModel::toggleShareTunnel
             )
             Text(
-                tr(
-"Butuh CONNECTED, bukan OpenVPN. " +
-                        "Kode = pakai tunnel + kuotamu. " +
-                        "Matikan sesudah pakai."
-                ),
+                tr("Butuh CONNECTED, bukan OpenVPN."),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 4.dp)
@@ -554,7 +560,7 @@ caption = "SOCKS5 berkode akses",
         ToolsGroupCard {
             ToolActionRow(
                 label = "Diagnostik",
-caption = "Jaringan · tunnel · DNS · izin",
+caption = "",
                 value = when {
                     state.diagnosticsRunning -> "berjalan…"
                     state.diagnosticsCheckedAtMs != null ->

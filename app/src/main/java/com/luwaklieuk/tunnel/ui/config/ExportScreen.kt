@@ -238,61 +238,8 @@ fun ExportScreen(
         }
 
         ExportCard("TEKS PROMO (HTML)") {
-            FieldLabel("Teks promo")
-            OutlinedTextField(
-                value = promo,
-                onValueChange = { promo = it },
-                placeholder = {
-                    Text(tr("Kosong — isi & edit sendiri…"))
-                },
-                // 0.1.93: promo dibatasi 6 baris, gulir di
-                // dalam kolomnya; halaman tidak memanjang.
-                textStyle = TextStyle(fontSize = 12.sp),
-                colors = exportFieldColors(),
-                shape = RoundedCornerShape(LuwakTokens.FieldRadius),
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2,
-                maxLines = 6
-            )
-            Caption(
-                "Contoh: <b><font color=\"#f472b6\">PROMO!</font></b>"
-            )
-            // Point 20: helper menyebut persis yang
-            // didukung/dibuang sanitizer PromoHtml.kt —
-            // ubah keduanya bersamaan, jangan mengarang.
-            Caption(
-                tr(
-                    "Didukung: <b>/<strong> tebal, " +
-                        "<i>/<em> miring, <u> garis bawah, " +
-                        "<br> baris baru, </p>/</div> akhir " +
-                        "paragraf, <li> daftar, dan warna " +
-                        "<font color=\"…\"> atau " +
-                        "<span style=\"color:…\"> berupa " +
-                        "#RRGGBB, #RGB, nama warna Inggris umum " +
-                        "(mis. red, gold, cyan), atau " +
-                        "rgb(255,0,0)."
-                )
-            )
-            Caption(
-                tr(
-                    "Dibuang demi keamanan: gambar " +
-                        "(termasuk teks alt), " +
-                        "<script>/<style> beserta isinya. " +
-                        "Tautan tidak bisa diklik — teksnya " +
-                        "tetap tampil, alamatnya dibuang. " +
-                        "Ukuran/jenis font dan warna latar " +
-                        "tidak dipakai. Tag lain dibuang, " +
-                        "teks di dalamnya tetap tampil."
-                )
-            )
-            Caption(
-                tr(
-                    "Di Beranda kartu banner membesar " +
-                        "otomatis mengikuti isi teks ini " +
-                        "dan teksnya bisa disalin dengan " +
-                        "tekan lama."
-                )
-            )
+            // 0.2.75 A3: pratinjau kecil di atas kolom,
+            // penjelasan panjang dilipat ketuk-buka.
             if (promo.isNotBlank()) {
                 Text(
                     tr("Pratinjau:"),
@@ -301,9 +248,6 @@ fun ExportScreen(
                     fontSize = 12.sp
                 )
                 if (!promoHtmlHasVisibleText(promo)) {
-                    // Point 20: promo tag/gambar/script
-                    // saja = pratinjau & banner kosong;
-                    // jelaskan, jangan bingkai kosong.
                     Text(
                         tr(
                             "⚠ Pratinjau kosong — teks " +
@@ -319,9 +263,6 @@ fun ExportScreen(
                         fontSize = 12.sp
                     )
                 } else {
-                    // Point 20: pratinjau panjang ada
-                    // indikator gulir + bisa disalin
-                    // tekan lama, sama seperti banner.
                     val previewScroll = rememberScrollState()
                     Box(modifier = Modifier.fillMaxWidth()) {
                         SelectionContainer {
@@ -359,6 +300,99 @@ fun ExportScreen(
                         }
                     }
                 }
+            }
+            FieldLabel("Teks promo")
+            OutlinedTextField(
+                value = promo,
+                onValueChange = { promo = it },
+                placeholder = {
+                    Text(tr("Kosong — isi & edit sendiri…"))
+                },
+                textStyle = TextStyle(fontSize = 12.sp),
+                colors = exportFieldColors(),
+                shape = RoundedCornerShape(LuwakTokens.FieldRadius),
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 2,
+                maxLines = 6
+            )
+            var showPromoHelp by remember {
+                mutableStateOf(false)
+            }
+            Text(
+                tr("Contoh & warna") +
+                    if (showPromoHelp) " ▴" else " ▾",
+                color = LuwakTokens.Cyan,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        showPromoHelp = !showPromoHelp
+                    }
+                    .padding(vertical = 6.dp)
+            )
+            if (showPromoHelp) {
+                Caption(
+                    "Contoh: <b><font color=\"#f472b6\">PROMO!</font></b>"
+                )
+                Caption(
+                    tr(
+                        "Didukung: <b>/<strong> tebal, " +
+                            "<i>/<em> miring, <u> garis bawah, " +
+                            "<br> baris baru, </p>/</div> akhir " +
+                            "paragraf, <li> daftar, dan warna " +
+                            "<font color=\"…\"> atau " +
+                            "<span style=\"color:…\"> berupa " +
+                            "#RRGGBB, #RGB, nama warna Inggris umum " +
+                            "(mis. red, gold, cyan), atau " +
+                            "rgb(255,0,0)."
+                    )
+                )
+                Caption(
+                    tr(
+                        "Di Beranda kartu banner membesar " +
+                            "otomatis mengikuti isi teks ini " +
+                            "dan teksnya bisa disalin dengan " +
+                            "tekan lama."
+                    )
+                )
+            }
+            var showPromoSecurity by remember {
+                mutableStateOf(false)
+            }
+            Text(
+                tr("Keamanan promo") +
+                    if (showPromoSecurity) " ▴" else " ▾",
+                color = LuwakTokens.Cyan,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        showPromoSecurity =
+                            !showPromoSecurity
+                    }
+                    .padding(vertical = 6.dp)
+            )
+            if (showPromoSecurity) {
+                Caption(
+                    tr(
+                        "Dibuang demi keamanan: gambar " +
+                            "(termasuk teks alt), " +
+                            "<script>/<style> beserta isinya. " +
+                            "Tautan tidak bisa diklik — teksnya " +
+                            "tetap tampil, alamatnya dibuang. " +
+                            "Ukuran/jenis font dan warna latar " +
+                            "tidak dipakai. Tag lain dibuang, " +
+                            "teks di dalamnya tetap tampil."
+                    )
+                )
+            } else {
+                Caption(
+                    tr(
+                        "Gambar, script, tautan klik dibuang."
+                    )
+                )
             }
         }
 

@@ -1840,6 +1840,7 @@ class MainActivity : ComponentActivity() {
                                 homeViewModel::hideHomeCard,
                             onHomeCardOrderChange =
                                 homeViewModel::setHomeCardOrder,
+                            onEditPromo = ::exportConfig,
                             modifier = modifier
                         )
                         // Config + Tools dibungkus header kembali

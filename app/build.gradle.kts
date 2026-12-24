@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 274
-        versionName = "0.2.74" // Drawer ramping+Konfig pindah drawer+IP provider akurat
+        versionCode = 275
+        versionName = "0.2.75" // Satu Layar Tenang: drawer 78% pensil banner A1 A2 A3 ramping
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

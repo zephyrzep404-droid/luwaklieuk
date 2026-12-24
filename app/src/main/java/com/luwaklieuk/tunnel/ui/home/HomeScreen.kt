@@ -27,6 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import android.content.Context
 import android.net.Network
@@ -92,6 +94,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.ui.update.AutoUpdateDialog
+import com.luwaklieuk.tunnel.ui.theme.LuwakIcons
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
@@ -143,6 +146,7 @@ fun HomeScreen(
     onToggleHomeCard: (String) -> Unit = {},
     onHideHomeCard: (String) -> Unit = {},
     onHomeCardOrderChange: (List<String>) -> Unit = {},
+    onEditPromo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Buka-tutup kolom Trafik/CONNECTED 0.1.54 (persisten).
@@ -575,6 +579,7 @@ fun HomeScreen(
                                                 System
                                                     .currentTimeMillis()),
                                 expanded = bannerExpanded,
+                                onEditPromo = onEditPromo,
                                 onToggleExpanded = {
                                     bannerExpanded =
                                         !bannerExpanded
@@ -1321,6 +1326,7 @@ private fun LogLines(
 private fun BannerPromosiCard(
     expanded: Boolean,
     onToggleExpanded: () -> Unit,
+    onEditPromo: () -> Unit = {},
     modifier: Modifier = Modifier,
     auroraBackground: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
@@ -1429,14 +1435,32 @@ private fun BannerPromosiCard(
                         )
                 )
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(48.dp)
-                    .clickable { onToggleExpanded() },
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                CollapseChevron(expanded = expanded)
+                // 0.2.75: pensil existing yang sama
+                // (cyan 20dp, area 40dp), ketuk
+                // langsung Ekspor Konfig promo.
+                IconButton(
+                    onClick = onEditPromo,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = LuwakIcons.Edit,
+                        contentDescription = tr("Ubah promo"),
+                        tint = LuwakTokens.Cyan,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clickable { onToggleExpanded() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    CollapseChevron(expanded = expanded)
+                }
             }
         }
         if (expanded) {
