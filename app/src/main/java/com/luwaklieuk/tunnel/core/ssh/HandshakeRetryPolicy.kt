@@ -5,8 +5,8 @@ import java.security.MessageDigest
 
 /**
  * Kebijakan coba ulang handshake SSH SSL/TLS (v0.2.69):
- * jeda naik bertahap supaya server yang lagi menolak
- * tidak ditabrak tujuh kali beruntun, dan metode
+ * jeda tetap 3 detik per percobaan ulang
+ * selama 7 percobaan (koreksi conk 2026-12-24), dan metode
  * terakhir yang berhasil diingat per sidik jari konfig
  * (tanpa kredensial) supaya CONNECT berikutnya mulai
  * dari metode yang terbukti, bukan selalu TLS langsung.
@@ -15,8 +15,8 @@ object HandshakeRetryPolicy {
 
     enum class Method { TLS_DIRECT, PAYLOAD_ENHANCED }
 
-    /** Jeda sesudah percobaan ke-1..6 gagal (detik), total jeda 45 detik. */
-    val delaysSec = listOf(2, 4, 6, 8, 11, 14)
+    /** Jeda tetap sesudah percobaan ke-1..6 gagal: 3 detik. */
+    val delaysSec = listOf(3, 3, 3, 3, 3, 3)
 
     fun delayAfterAttemptSec(attempt: Int): Int =
         delaysSec.getOrElse(attempt - 1) { delaysSec.last() }
