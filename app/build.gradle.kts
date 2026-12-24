@@ -1453,7 +1453,17 @@ dependencies {
 val ciErrorLines = mutableListOf<String>()
 logging.addStandardErrorListener { line ->
     val text = line.toString()
-    if (text.startsWith("e: ") && ciErrorLines.size < 12) {
+    if ((text.startsWith("e: ") || ": error:" in text) &&
+        ciErrorLines.size < 12
+    ) {
+        ciErrorLines += text.trim()
+    }
+}
+logging.addStandardOutputListener { line ->
+    val text = line.toString()
+    if ((text.startsWith("e: ") || ": error:" in text) &&
+        ciErrorLines.size < 12
+    ) {
         ciErrorLines += text.trim()
     }
 }
