@@ -6,7 +6,7 @@ import java.security.MessageDigest
 /**
  * Kebijakan coba ulang handshake SSH SSL/TLS (v0.2.69):
  * jeda naik bertahap supaya server yang lagi menolak
- * tidak ditabrak enam kali dalam ±9 detik, dan metode
+ * tidak ditabrak tujuh kali beruntun, dan metode
  * terakhir yang berhasil diingat per sidik jari konfig
  * (tanpa kredensial) supaya CONNECT berikutnya mulai
  * dari metode yang terbukti, bukan selalu TLS langsung.
@@ -15,20 +15,20 @@ object HandshakeRetryPolicy {
 
     enum class Method { TLS_DIRECT, PAYLOAD_ENHANCED }
 
-    /** Jeda sesudah percobaan ke-1..5 gagal (detik). */
-    val delaysSec = listOf(2, 4, 7, 10, 15)
+    /** Jeda sesudah percobaan ke-1..6 gagal (detik), total jeda 45 detik. */
+    val delaysSec = listOf(2, 4, 6, 8, 11, 14)
 
     fun delayAfterAttemptSec(attempt: Int): Int =
         delaysSec.getOrElse(attempt - 1) { delaysSec.last() }
 
     /**
-     * Urutan metode 6 percobaan: mulai dari metode
+     * Urutan metode 7 percobaan: mulai dari metode
      * terakhir berhasil (atau TLS langsung bila belum
      * ada ingatan), lalu bergantian.
      */
     fun methodOrder(
         remembered: Method?,
-        maxAttempts: Int = 6
+        maxAttempts: Int = 7
     ): List<Method> {
         val first = remembered ?: Method.TLS_DIRECT
         val second = if (first == Method.TLS_DIRECT) {

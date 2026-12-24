@@ -9,10 +9,10 @@ import org.junit.Test
 class HandshakeRetryPolicyTest {
 
     @Test
-    fun `jeda naik bertahap 2 4 7 10 15`() {
+    fun `jeda naik bertahap total 45 detik untuk 7 percobaan`() {
         assertEquals(
-            listOf(2, 4, 7, 10, 15),
-            (1..5).map {
+            listOf(2, 4, 6, 8, 11, 14),
+            (1..6).map {
                 HandshakeRetryPolicy.delayAfterAttemptSec(it)
             }
         )

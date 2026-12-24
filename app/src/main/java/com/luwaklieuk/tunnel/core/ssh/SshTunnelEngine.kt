@@ -237,7 +237,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     final override fun start(config: LuwakConfig, onLog: (LogLine) -> Unit): EngineResult {
         stopRequested = false
         // 0.1.74: SSH TLS/SNI dicoba otomatis berulang (maks
-        // 6x) seperti app tunneling lain yang terus handshake
+        // 7x, koreksi conk 2026-12-24) seperti app tunneling lain yang terus handshake
         // sampai dapat, tanpa user klik CONNECT berulang.
         // Payload konfig (bila ada) dikirim otomatis sesudah
         // TLS walau toggle Payload belum dinyalakan. Payload
@@ -249,7 +249,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         val maxAttempts = if (
             config.mode == TunnelMode.SSH_SSL_TLS &&
             slowDnsListenerPort == null
-        ) 6 else 1
+        ) 7 else 1
         // v0.2.69: mulai dari metode terakhir yang berhasil
         // untuk konfig ini (diingat per sidik jari tanpa
         // kredensial), lalu bergantian. Konfig berpayload
