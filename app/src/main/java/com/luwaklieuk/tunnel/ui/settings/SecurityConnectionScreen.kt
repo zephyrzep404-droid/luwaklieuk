@@ -506,7 +506,6 @@ private fun SecurityCard(
 }
 
 @Composable
-@Composable
 private fun QuicRejectChoiceRow(
     selected: String,
     onSelect: (String) -> Unit
