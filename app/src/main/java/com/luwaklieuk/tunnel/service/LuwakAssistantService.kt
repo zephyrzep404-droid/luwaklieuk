@@ -39,6 +39,7 @@ class LuwakAssistantService : VoiceInteractionService() {
         super.onReady()
         IpRenewAssistantBridge.sessionStarter = {
             showSession(Bundle(), 0)
+            true
         }
     }
 
@@ -125,7 +126,7 @@ class LuwakAssistantSession(
         val started = runCatching {
             mainHandler.post {
                 runCatching {
-                    startVoiceActivity(intent, Bundle())
+                    startVoiceActivity(intent)
                 }
             }
             true
