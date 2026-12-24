@@ -174,16 +174,18 @@ private val GUIDE_ENTRIES = listOf(
             "dikosongkan (default) atau diisi alamat " +
             "sendiri — alamat terisi dipakai sebagai " +
             "resolver UDP kecuali lo pilih DoH/DoT " +
-            "manual. Record Otomatis mencoba TXT, " +
-            "lalu NULL, lalu TXT alternatif. Pakai " +
+            "manual. Record Otomatis mencoba TXT " +
+            "hemat, TXT penuh, TXT alternatif, lalu " +
+            "NULL terakhir. Pakai " +
             "SSH Mode Standard; HCR di atas SlowDNS " +
             "biasanya gagal. Catatan jujur: sebagian " +
             "server SlowDNS dibuat custom oleh " +
             "pembuat app tertentu dan hanya bisa " +
             "connect dari app itu, walau akun dan " +
-            "pengaturannya sama persis. Kalau tiga " +
-            "percobaan record semua tidak menjawab, " +
-            "itu bisa jadi sebabnya — bukan berarti " +
+            "pengaturannya sama persis. Tapi gagal " +
+            "handshake saja belum membuktikan server " +
+            "custom — parameter client atau resolver " +
+            "juga bisa jadi sebab, dan bukan berarti " +
             "akun lo rusak. Luwaklieuk mendukung " +
             "server SlowDNS standar; server custom " +
             "app lain tidak bisa diakali dari sisi " +

@@ -152,6 +152,21 @@ object V2RayConfigBuilder {
             return "REALITY butuh public key — impor konfig yang berisi " +
                 "reality_public_key (pbk) + short_id"
         }
+        // Xray menolak VLESS tanpa TLS/enkripsi untuk
+        // host publik (terbukti di HP 0.2.79: Non-TLS
+        // WebSocket/Upgrade gagal config error). Tolak
+        // jujur sebelum CONNECT, kecuali host privat/
+        // lokal yang memang diizinkan Xray.
+        if (config.v2rayProtocol == V2RayProtocol.VLESS &&
+            !config.v2rayTls && !config.useTls &&
+            !config.v2rayReality &&
+            !isPrivateOrLocalHost(config.serverHost)
+        ) {
+            return "VLESS Non-TLS tidak bisa jalan di core " +
+                "Xray untuk host publik — pakai varian " +
+                "TLS/gRPC/Upgrade TLS dari provider, atau " +
+                "nyalakan TLS bila server mendukungnya"
+        }
         // Flow hanya dipakai outbound VLESS; flow tersimpan
         // di protokol lain diabaikan, bukan pemblokir.
         if (config.v2rayProtocol == V2RayProtocol.VLESS &&
@@ -174,6 +189,24 @@ object V2RayConfigBuilder {
      * flow terisi). Dipakai builder + log engine supaya keduanya
      * tidak pernah beda cerita.
      */
+    /** Host privat/lokal: pengecualian aturan VLESS Xray. */
+    fun isPrivateOrLocalHost(host: String): Boolean {
+        val h = host.trim().lowercase().removeSurrounding("[", "]")
+        if (h == "localhost" || h == "::1" ||
+            h.endsWith(".local")
+        ) {
+            return true
+        }
+        val parts = h.split('.').mapNotNull { it.toIntOrNull() }
+        if (parts.size != 4 || parts.any { it !in 0..255 }) {
+            return false
+        }
+        return parts[0] == 10 || parts[0] == 127 ||
+            (parts[0] == 172 && parts[1] in 16..31) ||
+            (parts[0] == 192 && parts[1] == 168) ||
+            (parts[0] == 169 && parts[1] == 254)
+    }
+
     fun muxApplies(config: LuwakConfig): Boolean =
         config.v2rayMux &&
             (config.v2rayProtocol == V2RayProtocol.VMESS ||

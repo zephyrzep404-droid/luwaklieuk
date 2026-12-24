@@ -128,10 +128,24 @@ class SlowDnsEngine : BaseTunnelEngine() {
     class RecordAttempt(
         val label: String,
         val recordArg: String,
-        val compat: Boolean
+        val compat: Boolean,
+        /** Batas MTU profil hemat; null = ikut konfig. */
+        val mtuCap: Int? = null,
+        /** Batas query/detik (-rps); null = tanpa batas. */
+        val rps: Int? = null
     )
 
     object Attempts {
+        // 0.2.80 profil compat hemat: TXT compat qname
+        // pendek (MTU maks 64) + rate query dibatasi +
+        // antrean kecil, supaya resolver/operator tidak
+        // membuang query handshake. Flag -rps/-queue-size/
+        // -kcp-window-size terverifikasi di source client
+        // terpin a0ff701 (vaydns-client/main.go).
+        val TXT_HEMAT = RecordAttempt(
+            "TXT hemat (compat)", "txt", true,
+            mtuCap = 64, rps = 25
+        )
         val TXT_COMPAT = RecordAttempt("TXT (compat)", "txt", true)
         val NULL_VAYDNS = RecordAttempt("NULL", "null", false)
         val TXT_VAYDNS = RecordAttempt("TXT (alternatif)", "txt", false)
@@ -139,10 +153,17 @@ class SlowDnsEngine : BaseTunnelEngine() {
         /** Urutan percobaan per pilihan record konfig. */
         fun forRecord(record: SlowDnsRecord): List<RecordAttempt> =
             when (record) {
-                SlowDnsRecord.AUTO ->
-                    listOf(TXT_COMPAT, NULL_VAYDNS, TXT_VAYDNS)
+                // Hemat dulu, penuh, alternatif, NULL
+                // terakhir (NULL hanya server VayDNS;
+                // server klasik tidak menjawabnya).
+                SlowDnsRecord.AUTO -> listOf(
+                    TXT_HEMAT, TXT_COMPAT,
+                    TXT_VAYDNS, NULL_VAYDNS
+                )
                 SlowDnsRecord.NULL -> listOf(NULL_VAYDNS)
-                SlowDnsRecord.TXT -> listOf(TXT_COMPAT)
+                // TXT eksplisit = profil hemat, supaya
+                // pilihan manual ikut perbaikan rate/qname.
+                SlowDnsRecord.TXT -> listOf(TXT_HEMAT)
             }
     }
 
@@ -331,12 +352,26 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 "-pubkey", publicKey,
                 "-record-type", attempt.recordArg
             )
+            val effectiveMtuRequest = when {
+                attempt.mtuCap == null -> config.slowDnsMtu
+                config.slowDnsMtu > 0 ->
+                    minOf(config.slowDnsMtu, attempt.mtuCap)
+                else -> attempt.mtuCap
+            }
             val maxQnameLen = maxQnameLenForMtu(
-                nameserver, config.slowDnsMtu, attempt.compat
+                nameserver, effectiveMtuRequest, attempt.compat
             )
             if (maxQnameLen != null) {
                 argv.add("-max-qname-len")
                 argv.add(maxQnameLen.toString())
+            }
+            if (attempt.rps != null) {
+                argv.add("-rps")
+                argv.add(attempt.rps.toString())
+                argv.add("-queue-size")
+                argv.add("128")
+                argv.add("-kcp-window-size")
+                argv.add("64")
             }
             if (attempt.compat) argv.add("-dnstt-compat")
             argv.add("-domain")
@@ -347,12 +382,17 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 LogLine(
                     "SlowDNS: record ${attempt.label} • resolver " +
                         "${resolverType.label}" +
-                        if (config.slowDnsMtu > 0) {
-                            " • MTU diminta ${config.slowDnsMtu}" +
+                        if (effectiveMtuRequest > 0) {
+                            " • MTU diminta $effectiveMtuRequest" +
                                 " • max-qname-len $maxQnameLen" +
                                 " (MTU efektif di log client)"
                         } else {
                             " • MTU otomatis"
+                        } +
+                        if (attempt.rps != null) {
+                            " • profil hemat rps ${attempt.rps}"
+                        } else {
+                            ""
                         },
                     LogKind.NORMAL
                 )
@@ -910,7 +950,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         ): List<String> {
             val short = triedLabels.map { label ->
                 when (label) {
-                    "TXT (compat)" -> "TXT"
+                    "TXT (compat)", "TXT hemat (compat)" -> "TXT"
                     "TXT (alternatif)" -> "TXT alternatif"
                     else -> label
                 }
@@ -919,11 +959,11 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 "SlowDNS gagal: server tidak menjawab " +
                     "sesudah ${triedLabels.size} percobaan " +
                     "(${short.joinToString(", ")}).",
-                "Bisa jadi server SlowDNS ini custom dan " +
-                    "hanya cocok dengan app pembuatnya. " +
-                    "Periksa juga: resolver, nameserver + " +
-                    "public key pasangan provider, dan " +
-                    "akun SSH masih aktif."
+                "Handshake SlowDNS tidak dijawab — ini " +
+                    "belum membuktikan server custom atau " +
+                    "akun salah. Periksa: resolver, " +
+                    "nameserver + public key pasangan " +
+                    "provider, dan akun SSH masih aktif."
             )
             triedLabels.forEach { label ->
                 lines.add(
@@ -937,10 +977,12 @@ class SlowDnsEngine : BaseTunnelEngine() {
                     "belum sampai auth."
             )
             lines.add(
-                "SlowDNS detail: kemungkinan server " +
-                    "custom app lain, resolver diblokir/" +
-                    "dialihkan jaringan, atau pasangan " +
-                    "nameserver + public key beda provider."
+                "SlowDNS detail: kemungkinan parameter " +
+                    "client belum cocok, resolver diblokir/" +
+                    "dialihkan jaringan, pasangan nameserver " +
+                    "+ public key beda provider, atau server " +
+                    "memang hanya cocok app pembuatnya — " +
+                    "belum bisa dibedakan dari log ini."
             )
             lines.add(
                 "SlowDNS detail: yang bisa diperiksa — " +

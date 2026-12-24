@@ -95,11 +95,11 @@ class SlowDnsBatchCTest {
             lines[0]
         )
         assertEquals(
-            "Bisa jadi server SlowDNS ini custom dan " +
-                "hanya cocok dengan app pembuatnya. " +
-                "Periksa juga: resolver, nameserver + " +
-                "public key pasangan provider, dan " +
-                "akun SSH masih aktif.",
+            "Handshake SlowDNS tidak dijawab — ini " +
+                "belum membuktikan server custom atau " +
+                "akun salah. Periksa: resolver, " +
+                "nameserver + public key pasangan " +
+                "provider, dan akun SSH masih aktif.",
             lines[1]
         )
         assertTrue(lines.drop(2).all {
