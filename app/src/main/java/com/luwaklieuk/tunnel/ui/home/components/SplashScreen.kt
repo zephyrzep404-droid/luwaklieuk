@@ -38,8 +38,8 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Splash screen Luwaklieuk v0.2.82 (mock gabungan final
- * disetujui conk): logo mata merah-biru dengan teks putih
+ * Splash screen Luwaklieuk v0.2.83: logo PP nomor 4
+ * emas tua antik persis (mata merah-biru, teks putih
  * melengkung "2026 © aconk&bhod team" di tengah, loading
  * lingkaran FULL EMAS mulai tepat dari BAWAH logo,
  * berjalan mengitari logo searah jarum jam 360 derajat,
@@ -75,17 +75,17 @@ fun SplashScreen(modifier: Modifier = Modifier) {
     }
     val textAlpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
 
-    // Loading full emas saja: gradasi emas tua-terang-muda,
-    // tanpa warna lain mengitari logo (permintaan conk).
+    // Loading full emas tua antik nomor 4 saja,
+    // menyesuaikan gambar PP, tanpa warna lain.
     val goldBrush = remember {
         Brush.sweepGradient(
             listOf(
-                Color(0xFF8A5A00),
-                Color(0xFFFFD65C),
-                Color(0xFFFFF3B0),
-                Color(0xFFB97B00),
-                Color(0xFFFFD65C),
-                Color(0xFF8A5A00)
+                Color(0xFF7A5518),
+                Color(0xFFD8A94E),
+                Color(0xFFE8CF9A),
+                Color(0xFFA87C2E),
+                Color(0xFFD8A94E),
+                Color(0xFF7A5518)
             )
         )
     }
@@ -134,7 +134,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 .background(
                     Brush.radialGradient(
                         listOf(
-                            Color(0xFFCD9114).copy(alpha = 0.34f),
+                            Color(0xFFBE872D).copy(alpha = 0.34f),
                             Color.Transparent
                         )
                     )
@@ -158,7 +158,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                     val arcSize = Size(radius * 2f, radius * 2f)
                     // Jalur samar emas penuh sebagai rel.
                     drawArc(
-                        color = Color(0xFFFFCD50)
+                        color = Color(0xFFD8A94E)
                             .copy(alpha = 0.16f),
                         startAngle = 90f,
                         sweepAngle = 360f,
@@ -212,7 +212,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
 
             Text(
                 text = "LUWAKLIEUK",
-                color = Color(0xFFFFD65C),
+                color = Color(0xFFD8A94E),
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp,
