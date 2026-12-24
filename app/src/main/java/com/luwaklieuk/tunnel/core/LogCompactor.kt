@@ -138,4 +138,4 @@ object LogCompactor {
         "Menunggu engine sesi sebelumnya",
         "Service tidak mengonfirmasi berhenti"
     )
-}}
+}
