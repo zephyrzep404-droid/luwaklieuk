@@ -15,7 +15,10 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import com.luwaklieuk.tunnel.core.LogKind
+import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.TunnelMode
+import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import java.net.Inet4Address
 import java.util.concurrent.CountDownLatch
@@ -66,6 +69,16 @@ object IpRenewLogic {
 
     /** Jeda minimum antar percobaan otomatis saat macet. */
     const val AUTO_COOLDOWN_MS = 10 * 60_000L
+
+    /** Perintah mati dicoba sampai 5x (0.2.67). */
+    const val OFF_ATTEMPTS = 5
+
+    /** Jeda sebelum percobaan mati ke-2..5. */
+    val offRetryDelaysMs = listOf(1_000L, 2_000L, 3_000L, 5_000L)
+
+    fun offDelayBeforeAttempt(attempt: Int): Long =
+        if (attempt <= 1) 0L
+        else offRetryDelaysMs.getOrElse(attempt - 2) { 5_000L }
 
     fun normalizeInterval(minutes: Int): Int =
         if (minutes in intervals) minutes else 28
@@ -189,28 +202,57 @@ object IpRenewStore {
 }
 
 /**
- * Jembatan mesin -> sesi asisten. VoiceInteractionService
- * yang sedang aktif mendaftarkan [sessionStarter];
- * percobaan ganti IP menitipkan satu permintaan lalu
- * menunggu sesi menyelesaikannya (maks 30 detik, tidak
- * menggantung). Sesi mengonsumsi permintaan lewat
+ * Hasil satu perintah Mode Pesawat dari satu sesi
+ * asisten. [detail] sebab tercatat (kelas pengecualian
+ * / nilai sistem tidak berubah), tanpa nilai IP.
+ */
+data class IpRenewCommandResult(
+    val ok: Boolean,
+    val detail: String
+)
+
+/**
+ * Log diagnostik Ganti IP (0.2.67): tahap sesi +
+ * sebab penolakan, supaya kegagalan di HP bisa
+ * dibedakan sebabnya. Tanpa nilai IP/provider.
+ */
+object IpRenewDiag {
+    fun log(message: String) {
+        TunnelLogBus.emit(
+            LogLine("Ganti IP diag: $message", LogKind.PINK)
+        )
+    }
+}
+
+/**
+ * Jembatan mesin -> sesi asisten. Satu permintaan =
+ * satu perintah (nyala ATAU mati) = satu sesi baru
+ * (0.2.67; sesi lama terbukti bisa menyalakan tapi
+ * perintah kedua dari sesi yang sama gagal di HP
+ * conk). VoiceInteractionService mendaftarkan
+ * [sessionStarter]; sesi mengonsumsi permintaan lewat
  * [consumePending] dan melaporkan hasil lewat
  * [PendingRequest.complete].
  */
 object IpRenewAssistantBridge {
-    class PendingRequest {
+    class PendingRequest(
+        val on: Boolean,
+        val label: String
+    ) {
         private val latch = CountDownLatch(1)
-        @Volatile var result: String? = null
+        @Volatile var result: IpRenewCommandResult? = null
             private set
 
-        fun complete(value: String) {
+        fun complete(value: IpRenewCommandResult) {
             if (result == null) {
                 result = value
                 latch.countDown()
             }
         }
 
-        fun awaitResult(timeoutMs: Long): String? {
+        fun awaitResult(
+            timeoutMs: Long
+        ): IpRenewCommandResult? {
             latch.await(timeoutMs, TimeUnit.MILLISECONDS)
             return result
         }
@@ -229,12 +271,30 @@ object IpRenewAssistantBridge {
         return p
     }
 
-    /** Null = sesi asisten tidak bisa dimulai/dijawab. */
-    fun requestCycle(): String? {
-        val starter = sessionStarter ?: return null
-        val request = PendingRequest()
+    /**
+     * Minta satu sesi baru menjalankan satu perintah.
+     * Null = sesi tidak bisa dimulai/dijawab.
+     */
+    fun requestCommand(
+        on: Boolean,
+        label: String
+    ): IpRenewCommandResult? {
+        val starter = sessionStarter
+        if (starter == null) {
+            IpRenewDiag.log(
+                "$label: layanan asisten tidak terdaftar"
+            )
+            return null
+        }
+        val request = PendingRequest(on, label)
         synchronized(this) { pending = request }
         val started = runCatching { starter() }
+            .onFailure { e ->
+                IpRenewDiag.log(
+                    "$label: showSession gagal " +
+                        e.javaClass.simpleName
+                )
+            }
             .getOrDefault(false)
         if (!started) {
             synchronized(this) {
@@ -242,9 +302,14 @@ object IpRenewAssistantBridge {
             }
             return null
         }
-        val result = request.awaitResult(30_000L)
+        val result = request.awaitResult(12_000L)
         synchronized(this) {
             if (pending === request) pending = null
+        }
+        if (result == null) {
+            IpRenewDiag.log(
+                "$label: sesi tidak menjawab 12 detik"
+            )
         }
         return result
     }
@@ -389,13 +454,84 @@ object IpRenewEngine {
     }
 
     /**
-     * Satu percobaan ganti IP lewat sesi asisten.
-     * Memanggil thread harus background (menunggu sesi
-     * + Mode Pesawat 3 detik + IP seluler kembali).
-     * Mengembalikan kalimat hasil jujur untuk UI/log;
-     * IP tidak ditulis ke log, hanya berubah/tidak.
+     * Matikan Mode Pesawat dengan coba ulang (0.2.67):
+     * sampai 5 percobaan, tiap percobaan sesi asisten
+     * baru, jeda 1/2/3/5 detik. Layar terkunci di
+     * tengah tidak menghentikan percobaan. Return
+     * detail sebab terakhir bila tetap gagal.
      */
-    fun attempt(context: Context): String {
+    private fun turnOffWithRetries(
+        context: Context,
+        onProgress: (String, Boolean) -> Unit,
+        recovery: Boolean
+    ): String? {
+        var lastDetail = "nilai sistem tidak berubah"
+        for (n in 1..IpRenewLogic.OFF_ATTEMPTS) {
+            if (!airplaneOn(context)) return null
+            val delay = IpRenewLogic.offDelayBeforeAttempt(n)
+            if (delay > 0) Thread.sleep(delay)
+            if (!airplaneOn(context)) return null
+            onProgress(
+                if (recovery) {
+                    "Memulihkan: mematikan Mode Pesawat " +
+                        "(percobaan $n/" +
+                        "${IpRenewLogic.OFF_ATTEMPTS})…"
+                } else {
+                    "Langkah 3/4: mematikan Mode " +
+                        "Pesawat, sesi baru (percobaan " +
+                        "$n/${IpRenewLogic.OFF_ATTEMPTS})…"
+                },
+                false
+            )
+            IpRenewDiag.log(
+                "mati percobaan $n: kunci layar=" +
+                    "${keyguardLocked(context)}, " +
+                    "nilai sistem menyala=" +
+                    "${airplaneOn(context)}"
+            )
+            val result = IpRenewAssistantBridge.requestCommand(
+                on = false,
+                label = "mati percobaan $n"
+            )
+            if (result?.ok == true || !airplaneOn(context)) {
+                return null
+            }
+            lastDetail = result?.detail
+                ?: "sesi asisten tidak bisa dimulai"
+            IpRenewDiag.log(
+                "mati percobaan $n gagal: $lastDetail"
+            )
+        }
+        return lastDetail
+    }
+
+    private fun waitCellularIp(context: Context): String? {
+        var ip: String? = null
+        var waitedMs = 0L
+        while (waitedMs < 8_000L) {
+            ip = cellularIp(context)
+            if (ip != null) break
+            Thread.sleep(500)
+            waitedMs += 500
+        }
+        return ip
+    }
+
+    /**
+     * Satu percobaan ganti IP lewat sesi asisten
+     * (0.2.67: sesi baru tiap perintah, mati dicoba
+     * ulang 5x, pesawat sudah menyala = pemulihan).
+     * Memanggil thread harus background. [onProgress]
+     * menerima teks langkah + boleh-batal (batal hanya
+     * sebelum pesawat menyala; sesudah menyala app
+     * wajib tetap mencoba mematikan). IP tidak ditulis
+     * ke log, hanya berubah/tidak.
+     */
+    fun attempt(
+        context: Context,
+        onProgress: (String, Boolean) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false }
+    ): String {
         if (!attempting.compareAndSet(false, true)) {
             return "Dilewati: percobaan Ganti IP lain " +
                 "sedang berjalan."
@@ -412,56 +548,116 @@ object IpRenewEngine {
                     "percobaan otomatis tidak jalan. " +
                     "Buka kunci layar lalu coba lagi."
             }
-            if (airplaneOn(context)) {
-                return "Dilewati: Mode Pesawat sedang " +
-                    "menyala, tidak diubah."
+            val recovery = airplaneOn(context)
+            val ipBefore = if (recovery) {
+                null
+            } else {
+                cellularIp(context)
             }
-            val ipBefore = cellularIp(context)
-            val cycle = IpRenewAssistantBridge.requestCycle()
-                ?: return "Gagal: sesi asisten tidak bisa " +
-                    "dimulai di HP ini (asisten terpilih " +
-                    "tapi sesi tidak menjawab). Ganti " +
-                    "manual lewat pengaturan."
-            if (cycle != RESULT_CYCLED) {
-                return cycle
+            if (!recovery) {
+                if (isCancelled()) {
+                    return "Dibatalkan sebelum Mode " +
+                        "Pesawat menyala."
+                }
+                onProgress(
+                    "Langkah 1/4: menyalakan Mode Pesawat…",
+                    true
+                )
+                IpRenewDiag.log(
+                    "nyala: kunci layar=" +
+                        "${keyguardLocked(context)}"
+                )
+                val onResult =
+                    IpRenewAssistantBridge.requestCommand(
+                        on = true, label = "nyala"
+                    )
+                if (onResult?.ok != true &&
+                    !airplaneOn(context)
+                ) {
+                    if (isCancelled()) {
+                        return "Dibatalkan sebelum Mode " +
+                            "Pesawat menyala."
+                    }
+                    val sebab = onResult?.detail
+                        ?: "sesi asisten tidak bisa dimulai"
+                    return "Gagal: HP menolak menyalakan " +
+                        "Mode Pesawat lewat sesi asisten " +
+                        "($sebab). Ganti manual lewat " +
+                        "pengaturan."
+                }
+                onProgress(
+                    "Langkah 2/4: Mode Pesawat menyala, " +
+                        "tunggu 3 detik…",
+                    false
+                )
+                Thread.sleep(3_000)
             }
-            // Tunggu IP seluler kembali sesudah Mode
-            // Pesawat mati (maks 8 detik).
-            var ipAfter: String? = null
-            var waitedMs = 0L
-            while (waitedMs < 8_000L) {
-                ipAfter = cellularIp(context)
-                if (ipAfter != null) break
-                Thread.sleep(500)
-                waitedMs += 500
+            val offFailure = turnOffWithRetries(
+                context, onProgress, recovery
+            )
+            if (offFailure != null) {
+                return "Mode Pesawat menyala tapi gagal " +
+                    "dimatikan lewat sesi asisten " +
+                    "sesudah ${IpRenewLogic.OFF_ATTEMPTS} " +
+                    "percobaan — matikan manual di " +
+                    "pengaturan sekarang. Sebab " +
+                    "tercatat: $offFailure."
             }
+            onProgress(
+                "Langkah 4/4: cek IP seluler kembali…",
+                false
+            )
+            val ipAfter = waitCellularIp(context)
             return when {
+                ipAfter == null && recovery ->
+                    "Mode Pesawat dimatikan, tapi IP " +
+                        "seluler belum kembali terdeteksi. " +
+                        "Cek jaringan seluler lo."
                 ipAfter == null ->
                     "Mode Pesawat dinyalakan 3 detik lalu " +
                         "dimatikan, tapi IP seluler belum " +
                         "kembali terdeteksi. Cek jaringan " +
                         "seluler lo."
+                recovery ->
+                    "Berhasil: Mode Pesawat dimatikan, " +
+                        "IP seluler kembali terdeteksi."
                 ipBefore != null && ipAfter != ipBefore ->
                     "Berhasil: Mode Pesawat sesaat, IP " +
                         "seluler berubah."
                 ipBefore != null ->
                     "Mode Pesawat sesaat selesai, tapi IP " +
-                        "seluler tidak berubah (operator " +
-                        "memberi IP yang sama)."
+                        "seluler tidak berubah."
                 else ->
                     "Mode Pesawat sesaat selesai, IP " +
                         "seluler terdeteksi lagi."
             }
         } catch (e: Exception) {
+            IpRenewDiag.log(
+                "attempt error: " + e.javaClass.simpleName
+            )
+            if (airplaneOn(context)) {
+                // Jangan tinggalkan pesawat menyala
+                // diam-diam: coba matikan dulu.
+                val offFailure = runCatching {
+                    turnOffWithRetries(
+                        context, onProgress, recovery = true
+                    )
+                }.getOrNull()
+                if (offFailure != null) {
+                    return "Mode Pesawat menyala tapi " +
+                        "gagal dimatikan lewat sesi " +
+                        "asisten sesudah " +
+                        "${IpRenewLogic.OFF_ATTEMPTS} " +
+                        "percobaan — matikan manual di " +
+                        "pengaturan sekarang."
+                }
+            }
             return "Gagal: ${e.message ?: e.javaClass.simpleName}. " +
                 "Mode Pesawat tidak berubah."
         } finally {
             attempting.set(false)
         }
     }
-
-    /** Sesi asisten melaporkan siklus selesai persis ini. */
-    const val RESULT_CYCLED = "cycled"
 
     private fun pendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, IpRenewReceiver::class.java)

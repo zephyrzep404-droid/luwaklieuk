@@ -93,7 +93,9 @@ data class ToolsUiState(
     val ipRenewAssistant: String = "",
     val ipRenewCellularIp: String? = null,
     val ipRenewStatus: String = "",
-    val ipRenewRunning: Boolean = false
+    val ipRenewRunning: Boolean = false,
+    val ipRenewProgress: String? = null,
+    val ipRenewCanCancel: Boolean = false
 )
 
 /** Alat Tools yang bisa dibuka langsung dari drawer Home. */
@@ -925,18 +927,48 @@ class ToolsViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(ipRenew = s) }
     }
 
+    @Volatile
+    private var ipRenewCancelRequested = false
+
+    /** Batal hanya sebelum Mode Pesawat menyala. */
+    fun cancelIpRenew() {
+        if (_uiState.value.ipRenewCanCancel) {
+            ipRenewCancelRequested = true
+        }
+    }
+
     fun renewIpNow() {
         if (_uiState.value.ipRenewRunning) return
-        _uiState.update { it.copy(ipRenewRunning = true) }
+        ipRenewCancelRequested = false
+        _uiState.update {
+            it.copy(
+                ipRenewRunning = true,
+                ipRenewProgress = null,
+                ipRenewCanCancel = true
+            )
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
-            val result = IpRenewEngine.attempt(app)
+            val result = IpRenewEngine.attempt(
+                app,
+                onProgress = { text, canCancel ->
+                    _uiState.update {
+                        it.copy(
+                            ipRenewProgress = text,
+                            ipRenewCanCancel = canCancel
+                        )
+                    }
+                },
+                isCancelled = { ipRenewCancelRequested }
+            )
             val s = IpRenewStore.read(app)
                 .copy(lastResult = result)
             IpRenewStore.save(app, s)
             _uiState.update {
                 it.copy(
                     ipRenewRunning = false,
+                    ipRenewProgress = null,
+                    ipRenewCanCancel = false,
                     ipRenew = s,
                     ipRenewAssistant =
                         IpRenewEngine.assistantStatus(app),

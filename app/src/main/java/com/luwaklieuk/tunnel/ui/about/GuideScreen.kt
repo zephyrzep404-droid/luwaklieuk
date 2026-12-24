@@ -226,7 +226,11 @@ private val GUIDE_ENTRIES = listOf(
             "Mati tidak menembak. Mikrofon tidak pernah " +
             "direkam; izin mikrofon di manifest syarat " +
             "pendaftaran asisten dan tidak pernah " +
-            "diminta.",
+            "diminta. Tiap perintah memakai sesi asisten " +
+            "baru dan perintah mematikan dicoba ulang " +
+            "sampai 5 kali; bila Mode Pesawat sudah " +
+            "menyala, tombol Ganti IP berubah jadi " +
+            "mematikan untuk pemulihan.",
         true
     ),
     GuideEntry(

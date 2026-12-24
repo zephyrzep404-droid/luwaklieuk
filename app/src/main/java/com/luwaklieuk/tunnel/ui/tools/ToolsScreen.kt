@@ -261,7 +261,7 @@ fun ToolsScreen(
                 start = 12.dp, end = 12.dp,
                 top = 12.dp, bottom = 20.dp
             ),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // Judul "Tools" ada di header MainActivity, tidak diulang.
         // Hasil rinci tiap alat tampil sekali di kartu notice
@@ -348,7 +348,7 @@ fun ToolsScreen(
         ToolsGroupCard {
             ToolActionRow(
                 label = "Ping Host",
-                caption = "ICMP ke host aktif / 1.1.1.1.",
+                caption = "ICMP host aktif / 1.1.1.1",
                 value = if (state.pingRunning) {
                     "berjalan…"
                 } else {
@@ -360,7 +360,7 @@ fun ToolsScreen(
             ToolRowDivider()
             ToolActionRow(
                 label = "Cek IP Publik",
-                caption = "IP + provider terlihat kini.",
+                caption = "IP + provider kini",
                 value = when {
                     state.ipRunning -> "berjalan…"
                     state.lastIp == "—" -> tr("Cek")
@@ -372,7 +372,7 @@ fun ToolsScreen(
             ToolRowDivider()
             ToolActionRow(
                 label = "Tes DNS",
-                caption = "Query DNS nyata: OK/gagal + ms.",
+                caption = "DNS nyata: OK/gagal + ms",
                 // lastDns rinci tampil di notice; baris cukup
                 // OK/Gagal supaya tidak dobel.
                 value = when {
@@ -403,16 +403,12 @@ fun ToolsScreen(
                         Build.VERSION_CODES.O
                 ) {
                     // H1 point 20: batas disebut jujur.
-                    "Tidak bisa jalan di Android 7 — " +
-                        "hotspot lokal butuh Android 8+."
+"Butuh Android 8+"
                 } else if (state.hotspotStarting) {
-                    "Sedang dinyalakan… ketuk lagi untuk " +
-                        "membatalkan."
+"Sedang dinyalakan… ketuk = batal"
                 } else {
-                    "Internet & tunnel TIDAK dibagikan. " +
-                        "Butuh izin Wi-Fi terdekat " +
-                        "(Android 13+) atau lokasi " +
-                        "(Android 12 ke bawah)."
+"Internet & tunnel TIDAK dibagikan\n" +
+                        "Butuh izin Wi-Fi/lokasi"
                 },
                 checked = state.hotspotEnabled ||
                     state.hotspotStarting,
@@ -455,19 +451,7 @@ fun ToolsScreen(
         ToolsGroupCard {
             ToolSwitchRow(
                 label = "Load Balance",
-                caption = when (state.loadBalance.strategy) {
-                    LoadBalanceStrategy.FAILOVER ->
-                        "Failover A→B: Profil A dulu, " +
-                            "gagal → Profil B sekali."
-                    LoadBalanceStrategy.FASTEST ->
-                        "Tercepat dulu: ping terakhir " +
-                            "lebih kecil dicoba dulu, " +
-                            "gagal → profil lain sekali."
-                    LoadBalanceStrategy.ALTERNATE ->
-                        "Bergantian: giliran A/B tiap " +
-                            "CONNECT, gagal → profil " +
-                            "lain sekali."
-                },
+caption = "Satu profil sekali jalan",
                 checked = state.loadBalance.enabled,
                 onToggle = {
                     viewModel.setLoadBalanceEnabled(
@@ -478,7 +462,7 @@ fun ToolsScreen(
             ToolRowDivider()
             ToolActionRow(
                 label = "Profil A",
-                caption = "Ketuk untuk pilih dari daftar.",
+                caption = "",
                 value = state.loadBalance.profileAId
                     ?.let { state.profileNames[it] }
                     ?: "belum dipilih",
@@ -487,7 +471,7 @@ fun ToolsScreen(
             ToolRowDivider()
             ToolActionRow(
                 label = "Profil B",
-                caption = "Ketuk untuk pilih dari daftar.",
+                caption = "",
                 value = state.loadBalance.profileBId
                     ?.let { state.profileNames[it] }
                     ?: "belum dipilih",
@@ -499,10 +483,16 @@ fun ToolsScreen(
             )
             Text(
                 tr(
-                    "Jujur: dua profil tidak jalan " +
-                        "bersamaan — satu dicoba dulu " +
-                        "sesuai strategi di atas, gagal " +
-                        "baru profil lain dicoba sekali."
+                    when (state.loadBalance.strategy) {
+                        LoadBalanceStrategy.FAILOVER ->
+                            "Failover: A dulu, gagal → B sekali."
+                        LoadBalanceStrategy.FASTEST ->
+                            "Tercepat: ping terkecil dulu, " +
+                                "gagal → profil lain."
+                        LoadBalanceStrategy.ALTERNATE ->
+                            "Bergantian: giliran A/B, " +
+                                "gagal → profil lain."
+                    }
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
@@ -515,18 +505,15 @@ fun ToolsScreen(
         ToolsGroupCard {
             ToolSwitchRow(
                 label = "Bagikan Tunnel",
-                caption = "Proxy SOCKS5 berkode akses " +
-                    "lewat tunnel aktif.",
+caption = "SOCKS5 berkode akses",
                 checked = state.shareEnabled,
                 onToggle = viewModel::toggleShareTunnel
             )
             Text(
                 tr(
-                    "Butuh CONNECTED dulu (OpenVPN tidak " +
-                        "bisa). Siapa pun di jaringan yang " +
-                        "sama yang tahu kode ini bisa " +
-                        "memakai tunnel dan kuota akunmu — " +
-                        "matikan sesudah dipakai."
+"Butuh CONNECTED, bukan OpenVPN. " +
+                        "Kode = pakai tunnel + kuotamu. " +
+                        "Matikan sesudah pakai."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
@@ -561,8 +548,7 @@ fun ToolsScreen(
         ToolsGroupCard {
             ToolActionRow(
                 label = "Diagnostik",
-                caption = "Jaringan, tunnel, IP, DNS, " +
-                    "ping, izin — satu layar.",
+caption = "Jaringan · tunnel · DNS · izin",
                 value = when {
                     state.diagnosticsRunning -> "berjalan…"
                     state.diagnosticsCheckedAtMs != null ->
@@ -575,7 +561,7 @@ fun ToolsScreen(
             state.diagnosticsCheckedAtMs?.let { checkedAt ->
                 Text(
                     tr(
-                        "Dicek pada " +
+"Dicek " +
                             java.text.SimpleDateFormat(
                                 "HH:mm:ss",
                                 java.util.Locale
@@ -583,11 +569,7 @@ fun ToolsScreen(
                             ).format(
                                 java.util.Date(checkedAt)
                             ) +
-                            " — hasil di bawah keadaan saat " +
-                            "itu, bisa basi sesudah " +
-                            "jaringan/tunnel berubah. " +
-                            "Ketuk Cek ulang untuk keadaan " +
-                            "sekarang."
+                            " — bisa basi"
                     ),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp,
@@ -604,50 +586,44 @@ fun ToolsScreen(
             }
         }
 
-        // ----------------------- Ganti IP (0.2.66) ---
+        // ------- Ganti IP (0.2.66, padat 0.2.67) ---
         ToolsSectionTitle("GANTI IP")
         ToolsGroupCard {
-            Text(
-                tr(
-                    "Dapatkan IP seluler baru lewat Mode " +
-                        "Pesawat sebentar."
-                ),
-                color = LuwakTokens.Muted,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-            Text(
-                tr(
-                    "IP seluler: " +
-                        (state.ipRenewCellularIp
-                            ?: "tidak terdeteksi")
-                ),
-                color = LuwakTokens.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 6.dp)
-            )
-            Text(
-                tr(state.ipRenewStatus),
-                color = if (state.ipRenewStatus == "Siap.") {
-                    LuwakTokens.Cyan
+            val airplaneNow =
+                state.ipRenewStatus ==
+                    "Mode Pesawat sedang menyala."
+            val assistantActive =
+                state.ipRenewAssistant.contains("aktif sebagai")
+            ToolActionRow(
+                label = "IP seluler",
+                caption = if (assistantActive) {
+                    "Asisten aktif"
                 } else {
-                    LuwakTokens.Muted
+                    "Asisten belum aktif"
                 },
-                fontSize = 12.sp
-            )
-            Text(
-                tr(state.ipRenewAssistant),
-                color = LuwakTokens.White,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 4.dp)
+                value = (state.ipRenewCellularIp
+                    ?: tr("tidak terdeteksi")) +
+                    " · " + tr(state.ipRenewStatus),
+                enabled = false,
+                showChevron = false,
+                onClick = {}
             )
             ToolRowDivider()
             ToolActionRow(
-                label = "Ganti IP sekarang",
-                caption = "Satu percobaan Mode Pesawat " +
-                    "3 detik lewat sesi asisten, hasil " +
-                    "disebut apa adanya.",
+                label = if (airplaneNow &&
+                    !state.ipRenewRunning
+                ) {
+                    "Matikan Mode Pesawat sekarang"
+                } else {
+                    "Ganti IP sekarang"
+                },
+                caption = if (airplaneNow &&
+                    !state.ipRenewRunning
+                ) {
+                    "Mode Pesawat sedang menyala"
+                } else {
+                    "Mode Pesawat sesaat via asisten"
+                },
                 value = if (state.ipRenewRunning) {
                     "berjalan…"
                 } else {
@@ -656,16 +632,34 @@ fun ToolsScreen(
                 enabled = !state.ipRenewRunning,
                 onClick = viewModel::renewIpNow
             )
+            state.ipRenewProgress?.let { progress ->
+                Text(
+                    tr(progress),
+                    color = LuwakTokens.Cyan,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            if (state.ipRenewRunning &&
+                state.ipRenewCanCancel
+            ) {
+                Text(
+                    tr("Batalkan"),
+                    color = LuwakTokens.Pink,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clickable {
+                            viewModel.cancelIpRenew()
+                        }
+                        .padding(vertical = 4.dp)
+                )
+            }
             ToolRowDivider()
             ToolActionRow(
-                label = "Atur aplikasi asisten digital",
-                caption = "Pilih Luwaklieuk sebagai asisten " +
-                    "digital. Memilihnya menggantikan " +
-                    "asisten lama lo.",
-                value = if (state.ipRenewAssistant.contains(
-                        "aktif sebagai"
-                    )
-                ) {
+                label = "Atur asisten digital",
+                caption = "Menggantikan asisten lama",
+                value = if (assistantActive) {
                     "Aktif"
                 } else {
                     "Atur"
@@ -683,9 +677,8 @@ fun ToolsScreen(
             )
             ToolRowDivider()
             ToolActionRow(
-                label = "Buka Pengaturan Mode Pesawat",
-                caption = "Jalur manual bila HP menolak " +
-                    "cara otomatis.",
+                label = "Pengaturan Mode Pesawat",
+                caption = "Jalur manual",
                 value = "Buka",
                 onClick = {
                     runCatching {
@@ -704,13 +697,10 @@ fun ToolsScreen(
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
-        }
-
-        ToolsSectionTitle("GANTI IP OTOMATIS SAAT KONEKSI MACET")
-        ToolsGroupCard {
+            ToolsSubTitle("OTOMATIS SAAT MACET")
             ToolSwitchRow(
-                label = "SlowDNS (SSH dan Xray)",
-                caption = "Kelompok SlowDNS saja.",
+                label = "SlowDNS",
+                caption = "SSH + Xray via SlowDNS",
                 checked = state.ipRenew.autoSlowDns,
                 onToggle = {
                     viewModel.setIpRenewAuto(
@@ -723,7 +713,7 @@ fun ToolsScreen(
             ToolRowDivider()
             ToolSwitchRow(
                 label = "SSH tanpa SlowDNS",
-                caption = "SSH Direct/Websocket/SSL-TLS/Payload.",
+                caption = "Direct/WS/TLS/Payload",
                 checked = state.ipRenew.autoSsh,
                 onToggle = {
                     viewModel.setIpRenewAuto(
@@ -736,7 +726,7 @@ fun ToolsScreen(
             ToolRowDivider()
             ToolSwitchRow(
                 label = "Xray tanpa SlowDNS",
-                caption = "Mode V2Ray saja.",
+                caption = "V2Ray saja",
                 checked = state.ipRenew.autoXray,
                 onToggle = {
                     viewModel.setIpRenewAuto(
@@ -748,32 +738,21 @@ fun ToolsScreen(
             )
             Text(
                 tr(
-                    "Jika sambung ulang gagal dan jaringan " +
-                        "seluler masih macet, Luwaklieuk " +
-                        "mencoba Mode Pesawat sebentar, " +
-                        "maksimal sekali per 10 menit. " +
-                        "Syarat: Sambung Ulang Otomatis " +
-                        "aktif, Luwaklieuk dipilih sebagai " +
-                        "asisten digital, dan kunci layar " +
-                        "dibuka."
+                    "Syarat: sambung ulang otomatis + " +
+                        "asisten + layar terbuka. " +
+                        "Maks 1×/10 mnt."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
-                modifier = Modifier.padding(top = 6.dp)
+                modifier = Modifier.padding(top = 4.dp)
             )
-        }
-
-        ToolsSectionTitle("GANTI IP TERJADWAL")
-        ToolsGroupCard {
+            ToolsSubTitle("TERJADWAL")
             var scheduleMenuOpen by remember {
                 mutableStateOf(false)
             }
             ToolActionRow(
                 label = "Ganti IP terjadwal",
-                caption = "Ganti IP berkala supaya koneksi " +
-                    "tetap lancar. Jadwal boleh bergeser " +
-                    "demi baterai, dipasang ulang sesudah " +
-                    "HP restart (kecuali force stop).",
+                caption = "Berkala, boleh bergeser (baterai)",
                 value = if (state.ipRenew.scheduled) {
                     tr(
                         "${state.ipRenew.scheduleMinutes} menit"
@@ -814,7 +793,7 @@ fun ToolsScreen(
             ) {
                 Text(
                     tr(
-                        "Percobaan berikutnya sekitar " +
+                        "Berikutnya ±" +
                             java.text.SimpleDateFormat(
                                 "HH:mm",
                                 java.util.Locale.getDefault()
@@ -822,8 +801,7 @@ fun ToolsScreen(
                                 java.util.Date(
                                     state.ipRenew.nextAtMs
                                 )
-                            ) +
-                            " (boleh bergeser demi baterai)."
+                            )
                     ),
                     color = LuwakTokens.Muted,
                     fontSize = 11.sp,
@@ -832,18 +810,13 @@ fun ToolsScreen(
             }
             Text(
                 tr(
-                    "Risiko: memilih Luwaklieuk sebagai " +
-                        "asisten menggantikan asisten lama " +
-                        "lo. Kunci layar harus dibuka untuk " +
-                        "percobaan otomatis. Koneksi putus " +
-                        "sesaat dan tunnel reconnect. IP " +
-                        "baru tidak dijamin berbeda, " +
-                        "tergantung operator. Mikrofon " +
-                        "tidak pernah direkam."
+                    "Koneksi putus sesaat · IP tak " +
+                        "dijamin beda · mikrofon tak " +
+                        "direkam."
                 ),
                 color = LuwakTokens.Muted,
                 fontSize = 11.sp,
-                modifier = Modifier.padding(top = 6.dp)
+                modifier = Modifier.padding(top = 4.dp)
             )
             Text(
                 tr(
@@ -895,7 +868,7 @@ fun ToolsScreen(
         ToolsGroupCard {
             ToolActionRow(
                 label = "Bersihkan Cache",
-                caption = "Cache Luwaklieuk saja, hasil KB.",
+                caption = "Cache Luwaklieuk saja",
                 value = if (state.cacheRunning) {
                     "berjalan…"
                 } else {
@@ -911,35 +884,11 @@ fun ToolsScreen(
         // selama ini tidak dijelaskan di mana pun.
         ToolsSectionTitle("TILE QUICK SETTINGS")
         ToolsGroupCard {
-            Text(
-                tr(
-                    "Luwaklieuk punya tile di panel Quick " +
-                        "Settings (panel geser dari atas " +
-                        "layar). Tile tidak terpasang " +
-                        "otomatis — tambahkan sendiri lewat " +
-                        "Edit panel Quick Settings, cari " +
-                        "Luwaklieuk."
-                ),
-                color = LuwakTokens.White,
-                fontSize = 12.sp,
+            ToolRowTexts(
+                label = "Tile Quick Settings",
+                caption = "Ketuk = buka app, bukan CONNECT\n" +
+                    "Tambah manual via Edit panel QS",
                 modifier = Modifier.padding(vertical = 4.dp)
-            )
-            Text(
-                tr(
-                    "Ketuk tile hanya MEMBUKA aplikasi, " +
-                        "bukan CONNECT/DISCONNECT — izin " +
-                        "VPN dari sistem dan pilihan " +
-                        "konfig/mode ada di dalam aplikasi, " +
-                        "jadi tile tidak pura-pura jadi " +
-                        "tombol toggle. Warna tile (dan " +
-                        "tulisannya di Android 10+) " +
-                        "mengikuti status nyata: " +
-                        "aktif = terhubung, tidak aktif = " +
-                        "terputus."
-                ),
-                color = LuwakTokens.Muted,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(bottom = 4.dp)
             )
         }
     }
@@ -1038,6 +987,19 @@ private fun ToolsSectionTitle(title: String) {
     )
 }
 
+/** Subjudul kecil di dalam kartu Utilitas (0.2.67). */
+@Composable
+private fun ToolsSubTitle(title: String) {
+    Text(
+        tr(title),
+        color = LuwakTokens.Gold,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+    )
+}
+
 /** Kartu kelompok Utilitas (0.1.96): garis emas memudar
  * hanya di kartu, baris di dalam dipisah garis tipis —
  * pola yang sama dengan drawer/konfig ringkas. */
@@ -1051,7 +1013,7 @@ private fun ToolsGroupCard(
             .clip(RoundedCornerShape(LuwakTokens.ChipRadius))
             .background(LuwakTokens.Card)
             .goldCornerLines(LuwakTokens.ChipRadius)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         content()
     }
@@ -1080,12 +1042,12 @@ private fun ToolRowTexts(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Text(
+        if (caption.isNotEmpty()) Text(
             tr(caption),
             color = LuwakTokens.Muted,
             fontSize = 11.sp,
-            // 0.2.17: caption keselamatan terbaca penuh.
-            maxLines = 3,
+            // 0.2.67: keterangan padat maks 2 baris.
+            maxLines = 2,
             softWrap = true
         )
     }
@@ -1104,7 +1066,7 @@ private fun ToolSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 40.dp)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1146,12 +1108,13 @@ private fun ToolActionRow(
     caption: String,
     value: String?,
     enabled: Boolean = true,
+    showChevron: Boolean = true,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 40.dp)
             .clickable(enabled = enabled) { onClick() }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1173,11 +1136,11 @@ private fun ToolActionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .widthIn(max = 110.dp)
+                    .widthIn(max = 150.dp)
                     .padding(end = 4.dp)
             )
         }
-        Text(
+        if (showChevron) Text(
             "›",
             color = LuwakTokens.Muted,
             fontSize = 16.sp

@@ -12,7 +12,11 @@ import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import com.luwaklieuk.tunnel.MainActivity
 import com.luwaklieuk.tunnel.core.tools.IpRenewAssistantBridge
+import com.luwaklieuk.tunnel.core.tools.IpRenewCommandResult
+import com.luwaklieuk.tunnel.core.tools.IpRenewDiag
 import com.luwaklieuk.tunnel.core.tools.IpRenewEngine
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Pendaftaran asisten digital Luwaklieuk (0.2.66).
@@ -38,8 +42,15 @@ class LuwakAssistantService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         IpRenewAssistantBridge.sessionStarter = {
-            showSession(Bundle(), 0)
-            true
+            runCatching {
+                showSession(Bundle(), 0)
+                true
+            }.onFailure { e ->
+                IpRenewDiag.log(
+                    "showSession gagal: " +
+                        e.javaClass.simpleName
+                )
+            }.getOrDefault(false)
         }
     }
 
@@ -63,6 +74,24 @@ class LuwakAssistantSession(
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    @Volatile
+    private var label: String = "sesi"
+
+    override fun onShow(args: Bundle?, showFlags: Int) {
+        super.onShow(args, showFlags)
+        IpRenewDiag.log("$label: sesi tampil")
+    }
+
+    override fun onHide() {
+        IpRenewDiag.log("$label: sesi sembunyi")
+        super.onHide()
+    }
+
+    override fun onFinish() {
+        IpRenewDiag.log("$label: sesi selesai")
+        super.onFinish()
+    }
+
     override fun onCreate() {
         super.onCreate()
         val request = IpRenewAssistantBridge.consumePending()
@@ -81,13 +110,19 @@ class LuwakAssistantSession(
             finish()
             return
         }
+        label = request.label
+        IpRenewDiag.log("$label: sesi dibuat")
         Thread {
-            val result = runCatching { cycleAirplane() }
-                .getOrElse { e ->
-                    "Gagal: sesi asisten error " +
-                        "(${e.message ?: e.javaClass.simpleName}). " +
-                        "Mode Pesawat tidak berubah."
-                }
+            val result = runCatching {
+                requestAirplane(request.on)
+            }.getOrElse { e ->
+                IpRenewCommandResult(
+                    ok = IpRenewEngine.airplaneOn(service) ==
+                        request.on,
+                    detail = "error sesi " +
+                        e.javaClass.simpleName
+                )
+            }
             request.complete(result)
             mainHandler.post { runCatching { finish() } }
         }.apply {
@@ -97,52 +132,64 @@ class LuwakAssistantSession(
     }
 
     /**
-     * Nyalakan Mode Pesawat lewat activity sistem,
-     * verifikasi nilai sistem berubah, tunggu 3 detik,
-     * matikan lagi, verifikasi. Return
-     * [IpRenewEngine.RESULT_CYCLED] hanya bila dua-duanya
-     * terbukti; selain itu kalimat gagal jujur.
+     * Satu perintah saja per sesi (0.2.67): kirim
+     * ACTION_VOICE_CONTROL_AIRPLANE_MODE, pengecualian
+     * startVoiceActivity dicatat kelasnya (tidak
+     * ditelan), lalu verifikasi nilai sistem maks
+     * 4 detik.
      */
-    private fun cycleAirplane(): String {
-        if (!requestAirplane(true)) {
-            return "Gagal: HP menolak menyalakan Mode " +
-                "Pesawat lewat sesi asisten (nilai sistem " +
-                "tidak berubah). Ganti manual lewat " +
-                "pengaturan."
-        }
-        Thread.sleep(3_000)
-        if (!requestAirplane(false)) {
-            return "Mode Pesawat menyala tapi gagal " +
-                "dimatikan lewat sesi asisten — matikan " +
-                "manual di pengaturan sekarang."
-        }
-        return IpRenewEngine.RESULT_CYCLED
-    }
-
-    private fun requestAirplane(on: Boolean): Boolean {
+    private fun requestAirplane(
+        on: Boolean
+    ): IpRenewCommandResult {
         val intent = Intent(
             Settings.ACTION_VOICE_CONTROL_AIRPLANE_MODE
         ).putExtra(Settings.EXTRA_AIRPLANE_MODE_ENABLED, on)
-        val started = runCatching {
-            mainHandler.post {
-                runCatching {
-                    startVoiceActivity(intent)
-                }
+        val sent = CountDownLatch(1)
+        var sendError: String? = null
+        mainHandler.post {
+            try {
+                startVoiceActivity(intent)
+                IpRenewDiag.log(
+                    "$label: perintah terkirim " +
+                        "(nyala=$on)"
+                )
+            } catch (e: Exception) {
+                sendError = e.javaClass.simpleName
+                IpRenewDiag.log(
+                    "$label: startVoiceActivity ditolak " +
+                        e.javaClass.simpleName
+                )
+            } finally {
+                sent.countDown()
             }
-            true
-        }.getOrDefault(false)
-        if (!started) return false
-        // Activity sistem mengubah nilai secara async;
-        // tunggu bukti nilai sistem, maks 6 detik.
+        }
+        sent.await(2, TimeUnit.SECONDS)
         var waitedMs = 0L
-        while (waitedMs < 6_000L) {
+        while (waitedMs < 4_000L) {
             if (IpRenewEngine.airplaneOn(service) == on) {
-                return true
+                IpRenewDiag.log(
+                    "$label: nilai sistem sesuai " +
+                        "(nyala=$on)"
+                )
+                return IpRenewCommandResult(
+                    ok = true, detail = "terverifikasi"
+                )
             }
             Thread.sleep(250)
             waitedMs += 250
         }
-        return IpRenewEngine.airplaneOn(service) == on
+        val ok = IpRenewEngine.airplaneOn(service) == on
+        IpRenewDiag.log(
+            "$label: verifikasi akhir nyala=" +
+                "${IpRenewEngine.airplaneOn(service)} " +
+                "target=$on"
+        )
+        return IpRenewCommandResult(
+            ok = ok,
+            detail = sendError?.let {
+                "startVoiceActivity ditolak $it"
+            } ?: "nilai sistem tidak berubah"
+        )
     }
 }
 

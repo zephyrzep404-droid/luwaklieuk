@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 266
-        versionName = "0.2.66" // Batch Ganti IP: asisten resmi + toggle kelompok + dropdown terjadwal
+        versionCode = 267
+        versionName = "0.2.67" // Batch Ganti IP sesi baru + Utilitas simpel
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

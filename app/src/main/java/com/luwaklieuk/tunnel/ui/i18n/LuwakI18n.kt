@@ -38,6 +38,26 @@ object LuwakI18n {
                 return "$angka min"
             }
         }
+        Regex("^Dicek (.+) — bisa basi$").matchEntire(text)?.let {
+            return "Checked ${it.groupValues[1]} — may be stale"
+        }
+        Regex("^Berikutnya ±(.+)$").matchEntire(text)?.let {
+            return "Next ±${it.groupValues[1]}"
+        }
+        Regex("^Langkah (\\d/4): (.+)$").matchEntire(text)?.let {
+            return "Step ${it.groupValues[1]}: " +
+                tr(it.groupValues[2])
+        }
+        Regex("^mematikan Mode Pesawat, sesi baru \\(percobaan (\\d/\\d)\\)…$")
+            .matchEntire(text)?.let {
+                return "turning Airplane Mode off, new " +
+                    "session (attempt ${it.groupValues[1]})…"
+            }
+        Regex("^Memulihkan: mematikan Mode Pesawat \\(percobaan (\\d/\\d)\\)…$")
+            .matchEntire(text)?.let {
+                return "Recovering: turning Airplane Mode " +
+                    "off (attempt ${it.groupValues[1]})…"
+            }
         if (text.startsWith("Hasil terakhir: ")) {
             return "Last result: " + tr(text.removePrefix("Hasil terakhir: "))
         }
@@ -1459,6 +1479,47 @@ object LuwakI18n {
         "Mati" to "Off",
         "Risiko: memilih Luwaklieuk sebagai asisten menggantikan asisten lama lo. Kunci layar harus dibuka untuk percobaan otomatis. Koneksi putus sesaat dan tunnel reconnect. IP baru tidak dijamin berbeda, tergantung operator. Mikrofon tidak pernah direkam." to "Risks: choosing Luwaklieuk as assistant replaces your previous assistant. The screen must be unlocked for automatic attempts. The connection drops briefly and the tunnel reconnects. The new IP is not guaranteed different; it depends on the carrier. The microphone is never recorded.",
         "Ganti IP & asisten digital" to "IP change & digital assistant",
+        "ICMP host aktif / 1.1.1.1" to "ICMP to active host / 1.1.1.1",
+        "IP + provider kini" to "Current IP + provider",
+        "DNS nyata: OK/gagal + ms" to "Real DNS: OK/fail + ms",
+        "Butuh Android 8+" to "Needs Android 8+",
+        "Sedang dinyalakan… ketuk = batal" to "Turning on… tap = cancel",
+        "Internet & tunnel TIDAK dibagikan\nButuh izin Wi-Fi/lokasi" to "Internet & tunnel NOT shared\nNeeds Wi-Fi/location permission",
+        "Satu profil sekali jalan" to "One profile at a time",
+        "Failover: A dulu, gagal → B sekali." to "Failover: A first, fail → B once.",
+        "Tercepat: ping terkecil dulu, gagal → profil lain." to "Fastest: smallest ping first, fail → other profile.",
+        "Bergantian: giliran A/B, gagal → profil lain." to "Alternate: A/B turns, fail → other profile.",
+        "SOCKS5 berkode akses" to "SOCKS5 with access code",
+        "Butuh CONNECTED, bukan OpenVPN. Kode = pakai tunnel + kuotamu. Matikan sesudah pakai." to "Needs CONNECTED, not OpenVPN. Code = use your tunnel + quota. Turn off after use.",
+        "Jaringan · tunnel · DNS · izin" to "Network · tunnel · DNS · permissions",
+        "IP seluler" to "Mobile IP",
+        "Asisten aktif" to "Assistant active",
+        "Asisten belum aktif" to "Assistant not active",
+        "Mode Pesawat sesaat via asisten" to "Brief airplane mode via assistant",
+        "Matikan Mode Pesawat sekarang" to "Turn Airplane Mode off now",
+        "Atur asisten digital" to "Set digital assistant",
+        "Menggantikan asisten lama" to "Replaces your old assistant",
+        "Pengaturan Mode Pesawat" to "Airplane Mode settings",
+        "Jalur manual" to "Manual path",
+        "OTOMATIS SAAT MACET" to "AUTO WHEN STUCK",
+        "TERJADWAL" to "SCHEDULED",
+        "SlowDNS" to "SlowDNS",
+        "SSH + Xray via SlowDNS" to "SSH + Xray via SlowDNS",
+        "Direct/WS/TLS/Payload" to "Direct/WS/TLS/Payload",
+        "V2Ray saja" to "V2Ray only",
+        "Syarat: sambung ulang otomatis + asisten + layar terbuka. Maks 1×/10 mnt." to "Needs: auto-reconnect + assistant + screen unlocked. Max 1×/10 min.",
+        "Berkala, boleh bergeser (baterai)" to "Periodic, may shift (battery)",
+        "Koneksi putus sesaat · IP tak dijamin beda · mikrofon tak direkam." to "Brief disconnect · IP may stay the same · mic never recorded.",
+        "Cache Luwaklieuk saja" to "Luwaklieuk cache only",
+        "Tile Quick Settings" to "Quick Settings tile",
+        "Ketuk = buka app, bukan CONNECT\nTambah manual via Edit panel QS" to "Tap = open app, not CONNECT\nAdd manually via QS Edit",
+        "menyalakan Mode Pesawat…" to "turning Airplane Mode on…",
+        "Mode Pesawat menyala, tunggu 3 detik…" to "Airplane Mode on, wait 3 seconds…",
+        "cek IP seluler kembali…" to "checking mobile IP is back…",
+        "Berhasil: Mode Pesawat sesaat, IP seluler berubah." to "Done: brief Airplane Mode, mobile IP changed.",
+        "Mode Pesawat sesaat selesai, tapi IP seluler tidak berubah." to "Brief Airplane Mode done, but the mobile IP did not change.",
+        "Berhasil: Mode Pesawat dimatikan, IP seluler kembali terdeteksi." to "Done: Airplane Mode turned off, mobile IP detected again.",
+        "Dibatalkan sebelum Mode Pesawat menyala." to "Cancelled before Airplane Mode turned on.",
         "TILE QUICK SETTINGS" to "QUICK SETTINGS TILE",
         "Failover A→B: Profil A dulu, gagal → Profil B sekali." to "Failover A→B: Profile A first; if it fails, Profile B once.",
         "Tercepat dulu: ping terakhir lebih kecil dicoba dulu, gagal → profil lain sekali." to "Fastest first: the smaller last ping is tried first; if it fails, the other profile once.",

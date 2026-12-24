@@ -67,6 +67,24 @@ class IpRenewLogicTest {
     }
 
     @Test
+    fun `jeda coba ulang mati 1 2 3 5 detik`() {
+        assertEquals(5, IpRenewLogic.OFF_ATTEMPTS)
+        assertEquals(0L, IpRenewLogic.offDelayBeforeAttempt(1))
+        assertEquals(
+            1_000L, IpRenewLogic.offDelayBeforeAttempt(2)
+        )
+        assertEquals(
+            2_000L, IpRenewLogic.offDelayBeforeAttempt(3)
+        )
+        assertEquals(
+            3_000L, IpRenewLogic.offDelayBeforeAttempt(4)
+        )
+        assertEquals(
+            5_000L, IpRenewLogic.offDelayBeforeAttempt(5)
+        )
+    }
+
+    @Test
     fun `kelompok mode SlowDNS menang atas SSH dan Xray`() {
         assertEquals(
             IpRenewGroup.SLOW_DNS,
