@@ -154,21 +154,21 @@ class LuwakAssistantSession(
 class LuwakRecognitionService : RecognitionService() {
 
     override fun onStartListening(
-        recognizerIntent: Intent?,
-        listener: Callback?
+        recognizerIntent: Intent,
+        listener: Callback
     ) {
         runCatching {
-            listener?.error(
+            listener.error(
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS
             )
         }
     }
 
-    override fun onCancel(listener: Callback?) {
+    override fun onCancel(listener: Callback) {
         // Tidak ada sesi dengar yang berjalan.
     }
 
-    override fun onStopListening(listener: Callback?) {
+    override fun onStopListening(listener: Callback) {
         // Tidak ada sesi dengar yang berjalan.
     }
 }
