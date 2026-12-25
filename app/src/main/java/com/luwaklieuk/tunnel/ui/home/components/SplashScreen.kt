@@ -38,7 +38,7 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Splash screen Luwaklieuk v0.2.85 varian B: logo diam full, tiga ring emas berputar ritme 3 Hidup
+ * Splash screen Luwaklieuk v0.2.86 varian B: logo diam full, tiga ring emas berputar ritme 3 Hidup
  * emas tua antik persis (mata merah-biru, teks putih
  * melengkung "2026 © aconk&bhod team" di tengah,
  * background transparan bergradasi tanpa bayangan
@@ -162,25 +162,18 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                     animate = coinAnimationsEnabled()
                 )
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 5.5.dp.toPx()
-                    val radius = 144.4.dp.toPx()
+                    val stroke = 4.1.dp.toPx()
+                    val radius = 140.8.dp.toPx()
                     val c = center
                     val topLeft = Offset(c.x - radius, c.y - radius)
                     val arcSize = Size(radius * 2f, radius * 2f)
                     drawArc(
-                        color = Color(0xFFD4A03C).copy(alpha = 0.16f),
+                        color = Color(0xFFB98A3E).copy(alpha = 0.18f),
                         startAngle = 90f, sweepAngle = 360f,
                         useCenter = false, topLeft = topLeft,
                         size = arcSize,
                         style = Stroke(width = stroke, cap = StrokeCap.Round)
                     )
-                    drawArc(
-                        brush = goldBrush, startAngle = 90f,
-                        sweepAngle = 360f * p, useCenter = false,
-                        topLeft = topLeft, size = arcSize, alpha = 0.35f,
-                        style = Stroke(
-                            width = stroke * 2.2f, cap = StrokeCap.Round
-                        )
                     )
                     drawArc(
                         brush = goldBrush, startAngle = 90f,
@@ -190,7 +183,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                     )
                     val angle = Math.toRadians((90f + 360f * p).toDouble())
                     drawCircle(
-                        color = Color(0xFFF2C14E), radius = 4.6.dp.toPx(),
+                        color = Color(0xFFE8CF9A), radius = 3.7.dp.toPx(),
                         center = Offset(
                             c.x + radius * kotlin.math.cos(angle).toFloat(),
                             c.y + radius * kotlin.math.sin(angle).toFloat()
