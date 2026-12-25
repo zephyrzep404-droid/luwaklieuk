@@ -24,6 +24,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,6 +94,19 @@ fun RingLogoArt(
             painter = painterResource(R.drawable.luwak_logo_emblem),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            // Warna persis mock splash A: gambar emblem
+            // yang sama + filter mock contrast 1,08,
+            // saturate 0,96, brightness 1,02.
+            colorFilter = ColorFilter.colorMatrix(
+                ColorMatrix(
+                    floatArrayOf(
+                        1.067f, 0.032f, 0.003f, 0f, -10f,
+                        0.009f, 1.080f, 0.003f, 0f, -10f,
+                        0.009f, 0.032f, 1.062f, 0f, -10f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+            ),
             modifier = Modifier.size(logoSize)
                 .graphicsLayer {
                     shape = CircleShape; clip = true
