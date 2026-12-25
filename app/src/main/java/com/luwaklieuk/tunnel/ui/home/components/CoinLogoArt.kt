@@ -1,7 +1,7 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
 import android.provider.Settings
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -11,12 +11,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -26,6 +24,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -33,7 +33,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.luwaklieuk.tunnel.R
-import kotlin.math.abs
 
 @Composable
 internal fun coinAnimationsEnabled(): Boolean {
@@ -46,170 +45,125 @@ internal fun coinAnimationsEnabled(): Boolean {
     }
 }
 
+enum class RingLogoVariant { B, C }
+
 /**
- * v0.2.84 mock A disetujui conk: logo koin logam
- * realistis hidup. TANPA bintang, TANPA kilau putih
- * berjalan. Koin miring kiri-kanan +-14 derajat,
- * siklus 7 detik bolak-balik, naik-turun halus,
- * ketebalan sisi gelap-emas, kubah cahaya TETAP
- * kiri-atas (logo bergerak di bawah cahaya),
- * bayangan lantai bergeser berlawanan arah, kedua
- * mata merah-biru lebih menyala bergantian bernapas.
- * Fase dibaca di graphicsLayer/Canvas saja.
+ * v0.2.85 mock disetujui conk: logo DIAM FULL,
+ * hanya tiga ring berputar di tempat, ritme 3 Hidup
+ * (dalam 12 detik searah jarum jam, tengah 18 detik
+ * berlawanan, luar 24 detik searah jarum jam).
+ * Varian B = tiga ring full emas (splash).
+ * Varian C = ring tengah aksen merah-cyan (banner).
+ * TANPA warna tambahan/glow mata, TANPA bintang,
+ * TANPA kilau putih berjalan, TANPA garis kecil.
+ * Fase dibaca di Canvas saja.
  */
 @Composable
-fun CoinLogoArt(size: Dp, animate: Boolean, modifier: Modifier = Modifier) {
-    val tiltState: State<Float> = if (animate) {
-        val tr = rememberInfiniteTransition(label = "koinMiring")
-        tr.animateFloat(
-            initialValue = -1f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(7000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ), label = "koinMiringPhase"
-        )
-    } else remember { mutableFloatStateOf(0f) }
-    val eyeState: State<Float> = if (animate) {
-        val tr = rememberInfiniteTransition(label = "mataMenyala")
-        tr.animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(3600, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ), label = "mataMenyalaPhase"
-        )
-    } else remember { mutableFloatStateOf(0.7f) }
-    val breatheState: State<Float> = if (animate) {
-        val tr = rememberInfiniteTransition(label = "kubahNapas")
-        tr.animateFloat(
-            initialValue = 0.82f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(5200, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ), label = "kubahNapasPhase"
-        )
-    } else remember { mutableFloatStateOf(0.9f) }
+fun RingLogoArt(
+    stageSize: Dp,
+    logoSize: Dp,
+    ringRadii: List<Dp>,
+    variant: RingLogoVariant,
+    animate: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val inner: State<Float> = if (animate) {
+        val tr = rememberInfiniteTransition(label = "ringDalam")
+        tr.animateFloat(0.95f, 1.95f, infiniteRepeatable(
+            tween(12000, easing = LinearEasing), RepeatMode.Restart),
+            label = "ringDalamPhase")
+    } else remember { mutableFloatStateOf(0.95f) }
+    val middle: State<Float> = if (animate) {
+        val tr = rememberInfiniteTransition(label = "ringTengah")
+        tr.animateFloat(0.9028f, 1.9028f, infiniteRepeatable(
+            tween(18000, easing = LinearEasing), RepeatMode.Restart),
+            label = "ringTengahPhase")
+    } else remember { mutableFloatStateOf(0.9028f) }
+    val outer: State<Float> = if (animate) {
+        val tr = rememberInfiniteTransition(label = "ringLuar")
+        tr.animateFloat(0.8472f, 1.8472f, infiniteRepeatable(
+            tween(24000, easing = LinearEasing), RepeatMode.Restart),
+            label = "ringLuarPhase")
+    } else remember { mutableFloatStateOf(0.8472f) }
+    val scale = stageSize / 372.dp
 
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        // Bayangan lantai: bergeser berlawanan miring.
-        Canvas(Modifier.size(size)) {
-            val t = tiltState.value
-            val w = this.size.width * 0.76f
-            val h = this.size.height * 0.12f
-            val cx = center.x - t * this.size.width * 0.035f
-            val cy = this.size.height * 0.985f
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.85f),
-                        Color.Transparent
-                    ),
-                    center = Offset(cx, cy), radius = w / 2f
-                ),
-                topLeft = Offset(cx - w / 2f, cy - h / 2f),
-                size = Size(w, h)
-            )
-        }
-        // Ketebalan koin: dua lapis sisi gelap-emas
-        // di bawah muka, ikut miring bersama muka.
-        Box(
-            Modifier.size(size).graphicsLayer {
-                val t = tiltState.value
-                val mid = 1f - abs(t)
-                rotationY = 14f * t
-                rotationX = 8f - 11f * mid
-                translationY = (3f - 7f * mid) * density
-                scaleX = 1f + 0.014f * mid
-                scaleY = 1f + 0.014f * mid
-                cameraDistance = 900f * density / 2.6f
-            },
-            contentAlignment = Alignment.Center
-        ) {
-            Canvas(Modifier.size(size).offset(y = size * 0.025f)) {
-                drawCircle(
-                    brush = Brush.sweepGradient(
-                        listOf(
-                            Color(0xFF2A1A05), Color(0xFF8A5D18),
-                            Color(0xFFE8BD62), Color(0xFF5C3D0D),
-                            Color(0xFF1D1204), Color(0xFF7A5214),
-                            Color(0xFFD9AB4C), Color(0xFF2A1A05)
-                        ), center = center
-                    ), radius = this.size.minDimension / 2f, center = center
-                )
-            }
-            Canvas(Modifier.size(size).offset(y = size * 0.014f)) {
-                drawCircle(
-                    brush = Brush.sweepGradient(
-                        listOf(
-                            Color(0xFF241605), Color(0xFF75500F),
-                            Color(0xFFC79F4E), Color(0xFF4E330A),
-                            Color(0xFF180E03), Color(0xFF66450F),
-                            Color(0xFFB99240), Color(0xFF241605)
-                        ), center = center
-                    ), radius = this.size.minDimension / 2f, center = center
-                )
-            }
-            Image(
-                painter = painterResource(R.drawable.luwak_logo_emblem),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(size)
-                    .graphicsLayer {
-                        shape = CircleShape; clip = true
-                        shadowElevation = 22f
-                        spotShadowColor = Color(0xFFBE872D)
-                        ambientShadowColor = Color(0xFFBE872D)
-                    }
-                    .border(3.dp, Color(0xFFD8A94E), CircleShape)
-            )
-            // Mata merah-biru lebih menyala, bergantian.
-            Canvas(Modifier.size(size).clip(CircleShape)) {
-                val e = eyeState.value
-                val w = this.size.width; val h = this.size.height
-                fun eye(cx: Float, core: Color, glow: Color, alpha: Float) {
-                    val c = Offset(w * cx, h * 0.433f)
-                    val r = w * 0.075f
-                    drawOval(
-                        brush = Brush.radialGradient(
-                            listOf(glow.copy(alpha = alpha), Color.Transparent),
-                            center = c, radius = r
-                        ),
-                        topLeft = Offset(c.x - r, c.y - r * 0.65f),
-                        size = Size(r * 2f, r * 1.3f)
-                    )
-                    drawCircle(core.copy(alpha = alpha), w * 0.016f, c)
+    Box(modifier.size(stageSize), contentAlignment = Alignment.Center) {
+        Image(
+            painter = painterResource(R.drawable.luwak_logo_emblem),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(logoSize)
+                .graphicsLayer {
+                    shape = CircleShape; clip = true
+                    shadowElevation = 22f
+                    spotShadowColor = Color(0xFFBE872D)
+                    ambientShadowColor = Color(0xFFBE872D)
                 }
-                eye(0.420f, Color(0xFFFF7878), Color(0xFFFF1928),
-                    0.45f + 0.55f * e)
-                eye(0.580f, Color(0xFFAAEBFF), Color(0xFF00A0FF),
-                    0.45f + 0.55f * (1f - e))
-            }
-        }
-        // Kubah cahaya TETAP (tidak ikut miring):
-        // terang kiri-atas, gelap bawah = bulat 3D.
-        Canvas(Modifier.size(size).clip(CircleShape)) {
-            val a = breatheState.value
+                .border(2.dp, Color(0xFFFFE296).copy(alpha = 0.55f), CircleShape)
+        )
+        // Kubah cahaya diam di atas logo diam.
+        Canvas(Modifier.size(logoSize).clip(CircleShape)) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFFFF6CD).copy(alpha = 0.34f * a),
-                        Color(0xFFFFE196).copy(alpha = 0.10f * a),
+                        Color(0xFFFFF6CD).copy(alpha = 0.30f),
+                        Color(0xFFFFE196).copy(alpha = 0.09f),
                         Color.Transparent
                     ),
-                    center = Offset(this.size.width * 0.34f, this.size.height * 0.24f),
-                    radius = this.size.width * 0.62f
-                ), radius = this.size.minDimension / 2f, center = center
+                    center = Offset(size.width * 0.34f, size.height * 0.24f),
+                    radius = size.width * 0.62f
+                ), radius = size.minDimension / 2f, center = center
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.Black.copy(alpha = 0.42f * a)
-                    ),
-                    center = Offset(this.size.width * 0.5f, this.size.height * 1.12f),
-                    radius = this.size.width * 0.75f
-                ), radius = this.size.minDimension / 2f, center = center
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+                    center = Offset(size.width * 0.5f, size.height * 1.12f),
+                    radius = size.width * 0.75f
+                ), radius = size.minDimension / 2f, center = center
             )
+        }
+        Canvas(Modifier.size(stageSize)) {
+            fun arc(radiusDp: Dp, start: Float, sweep: Float, color: Color, widthDp: Float) {
+                val r = radiusDp.toPx()
+                val w = widthDp.dp.toPx() * scale
+                drawArc(
+                    color = color.copy(alpha = color.alpha * 0.35f),
+                    startAngle = start, sweepAngle = sweep, useCenter = false,
+                    topLeft = Offset(center.x - r, center.y - r),
+                    size = Size(r * 2f, r * 2f),
+                    style = Stroke(width = w * 2.4f, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = color, startAngle = start, sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = Offset(center.x - r, center.y - r),
+                    size = Size(r * 2f, r * 2f),
+                    style = Stroke(width = w, cap = StrokeCap.Round)
+                )
+            }
+            val goldA = Color(0xFFD8A94E)
+            val goldB = Color(0xFFD8A94E).copy(alpha = 0.55f)
+            val goldC = Color(0xFFC9973F)
+            // Ring dalam kecil: busur panjang + pendek.
+            val a1 = inner.value * 360f
+            arc(ringRadii[0], a1, 93.6f, goldA, 5f)
+            arc(ringRadii[0], a1 + 190.8f, 39.6f, goldA, 5f)
+            // Ring tengah berlawanan arah.
+            val a2 = -middle.value * 360f
+            if (variant == RingLogoVariant.B) {
+                arc(ringRadii[1], a2, 61.2f, goldB, 2.5f)
+                arc(ringRadii[1], a2 + 216f, 25.2f, goldB, 2.5f)
+            } else {
+                arc(ringRadii[1], a2 + 126f, 50.4f,
+                    Color(0xFFFF4646).copy(alpha = 0.70f), 3f)
+                arc(ringRadii[1], a2 + 306f, 50.4f,
+                    Color(0xFF22D3EE).copy(alpha = 0.75f), 3f)
+            }
+            // Ring luar besar patah tiga potongan.
+            val a3 = outer.value * 360f
+            arc(ringRadii[2], a3, 79.2f, goldC, 4f)
+            arc(ringRadii[2], a3 + 118.8f, 79.2f, goldC, 4f)
+            arc(ringRadii[2], a3 + 237.6f, 79.2f, goldC, 4f)
         }
     }
 }

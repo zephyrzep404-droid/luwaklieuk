@@ -157,13 +157,12 @@ fun DefaultBannerBackground(modifier: Modifier = Modifier) {
 }
 
 /**
- * v0.2.84 mock A disetujui conk: banner bawaan =
- * koin logam 3D realistis hidup (CoinLogoArt):
- * miring +-14 derajat siklus 7 detik, ketebalan,
- * kubah cahaya tetap, bayangan lantai, mata
- * merah-biru lebih menyala. TANPA bintang, TANPA
- * kilau putih berjalan, TANPA putaran flat lama.
- * Logo 282dp pas tengah kolom 312dp, jarak
+ * v0.2.85 varian C disetujui conk: banner bawaan =
+ * logo diam full, tiga ring berputar di tempat
+ * ritme 3 Hidup (12/18 berlawanan/24 detik),
+ * ring tengah aksen merah-cyan. TANPA warna
+ * tambahan mata, TANPA bintang/kilau berjalan.
+ * Panggung 282dp pas tengah kolom 312dp, jarak
  * atas-bawah kurang lebih 15dp. Tanpa pensil/teks
  * putih di banner; ketuk banner edit promo.
  */
@@ -188,13 +187,14 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
             .clearAndSetSemantics { contentDescription = "Logo Luwaklieuk" },
         contentAlignment = Alignment.Center
     ) {
-        val logoSize = if (maxWidth < 282.dp) maxWidth else 282.dp
+        val stageSize = if (maxWidth < 282.dp) maxWidth else 282.dp
+        val logoSize = stageSize * 0.851f
         Box(
             modifier = Modifier.fillMaxWidth()
-                .heightIn(min = logoSize + 12.dp),
+                .heightIn(min = stageSize + 30.dp),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(Modifier.size(logoSize + 36.dp)) {
+            Canvas(Modifier.size(stageSize + 36.dp)) {
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
@@ -205,7 +205,16 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
                     ), radius = size.minDimension / 2f, center = center
                 )
             }
-            CoinLogoArt(size = logoSize, animate = animate)
+            RingLogoArt(
+                stageSize = stageSize,
+                logoSize = logoSize,
+                ringRadii = listOf(
+                    stageSize * 0.4468f, stageSize * 0.4734f,
+                    stageSize * 0.5f
+                ),
+                variant = RingLogoVariant.C,
+                animate = animate
+            )
         }
     }
 }

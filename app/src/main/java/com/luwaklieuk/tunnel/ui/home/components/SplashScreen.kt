@@ -38,7 +38,7 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
 
 /**
- * Splash screen Luwaklieuk v0.2.84 mock A: koin 3D miring
+ * Splash screen Luwaklieuk v0.2.85 varian B: logo diam full, tiga ring emas berputar ritme 3 Hidup
  * emas tua antik persis (mata merah-biru, teks putih
  * melengkung "2026 © aconk&bhod team" di tengah,
  * background transparan bergradasi tanpa bayangan
@@ -154,13 +154,16 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier.size(340.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CoinLogoArt(
-                    size = 238.dp,
+                RingLogoArt(
+                    stageSize = 340.dp,
+                    logoSize = 219.dp,
+                    ringRadii = listOf(117.dp, 126.dp, 135.dp),
+                    variant = RingLogoVariant.B,
                     animate = coinAnimationsEnabled()
                 )
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 4.6.dp.toPx()
-                    val radius = 133.5.dp.toPx()
+                    val stroke = 5.5.dp.toPx()
+                    val radius = 144.4.dp.toPx()
                     val c = center
                     val topLeft = Offset(c.x - radius, c.y - radius)
                     val arcSize = Size(radius * 2f, radius * 2f)
@@ -196,7 +199,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                     // Teks putih melengkung di luar ring:
                     // busur bawah kiri->kanan, huruf tegak
                     // mengikuti lengkung, tengah di bawah.
-                    val textRadius = 151.7.dp.toPx()
+                    val textRadius = 160.8.dp.toPx()
                     val textPath = android.graphics.Path().apply {
                         addArc(
                             android.graphics.RectF(
