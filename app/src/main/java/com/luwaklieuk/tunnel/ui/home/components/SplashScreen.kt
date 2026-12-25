@@ -174,7 +174,6 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                         size = arcSize,
                         style = Stroke(width = stroke, cap = StrokeCap.Round)
                     )
-                    )
                     drawArc(
                         brush = goldBrush, startAngle = 90f,
                         sweepAngle = 360f * p, useCenter = false,
