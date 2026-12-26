@@ -1134,7 +1134,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             val short = triedLabels.map { label ->
                 when (label) {
                     "TXT (compat)", "TXT hemat (compat)",
-                    "TXT klasik (compat)",
+                    "TXT klasik (compat)" -> "TXT"
                     "TXT langsung NS (compat)" -> "TXT langsung NS"
                     "TXT klasik DoH (compat)" -> "TXT DoH"
                     "TXT (alternatif)" -> "TXT alternatif"
