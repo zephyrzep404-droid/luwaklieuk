@@ -22,6 +22,9 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URL
+import java.net.HttpURLConnection
+import android.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -342,7 +345,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             // melewati rekursi (yang terbukti SERVFAIL/
             // timeout). App dikecualikan dari TUN, jadi
             // socket UDP ini lewat jaringan asli.
-            val nsIp = resolveAuthoritativeIpv4(nameserver)
+            val nsIp = resolveAuthoritativeIpv4(nameserver, config.serverHost, onLog)
             if (nsIp == null) {
                 val reason = "SlowDNS langsung NS: target " +
                     "authoritative dari record NS tidak " +
@@ -1261,26 +1264,82 @@ class SlowDnsEngine : BaseTunnelEngine() {
      * NS -> host target -> A target. Query mentah UDP ke
      * resolver publik karena InetAddress tidak bisa NS.
      */
-    private fun resolveAuthoritativeIpv4(nameserver: String): String? {
-        try {
-            InetAddress.getAllByName(nameserver)
+    private fun resolveAuthoritativeIpv4(
+        nameserver: String,
+        sshHost: String,
+        onLog: (LogLine) -> Unit
+    ): String? {
+        // 0.2.93: tes HP 0.2.92 percobaan langsung NS
+        // masih dilewati. Kelemahan 0.2.92: (1) glue A di
+        // additional section jawaban NS dibuang, (2) hanya
+        // query UDP mentah ke resolver publik — jalur yang
+        // sama yang terbukti dicegat/dialihkan jaringan
+        // (forged SERVFAIL), (3) target CNAME tidak
+        // diikuti, (4) tidak ada diagnostik tahap mana
+        // yang kosong. Sekarang: glue dipakai, NS/A juga
+        // ditanya lewat DoH wire (HTTPS, melewati
+        // pencegatan UDP), CNAME diikuti maks 3 lompatan,
+        // dan tiap tahap dicatat jumlahnya saja (tanpa
+        // nama host) supaya log HP berikutnya membedakan
+        // sebabnya. Terakhir, IP host SSH konfig dicoba
+        // sebagai authoritative: dnstt-server lazim satu
+        // VPS dengan sshd akunnya.
+        fun systemA(name: String): String? = try {
+            InetAddress.getAllByName(name)
                 .filterIsInstance<Inet4Address>()
-                .firstOrNull()?.hostAddress?.let { return it }
-        } catch (_: Exception) {
-        }
-        for (resolver in listOf("1.1.1.1", "8.8.8.8")) {
-            val nsTargets = DnsWire.query(
-                resolver, nameserver, DnsWire.TYPE_NS
-            ).nsTargets
-            for (target in nsTargets) {
-                DnsWire.query(resolver, target, DnsWire.TYPE_A)
-                    .aRecords.firstOrNull()?.let { return it }
-                try {
-                    InetAddress.getAllByName(target)
-                        .filterIsInstance<Inet4Address>()
-                        .firstOrNull()?.hostAddress?.let { return it }
-                } catch (_: Exception) {
+                .firstOrNull()?.hostAddress
+        } catch (_: Exception) { null }
+        systemA(nameserver)?.let { return it }
+        val transports: List<(String, Int) -> DnsWire.Result> =
+            listOf(
+                { n, t -> DnsWire.query("1.1.1.1", n, t) },
+                { n, t -> DnsWire.queryDoh(
+                    "https://cloudflare-dns.com/dns-query", n, t) },
+                { n, t -> DnsWire.query("8.8.8.8", n, t) },
+                { n, t -> DnsWire.queryDoh(
+                    "https://dns.google/dns-query", n, t) }
+            )
+        var nsSeen = 0
+        var glueSeen = 0
+        for (transport in transports) {
+            val nsResult = transport(nameserver, DnsWire.TYPE_NS)
+            nsSeen += nsResult.nsTargets.size
+            glueSeen += nsResult.aRecords.size
+            // Glue A additional = IP authoritative itu
+            // sendiri; pakai sebelum query A terpisah.
+            nsResult.aRecords.firstOrNull()?.let {
+                onLog(LogLine(
+                    "SlowDNS langsung NS: glue A ditemukan " +
+                        "di jawaban NS", LogKind.CYAN))
+                return it
+            }
+            for (target in nsResult.nsTargets) {
+                var current = target
+                repeat(4) {
+                    val aResult = transport(current, DnsWire.TYPE_A)
+                    aResult.aRecords.firstOrNull()?.let { return it }
+                    systemA(current)?.let { return it }
+                    val next = aResult.cnameTargets.firstOrNull()
+                        ?: transport(current, DnsWire.TYPE_CNAME)
+                            .cnameTargets.firstOrNull()
+                    if (next == null || next == current) {
+                        return@repeat
+                    }
+                    current = next
                 }
+            }
+        }
+        onLog(LogLine(
+            "SlowDNS langsung NS: record NS terbaca " +
+                "$nsSeen, glue A $glueSeen — target belum " +
+                "teresolusi, mencoba IP host SSH konfig",
+            LogKind.PINK))
+        val host = sshHost.trim().removeSuffix(".")
+        if (host.isNotBlank() && host != nameserver) {
+            systemA(host)?.let { return it }
+            for (transport in transports) {
+                transport(host, DnsWire.TYPE_A)
+                    .aRecords.firstOrNull()?.let { return it }
             }
         }
         return null
@@ -1290,11 +1349,37 @@ class SlowDnsEngine : BaseTunnelEngine() {
     object DnsWire {
         const val TYPE_A = 1
         const val TYPE_NS = 2
+        const val TYPE_CNAME = 5
 
         class Result(
             val nsTargets: List<String>,
-            val aRecords: List<String>
+            val aRecords: List<String>,
+            val cnameTargets: List<String> = emptyList()
         )
+
+        /** Query DNS wire lewat DoH (HTTPS GET). */
+        fun queryDoh(url: String, name: String, type: Int): Result {
+            return try {
+                val id = (System.nanoTime() and 0xFFFF).toInt()
+                val packet = buildQuery(id, name, type)
+                val encoded = Base64.encodeToString(
+                    packet,
+                    Base64.URL_SAFE or Base64.NO_WRAP or
+                        Base64.NO_PADDING
+                )
+                val conn = URL("$url?dns=$encoded")
+                    .openConnection() as HttpURLConnection
+                conn.connectTimeout = 4000
+                conn.readTimeout = 4000
+                conn.setRequestProperty(
+                    "Accept", "application/dns-message")
+                conn.inputStream.use { input ->
+                    parse(input.readBytes(), id)
+                }
+            } catch (_: Exception) {
+                Result(emptyList(), emptyList())
+            }
+        }
 
         fun query(
             resolverIp: String, name: String, type: Int
@@ -1356,6 +1441,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             }
             val ns = mutableListOf<String>()
             val a = mutableListOf<String>()
+            val cname = mutableListOf<String>()
             repeat(total) {
                 if (off >= data.size) return@repeat
                 off = skipName(data, off)
@@ -1367,6 +1453,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 when (type) {
                     TYPE_NS -> decodeName(data, rdata)
                         ?.let { ns.add(it) }
+                    TYPE_CNAME -> decodeName(data, rdata)
+                        ?.let { cname.add(it) }
                     TYPE_A -> if (rdLen == 4) {
                         a.add(
                             (0..3).joinToString(".") {
@@ -1378,7 +1466,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 }
                 off = rdata + rdLen
             }
-            return Result(ns, a)
+            return Result(ns, a, cname)
         }
 
         private fun skipName(data: ByteArray, start: Int): Int {

@@ -134,6 +134,34 @@ class SlowDnsAttemptsTest {
     }
 
     @Test
+    fun parseCnameTarget() {
+        // 0.2.93: target authoritative bisa CNAME;
+        // parser harus membaca targetnya untuk diikuti.
+        fun nameBytes(name: String): ByteArray {
+            val out = mutableListOf<Byte>()
+            for (label in name.split(".")) {
+                out.add(label.length.toByte())
+                label.toByteArray().forEach { out.add(it) }
+            }
+            out.add(0)
+            return out.toByteArray()
+        }
+        fun u16(v: Int) =
+            byteArrayOf((v shr 8).toByte(), v.toByte())
+        val question = nameBytes("auth.example.test") +
+            u16(5) + u16(1)
+        val cnameRdata = nameBytes("vps.example.test")
+        val answer = byteArrayOf(0xC0.toByte(), 0x0C) +
+            u16(5) + u16(1) + byteArrayOf(0, 0, 0, 60) +
+            u16(cnameRdata.size) + cnameRdata
+        val packet = u16(0x4321) + u16(0x8180) + u16(1) +
+            u16(1) + u16(0) + u16(0) + question + answer
+        val result = SlowDnsEngine.DnsWire.parse(packet, 0x4321)
+        assertEquals(
+            listOf("vps.example.test"), result.cnameTargets)
+    }
+
+    @Test
     fun otomatisResolverEksplisitTidakRotasi() {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = false
