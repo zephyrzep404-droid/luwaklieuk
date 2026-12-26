@@ -31,6 +31,7 @@ class SlowDnsAttemptsTest {
         assertEquals(
             listOf(
                 "TXT klasik (compat)",
+                "TXT langsung NS (compat)",
                 "TXT klasik DoH (compat)",
                 "TXT hemat (compat)",
                 "TXT (alternatif)",
@@ -40,7 +41,24 @@ class SlowDnsAttemptsTest {
         )
         assertEquals(
             SlowDnsType.DOH,
-            attempts[1].resolverTypeOverride
+            attempts[2].resolverTypeOverride
+        )
+    }
+
+    @Test
+    fun langsungNsKeduaProfilKlasik() {
+        // 0.2.90: UDP rekursif + DoH sama-sama timeout
+        // SERVFAIL di HP; percobaan kedua query langsung
+        // ke IP nameserver, profil klasik persis.
+        val langsung = SlowDnsEngine.Attempts.TXT_LANGSUNG_NS
+        assertEquals(true, langsung.directNameserver)
+        assertEquals(512, langsung.queueSize)
+        assertEquals(256, langsung.kcpWindowSize)
+        val attempts = SlowDnsEngine.Attempts.forRecord(
+            SlowDnsRecord.AUTO, defaultResolver = false
+        )
+        assertEquals(
+            "TXT langsung NS (compat)", attempts[1].label
         )
     }
 
@@ -68,7 +86,7 @@ class SlowDnsAttemptsTest {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = false
         )
-        assertEquals(4, attempts.size)
+        assertEquals(5, attempts.size)
         assertEquals(
             "TXT klasik (compat)", attempts.first().label
         )

@@ -15,6 +15,8 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.lang.ref.WeakReference
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -140,7 +142,10 @@ class SlowDnsEngine : BaseTunnelEngine() {
         /** Override transport percobaan ini (rotasi
          * Otomatis resolver default); null = ikut konfig. */
         val resolverTypeOverride: SlowDnsType? = null,
-        val resolverOverride: String? = null
+        val resolverOverride: String? = null,
+        /** Query UDP langsung ke IP nameserver
+         * (authoritative), melewati resolver rekursif. */
+        val directNameserver: Boolean = false
     )
 
     object Attempts {
@@ -188,6 +193,22 @@ class SlowDnsEngine : BaseTunnelEngine() {
         // pendek (MTU maks 64) + rate query dibatasi,
         // supaya resolver/operator tidak membuang query
         // handshake. Tetap sebagai percobaan kedua.
+        // 0.2.90: tes HP 0.2.89 — UDP rekursif klasik
+        // timeout dan DoH klasik juga timeout dengan
+        // forged SERVFAIL. Artinya query lewat resolver
+        // rekursif tidak sampai/dijawab authoritative.
+        // Percobaan yang belum pernah dicoba: query UDP
+        // langsung ke IP nameserver itu sendiri
+        // (authoritative dnstt-server dengar di UDP 53),
+        // melewati rekursi sepenuhnya. Ditaruh kedua
+        // sesudah klasik rekursif karena untuk kuota
+        // nol operator, resolver publik lebih mungkin
+        // diizinkan daripada IP server acak.
+        val TXT_LANGSUNG_NS = RecordAttempt(
+            "TXT langsung NS (compat)", "txt", true,
+            queueSize = 512, kcpWindowSize = 256,
+            directNameserver = true
+        )
         val TXT_HEMAT = RecordAttempt(
             "TXT hemat (compat)", "txt", true,
             mtuCap = 64, rps = 25,
@@ -213,13 +234,14 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 // server klasik tidak menjawabnya).
                 SlowDnsRecord.AUTO -> if (defaultResolver) {
                     listOf(
-                        TXT_KLASIK, TXT_KLASIK_DOH,
-                        TXT_HEMAT, TXT_VAYDNS, NULL_VAYDNS
+                        TXT_KLASIK, TXT_LANGSUNG_NS,
+                        TXT_KLASIK_DOH, TXT_HEMAT,
+                        TXT_VAYDNS, NULL_VAYDNS
                     )
                 } else {
                     listOf(
-                        TXT_KLASIK, TXT_HEMAT,
-                        TXT_VAYDNS, NULL_VAYDNS
+                        TXT_KLASIK, TXT_LANGSUNG_NS,
+                        TXT_HEMAT, TXT_VAYDNS, NULL_VAYDNS
                     )
                 }
                 SlowDnsRecord.NULL -> listOf(NULL_VAYDNS)
@@ -269,10 +291,39 @@ class SlowDnsEngine : BaseTunnelEngine() {
 
         val nameserver = config.dnsttServerName.trim().removeSuffix(".")
         val publicKey = config.dnsttPublicKey.trim().lowercase()
-        val resolverType = attempt.resolverTypeOverride
+        var resolverType = attempt.resolverTypeOverride
             ?: config.effectiveSlowDnsType
-        val resolverRaw = attempt.resolverOverride
+        var resolverRaw = attempt.resolverOverride
             ?: config.effectiveSlowDnsResolver
+        if (attempt.directNameserver) {
+            // Resolusi nameserver dari app sendiri (app
+            // dikecualikan dari TUN, jadi resolusi dan
+            // socket UDP proses anak lewat jaringan asli).
+            val nsIp = try {
+                InetAddress.getAllByName(nameserver)
+                    .filterIsInstance<Inet4Address>()
+                    .firstOrNull()?.hostAddress
+            } catch (_: Exception) {
+                null
+            }
+            if (nsIp == null) {
+                val reason = "SlowDNS langsung NS: nameserver " +
+                    "tidak teresolusi ke IPv4 — percobaan " +
+                    "langsung dilewati"
+                onLog(LogLine(reason, LogKind.PINK))
+                return null to reason
+            }
+            resolverType = SlowDnsType.UDP
+            resolverRaw = "$nsIp:$DEFAULT_RESOLVER_PORT"
+            onLog(
+                LogLine(
+                    "SlowDNS: query langsung ke IP nameserver " +
+                        "$nsIp:$DEFAULT_RESOLVER_PORT " +
+                        "(melewati resolver rekursif)",
+                    LogKind.CYAN
+                )
+            )
+        }
         // Bentuk resolver per jenis: DoH = URL https, DoT/UDP =
         // host[:port] (port default 853/53). Field lama
         // dnsttUdpDnsHost/Port sudah dilipat ke
@@ -590,6 +641,15 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 attempt = attempt
             )
             if (session == null) {
+                // Resolusi IP nameserver gagal hanya
+                // membatalkan percobaan langsung NS;
+                // percobaan berikutnya tetap jalan.
+                if (attempt.directNameserver &&
+                    index < attempts.lastIndex
+                ) {
+                    triedLabels.add(attempt.label)
+                    continue
+                }
                 // Listener/proses/validasi gagal: record lain
                 // tidak mengubah sebabnya, jangan berputar.
                 return EngineResult.Failed(
@@ -1074,7 +1134,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
             val short = triedLabels.map { label ->
                 when (label) {
                     "TXT (compat)", "TXT hemat (compat)",
-                    "TXT klasik (compat)" -> "TXT"
+                    "TXT klasik (compat)",
+                    "TXT langsung NS (compat)" -> "TXT langsung NS"
                     "TXT klasik DoH (compat)" -> "TXT DoH"
                     "TXT (alternatif)" -> "TXT alternatif"
                     else -> label
