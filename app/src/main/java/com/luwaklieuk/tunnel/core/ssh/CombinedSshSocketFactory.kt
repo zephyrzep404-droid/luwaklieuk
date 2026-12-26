@@ -129,7 +129,8 @@ internal class CombinedSshSocketFactory(
             socket.soTimeout = establishedTimeoutMs ?: 30_000
             if (config.useEnhanced || config.payloadEnhanced) {
                 if (config.mode == TunnelMode.SSH_WEBSOCKET &&
-                    config.wsUseFraming
+                    (wsFactory?.lastTransportFramed
+                        ?: config.wsUseFraming)
                 ) {
                     onLog(
                         LogLine(
@@ -138,6 +139,24 @@ internal class CombinedSshSocketFactory(
                                 "frame WS, tidak dilepas terpisah; " +
                                 "JSch membacanya dari stream WS",
                             LogKind.PINK
+                        )
+                    )
+                } else if (config.mode ==
+                    TunnelMode.SSH_WEBSOCKET
+                ) {
+                    // Transport mentah sesudah upgrade:
+                    // blok HTTP kedua sudah dikonsumsi
+                    // deteksi transport dan awal banner
+                    // ada di prefix stream factory —
+                    // drain dari socket langsung akan
+                    // memotong banner itu. JSch membaca
+                    // banner utuh dari stream upgrade.
+                    onLog(
+                        LogLine(
+                            "Enhanced ON • transport WebSocket " +
+                                "mentah — banner SSH dibaca " +
+                                "JSch dari stream upgrade",
+                            LogKind.CYAN
                         )
                     )
                 } else {
