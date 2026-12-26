@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 288
-        versionName = "0.2.88" // SlowDNS klasik 512/256 + rotasi DoH resolver default
+        versionCode = 289
+        versionName = "0.2.89" // SlowDNS DoH/DoT uTLS tanpa fingerprint random (MLKEM HRR)
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

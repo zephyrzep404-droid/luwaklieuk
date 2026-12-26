@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel.core.mode
 import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -40,6 +41,25 @@ class SlowDnsAttemptsTest {
         assertEquals(
             SlowDnsType.DOH,
             attempts[1].resolverTypeOverride
+        )
+    }
+
+    @Test
+    fun distribusiUtlsTanpaRandom() {
+        // 0.2.89: fingerprint "random" bisa mengiklankan
+        // X25519MLKEM768 tanpa keyshare -> DoH mati di
+        // HelloRetryRequest ("CurvePreferences includes
+        // unsupported curve", tes HP 0.2.88).
+        val labels = SlowDnsEngine.UTLS_DISTRIBUTION
+            .split(",")
+            .map { it.substringAfter("*") }
+        assertFalse(labels.contains("random"))
+        assertEquals(
+            listOf(
+                "Firefox_120", "Firefox_105", "Chrome_120",
+                "Chrome_102", "iOS_14", "iOS_13"
+            ),
+            labels
         )
     }
 

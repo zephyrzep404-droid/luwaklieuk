@@ -448,6 +448,15 @@ class SlowDnsEngine : BaseTunnelEngine() {
             if (resolverType == SlowDnsType.UDP) {
                 argv.add("-udp-shared-socket")
             }
+            // 0.2.89: DoH/DoT jangan pakai fingerprint
+            // uTLS "random" bawaan client — spec acaknya
+            // bisa mengiklankan X25519MLKEM768 tanpa
+            // keyshare dan handshake mati di
+            // HelloRetryRequest (lihat UTLS_DISTRIBUTION).
+            if (resolverType != SlowDnsType.UDP) {
+                argv.add("-utls")
+                argv.add(UTLS_DISTRIBUTION)
+            }
             if (attempt.compat) argv.add("-dnstt-compat")
             argv.add("-domain")
             argv.add(nameserver)
@@ -965,6 +974,30 @@ class SlowDnsEngine : BaseTunnelEngine() {
         const val DEFAULT_RESOLVER_HOST = "8.8.8.8"
         const val DEFAULT_RESOLVER_PORT = 53
         const val DEFAULT_DOT_PORT = 853
+
+        /**
+         * 0.2.89: distribusi fingerprint uTLS untuk
+         * DoH/DoT = default client terpin TANPA
+         * "4*random". Tes HP 0.2.88: percobaan DoH
+         * kena fingerprint Randomized-ALPN lalu error
+         * "tls: CurvePreferences includes unsupported
+         * curve" sebelum query terkirim. Sebabnya di
+         * source uTLS v1.8.2 terpin: spec acak kadang
+         * mengiklankan grup X25519MLKEM768 di
+         * supported_groups (peluang 0.71) tanpa
+         * keyshare-nya (peluang 0.50); server DoH
+         * memilih grup itu lewat HelloRetryRequest,
+         * lalu jalur HRR uTLS menolaknya karena
+         * curveForCurveID tidak mengenal MLKEM768.
+         * Seed acak tetap per proses, jadi semua retry
+         * dalam satu percobaan gagal sama. Fingerprint
+         * bernama (Firefox/Chrome/iOS) tidak
+         * mengiklankan MLKEM768, jadi aman dari jalur
+         * itu; bobotnya persis default upstream.
+         */
+        const val UTLS_DISTRIBUTION =
+            "3*Firefox_120,1*Firefox_105,3*Chrome_120," +
+                "1*Chrome_102,1*iOS_14,1*iOS_13"
 
         private const val LISTENER_TIMEOUT_MS = 20_000L
 
