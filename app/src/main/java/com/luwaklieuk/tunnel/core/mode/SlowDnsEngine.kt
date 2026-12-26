@@ -145,7 +145,12 @@ class SlowDnsEngine : BaseTunnelEngine() {
         val resolverOverride: String? = null,
         /** Query UDP langsung ke IP nameserver
          * (authoritative), melewati resolver rekursif. */
-        val directNameserver: Boolean = false
+        val directNameserver: Boolean = false,
+        /** -max-qname-len eksplisit; null = dari MTU. */
+        val maxQnameLenOverride: Int? = null,
+        /** -edns-limit; null = default client 4096,
+         * 0 = tanpa record OPT EDNS sama sekali. */
+        val ednsLimit: Int? = null
     )
 
     object Attempts {
@@ -171,6 +176,28 @@ class SlowDnsEngine : BaseTunnelEngine() {
         // Tes HP 0.2.87 socket bersama tetap timeout +
         // forged SERVFAIL, jadi profil klasik persis
         // belum pernah benar-benar terpasang.
+        // 0.2.91 profil referensi dari config contoh
+        // struktur saja (tanpa kredensial/host/kunci):
+        // handling direct, resolver publik 1.1.1.1,
+        // kcpWindow 512, qnameLimit 255 (wire DNS
+        // maksimum; client terpin memotong ke 253),
+        // ednsLimit 0 (tanpa OPT), sessions 1 (satu
+        // proses/sesi client), autoCalibrate mati
+        // (parameter tetap, bukan kalibrasi otomatis).
+        // Beda nyata dari profil klasik kita: resolver
+        // 1.1.1.1 belum dicoba dengan profil klasik,
+        // KCP 512 vs 256, dan EDNS 4096 hardcoded
+        // client terpin vs 0. Hanya untuk resolver
+        // default supaya pilihan eksplisit user tidak
+        // ditimpa; fallback lama tetap sesudahnya.
+        val TXT_REFERENSI = RecordAttempt(
+            "TXT referensi (compat)", "txt", true,
+            queueSize = 512, kcpWindowSize = 512,
+            resolverTypeOverride = SlowDnsType.UDP,
+            resolverOverride = "1.1.1.1:53",
+            maxQnameLenOverride = 253,
+            ednsLimit = 0
+        )
         val TXT_KLASIK = RecordAttempt(
             "TXT klasik (compat)", "txt", true,
             queueSize = 512, kcpWindowSize = 256
@@ -234,7 +261,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 // server klasik tidak menjawabnya).
                 SlowDnsRecord.AUTO -> if (defaultResolver) {
                     listOf(
-                        TXT_KLASIK, TXT_LANGSUNG_NS,
+                        TXT_REFERENSI, TXT_KLASIK,
+                        TXT_LANGSUNG_NS,
                         TXT_KLASIK_DOH, TXT_HEMAT,
                         TXT_VAYDNS, NULL_VAYDNS
                     )
@@ -246,8 +274,13 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 }
                 SlowDnsRecord.NULL -> listOf(NULL_VAYDNS)
                 // TXT eksplisit = klasik lalu hemat,
-                // keduanya record TXT compat.
-                SlowDnsRecord.TXT -> listOf(TXT_KLASIK, TXT_HEMAT)
+                // keduanya record TXT compat. Resolver
+                // default: profil referensi dulu.
+                SlowDnsRecord.TXT -> if (defaultResolver) {
+                    listOf(TXT_REFERENSI, TXT_KLASIK, TXT_HEMAT)
+                } else {
+                    listOf(TXT_KLASIK, TXT_HEMAT)
+                }
             }
     }
 
@@ -473,9 +506,10 @@ class SlowDnsEngine : BaseTunnelEngine() {
                     minOf(config.slowDnsMtu, attempt.mtuCap)
                 else -> attempt.mtuCap
             }
-            val maxQnameLen = maxQnameLenForMtu(
-                nameserver, effectiveMtuRequest, attempt.compat
-            )
+            val maxQnameLen = attempt.maxQnameLenOverride
+                ?: maxQnameLenForMtu(
+                    nameserver, effectiveMtuRequest, attempt.compat
+                )
             if (maxQnameLen != null) {
                 argv.add("-max-qname-len")
                 argv.add(maxQnameLen.toString())
@@ -491,6 +525,10 @@ class SlowDnsEngine : BaseTunnelEngine() {
             if (attempt.kcpWindowSize != null) {
                 argv.add("-kcp-window-size")
                 argv.add(attempt.kcpWindowSize.toString())
+            }
+            if (attempt.ednsLimit != null) {
+                argv.add("-edns-limit")
+                argv.add(attempt.ednsLimit.toString())
             }
             // 0.2.87: transport UDP klasik — satu socket
             // bersama tanpa deadline 500ms per query
@@ -531,6 +569,14 @@ class SlowDnsEngine : BaseTunnelEngine() {
                         } +
                         if (resolverType == SlowDnsType.UDP) {
                             " • socket UDP bersama (klasik)"
+                        } else {
+                            ""
+                        } +
+                        if (attempt.ednsLimit != null) {
+                            " • EDNS ${attempt.ednsLimit}" +
+                                " • KCP ${attempt.kcpWindowSize}" +
+                                " • qname $maxQnameLen" +
+                                " • satu sesi"
                         } else {
                             ""
                         },
@@ -1137,6 +1183,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                     "TXT klasik (compat)" -> "TXT"
                     "TXT langsung NS (compat)" -> "TXT langsung NS"
                     "TXT klasik DoH (compat)" -> "TXT DoH"
+                    "TXT referensi (compat)" -> "TXT referensi"
                     "TXT (alternatif)" -> "TXT alternatif"
                     else -> label
                 }

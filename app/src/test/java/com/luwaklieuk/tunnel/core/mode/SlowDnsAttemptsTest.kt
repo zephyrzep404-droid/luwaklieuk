@@ -24,12 +24,31 @@ class SlowDnsAttemptsTest {
     }
 
     @Test
+    fun profilReferensiPertamaResolverDefault() {
+        // 0.2.91 profil referensi struktur saja:
+        // direct UDP 1.1.1.1, queue/KCP 512, qname
+        // 253, EDNS 0, satu sesi.
+        val ref = SlowDnsEngine.Attempts.TXT_REFERENSI
+        assertEquals(512, ref.queueSize)
+        assertEquals(512, ref.kcpWindowSize)
+        assertEquals(253, ref.maxQnameLenOverride)
+        assertEquals(0, ref.ednsLimit)
+        assertEquals(SlowDnsType.UDP, ref.resolverTypeOverride)
+        assertEquals("1.1.1.1:53", ref.resolverOverride)
+        val attempts = SlowDnsEngine.Attempts.forRecord(
+            SlowDnsRecord.AUTO, defaultResolver = true
+        )
+        assertEquals("TXT referensi (compat)", attempts[0].label)
+    }
+
+    @org.junit.Test
     fun otomatisResolverDefaultRotasiDoHKedua() {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = true
         )
         assertEquals(
             listOf(
+                "TXT referensi (compat)",
                 "TXT klasik (compat)",
                 "TXT langsung NS (compat)",
                 "TXT klasik DoH (compat)",
@@ -41,7 +60,7 @@ class SlowDnsAttemptsTest {
         )
         assertEquals(
             SlowDnsType.DOH,
-            attempts[2].resolverTypeOverride
+            attempts[3].resolverTypeOverride
         )
     }
 

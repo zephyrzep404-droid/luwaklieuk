@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 290
-        versionName = "0.2.90" // SlowDNS percobaan langsung ke IP nameserver
+        versionCode = 291
+        versionName = "0.2.91" // SlowDNS profil referensi EDNS 0 KCP 512
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -997,6 +997,7 @@ val buildDnstt by tasks.registering {
     // Pin ikut jadi input: ganti commit/toolchain di file ini
     // = task jalan lagi, bukan memakai .so lama diam-diam.
     inputs.property("dnsttCommit", dnsttCommit)
+    inputs.property("dnsttPatchVersion", "edns-limit-v1")
     inputs.property("goVersion", goVersion)
     inputs.property("goTarballSha256", goTarballSha256)
     outputs.files(dnsttArm64File, dnsttArmv7File)
@@ -1107,6 +1108,78 @@ val buildDnstt by tasks.registering {
                     "berhenti, jangan build source yang tidak terpin."
             )
         }
+
+        // 2b. Patch lokal client terpin (0.2.91): flag
+        // -edns-limit. Client terpin hardcoded OPT
+        // EDNS class 4096 tanpa flag; profil referensi
+        // memakai ednsLimit 0 (tanpa OPT). Patch
+        // diterapkan dari source bersih tiap build dan
+        // gagal jujur kalau anchor tidak ditemukan,
+        // supaya tidak diam-diam build tanpa patch.
+        runBuildCommand(
+            "git checkout bersih file patch dnstt",
+            srcDir,
+            emptyMap(),
+            listOf(
+                "git", "-C", srcDir.absolutePath,
+                "checkout", "--quiet", "--",
+                "client/dns.go", "client/client.go",
+                "vaydns-client/main.go"
+            )
+        )
+        fun patchDnsttFile(path: String, pairs: List<Pair<String, String>>) {
+            val file = File(srcDir, path)
+            var text = file.readText()
+            for ((old, new) in pairs) {
+                if (!text.contains(old)) {
+                    throw GradleException(
+                        "Patch dnstt gagal: anchor tidak ditemukan di $path: " +
+                            old.take(120)
+                    )
+                }
+                text = text.replace(old, new)
+            }
+            file.writeText(text)
+        }
+        patchDnsttFile(
+            "client/dns.go",
+            listOf(
+                "\t// maxNumLabels is the maximum number of data labels (0 = unlimited).\n\tmaxNumLabels int" to
+                    "\t// maxNumLabels is the maximum number of data labels (0 = unlimited).\n\tmaxNumLabels int\n\t// ednsLimit is the EDNS UDP payload size; 0 = no OPT record.\n\tednsLimit int",
+                "func NewDNSPacketConn(transport net.PacketConn, addr net.Addr, domain dns.Name, rateLimiter *RateLimiter, maxQnameLen int, maxNumLabels int, wireConfig turbotunnel.WireConfig, forgedStats *ForgedStats, rrType uint16, queueSize int, overflowMode turbotunnel.QueueOverflowMode) *DNSPacketConn {" to
+                    "func NewDNSPacketConn(transport net.PacketConn, addr net.Addr, domain dns.Name, rateLimiter *RateLimiter, maxQnameLen int, maxNumLabels int, ednsLimit int, wireConfig turbotunnel.WireConfig, forgedStats *ForgedStats, rrType uint16, queueSize int, overflowMode turbotunnel.QueueOverflowMode) *DNSPacketConn {",
+                "\t\tmaxQnameLen:     maxQnameLen,\n\t\tmaxNumLabels:    maxNumLabels," to
+                    "\t\tmaxQnameLen:     maxQnameLen,\n\t\tmaxNumLabels:    maxNumLabels,\n\t\tednsLimit:       ednsLimit,",
+                "\t\t// EDNS(0)\n\t\tAdditional: []dns.RR{\n\t\t\t{\n\t\t\t\tName:  dns.Name{},\n\t\t\t\tType:  dns.RRTypeOPT,\n\t\t\t\tClass: 4096, // requester's UDP payload size\n\t\t\t\tTTL:   0,    // extended RCODE and flags\n\t\t\t\tData:  []byte{},\n\t\t\t},\n\t\t},\n\t}" to
+                    "\t}\n\tif c.ednsLimit > 0 {\n\t\t// EDNS(0) requester's UDP payload size.\n\t\tquery.Additional = []dns.RR{\n\t\t\t{\n\t\t\t\tName:  dns.Name{},\n\t\t\t\tType:  dns.RRTypeOPT,\n\t\t\t\tClass: uint16(c.ednsLimit),\n\t\t\t\tTTL:   0,\n\t\t\t\tData:  []byte{},\n\t\t\t},\n\t\t}\n\t}"
+            )
+        )
+        patchDnsttFile(
+            "client/client.go",
+            listOf(
+                "\t// RecordType selects the DNS record type for downstream data." to
+                    "\t// EDNSLimit is the EDNS UDP payload size (0 = default 4096, negative = no OPT record).\n\tEDNSLimit int\n\n\t// RecordType selects the DNS record type for downstream data.",
+                "// effectiveMaxQnameLen returns the max QNAME length, applying dnstt defaults." to
+                    "// effectiveEDNSLimit returns the EDNS UDP payload size (0 = no OPT).\nfunc (ts *TunnelServer) effectiveEDNSLimit() int {\n\tif ts.EDNSLimit < 0 {\n\t\treturn 0\n\t}\n\tif ts.EDNSLimit == 0 {\n\t\treturn 4096\n\t}\n\tif ts.EDNSLimit > 65535 {\n\t\treturn 65535\n\t}\n\treturn ts.EDNSLimit\n}\n\n// effectiveMaxQnameLen returns the max QNAME length, applying dnstt defaults.",
+                "t.dnsPacketConn = NewDNSPacketConn(t.resolverConn, t.remoteAddr, domain, rateLimiter, maxQnameLen, t.TunnelServer.MaxNumLabels, t.wireConfig, t.forgedStats, rrType, t.effectivePacketQueueSize(), t.effectiveQueueOverflowMode())" to
+                    "t.dnsPacketConn = NewDNSPacketConn(t.resolverConn, t.remoteAddr, domain, rateLimiter, maxQnameLen, t.TunnelServer.MaxNumLabels, t.TunnelServer.effectiveEDNSLimit(), t.wireConfig, t.forgedStats, rrType, t.effectivePacketQueueSize(), t.effectiveQueueOverflowMode())"
+            )
+        )
+        patchDnsttFile(
+            "vaydns-client/main.go",
+            listOf(
+                "\tvar queueOverflowStr string" to
+                    "\tvar queueOverflowStr string\n\tvar ednsLimit int",
+                "flag.StringVar(&queueOverflowStr, \"queue-overflow\", string(turbotunnel.DefaultQueueOverflowMode), \"queue overflow behavior: drop or block\")" to
+                    "flag.StringVar(&queueOverflowStr, \"queue-overflow\", string(turbotunnel.DefaultQueueOverflowMode), \"queue overflow behavior: drop or block\")\n\tflag.IntVar(&ednsLimit, \"edns-limit\", 4096, \"EDNS UDP payload size (0 = no OPT record)\")",
+                "\tqueueOverflowMode, err := turbotunnel.ParseQueueOverflowMode(queueOverflowStr)" to
+                    "\tif ednsLimit < 0 || ednsLimit > 65535 {\n\t\tfmt.Fprintf(os.Stderr, \"-edns-limit (%d) must be between 0 and 65535\\n\", ednsLimit)\n\t\tos.Exit(1)\n\t}\n\tqueueOverflowMode, err := turbotunnel.ParseQueueOverflowMode(queueOverflowStr)",
+                "\tts.RecordType = recordTypeStr" to
+                    "\tts.RecordType = recordTypeStr\n\tif ednsLimit == 0 {\n\t\tts.EDNSLimit = -1\n\t} else {\n\t\tts.EDNSLimit = ednsLimit\n\t}",
+                "log.Infof(\"transport config: queue-size=%d kcp-window-size=%d queue-overflow=%s\", queueSize, kcpWindowSize, queueOverflowMode)" to
+                    "log.Infof(\"transport config: queue-size=%d kcp-window-size=%d queue-overflow=%s edns-limit=%d\", queueSize, kcpWindowSize, queueOverflowMode, ednsLimit)"
+            )
+        )
 
         // 3. Cross-compile dua ABI dengan clang NDK API 24
         // (minSdk 24). CGO_ENABLED=1 wajib untuk android/arm.
