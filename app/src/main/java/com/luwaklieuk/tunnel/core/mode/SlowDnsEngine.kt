@@ -136,7 +136,11 @@ class SlowDnsEngine : BaseTunnelEngine() {
         /** -queue-size; null = default client terpin. */
         val queueSize: Int? = null,
         /** -kcp-window-size; null = default client terpin. */
-        val kcpWindowSize: Int? = null
+        val kcpWindowSize: Int? = null,
+        /** Override transport percobaan ini (rotasi
+         * Otomatis resolver default); null = ikut konfig. */
+        val resolverTypeOverride: SlowDnsType? = null,
+        val resolverOverride: String? = null
     )
 
     object Attempts {
@@ -154,11 +158,31 @@ class SlowDnsEngine : BaseTunnelEngine() {
         // itu resolver UDP selalu memakai
         // -udp-shared-socket (transport klasik persis),
         // dan percobaan pertama profil klasik persis:
-        // MTU penuh qname 253, QueueSize klasik 128,
-        // window KCP 64, tanpa batas rate.
+        // MTU penuh qname 253, tanpa batas rate.
+        // 0.2.88 koreksi audit 0.2.87: QueueSize klasik
+        // turbotunnel = 512 dan window KCP klasik =
+        // QueueSize/2 = 256 (bukan 128/64 seperti yang
+        // terpasang di 0.2.87 — angka itu kebalik).
+        // Tes HP 0.2.87 socket bersama tetap timeout +
+        // forged SERVFAIL, jadi profil klasik persis
+        // belum pernah benar-benar terpasang.
         val TXT_KLASIK = RecordAttempt(
             "TXT klasik (compat)", "txt", true,
-            queueSize = 128, kcpWindowSize = 64
+            queueSize = 512, kcpWindowSize = 256
+        )
+        // 0.2.88 rotasi transport: resolver default UDP
+        // bisa dicegat/dialihkan jaringan (forged
+        // SERVFAIL di log HP), fallback record lewat
+        // UDP yang sama tidak menolong. Percobaan kedua
+        // Otomatis khusus resolver default: profil
+        // klasik yang sama lewat DoH publik. Resolver
+        // eksplisit pilihan user tidak dirotasi.
+        val TXT_KLASIK_DOH = RecordAttempt(
+            "TXT klasik DoH (compat)", "txt", true,
+            queueSize = 512, kcpWindowSize = 256,
+            resolverTypeOverride = SlowDnsType.DOH,
+            resolverOverride =
+                "https://dns.google/dns-query"
         )
         // 0.2.80 profil compat hemat: TXT compat qname
         // pendek (MTU maks 64) + rate query dibatasi,
@@ -172,16 +196,32 @@ class SlowDnsEngine : BaseTunnelEngine() {
         val NULL_VAYDNS = RecordAttempt("NULL", "null", false)
         val TXT_VAYDNS = RecordAttempt("TXT (alternatif)", "txt", false)
 
-        /** Urutan percobaan per pilihan record konfig. */
-        fun forRecord(record: SlowDnsRecord): List<RecordAttempt> =
+        /**
+         * Urutan percobaan per pilihan record konfig.
+         * [defaultResolver] = resolver UDP default
+         * (kosong/8.8.8.8:53): Otomatis menyisipkan
+         * rotasi DoH sesudah klasik UDP.
+         */
+        fun forRecord(
+            record: SlowDnsRecord,
+            defaultResolver: Boolean = false
+        ): List<RecordAttempt> =
             when (record) {
-                // Klasik dulu, hemat, alternatif, NULL
+                // Klasik dulu, (DoH bila resolver
+                // default), hemat, alternatif, NULL
                 // terakhir (NULL hanya server VayDNS;
                 // server klasik tidak menjawabnya).
-                SlowDnsRecord.AUTO -> listOf(
-                    TXT_KLASIK, TXT_HEMAT,
-                    TXT_VAYDNS, NULL_VAYDNS
-                )
+                SlowDnsRecord.AUTO -> if (defaultResolver) {
+                    listOf(
+                        TXT_KLASIK, TXT_KLASIK_DOH,
+                        TXT_HEMAT, TXT_VAYDNS, NULL_VAYDNS
+                    )
+                } else {
+                    listOf(
+                        TXT_KLASIK, TXT_HEMAT,
+                        TXT_VAYDNS, NULL_VAYDNS
+                    )
+                }
                 SlowDnsRecord.NULL -> listOf(NULL_VAYDNS)
                 // TXT eksplisit = klasik lalu hemat,
                 // keduanya record TXT compat.
@@ -229,8 +269,10 @@ class SlowDnsEngine : BaseTunnelEngine() {
 
         val nameserver = config.dnsttServerName.trim().removeSuffix(".")
         val publicKey = config.dnsttPublicKey.trim().lowercase()
-        val resolverType = config.effectiveSlowDnsType
-        val resolverRaw = config.effectiveSlowDnsResolver
+        val resolverType = attempt.resolverTypeOverride
+            ?: config.effectiveSlowDnsType
+        val resolverRaw = attempt.resolverOverride
+            ?: config.effectiveSlowDnsResolver
         // Bentuk resolver per jenis: DoH = URL https, DoT/UDP =
         // host[:port] (port default 853/53). Field lama
         // dnsttUdpDnsHost/Port sudah dilipat ke
@@ -508,7 +550,17 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 )
             )
         }
-        val attempts = Attempts.forRecord(config.slowDnsRecord)
+        val defaultResolver =
+            config.effectiveSlowDnsType == SlowDnsType.UDP &&
+                config.effectiveSlowDnsResolver.let {
+                    it.isBlank() ||
+                        it == "$DEFAULT_RESOLVER_HOST:" +
+                            DEFAULT_RESOLVER_PORT ||
+                        it == DEFAULT_RESOLVER_HOST
+                }
+        val attempts = Attempts.forRecord(
+            config.slowDnsRecord, defaultResolver
+        )
         val triedLabels = mutableListOf<String>()
         var lastFailure: EngineResult.Failed? = null
         for ((index, attempt) in attempts.withIndex()) {
@@ -990,6 +1042,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 when (label) {
                     "TXT (compat)", "TXT hemat (compat)",
                     "TXT klasik (compat)" -> "TXT"
+                    "TXT klasik DoH (compat)" -> "TXT DoH"
                     "TXT (alternatif)" -> "TXT alternatif"
                     else -> label
                 }
