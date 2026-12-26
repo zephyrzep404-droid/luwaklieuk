@@ -15,6 +15,8 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.lang.ref.WeakReference
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -261,8 +263,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 // server klasik tidak menjawabnya).
                 SlowDnsRecord.AUTO -> if (defaultResolver) {
                     listOf(
-                        TXT_REFERENSI, TXT_KLASIK,
-                        TXT_LANGSUNG_NS,
+                        TXT_REFERENSI, TXT_LANGSUNG_NS,
+                        TXT_KLASIK,
                         TXT_KLASIK_DOH, TXT_HEMAT,
                         TXT_VAYDNS, NULL_VAYDNS
                     )
@@ -329,19 +331,22 @@ class SlowDnsEngine : BaseTunnelEngine() {
         var resolverRaw = attempt.resolverOverride
             ?: config.effectiveSlowDnsResolver
         if (attempt.directNameserver) {
-            // Resolusi nameserver dari app sendiri (app
-            // dikecualikan dari TUN, jadi resolusi dan
-            // socket UDP proses anak lewat jaringan asli).
-            val nsIp = try {
-                InetAddress.getAllByName(nameserver)
-                    .filterIsInstance<Inet4Address>()
-                    .firstOrNull()?.hostAddress
-            } catch (_: Exception) {
-                null
-            }
+            // 0.2.92 audit: nameserver DNSTT adalah domain
+            // DELEGASI — isinya record NS, bukan A, jadi
+            // InetAddress.getAllByName(nameserver) memang
+            // gagal IPv4 (terbukti log HP 0.2.90/0.2.91 dua
+            // provider berbeda). Yang benar: query record
+            // NS domain itu ke resolver publik, ambil host
+            // target authoritative-nya, resolusi A target,
+            // lalu query tunnel langsung ke IP target:53
+            // melewati rekursi (yang terbukti SERVFAIL/
+            // timeout). App dikecualikan dari TUN, jadi
+            // socket UDP ini lewat jaringan asli.
+            val nsIp = resolveAuthoritativeIpv4(nameserver)
             if (nsIp == null) {
-                val reason = "SlowDNS langsung NS: nameserver " +
-                    "tidak teresolusi ke IPv4 — percobaan " +
+                val reason = "SlowDNS langsung NS: target " +
+                    "authoritative dari record NS tidak " +
+                    "teresolusi ke IPv4 — percobaan " +
                     "langsung dilewati"
                 onLog(LogLine(reason, LogKind.PINK))
                 return null to reason
@@ -1247,6 +1252,173 @@ class SlowDnsEngine : BaseTunnelEngine() {
             val domain = value.trim().removeSuffix(".")
             return domain.length in 4..253 &&
                 NAMESERVER_REGEX.matches(domain)
+        }
+    }
+
+    /**
+     * IP authoritative untuk domain delegasi [nameserver]:
+     * A nameserver sendiri dulu (jarang ada), lalu record
+     * NS -> host target -> A target. Query mentah UDP ke
+     * resolver publik karena InetAddress tidak bisa NS.
+     */
+    private fun resolveAuthoritativeIpv4(nameserver: String): String? {
+        try {
+            InetAddress.getAllByName(nameserver)
+                .filterIsInstance<Inet4Address>()
+                .firstOrNull()?.hostAddress?.let { return it }
+        } catch (_: Exception) {
+        }
+        for (resolver in listOf("1.1.1.1", "8.8.8.8")) {
+            val nsTargets = DnsWire.query(
+                resolver, nameserver, DnsWire.TYPE_NS
+            ).nsTargets
+            for (target in nsTargets) {
+                DnsWire.query(resolver, target, DnsWire.TYPE_A)
+                    .aRecords.firstOrNull()?.let { return it }
+                try {
+                    InetAddress.getAllByName(target)
+                        .filterIsInstance<Inet4Address>()
+                        .firstOrNull()?.hostAddress?.let { return it }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        return null
+    }
+
+    /** Query/parse DNS mentah minimal (NS + A saja). */
+    object DnsWire {
+        const val TYPE_A = 1
+        const val TYPE_NS = 2
+
+        class Result(
+            val nsTargets: List<String>,
+            val aRecords: List<String>
+        )
+
+        fun query(
+            resolverIp: String, name: String, type: Int
+        ): Result {
+            return try {
+                val id = (System.nanoTime() and 0xFFFF).toInt()
+                val packet = buildQuery(id, name, type)
+                DatagramSocket().use { socket ->
+                    socket.soTimeout = 3000
+                    val address = InetSocketAddress(
+                        InetAddress.getByName(resolverIp), 53
+                    )
+                    socket.send(
+                        DatagramPacket(packet, packet.size, address)
+                    )
+                    val buffer = ByteArray(2048)
+                    val response = DatagramPacket(buffer, buffer.size)
+                    socket.receive(response)
+                    parse(
+                        buffer.copyOf(response.length), id
+                    )
+                }
+            } catch (_: Exception) {
+                Result(emptyList(), emptyList())
+            }
+        }
+
+        fun buildQuery(id: Int, name: String, type: Int): ByteArray {
+            val out = mutableListOf<Byte>()
+            fun u16(v: Int) {
+                out.add((v shr 8).toByte()); out.add(v.toByte())
+            }
+            u16(id); u16(0x0100); u16(1); u16(0); u16(0); u16(0)
+            for (label in name.trim().removeSuffix(".").split(".")) {
+                val bytes = label.toByteArray(Charsets.US_ASCII)
+                out.add(bytes.size.toByte())
+                bytes.forEach { out.add(it) }
+            }
+            out.add(0); u16(type); u16(1)
+            return out.toByteArray()
+        }
+
+        fun parse(data: ByteArray, expectedId: Int): Result {
+            if (data.size < 12) return Result(emptyList(), emptyList())
+            fun u16(off: Int): Int =
+                ((data[off].toInt() and 0xFF) shl 8) or
+                    (data[off + 1].toInt() and 0xFF)
+            if (u16(0) != expectedId) {
+                return Result(emptyList(), emptyList())
+            }
+            val qd = u16(4)
+            val total = u16(6) + u16(8) + u16(10)
+            var off = 12
+            repeat(qd) {
+                off = skipName(data, off) + 4
+                if (off > data.size) {
+                    return Result(emptyList(), emptyList())
+                }
+            }
+            val ns = mutableListOf<String>()
+            val a = mutableListOf<String>()
+            repeat(total) {
+                if (off >= data.size) return@repeat
+                off = skipName(data, off)
+                if (off + 10 > data.size) return@repeat
+                val type = u16(off)
+                val rdLen = u16(off + 8)
+                val rdata = off + 10
+                if (rdata + rdLen > data.size) return@repeat
+                when (type) {
+                    TYPE_NS -> decodeName(data, rdata)
+                        ?.let { ns.add(it) }
+                    TYPE_A -> if (rdLen == 4) {
+                        a.add(
+                            (0..3).joinToString(".") {
+                                (data[rdata + it].toInt() and 0xFF)
+                                    .toString()
+                            }
+                        )
+                    }
+                }
+                off = rdata + rdLen
+            }
+            return Result(ns, a)
+        }
+
+        private fun skipName(data: ByteArray, start: Int): Int {
+            var off = start
+            while (off < data.size) {
+                val len = data[off].toInt() and 0xFF
+                if (len == 0) return off + 1
+                if (len and 0xC0 == 0xC0) return off + 2
+                off += 1 + len
+            }
+            return data.size
+        }
+
+        private fun decodeName(data: ByteArray, start: Int): String? {
+            val labels = mutableListOf<String>()
+            var off = start
+            var jumps = 0
+            while (off < data.size && jumps < 10) {
+                val len = data[off].toInt() and 0xFF
+                when {
+                    len == 0 -> return labels.joinToString(".")
+                    len and 0xC0 == 0xC0 -> {
+                        if (off + 1 >= data.size) return null
+                        off = ((len and 0x3F) shl 8) or
+                            (data[off + 1].toInt() and 0xFF)
+                        jumps++
+                    }
+                    else -> {
+                        if (off + 1 + len > data.size) return null
+                        labels.add(
+                            String(
+                                data, off + 1, len,
+                                Charsets.US_ASCII
+                            )
+                        )
+                        off += 1 + len
+                    }
+                }
+            }
+            return null
         }
     }
 

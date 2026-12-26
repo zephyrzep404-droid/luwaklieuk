@@ -49,8 +49,8 @@ class SlowDnsAttemptsTest {
         assertEquals(
             listOf(
                 "TXT referensi (compat)",
-                "TXT klasik (compat)",
                 "TXT langsung NS (compat)",
+                "TXT klasik (compat)",
                 "TXT klasik DoH (compat)",
                 "TXT hemat (compat)",
                 "TXT (alternatif)",
@@ -98,6 +98,39 @@ class SlowDnsAttemptsTest {
             ),
             labels
         )
+    }
+
+    @Test
+    fun parseRecordNsDanA() {
+        // 0.2.92: domain delegasi isinya record NS bukan
+        // A; parser harus membaca target NS (kompresi
+        // pointer) dan record A targetnya.
+        fun nameBytes(name: String): ByteArray {
+            val out = mutableListOf<Byte>()
+            for (label in name.split(".")) {
+                out.add(label.length.toByte())
+                label.toByteArray().forEach { out.add(it) }
+            }
+            out.add(0)
+            return out.toByteArray()
+        }
+        fun u16(v: Int) =
+            byteArrayOf((v shr 8).toByte(), v.toByte())
+        val question = nameBytes("ns.example.test") +
+            u16(2) + u16(1)
+        val nsRdata = nameBytes("auth.example.test")
+        val answerNs = byteArrayOf(0xC0.toByte(), 0x0C) +
+            u16(2) + u16(1) + byteArrayOf(0, 0, 0, 60) +
+            u16(nsRdata.size) + nsRdata
+        val answerA = byteArrayOf(0xC0.toByte(), 0x0C) +
+            u16(1) + u16(1) + byteArrayOf(0, 0, 0, 60) +
+            u16(4) + byteArrayOf(192.toByte(), 0, 2, 7)
+        val packet = u16(0x1234) + u16(0x8180) + u16(1) +
+            u16(2) + u16(0) + u16(0) +
+            question + answerNs + answerA
+        val result = SlowDnsEngine.DnsWire.parse(packet, 0x1234)
+        assertEquals(listOf("auth.example.test"), result.nsTargets)
+        assertEquals(listOf("192.0.2.7"), result.aRecords)
     }
 
     @Test
