@@ -132,38 +132,60 @@ class SlowDnsEngine : BaseTunnelEngine() {
         /** Batas MTU profil hemat; null = ikut konfig. */
         val mtuCap: Int? = null,
         /** Batas query/detik (-rps); null = tanpa batas. */
-        val rps: Int? = null
+        val rps: Int? = null,
+        /** -queue-size; null = default client terpin. */
+        val queueSize: Int? = null,
+        /** -kcp-window-size; null = default client terpin. */
+        val kcpWindowSize: Int? = null
     )
 
     object Attempts {
+        // 0.2.87 audit diff VayDNS compat vs client klasik
+        // (dnstt v1.20240513, commit 82fb0a6 di histori
+        // fork): encoding qname, Noise NK + prologue,
+        // smux v2, dan parameter KCP compat IDENTIK.
+        // Beda terbukti ada di transport UDP: klasik satu
+        // socket bersama tanpa deadline respons, VayDNS
+        // default socket baru per query + deadline 500ms
+        // (DefaultUDPResponseTimeout) — respons server
+        // lewat resolver rekursif (qname unik, tidak bisa
+        // cache) gampang lewat 500ms lalu dibuang diam-
+        // diam, handshake tidak pernah selesai. Karena
+        // itu resolver UDP selalu memakai
+        // -udp-shared-socket (transport klasik persis),
+        // dan percobaan pertama profil klasik persis:
+        // MTU penuh qname 253, QueueSize klasik 128,
+        // window KCP 64, tanpa batas rate.
+        val TXT_KLASIK = RecordAttempt(
+            "TXT klasik (compat)", "txt", true,
+            queueSize = 128, kcpWindowSize = 64
+        )
         // 0.2.80 profil compat hemat: TXT compat qname
-        // pendek (MTU maks 64) + rate query dibatasi +
-        // antrean kecil, supaya resolver/operator tidak
-        // membuang query handshake. Flag -rps/-queue-size/
-        // -kcp-window-size terverifikasi di source client
-        // terpin a0ff701 (vaydns-client/main.go).
+        // pendek (MTU maks 64) + rate query dibatasi,
+        // supaya resolver/operator tidak membuang query
+        // handshake. Tetap sebagai percobaan kedua.
         val TXT_HEMAT = RecordAttempt(
             "TXT hemat (compat)", "txt", true,
-            mtuCap = 64, rps = 25
+            mtuCap = 64, rps = 25,
+            queueSize = 128, kcpWindowSize = 64
         )
-        val TXT_COMPAT = RecordAttempt("TXT (compat)", "txt", true)
         val NULL_VAYDNS = RecordAttempt("NULL", "null", false)
         val TXT_VAYDNS = RecordAttempt("TXT (alternatif)", "txt", false)
 
         /** Urutan percobaan per pilihan record konfig. */
         fun forRecord(record: SlowDnsRecord): List<RecordAttempt> =
             when (record) {
-                // Hemat dulu, penuh, alternatif, NULL
+                // Klasik dulu, hemat, alternatif, NULL
                 // terakhir (NULL hanya server VayDNS;
                 // server klasik tidak menjawabnya).
                 SlowDnsRecord.AUTO -> listOf(
-                    TXT_HEMAT, TXT_COMPAT,
+                    TXT_KLASIK, TXT_HEMAT,
                     TXT_VAYDNS, NULL_VAYDNS
                 )
                 SlowDnsRecord.NULL -> listOf(NULL_VAYDNS)
-                // TXT eksplisit = profil hemat, supaya
-                // pilihan manual ikut perbaikan rate/qname.
-                SlowDnsRecord.TXT -> listOf(TXT_HEMAT)
+                // TXT eksplisit = klasik lalu hemat,
+                // keduanya record TXT compat.
+                SlowDnsRecord.TXT -> listOf(TXT_KLASIK, TXT_HEMAT)
             }
     }
 
@@ -368,10 +390,21 @@ class SlowDnsEngine : BaseTunnelEngine() {
             if (attempt.rps != null) {
                 argv.add("-rps")
                 argv.add(attempt.rps.toString())
+            }
+            if (attempt.queueSize != null) {
                 argv.add("-queue-size")
-                argv.add("128")
+                argv.add(attempt.queueSize.toString())
+            }
+            if (attempt.kcpWindowSize != null) {
                 argv.add("-kcp-window-size")
-                argv.add("64")
+                argv.add(attempt.kcpWindowSize.toString())
+            }
+            // 0.2.87: transport UDP klasik — satu socket
+            // bersama tanpa deadline 500ms per query
+            // (lihat audit di Attempts). DoH/DoT tidak
+            // punya flag ini.
+            if (resolverType == SlowDnsType.UDP) {
+                argv.add("-udp-shared-socket")
             }
             if (attempt.compat) argv.add("-dnstt-compat")
             argv.add("-domain")
@@ -391,6 +424,11 @@ class SlowDnsEngine : BaseTunnelEngine() {
                         } +
                         if (attempt.rps != null) {
                             " • profil hemat rps ${attempt.rps}"
+                        } else {
+                            ""
+                        } +
+                        if (resolverType == SlowDnsType.UDP) {
+                            " • socket UDP bersama (klasik)"
                         } else {
                             ""
                         },
@@ -950,7 +988,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
         ): List<String> {
             val short = triedLabels.map { label ->
                 when (label) {
-                    "TXT (compat)", "TXT hemat (compat)" -> "TXT"
+                    "TXT (compat)", "TXT hemat (compat)",
+                    "TXT klasik (compat)" -> "TXT"
                     "TXT (alternatif)" -> "TXT alternatif"
                     else -> label
                 }
