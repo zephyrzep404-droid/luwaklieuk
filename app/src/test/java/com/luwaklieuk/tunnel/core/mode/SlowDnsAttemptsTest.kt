@@ -38,7 +38,7 @@ class SlowDnsAttemptsTest {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = true
         )
-        assertEquals("CNAME", attempts[0].label)
+        assertEquals("TXT langsung NS (compat)", attempts[0].label)
     }
 
     @org.junit.Test
@@ -48,11 +48,11 @@ class SlowDnsAttemptsTest {
         )
         assertEquals(
             listOf(
+                "TXT langsung NS (compat)",
                 "CNAME", "A", "AAAA", "MX", "NS", "SRV",
                 "CAA", "NULL",
                 "TXT qname pendek (compat)",
                 "TXT referensi (compat)",
-                "TXT langsung NS (compat)",
                 "TXT klasik (compat)",
                 "TXT klasik DoH (compat)",
                 "TXT hemat (compat)",
@@ -79,7 +79,7 @@ class SlowDnsAttemptsTest {
             SlowDnsRecord.AUTO, defaultResolver = false
         )
         assertEquals(
-            "TXT langsung NS (compat)", attempts[10].label
+            "TXT langsung NS (compat)", attempts[0].label
         )
     }
 
@@ -164,6 +164,19 @@ class SlowDnsAttemptsTest {
     }
 
     @Test
+    fun domainIndukNameserver() {
+        assertEquals(
+            listOf("induk.example.test", "example.test"),
+            SlowDnsEngine.parentDomains(
+                "ns1.induk.example.test")
+        )
+        assertEquals(
+            emptyList<String>(),
+            SlowDnsEngine.parentDomains("example.test")
+        )
+    }
+
+    @Test
     fun otomatisDoTTxtDuluTanpaLangsungNs() {
         // 0.2.98: NULL via Google DoT dijawab
         // NXDOMAIN; langsung NS menimpa DoT jadi UDP.
@@ -192,7 +205,7 @@ class SlowDnsAttemptsTest {
         )
         assertEquals(13, attempts.size)
         assertEquals(
-            "CNAME", attempts.first().label
+            "TXT langsung NS (compat)", attempts.first().label
         )
     }
 }

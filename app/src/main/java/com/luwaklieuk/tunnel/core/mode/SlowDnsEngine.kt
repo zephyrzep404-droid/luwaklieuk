@@ -299,9 +299,11 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 // terakhir (NULL hanya server VayDNS;
                 // server klasik tidak menjawabnya).
                 SlowDnsRecord.AUTO -> if (defaultResolver) {
-                    RECORD_BARU + listOf(
+                    // 0.3.0: semua record rekursif NXDOMAIN;
+                    // direct authoritative dulu.
+                    listOf(TXT_LANGSUNG_NS) + RECORD_BARU + listOf(
                         NULL_VAYDNS, TXT_QNAME_PENDEK,
-                        TXT_REFERENSI, TXT_LANGSUNG_NS,
+                        TXT_REFERENSI,
                         TXT_KLASIK,
                         TXT_KLASIK_DOH, TXT_HEMAT,
                         TXT_VAYDNS
@@ -322,9 +324,9 @@ class SlowDnsEngine : BaseTunnelEngine() {
                         TXT_VAYDNS
                     )
                 } else {
-                    RECORD_BARU + listOf(
+                    listOf(TXT_LANGSUNG_NS) + RECORD_BARU + listOf(
                         NULL_VAYDNS, TXT_QNAME_PENDEK,
-                        TXT_KLASIK, TXT_LANGSUNG_NS,
+                        TXT_KLASIK,
                         TXT_HEMAT, TXT_VAYDNS
                     )
                 }
@@ -1311,6 +1313,15 @@ class SlowDnsEngine : BaseTunnelEngine() {
         fun isValidPublicKey(value: String): Boolean =
             PUBLIC_KEY_REGEX.matches(value.trim())
 
+        /** Induk domain: buang label kiri, sisa >=2. */
+        fun parentDomains(nameserver: String): List<String> {
+            val labels = nameserver.trim().removeSuffix(".")
+                .split(".").filter { it.isNotBlank() }
+            return (1 until labels.size - 1).map {
+                labels.drop(it).joinToString(".")
+            }
+        }
+
         /** Nameserver DNSTT: domain valid berlabel >= 2. */
         fun isValidNameserver(value: String): Boolean {
             val domain = value.trim().removeSuffix(".")
@@ -1387,6 +1398,38 @@ class SlowDnsEngine : BaseTunnelEngine() {
                         return@repeat
                     }
                     current = next
+                }
+            }
+        }
+        // 0.3.0: NS subdomain terbaca 0 berulang dan
+        // semua query rekursif NXDOMAIN — delegasi
+        // subdomain mungkin tidak terbit di DNS publik,
+        // servernya di domain induk. Coba A + NS tiap
+        // induk (>=2 label) sebagai authoritative.
+        for (parent in parentDomains(nameserver)) {
+            systemA(parent)?.let {
+                onLog(LogLine(
+                    "SlowDNS langsung NS: IP dari A domain " +
+                        "induk ditemukan", LogKind.CYAN))
+                return it
+            }
+            for (transport in transports) {
+                transport(parent, DnsWire.TYPE_A)
+                    .aRecords.firstOrNull()?.let {
+                        onLog(LogLine(
+                            "SlowDNS langsung NS: IP dari A " +
+                                "domain induk ditemukan",
+                            LogKind.CYAN))
+                        return it
+                    }
+                val pns = transport(parent, DnsWire.TYPE_NS)
+                nsSeen += pns.nsTargets.size
+                glueSeen += pns.aRecords.size
+                pns.aRecords.firstOrNull()?.let { return it }
+                for (target in pns.nsTargets) {
+                    systemA(target)?.let { return it }
+                    transport(target, DnsWire.TYPE_A)
+                        .aRecords.firstOrNull()?.let { return it }
                 }
             }
         }
