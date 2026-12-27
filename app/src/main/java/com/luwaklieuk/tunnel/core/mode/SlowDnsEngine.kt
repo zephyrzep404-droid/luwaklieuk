@@ -272,7 +272,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
          */
         fun forRecord(
             record: SlowDnsRecord,
-            defaultResolver: Boolean = false
+            defaultResolver: Boolean = false,
+            encryptedResolver: Boolean = false
         ): List<RecordAttempt> =
             when (record) {
                 // Klasik dulu, (DoH bila resolver
@@ -285,6 +286,21 @@ class SlowDnsEngine : BaseTunnelEngine() {
                         TXT_REFERENSI, TXT_LANGSUNG_NS,
                         TXT_KLASIK,
                         TXT_KLASIK_DOH, TXT_HEMAT,
+                        TXT_VAYDNS
+                    )
+                } else if (encryptedResolver) {
+                    // 0.2.98 audit DoT: argumen -dot
+                    // host:853 benar dan client terpin
+                    // memang TLS; label "forged" client
+                    // hanya RCODE non-NOERROR dari
+                    // resolver. NULL via Google DoT
+                    // dijawab NXDOMAIN (tes HP), jadi
+                    // TXT compat dulu. Langsung NS
+                    // DIBUANG di sini: ia menimpa DoT/
+                    // DoH eksplisit jadi UDP polos.
+                    listOf(
+                        TXT_KLASIK, TXT_QNAME_PENDEK,
+                        TXT_HEMAT, NULL_VAYDNS,
                         TXT_VAYDNS
                     )
                 } else {
@@ -515,6 +531,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
             onLog(
                 LogLine(
                     "SlowDNS: menjalankan dnstt-client (subprocess) — " +
+                        "transport $resolverFlag port $resolverPort, " +
                         "listener lokal 127.0.0.1:$localPort...",
                     LogKind.NORMAL
                 )
@@ -690,7 +707,12 @@ class SlowDnsEngine : BaseTunnelEngine() {
                         it == DEFAULT_RESOLVER_HOST
                 }
         val attempts = Attempts.forRecord(
-            config.slowDnsRecord, defaultResolver
+            config.slowDnsRecord, defaultResolver,
+            encryptedResolver =
+                config.effectiveSlowDnsType ==
+                    SlowDnsType.DOT ||
+                    config.effectiveSlowDnsType ==
+                    SlowDnsType.DOH
         )
         val triedLabels = mutableListOf<String>()
         var lastFailure: EngineResult.Failed? = null

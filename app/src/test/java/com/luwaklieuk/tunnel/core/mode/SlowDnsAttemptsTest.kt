@@ -163,6 +163,27 @@ class SlowDnsAttemptsTest {
     }
 
     @Test
+    fun otomatisDoTTxtDuluTanpaLangsungNs() {
+        // 0.2.98: NULL via Google DoT dijawab
+        // NXDOMAIN; langsung NS menimpa DoT jadi UDP.
+        val attempts = SlowDnsEngine.Attempts.forRecord(
+            SlowDnsRecord.AUTO, defaultResolver = false,
+            encryptedResolver = true
+        )
+        assertEquals(
+            listOf(
+                "TXT klasik (compat)",
+                "TXT qname pendek (compat)",
+                "TXT hemat (compat)",
+                "NULL",
+                "TXT (alternatif)"
+            ),
+            attempts.map { it.label }
+        )
+        assertFalse(attempts.any { it.directNameserver })
+    }
+
+    @Test
     fun otomatisResolverEksplisitTidakRotasi() {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = false
