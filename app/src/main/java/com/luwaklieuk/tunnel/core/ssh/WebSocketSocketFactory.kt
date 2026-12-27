@@ -112,6 +112,17 @@ class WebSocketSocketFactory(
                     } +
                     if (peek.usedFallback) {
                         " • tidak ada byte awal, ikut konfig"
+                    } else if (peek.prefix.isNotEmpty()) {
+                        val head = String(
+                            peek.prefix, Charsets.US_ASCII
+                        )
+                        if (head.startsWith("SSH-")) {
+                            " • banner SSH terbaca"
+                        } else {
+                            " • byte awal: " + head.map {
+                                if (it.code in 32..126) it else '.'
+                            }.joinToString("")
+                        }
                     } else {
                         ""
                     },

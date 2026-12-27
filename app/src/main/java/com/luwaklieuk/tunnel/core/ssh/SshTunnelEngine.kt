@@ -246,10 +246,20 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         // + Enhanced (server yang menunggu payload sesudah
         // handshake, lalu mengirim pesan/banner SSH).
         // Auth/host-key/validasi TIDAK di-retry.
-        val maxAttempts = if (
-            config.mode == TunnelMode.SSH_SSL_TLS &&
-            slowDnsListenerPort == null
-        ) 7 else 1
+        // v0.2.95: SSH Websocket/Payload ikut retry maks 5x
+        // dengan varian cara kirim payload berurutan
+        // (PayloadAttemptPolicy) — server jenis ini terbukti
+        // menutup sesudah 101 beberapa kali dan profil
+        // referensi yang konek me-retry otomatis, sedangkan
+        // Luwaklieuk dulu gagal sesudah 1 percobaan.
+        val maxAttempts = when {
+            slowDnsListenerPort != null -> 1
+            config.mode == TunnelMode.SSH_SSL_TLS -> 7
+            config.mode == TunnelMode.SSH_WEBSOCKET ||
+                config.mode == TunnelMode.SSH_PAYLOAD ->
+                PayloadAttemptPolicy.MAX_ATTEMPTS
+            else -> 1
+        }
         // v0.2.69: mulai dari metode terakhir yang berhasil
         // untuk konfig ini (diingat per sidik jari tanpa
         // kredensial), lalu bergantian. Konfig berpayload
@@ -272,7 +282,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                 return EngineResult.Failed(reason)
             }
             val method = methods[attempt - 1]
-            val attemptConfig = attemptConfig(config, method)
+            val attemptConfig = attemptConfig(config, method, attempt)
             lastAttemptAuthOk = false
             when (val result = startOnce(
                 attemptConfig, onLog, attempt, maxAttempts,
@@ -295,8 +305,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                         onLog(
                             LogLine(
                                 "Gagal sesudah $maxAttempts " +
-                                    "percobaan: server menutup " +
-                                    "koneksi sebelum SSH masuk. " +
+                                    "percobaan: ${result.reason}. " +
                                     "Tunggu sebentar lalu " +
                                     "CONNECT lagi.",
                                 LogKind.PINK
@@ -369,8 +378,21 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
 
     private fun attemptConfig(
         config: LuwakConfig,
-        method: HandshakeRetryPolicy.Method
+        method: HandshakeRetryPolicy.Method,
+        attempt: Int
     ): LuwakConfig {
+        if (config.mode == TunnelMode.SSH_WEBSOCKET ||
+            config.mode == TunnelMode.SSH_PAYLOAD
+        ) {
+            // Varian cara kirim payload per percobaan;
+            // payload tersimpan user tidak diubah.
+            return config.copy(
+                payload = PayloadAttemptPolicy.transform(
+                    config.payload,
+                    PayloadAttemptPolicy.variantFor(attempt)
+                )
+            )
+        }
         if (config.mode != TunnelMode.SSH_SSL_TLS) return config
         if (config.payload.isNotBlank()) {
             // Konfig membawa payload: kirim otomatis sesudah
@@ -416,7 +438,8 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             "failed to connect", "tidak menjawab",
             "connection refused", "menolak koneksi",
             "network is unreachable", "tidak terjangkau",
-            "session is down", "invalid server's version string"
+            "session is down", "invalid server's version string",
+            "websocket handshake gagal", "payload ditolak server"
         ).any { it in lower }
     }
 
@@ -446,7 +469,14 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
                 "Handshaking • $modeName" +
                     if (maxAttempts > 1) {
                         " percobaan $attempt/$maxAttempts" +
-                            if (config.usePayload) {
+                            if (config.mode ==
+                                TunnelMode.SSH_WEBSOCKET ||
+                                config.mode ==
+                                TunnelMode.SSH_PAYLOAD
+                            ) {
+                                " • " + PayloadAttemptPolicy
+                                    .variantFor(attempt).label
+                            } else if (config.usePayload) {
                                 " • TLS + payload otomatis + Enhanced"
                             } else {
                                 " • TLS langsung"

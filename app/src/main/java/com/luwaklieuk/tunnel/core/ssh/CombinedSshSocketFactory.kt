@@ -123,7 +123,18 @@ internal class CombinedSshSocketFactory(
                     wsFactory = factory
                     factory.createSocket(host, port)
                 }
-                config.usePayload -> injectPayload(socket, config, onLog)
+                config.usePayload -> {
+                    val (layered, prefix) =
+                        injectPayload(socket, config, onLog)
+                    if (prefix.isNotEmpty()) {
+                        // Awal banner SSH yang sudah terbaca
+                        // saat memeriksa blok HTTP kedua
+                        // disajikan kembali ke JSch.
+                        enhancedPrefix = prefix
+                        enhancedSocket = layered
+                    }
+                    layered
+                }
                 else -> socket
             }
             socket.soTimeout = establishedTimeoutMs ?: 30_000
@@ -423,12 +434,21 @@ private object TrustAllManager : X509TrustManager {
  * Inject payload HTTP di atas socket terbuka; respons harus
  * 101/200 (perilaku SshPayloadEngine lama). Payload kosong =
  * default WebSocket GET.
+ *
+ * Mengembalikan socket + prefix byte yang sudah terbaca
+ * sesudah respons pertama (awal banner SSH) untuk
+ * di-prepend ke stream JSch. Blok HTTP kedua (mis.
+ * "HTTP/1.0 200 Connection established" sesudah 101, pola
+ * server SSH Websocket di HP conk 2026-12-27) dikonsumsi
+ * di sini — dulu blok itu diserahkan mentah ke JSch
+ * sebagai baris pra-banner dan koneksi ditutup server
+ * sebelum SSH masuk.
  */
 internal fun injectPayload(
     socket: Socket,
     config: LuwakConfig,
     onLog: (LogLine) -> Unit
-): Socket {
+): Pair<Socket, ByteArray> {
     val wsKey = Base64.encodeToString(
         ByteArray(16).also { SecureRandom().nextBytes(it) },
         Base64.NO_WRAP
@@ -465,7 +485,7 @@ internal fun injectPayload(
                 LogKind.CYAN
             )
         )
-        return socket
+        return socket to ByteArray(0)
     }
     val header = readHttpHeaderBlock(socket.getInputStream())
     val statusLine = header.lineSequence().firstOrNull()?.trim() ?: ""
@@ -488,5 +508,41 @@ internal fun injectPayload(
                 statusLine.ifBlank { "tidak ada respons HTTP" }
         )
     }
-    return socket
+    // Periksa byte sesudah respons pertama: blok HTTP
+    // kedua dikonsumsi, awal banner SSH dikembalikan
+    // sebagai prefix. Batas 1,5 dtk; server yang menunggu
+    // banner klien dulu lanjut tanpa prefix (JSch yang
+    // bicara), bukan digagalkan.
+    val previousTimeout = socket.soTimeout
+    val peek = try {
+        socket.soTimeout = 1_500
+        peekWsTransport(socket.getInputStream(), false)
+    } finally {
+        socket.soTimeout = previousTimeout
+    }
+    if (peek.secondStatusLine != null) {
+        onLog(
+            LogLine(
+                "Payload: respons kedua ${peek.secondStatusLine} " +
+                    "• SSH mentah sesudahnya",
+                LogKind.CYAN
+            )
+        )
+    } else if (peek.prefix.isNotEmpty()) {
+        val head = String(peek.prefix, Charsets.US_ASCII)
+        onLog(
+            LogLine(
+                if (head.startsWith("SSH-")) {
+                    "Payload: banner SSH terbaca sesudah respons"
+                } else {
+                    "Payload: byte awal sesudah respons: " +
+                        head.map {
+                            if (it.code in 32..126) it else '.'
+                        }.joinToString("")
+                },
+                LogKind.CYAN
+            )
+        )
+    }
+    return socket to peek.prefix
 }

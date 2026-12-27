@@ -54,7 +54,13 @@ private class PayloadSocketFactory(
         // CONNECT; payload [host] tetap host asli.
         val socket = openSocket(host, port)
         return try {
-            injectPayload(socket, config, onLog)
+            val (_, prefix) = injectPayload(socket, config, onLog)
+            if (prefix.isNotEmpty()) {
+                // Awal banner SSH terbaca saat memeriksa
+                // blok HTTP kedua: sajikan kembali ke JSch.
+                enhancedPrefix = prefix
+                enhancedSocket = socket
+            }
             if (config.useEnhanced || config.payloadEnhanced) {
                 enhancedPrefix = drainSshBanner(socket, onLog)
                 enhancedSocket = socket
