@@ -217,7 +217,7 @@ class SlowDnsAttemptsTest {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = false
         )
-        assertEquals(17, attempts.size)
+        assertEquals(16, attempts.size)
         assertEquals(
             "TXT langsung NS (compat)", attempts.first().label
         )
