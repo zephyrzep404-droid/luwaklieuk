@@ -247,6 +247,24 @@ class SlowDnsEngine : BaseTunnelEngine() {
             queueSize = 128, kcpWindowSize = 64
         )
         val NULL_VAYDNS = RecordAttempt("NULL", "null", false)
+        // 0.2.99 audit wire: client terpin mendukung
+        // record downstream cname/a/aaaa/mx/ns/srv/caa
+        // selain txt/null — belum pernah dicoba, padahal
+        // TXT/NULL timeout di semua resolver/transport
+        // sedangkan referensi Otomatis CONNECTED.
+        // Record server menentukan yang dijawab; kemas
+        // semua yang belum tereliminasi dalam satu build.
+        val CNAME_VAYDNS = RecordAttempt("CNAME", "cname", false)
+        val A_VAYDNS = RecordAttempt("A", "a", false)
+        val AAAA_VAYDNS = RecordAttempt("AAAA", "aaaa", false)
+        val MX_VAYDNS = RecordAttempt("MX", "mx", false)
+        val NS_VAYDNS = RecordAttempt("NS", "ns", false)
+        val SRV_VAYDNS = RecordAttempt("SRV", "srv", false)
+        val CAA_VAYDNS = RecordAttempt("CAA", "caa", false)
+        val RECORD_BARU = listOf(
+            CNAME_VAYDNS, A_VAYDNS, AAAA_VAYDNS, MX_VAYDNS,
+            NS_VAYDNS, SRV_VAYDNS, CAA_VAYDNS
+        )
         val TXT_VAYDNS = RecordAttempt("TXT (alternatif)", "txt", false)
         // 0.2.97: kontrol sesi sama 2026-12-27 — referensi
         // Otomatis+8.8.8.8 CONNECTED 3 detik, semua TXT
@@ -281,7 +299,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 // terakhir (NULL hanya server VayDNS;
                 // server klasik tidak menjawabnya).
                 SlowDnsRecord.AUTO -> if (defaultResolver) {
-                    listOf(
+                    RECORD_BARU + listOf(
                         NULL_VAYDNS, TXT_QNAME_PENDEK,
                         TXT_REFERENSI, TXT_LANGSUNG_NS,
                         TXT_KLASIK,
@@ -298,13 +316,13 @@ class SlowDnsEngine : BaseTunnelEngine() {
                     // TXT compat dulu. Langsung NS
                     // DIBUANG di sini: ia menimpa DoT/
                     // DoH eksplisit jadi UDP polos.
-                    listOf(
+                    RECORD_BARU + listOf(
                         TXT_KLASIK, TXT_QNAME_PENDEK,
                         TXT_HEMAT, NULL_VAYDNS,
                         TXT_VAYDNS
                     )
                 } else {
-                    listOf(
+                    RECORD_BARU + listOf(
                         NULL_VAYDNS, TXT_QNAME_PENDEK,
                         TXT_KLASIK, TXT_LANGSUNG_NS,
                         TXT_HEMAT, TXT_VAYDNS
@@ -1159,7 +1177,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         // tidak pernah teruji dalam jendela trial.
         // Referensi CONNECTED 3 detik; 18 dtk cukup
         // untuk handshake yang benar-benar dijawab.
-        private const val AUTO_ATTEMPT_TIMEOUT_MS = 18_000
+        private const val AUTO_ATTEMPT_TIMEOUT_MS = 12_000
         private const val POLL_INTERVAL_MS = 250L
         private const val MAX_KEPT_LINES = 20
         const val SSH_CONNECT_TIMEOUT_MS = 120_000
