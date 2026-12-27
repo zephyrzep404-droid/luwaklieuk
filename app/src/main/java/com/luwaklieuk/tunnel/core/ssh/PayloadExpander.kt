@@ -191,13 +191,29 @@ object PayloadExpander {
     fun writeParts(
         socket: Socket,
         expanded: Expanded,
-        onLog: (LogLine) -> Unit
+        onLog: (LogLine) -> Unit,
+        isCancelled: () -> Boolean = { false }
     ) {
+        // Batal user menang (bug HP v0.2.95): jeda potongan
+        // dulu tidur utuh 1 dtk tanpa cek batal, jadi
+        // potongan berikutnya tetap terkirim sesudah sesi
+        // berakhir. Sekarang dicek sebelum tiap potongan
+        // dan selama jeda (irisan 25ms); batal = lempar
+        // sebelum byte/log kirim berikutnya.
+        fun throwIfCancelled() {
+            if (isCancelled()) {
+                throw java.io.IOException(
+                    "Dibatalkan user saat mengirim payload"
+                )
+            }
+        }
+        throwIfCancelled()
         expanded.notes.forEach { note ->
             onLog(LogLine("Payload: $note", LogKind.PINK))
         }
         val out = socket.getOutputStream()
         expanded.parts.forEachIndexed { index, part ->
+            throwIfCancelled()
             if (part.delayBeforeMs > 0 && index > 0) {
                 onLog(
                     LogLine(
@@ -206,13 +222,23 @@ object PayloadExpander {
                         LogKind.NORMAL
                     )
                 )
-                Thread.sleep(part.delayBeforeMs)
+                var sleptMs = 0L
+                while (sleptMs < part.delayBeforeMs) {
+                    throwIfCancelled()
+                    val slice = minOf(
+                        25L, part.delayBeforeMs - sleptMs
+                    )
+                    Thread.sleep(slice)
+                    sleptMs += slice
+                }
+                throwIfCancelled()
             }
             if (part.text.isNotEmpty()) {
                 out.write(part.text.toByteArray(Charsets.UTF_8))
                 out.flush()
             }
         }
+        throwIfCancelled()
         if (expanded.parts.size > 1) {
             onLog(
                 LogLine(

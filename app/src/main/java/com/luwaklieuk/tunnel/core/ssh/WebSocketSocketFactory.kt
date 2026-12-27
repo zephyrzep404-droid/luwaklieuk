@@ -32,6 +32,7 @@ import java.util.WeakHashMap
 class WebSocketSocketFactory(
     private val config: LuwakConfig,
     private val onLog: (LogLine) -> Unit,
+    private val isCancelled: () -> Boolean = { false },
     private val openSocket: (host: String, port: Int) -> Socket
 ) : SocketFactory {
 
@@ -73,9 +74,21 @@ class WebSocketSocketFactory(
                         PayloadExpander.Part("\r\n\r\n")
                 )
             }
-            PayloadExpander.writeParts(socket, parts, onLog)
+            PayloadExpander.writeParts(socket, parts, onLog, isCancelled)
+        }
+        if (isCancelled()) {
+            socket.close()
+            throw IOException(
+                "Dibatalkan user saat mengirim payload"
+            )
         }
         val header = readHttpHeaderBlock(socket.getInputStream())
+        if (isCancelled()) {
+            socket.close()
+            throw IOException(
+                "Dibatalkan user saat mengirim payload"
+            )
+        }
         val statusLine = header.lineSequence().firstOrNull() ?: ""
         if (!statusLine.contains("101")) {
             socket.close()

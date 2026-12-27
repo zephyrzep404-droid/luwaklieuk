@@ -25,6 +25,7 @@ class SshSslEngine : SshTunnelEngine() {
     override fun socketFactory(
         config: LuwakConfig,
         onLog: (LogLine) -> Unit,
+        isCancelled: () -> Boolean,
         openSocket: (host: String, port: Int) -> Socket
     ): SocketFactory = SslSocketFactory(config, onLog, openSocket)
 }

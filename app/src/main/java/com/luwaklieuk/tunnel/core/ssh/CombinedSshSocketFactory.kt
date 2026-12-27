@@ -59,7 +59,9 @@ internal class CombinedSshSocketFactory(
      */
     private val layerTimeoutMs: Int? = null,
     /** Timeout socket sesudah lapisan selesai; null = 30 detik. */
-    private val establishedTimeoutMs: Int? = null
+    private val establishedTimeoutMs: Int? = null,
+    /** Batal user: hentikan kirim payload/handshake. */
+    private val isCancelled: () -> Boolean = { false }
 ) : SocketFactory {
 
     private var wsFactory: WebSocketSocketFactory? = null
@@ -118,14 +120,14 @@ internal class CombinedSshSocketFactory(
                 config.mode == TunnelMode.SSH_WEBSOCKET -> {
                     val layered = socket
                     val factory = WebSocketSocketFactory(
-                        config, onLog
+                        config, onLog, isCancelled
                     ) { _, _ -> layered }
                     wsFactory = factory
                     factory.createSocket(host, port)
                 }
                 config.usePayload -> {
                     val (layered, prefix) =
-                        injectPayload(socket, config, onLog)
+                        injectPayload(socket, config, onLog, isCancelled)
                     if (prefix.isNotEmpty()) {
                         // Awal banner SSH yang sudah terbaca
                         // saat memeriksa blok HTTP kedua
@@ -447,8 +449,17 @@ private object TrustAllManager : X509TrustManager {
 internal fun injectPayload(
     socket: Socket,
     config: LuwakConfig,
-    onLog: (LogLine) -> Unit
+    onLog: (LogLine) -> Unit,
+    isCancelled: () -> Boolean = { false }
 ): Pair<Socket, ByteArray> {
+    fun throwIfCancelled() {
+        if (isCancelled()) {
+            throw IOException(
+                "Dibatalkan user saat mengirim payload"
+            )
+        }
+    }
+    throwIfCancelled()
     val wsKey = Base64.encodeToString(
         ByteArray(16).also { SecureRandom().nextBytes(it) },
         Base64.NO_WRAP
@@ -470,8 +481,9 @@ internal fun injectPayload(
                 parts = expanded.parts + PayloadExpander.Part("\r\n\r\n")
             )
         }
-        PayloadExpander.writeParts(socket, parts, onLog)
+        PayloadExpander.writeParts(socket, parts, onLog, isCancelled)
     }
+    throwIfCancelled()
     if (config.useEnhanced || config.payloadEnhanced) {
         // 0.1.74: server payload+TLS sering menjawab pesan
         // server/banner SSH langsung, bukan header HTTP
@@ -488,6 +500,7 @@ internal fun injectPayload(
         return socket to ByteArray(0)
     }
     val header = readHttpHeaderBlock(socket.getInputStream())
+    throwIfCancelled()
     val statusLine = header.lineSequence().firstOrNull()?.trim() ?: ""
     val statusCode = Regex("""^HTTP/\S+\s+(\d{3})""")
         .find(statusLine)?.groupValues?.get(1)?.toIntOrNull()

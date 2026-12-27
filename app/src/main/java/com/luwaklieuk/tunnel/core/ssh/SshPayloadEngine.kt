@@ -27,13 +27,17 @@ class SshPayloadEngine : SshTunnelEngine() {
     override fun socketFactory(
         config: LuwakConfig,
         onLog: (LogLine) -> Unit,
+        isCancelled: () -> Boolean,
         openSocket: (host: String, port: Int) -> Socket
-    ): SocketFactory = PayloadSocketFactory(config, onLog, openSocket)
+    ): SocketFactory = PayloadSocketFactory(
+        config, onLog, isCancelled, openSocket
+    )
 }
 
 private class PayloadSocketFactory(
     private val config: LuwakConfig,
     private val onLog: (LogLine) -> Unit,
+    private val isCancelled: () -> Boolean,
     private val openSocket: (host: String, port: Int) -> Socket
 ) : SocketFactory {
 
@@ -54,7 +58,7 @@ private class PayloadSocketFactory(
         // CONNECT; payload [host] tetap host asli.
         val socket = openSocket(host, port)
         return try {
-            val (_, prefix) = injectPayload(socket, config, onLog)
+            val (_, prefix) = injectPayload(socket, config, onLog, isCancelled)
             if (prefix.isNotEmpty()) {
                 // Awal banner SSH terbaca saat memeriksa
                 // blok HTTP kedua: sajikan kembali ke JSch.

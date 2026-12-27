@@ -31,8 +31,11 @@ class SshWebsocketEngine : SshTunnelEngine() {
     override fun socketFactory(
         config: LuwakConfig,
         onLog: (LogLine) -> Unit,
+        isCancelled: () -> Boolean,
         openSocket: (host: String, port: Int) -> Socket
-    ): SocketFactory = WebSocketSocketFactory(config, onLog, openSocket)
+    ): SocketFactory = WebSocketSocketFactory(
+        config, onLog, isCancelled, openSocket
+    )
 
     override fun beforeConnect(config: LuwakConfig, onLog: (LogLine) -> Unit) {
         onLog(LogLine("Mode WebSocket • payload upgrade HTTP disiapkan", LogKind.CYAN))

@@ -188,6 +188,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
     protected abstract fun socketFactory(
         config: LuwakConfig,
         onLog: (LogLine) -> Unit,
+        isCancelled: () -> Boolean,
         openSocket: (host: String, port: Int) -> Socket
     ): SocketFactory
 
@@ -277,9 +278,11 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
         var lastFailure: EngineResult.Failed? = null
         for (attempt in 1..maxAttempts) {
             if (stopRequested) {
-                val reason = "Dibatalkan user saat handshake"
-                onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-                return EngineResult.Failed(reason)
+                // Tanpa log: sesi sudah berakhir di UI,
+                // baris sesudahnya membingungkan.
+                return EngineResult.Failed(
+                    "Dibatalkan user saat handshake"
+                )
             }
             val method = methods[attempt - 1]
             val attemptConfig = attemptConfig(config, method, attempt)
@@ -615,8 +618,21 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             } else {
                 conciseSshFailure(rawReason)
             }
-            onLog(LogLine("Connection failed: $reason", LogKind.PINK))
-            EngineResult.Failed(reason)
+            if (!stopRequested) {
+                onLog(
+                    LogLine(
+                        "Connection failed: $reason",
+                        LogKind.PINK
+                    )
+                )
+            }
+            EngineResult.Failed(
+                if (stopRequested) {
+                    "Dibatalkan user saat handshake"
+                } else {
+                    reason
+                }
+            )
         }
     }
 
@@ -833,7 +849,9 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             config.useTls != canonicalTls ||
             config.usePayload != canonicalPayload ||
             enhancedNeedsCombined
-        if (!combined) return socketFactory(config, onLog, openSocket)
+        if (!combined) return socketFactory(
+            config, onLog, { stopRequested }, openSocket
+        )
         val protect: (Socket) -> Boolean = { socket ->
             protectSocket(socket)
         }
@@ -859,6 +877,7 @@ abstract class SshTunnelEngine : BaseTunnelEngine() {
             } else {
                 null
             },
+            isCancelled = { stopRequested },
             openSlowDnsStream = listenerPort?.let { port ->
                 {
                     onLog(

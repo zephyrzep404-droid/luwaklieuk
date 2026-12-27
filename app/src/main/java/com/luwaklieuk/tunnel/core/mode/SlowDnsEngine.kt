@@ -1531,6 +1531,7 @@ class SlowDnsEngine : BaseTunnelEngine() {
         override fun socketFactory(
             config: LuwakConfig,
             onLog: (LogLine) -> Unit,
+            isCancelled: () -> Boolean,
             openSocket: (host: String, port: Int) -> Socket
         ): SocketFactory = object : SocketFactory {
             override fun createSocket(host: String, port: Int): Socket {
