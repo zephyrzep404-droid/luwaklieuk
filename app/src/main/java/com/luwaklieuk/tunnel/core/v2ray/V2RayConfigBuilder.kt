@@ -2,7 +2,9 @@ package com.luwaklieuk.tunnel.core.v2ray
 
 
 import com.luwaklieuk.tunnel.core.V2RayProtocol
+import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayTransport
+import com.luwaklieuk.tunnel.core.ss.LegacyShadowsocks
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,20 +69,45 @@ object V2RayConfigBuilder {
                 }
             }
             V2RayProtocol.SHADOWSOCKS -> {
-                if (config.ssPlugin.isNotBlank()) {
-                    return "Konfig Shadowsocks memakai plugin SIP003 " +
-                        "(${config.ssPlugin.substringBefore(';')}) — jalur " +
-                        "Xray tidak menjalankan plugin; plugin obfs " +
-                        "jalan di mode Shadowsocks standalone jalur " +
-                        "legacy cipher stream."
-                }
                 if (config.v2rayPassword.isBlank()) {
                     return "Password Shadowsocks kosong — impor konfig yang berisi password"
                 }
                 if (config.v2rayMethod.isBlank()) {
                     return "Metode Shadowsocks kosong — impor konfig yang berisi metode enkripsi"
                 }
-                if (config.v2rayMethod.lowercase() !in SUPPORTED_SS_METHODS) {
+                // Standalone legacy (0.3.1, routing diperbaiki
+                // 0.3.2): cipher stream lama + plugin obfs
+                // ditangani LegacyShadowsocks, BUKAN Xray.
+                // Validator ini jalan sebelum engine, jadi
+                // jangan tolak plugin di sini untuk mode
+                // standalone — itu yang membatalkan CONNECT
+                // aes-256-cfb + obfs di HP walau engine siap.
+                if (config.mode == TunnelMode.SHADOWSOCKS &&
+                    LegacyShadowsocks.usesLegacyPath(config)
+                ) {
+                    if (!LegacyShadowsocks.isLegacy(
+                            config.v2rayMethod
+                        )
+                    ) {
+                        return "Shadowsocks plugin obfs hanya " +
+                            "jalan di jalur legacy cipher stream " +
+                            "(aes-128/192/256-cfb/ctr); method " +
+                            "'${config.v2rayMethod}' + plugin belum " +
+                            "didukung — hapus plugin untuk jalur " +
+                            "Xray atau pakai method cipher lama."
+                    }
+                    LegacyShadowsocks.parsePlugin(
+                        config.ssPlugin
+                    ).second?.let { return it }
+                } else if (config.ssPlugin.isNotBlank()) {
+                    return "Konfig Shadowsocks memakai plugin SIP003 " +
+                        "(${config.ssPlugin.substringBefore(';')}) — jalur " +
+                        "Xray tidak menjalankan plugin; plugin obfs " +
+                        "jalan di mode Shadowsocks standalone jalur " +
+                        "legacy cipher stream."
+                } else if (config.v2rayMethod.trim().lowercase() !in
+                    SUPPORTED_SS_METHODS
+                ) {
                     return "Metode Shadowsocks '${config.v2rayMethod}' tidak " +
                         "didukung core Xray — pakai salah satu: " +
                         SUPPORTED_SS_METHODS.joinToString(", ")
