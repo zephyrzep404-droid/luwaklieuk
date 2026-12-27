@@ -69,10 +69,10 @@ object V2RayConfigBuilder {
             V2RayProtocol.SHADOWSOCKS -> {
                 if (config.ssPlugin.isNotBlank()) {
                     return "Konfig Shadowsocks memakai plugin SIP003 " +
-                        "(${config.ssPlugin.substringBefore(';')}) — plugin " +
-                        "obfs/v2ray-plugin tidak didukung core Xray di " +
-                        "Luwaklieuk. Hapus plugin dari konfig atau pakai " +
-                        "server Shadowsocks tanpa plugin."
+                        "(${config.ssPlugin.substringBefore(';')}) — jalur " +
+                        "Xray tidak menjalankan plugin; plugin obfs " +
+                        "jalan di mode Shadowsocks standalone jalur " +
+                        "legacy cipher stream."
                 }
                 if (config.v2rayPassword.isBlank()) {
                     return "Password Shadowsocks kosong — impor konfig yang berisi password"

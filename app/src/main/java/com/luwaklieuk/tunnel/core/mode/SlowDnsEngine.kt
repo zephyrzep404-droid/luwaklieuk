@@ -155,8 +155,25 @@ class SlowDnsEngine : BaseTunnelEngine() {
         val maxQnameLenOverride: Int? = null,
         /** -edns-limit; null = default client 4096,
          * 0 = tanpa record OPT EDNS sama sekali. */
-        val ednsLimit: Int? = null
-    )
+        val ednsLimit: Int? = null,
+        /** DNS lewat TCP polos (-tcp client terpin
+         * hasil patch lokal) ke IP authoritative. */
+        val dnsTcp: Boolean = false
+    ) {
+        fun direct(tcp: Boolean = false): RecordAttempt =
+            RecordAttempt(
+                label + " langsung NS" +
+                    if (tcp) " TCP" else "",
+                recordArg, compat,
+                mtuCap = mtuCap, rps = rps,
+                queueSize = queueSize,
+                kcpWindowSize = kcpWindowSize,
+                directNameserver = true,
+                maxQnameLenOverride = maxQnameLenOverride,
+                ednsLimit = ednsLimit,
+                dnsTcp = tcp
+            )
+    }
 
     object Attempts {
         // 0.2.87 audit diff VayDNS compat vs client klasik
@@ -265,6 +282,26 @@ class SlowDnsEngine : BaseTunnelEngine() {
             CNAME_VAYDNS, A_VAYDNS, AAAA_VAYDNS, MX_VAYDNS,
             NS_VAYDNS, SRV_VAYDNS, CAA_VAYDNS
         )
+        // 0.3.1: direct authoritative record selain TXT
+        // + DNS TCP. Bukti 2026-12-27: direct TXT tidak
+        // kena NXDOMAIN tapi timeout; record lain via
+        // resolver NXDOMAIN. Urutan: direct UDP record
+        // paling mungkin, lalu direct TCP, lalu sisa
+        // direct, baru fallback rekursif lama.
+        val DIRECT_BARU = listOf(
+            TXT_LANGSUNG_NS,
+            NULL_VAYDNS.direct(),
+            CNAME_VAYDNS.direct(),
+            A_VAYDNS.direct(),
+            TXT_LANGSUNG_NS.direct(tcp = true),
+            NULL_VAYDNS.direct(tcp = true),
+            CNAME_VAYDNS.direct(tcp = true),
+            AAAA_VAYDNS.direct(),
+            MX_VAYDNS.direct(),
+            NS_VAYDNS.direct(),
+            SRV_VAYDNS.direct(),
+            CAA_VAYDNS.direct()
+        )
         val TXT_VAYDNS = RecordAttempt("TXT (alternatif)", "txt", false)
         // 0.2.97: kontrol sesi sama 2026-12-27 — referensi
         // Otomatis+8.8.8.8 CONNECTED 3 detik, semua TXT
@@ -299,10 +336,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 // terakhir (NULL hanya server VayDNS;
                 // server klasik tidak menjawabnya).
                 SlowDnsRecord.AUTO -> if (defaultResolver) {
-                    // 0.3.0: semua record rekursif NXDOMAIN;
-                    // direct authoritative dulu.
-                    listOf(TXT_LANGSUNG_NS) + RECORD_BARU + listOf(
-                        NULL_VAYDNS, TXT_QNAME_PENDEK,
+                    DIRECT_BARU + listOf(
+                        TXT_QNAME_PENDEK,
                         TXT_REFERENSI,
                         TXT_KLASIK,
                         TXT_KLASIK_DOH, TXT_HEMAT,
@@ -324,8 +359,8 @@ class SlowDnsEngine : BaseTunnelEngine() {
                         TXT_VAYDNS
                     )
                 } else {
-                    listOf(TXT_LANGSUNG_NS) + RECORD_BARU + listOf(
-                        NULL_VAYDNS, TXT_QNAME_PENDEK,
+                    DIRECT_BARU + listOf(
+                        TXT_QNAME_PENDEK,
                         TXT_KLASIK,
                         TXT_HEMAT, TXT_VAYDNS
                     )
@@ -536,9 +571,10 @@ class SlowDnsEngine : BaseTunnelEngine() {
         // Flag client VayDNS terpin: -udp ADDR / -dot ADDR /
         // -doh URL, -pubkey, -record-type, -dnstt-compat,
         // -domain, -listen. Satu flag resolver saja.
-        val resolverFlag = when (resolverType) {
-            SlowDnsType.DOH -> "-doh"
-            SlowDnsType.DOT -> "-dot"
+        val resolverFlag = when {
+            attempt.dnsTcp -> "-tcp"
+            resolverType == SlowDnsType.DOH -> "-doh"
+            resolverType == SlowDnsType.DOT -> "-dot"
             else -> "-udp"
         }
         val resolverArg = when {
@@ -596,7 +632,9 @@ class SlowDnsEngine : BaseTunnelEngine() {
             // bersama tanpa deadline 500ms per query
             // (lihat audit di Attempts). DoH/DoT tidak
             // punya flag ini.
-            if (resolverType == SlowDnsType.UDP) {
+            if (resolverType == SlowDnsType.UDP &&
+                !attempt.dnsTcp
+            ) {
                 argv.add("-udp-shared-socket")
             }
             // 0.2.89: DoH/DoT jangan pakai fingerprint
@@ -604,7 +642,9 @@ class SlowDnsEngine : BaseTunnelEngine() {
             // bisa mengiklankan X25519MLKEM768 tanpa
             // keyshare dan handshake mati di
             // HelloRetryRequest (lihat UTLS_DISTRIBUTION).
-            if (resolverType != SlowDnsType.UDP) {
+            if (resolverType != SlowDnsType.UDP &&
+                !attempt.dnsTcp
+            ) {
                 argv.add("-utls")
                 argv.add(UTLS_DISTRIBUTION)
             }

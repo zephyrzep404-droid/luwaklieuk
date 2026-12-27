@@ -6,6 +6,7 @@ import com.luwaklieuk.tunnel.core.V2RayProtocol
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Ringkasan Jalur Terpilih 0.1.109 — semua nilai dummy. */
@@ -164,8 +165,8 @@ class JalurTerpilihTest {
             TunnelMode.SHADOWSOCKS,
             ssPlugin = "obfs-local;obfs=http"
         ).jalurTerpilih()
-        assertEquals("belum tersedia", plugin.protocolBadge)
-        assertFalse(plugin.engineReady)
+        assertEquals("TCP", plugin.protocolBadge)
+        assertTrue(plugin.engineReady)
     }
 
     @Test

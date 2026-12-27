@@ -226,19 +226,12 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
     TunnelMode.SHADOWSOCKS -> JalurTerpilih(
         modeText = mode.label,
         layersText = if (ssPlugin.isNotBlank()) {
-            "plugin belum didukung"
+            "$v2rayMethod + obfs"
         } else {
             v2rayMethod
         },
-        // Tanpa plugin: TCP (UDP lewat UoT). Plugin
-        // SIP003 tidak didukung core -> badge jujur
-        // "belum tersedia", bukan TCP.
-        protocolBadge = if (ssPlugin.isBlank()) {
-            "TCP"
-        } else {
-            "belum tersedia"
-        },
-        engineReady = ssPlugin.isBlank()
+        protocolBadge = "TCP",
+        engineReady = true
     )
     TunnelMode.WIREGUARD -> JalurTerpilih(
         modeText = mode.label,

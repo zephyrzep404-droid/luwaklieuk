@@ -374,9 +374,11 @@ data class DraftValidationError(
 private fun validateShadowsocksDraft(
     draft: ConfigDraft
 ): DraftValidationError? {
-    if (draft.ssPlugin.isNotBlank()) {
-        return DraftValidationError("ssPlugin", "Plugin Shadowsocks (obfs/v2ray-plugin) tidak didukung " +
-            "engine — kosongkan kolom plugin atau pakai server tanpa plugin.")
+    val pluginProblem =
+        com.luwaklieuk.tunnel.core.ss.LegacyShadowsocks
+            .parsePlugin(draft.ssPlugin).second
+    if (pluginProblem != null) {
+        return DraftValidationError("ssPlugin", pluginProblem)
     }
     if (draft.v2rayPassword.isBlank()) {
         return DraftValidationError("v2rayPassword", "Kata sandi Shadowsocks tidak boleh kosong.")
@@ -384,8 +386,12 @@ private fun validateShadowsocksDraft(
     if (draft.v2rayMethod.isBlank()) {
         return DraftValidationError("ssMethod", "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm).")
     }
-    if (draft.v2rayMethod.trim().lowercase() !in V2RayConfigBuilder.SUPPORTED_SS_METHODS) {
-        return DraftValidationError("ssMethod", "Method '${draft.v2rayMethod.trim()}' tidak didukung core Xray — " +
+    if (draft.v2rayMethod.trim().lowercase() !in
+        V2RayConfigBuilder.SUPPORTED_SS_METHODS &&
+        !com.luwaklieuk.tunnel.core.ss.LegacyShadowsocks
+            .isLegacy(draft.v2rayMethod)
+    ) {
+        return DraftValidationError("ssMethod", "Method '${draft.v2rayMethod.trim()}' tidak dikenal — " +
             "pilih salah satu chip method.")
     }
     return null
@@ -1746,8 +1752,8 @@ fun ConfigEditorForm(
                     label = "Plugin SIP003",
                     value = draft.ssPlugin,
                     onValueChange = { draft = draft.copy(ssPlugin = it) },
-                    placeholder = "obfs-local / v2ray-plugin tidak bisa dipakai",
-                    helper = "Tidak didukung — kosongkan. Terisi = konfig ditolak saat simpan.",
+                    placeholder = "obfs-local;obfs=http;obfs-host=...",
+                    helper = "Kosong = tanpa plugin. obfs-local http/tls didukung jalur legacy.",
                     fieldKey = "ssPlugin"
                 )
             }
@@ -3428,7 +3434,10 @@ private val HYSTERIA_OBFS_VALUES = listOf("", "salamander", "gecko")
 private val SS_METHOD_CHIPS = listOf(
     "aes-128-gcm", "aes-256-gcm", "chacha20-poly1305",
     "xchacha20-poly1305", "2022-blake3-aes-128-gcm",
-    "2022-blake3-aes-256-gcm"
+    "2022-blake3-aes-256-gcm",
+    // 0.3.1 tambahan cipher lama jalur legacy; chip
+    // lama di atas tidak dikurangi.
+    "aes-256-cfb", "aes-128-cfb", "aes-256-ctr"
 )
 
 /**

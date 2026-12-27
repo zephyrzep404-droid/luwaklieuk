@@ -9,6 +9,8 @@ import com.luwaklieuk.tunnel.core.config.SlowDnsV2Ray
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import com.luwaklieuk.tunnel.core.v2ray.V2RayConfigBuilder
+import com.luwaklieuk.tunnel.core.ss.LegacyShadowsocks
+import com.luwaklieuk.tunnel.core.ss.LegacySsSocksServer
 import com.luwaklieuk.tunnel.core.v2ray.V2RayCore
 import libv2ray.CoreController
 
@@ -784,12 +786,135 @@ class V2RayEngine : XrayCoreEngine() {
 /**
  * Engine Shadowsocks standalone — outbound shadowsocks Xray
  * (server, port, method, password, UoT untuk UDP).
- * Plugin SIP003 (obfs/v2ray-plugin) TIDAK didukung: config
- * ber-plugin gagal jujur di validate(), bukan connect diam-diam
- * tanpa plugin.
+ * 0.3.1 DITAMBAH jalur legacy lokal (cipher stream lama
+ * aes-*-cfb/ctr + plugin obfs-local http/tls) karena Xray
+ * modern menolak cipher itu; cipher AEAD/2022 tanpa
+ * plugin tetap lewat Xray persis seperti sebelumnya.
  */
 class ShadowsocksEngine : XrayCoreEngine() {
     override val modeName = "Shadowsocks"
+
+    @Volatile
+    private var legacyServer: LegacySsSocksServer? = null
+
+    override fun start(
+        config: LuwakConfig,
+        onLog: (LogLine) -> Unit
+    ): EngineResult {
+        val prepared = prepare(config)
+        if (!LegacyShadowsocks.usesLegacyPath(prepared)) {
+            return super.start(config, onLog)
+        }
+        val (plugin, pluginProblem) =
+            LegacyShadowsocks.parsePlugin(prepared.ssPlugin)
+        if (pluginProblem != null) {
+            onLog(LogLine(
+                "Connection failed: $pluginProblem",
+                LogKind.PINK
+            ))
+            return EngineResult.Failed(pluginProblem)
+        }
+        if (!LegacyShadowsocks.isLegacy(prepared.v2rayMethod)) {
+            val reason = "Shadowsocks plugin obfs hanya " +
+                "jalan di jalur legacy cipher stream " +
+                "(aes-128/192/256-cfb/ctr); method " +
+                "'${prepared.v2rayMethod}' + plugin belum " +
+                "didukung — hapus plugin untuk jalur Xray " +
+                "atau pakai method cipher lama dari provider."
+            onLog(LogLine(
+                "Connection failed: $reason", LogKind.PINK
+            ))
+            return EngineResult.Failed(reason)
+        }
+        if (prepared.v2rayPassword.isBlank()) {
+            val reason = "Password Shadowsocks kosong"
+            onLog(LogLine(
+                "Connection failed: $reason", LogKind.PINK
+            ))
+            return EngineResult.Failed(reason)
+        }
+        logInit(prepared, onLog)
+        onLog(LogLine(
+            "Shadowsocks legacy: ${prepared.v2rayMethod} • " +
+                "${prepared.serverHost}:${prepared.serverPort}" +
+                (if (plugin != null) {
+                    " • plugin obfs ${plugin.obfsType}" +
+                        if (plugin.obfsHost.isNotBlank()) {
+                            " host ${plugin.obfsHost}"
+                        } else {
+                            ""
+                        }
+                } else {
+                    ""
+                }) +
+                " • SOCKS lokal 127.0.0.1:${prepared.socksPort}" +
+                " — memprobe server sebelum CONNECTED penuh",
+            LogKind.CYAN
+        ))
+        val server = LegacySsSocksServer(prepared, plugin, onLog)
+        val problem = server.start()
+        if (problem != null) {
+            onLog(LogLine(
+                "Connection failed: $problem", LogKind.PINK
+            ))
+            return EngineResult.Failed(problem)
+        }
+        legacyServer = server
+        val http = try {
+            ConnectivityTest.httpViaSocks(
+                prepared.socksPort,
+                prepared.localSocksUser,
+                prepared.localSocksPass
+            )
+        } catch (e: Exception) {
+            false to "HTTP gagal: " +
+                (e.message ?: e.javaClass.simpleName)
+        }
+        if (legacyServer !== server || !server.isRunning) {
+            val reason = "Shadowsocks legacy dibatalkan " +
+                "saat probe berjalan"
+            onLog(LogLine(reason, LogKind.PINK))
+            server.stop()
+            return EngineResult.Failed(reason)
+        }
+        if (!http.first) {
+            val reason = "Shadowsocks legacy probe gagal — " +
+                "server belum terbukti menerima " +
+                "kredensial/trafik (${http.second}). " +
+                "Periksa method, password, host, port, " +
+                "dan plugin obfs konfig."
+            onLog(LogLine(
+                "Connection failed: $reason", LogKind.PINK
+            ))
+            server.stop()
+            if (legacyServer === server) legacyServer = null
+            return EngineResult.Failed(reason)
+        }
+        onLog(LogLine(
+            "Shadowsocks legacy probe OK • trafik lolos " +
+                "(${http.second}) — CONNECTED penuh",
+            LogKind.CYAN
+        ))
+        return EngineResult.Started
+    }
+
+    override fun stop() {
+        legacyServer?.stop()
+        legacyServer = null
+        super.stop()
+    }
+
+    override fun deathReason(): String? {
+        val server = legacyServer
+        if (server != null) {
+            return if (server.isRunning) {
+                null
+            } else {
+                "Shadowsocks legacy SOCKS lokal berhenti"
+            }
+        }
+        return super.deathReason()
+    }
 
     override fun prepare(config: LuwakConfig): LuwakConfig = config.copy(
         v2rayProtocol = V2RayProtocol.SHADOWSOCKS,

@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 300
-        versionName = "0.3.0" // SlowDNS direct authoritative domain induk
+        versionCode = 301
+        versionName = "0.3.1" // Shadowsocks legacy+obfs, SlowDNS direct record+TCP
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -997,7 +997,7 @@ val buildDnstt by tasks.registering {
     // Pin ikut jadi input: ganti commit/toolchain di file ini
     // = task jalan lagi, bukan memakai .so lama diam-diam.
     inputs.property("dnsttCommit", dnsttCommit)
-    inputs.property("dnsttPatchVersion", "edns-limit-v1")
+    inputs.property("dnsttPatchVersion", "edns-limit-tcp-v2")
     inputs.property("goVersion", goVersion)
     inputs.property("goTarballSha256", goTarballSha256)
     outputs.files(dnsttArm64File, dnsttArmv7File)
@@ -1162,7 +1162,17 @@ val buildDnstt by tasks.registering {
                 "// effectiveMaxQnameLen returns the max QNAME length, applying dnstt defaults." to
                     "// effectiveEDNSLimit returns the EDNS UDP payload size (0 = no OPT).\nfunc (ts *TunnelServer) effectiveEDNSLimit() int {\n\tif ts.EDNSLimit < 0 {\n\t\treturn 0\n\t}\n\tif ts.EDNSLimit == 0 {\n\t\treturn 4096\n\t}\n\tif ts.EDNSLimit > 65535 {\n\t\treturn 65535\n\t}\n\treturn ts.EDNSLimit\n}\n\n// effectiveMaxQnameLen returns the max QNAME length, applying dnstt defaults.",
                 "t.dnsPacketConn = NewDNSPacketConn(t.resolverConn, t.remoteAddr, domain, rateLimiter, maxQnameLen, t.TunnelServer.MaxNumLabels, t.wireConfig, t.forgedStats, rrType, t.effectivePacketQueueSize(), t.effectiveQueueOverflowMode())" to
-                    "t.dnsPacketConn = NewDNSPacketConn(t.resolverConn, t.remoteAddr, domain, rateLimiter, maxQnameLen, t.TunnelServer.MaxNumLabels, t.TunnelServer.effectiveEDNSLimit(), t.wireConfig, t.forgedStats, rrType, t.effectivePacketQueueSize(), t.effectiveQueueOverflowMode())"
+                    "t.dnsPacketConn = NewDNSPacketConn(t.resolverConn, t.remoteAddr, domain, rateLimiter, maxQnameLen, t.TunnelServer.MaxNumLabels, t.TunnelServer.effectiveEDNSLimit(), t.wireConfig, t.forgedStats, rrType, t.effectivePacketQueueSize(), t.effectiveQueueOverflowMode())",
+                // 0.3.1 DNS TCP polos: ResolverTypeTCP,
+                // length-prefix sama DoT tanpa TLS.
+                "\tResolverTypeDOH ResolverType = \"doh\"" to
+                    "\tResolverTypeDOH ResolverType = \"doh\"\n\tResolverTypeTCP ResolverType = \"tcp\"",
+                "case ResolverTypeUDP, ResolverTypeDOT, ResolverTypeDOH:" to
+                    "case ResolverTypeUDP, ResolverTypeDOT, ResolverTypeDOH, ResolverTypeTCP:",
+                "\tcase ResolverTypeDOT:" to
+                    "\tcase ResolverTypeDOT, ResolverTypeTCP:",
+                "\t\tvar dialTLSContext func(ctx context.Context, network, addr string) (net.Conn, error)" to
+                    "\t\tvar dialTLSContext func(ctx context.Context, network, addr string) (net.Conn, error)\n\t\tif r.ResolverType == ResolverTypeTCP {\n\t\t\tdialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {\n\t\t\t\tvar d net.Dialer\n\t\t\t\treturn d.DialContext(ctx, network, addr)\n\t\t\t}\n\t\t} else if false {\n\t\t} else"
             )
         )
         patchDnsttFile(
@@ -1177,7 +1187,13 @@ val buildDnstt by tasks.registering {
                 "\tts.RecordType = recordTypeStr" to
                     "\tts.RecordType = recordTypeStr\n\tif ednsLimit == 0 {\n\t\tts.EDNSLimit = -1\n\t} else {\n\t\tts.EDNSLimit = ednsLimit\n\t}",
                 "log.Infof(\"transport config: queue-size=%d kcp-window-size=%d queue-overflow=%s\", queueSize, kcpWindowSize, queueOverflowMode)" to
-                    "log.Infof(\"transport config: queue-size=%d kcp-window-size=%d queue-overflow=%s edns-limit=%d\", queueSize, kcpWindowSize, queueOverflowMode, ednsLimit)"
+                    "log.Infof(\"transport config: queue-size=%d kcp-window-size=%d queue-overflow=%s edns-limit=%d\", queueSize, kcpWindowSize, queueOverflowMode, ednsLimit)",
+                "\tvar udpAddr string" to
+                    "\tvar udpAddr string\n\tvar tcpAddr string",
+                "flag.StringVar(&udpAddr, \"udp\", \"\", \"address of UDP DNS resolver\")" to
+                    "flag.StringVar(&udpAddr, \"udp\", \"\", \"address of UDP DNS resolver\")\n\tflag.StringVar(&tcpAddr, \"tcp\", \"\", \"address of TCP DNS resolver\")",
+                "\tif udpAddr != \"\" {\n\t\tresolverType = client.ResolverTypeUDP\n\t\tresolverAddr = udpAddr\n\t\ttransportCount++\n\t}" to
+                    "\tif udpAddr != \"\" {\n\t\tresolverType = client.ResolverTypeUDP\n\t\tresolverAddr = udpAddr\n\t\ttransportCount++\n\t}\n\tif tcpAddr != \"\" {\n\t\tresolverType = client.ResolverTypeTCP\n\t\tresolverAddr = tcpAddr\n\t\ttransportCount++\n\t}"
             )
         )
 

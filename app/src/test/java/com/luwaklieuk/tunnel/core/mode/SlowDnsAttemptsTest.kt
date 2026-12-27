@@ -5,6 +5,7 @@ import com.luwaklieuk.tunnel.core.SlowDnsType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -49,8 +50,17 @@ class SlowDnsAttemptsTest {
         assertEquals(
             listOf(
                 "TXT langsung NS (compat)",
-                "CNAME", "A", "AAAA", "MX", "NS", "SRV",
-                "CAA", "NULL",
+                "NULL langsung NS",
+                "CNAME langsung NS",
+                "A langsung NS",
+                "TXT langsung NS (compat) langsung NS TCP",
+                "NULL langsung NS TCP",
+                "CNAME langsung NS TCP",
+                "AAAA langsung NS",
+                "MX langsung NS",
+                "NS langsung NS",
+                "SRV langsung NS",
+                "CAA langsung NS",
                 "TXT qname pendek (compat)",
                 "TXT referensi (compat)",
                 "TXT klasik (compat)",
@@ -62,8 +72,12 @@ class SlowDnsAttemptsTest {
         )
         assertEquals(
             SlowDnsType.DOH,
-            attempts[12].resolverTypeOverride
+            attempts[15].resolverTypeOverride
         )
+        assertTrue(attempts[4].dnsTcp)
+        assertTrue(attempts.take(12).all {
+            it.directNameserver
+        })
     }
 
     @Test
@@ -203,7 +217,7 @@ class SlowDnsAttemptsTest {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = false
         )
-        assertEquals(13, attempts.size)
+        assertEquals(17, attempts.size)
         assertEquals(
             "TXT langsung NS (compat)", attempts.first().label
         )

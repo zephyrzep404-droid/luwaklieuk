@@ -568,8 +568,8 @@ class UriImporter : ConfigImporter {
                 ?.substringAfter('=', "")?.let { pctDecode(it) } ?: ""
             val hasPlugin = pluginValue.isNotBlank()
             val note = when {
-                hasPlugin -> "Link ss memakai plugin SIP003 — plugin tidak " +
-                    "didukung engine — CONNECT akan gagal jujur sampai plugin dihapus."
+                hasPlugin -> "Link ss memakai plugin SIP003 — plugin " +
+                    "obfs-local jalan di jalur legacy cipher stream."
                 password.isBlank() ->
                     "Link ss terbaca tapi password kosong — lengkapi manual sebelum CONNECT."
                 else -> ""
