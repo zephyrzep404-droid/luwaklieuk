@@ -248,6 +248,21 @@ class SlowDnsEngine : BaseTunnelEngine() {
         )
         val NULL_VAYDNS = RecordAttempt("NULL", "null", false)
         val TXT_VAYDNS = RecordAttempt("TXT (alternatif)", "txt", false)
+        // 0.2.97: kontrol sesi sama 2026-12-27 — referensi
+        // Otomatis+8.8.8.8 CONNECTED 3 detik, semua TXT
+        // compat kita timeout (termasuk 8.8.8.8, DoH,
+        // hemat, langsung NS). Record yang dipakai
+        // Otomatis referensi tidak terlihat; NULL belum
+        // pernah benar-benar teruji (selalu terakhir,
+        // 40 dtk x6 habis duluan). NULL naik pertama,
+        // lalu TXT compat qname pendek (query kecil,
+        // EDNS 0) — dua hipotesis yang belum tereliminasi.
+        val TXT_QNAME_PENDEK = RecordAttempt(
+            "TXT qname pendek (compat)", "txt", true,
+            queueSize = 512, kcpWindowSize = 512,
+            maxQnameLenOverride = 160,
+            ednsLimit = 0
+        )
 
         /**
          * Urutan percobaan per pilihan record konfig.
@@ -266,15 +281,17 @@ class SlowDnsEngine : BaseTunnelEngine() {
                 // server klasik tidak menjawabnya).
                 SlowDnsRecord.AUTO -> if (defaultResolver) {
                     listOf(
+                        NULL_VAYDNS, TXT_QNAME_PENDEK,
                         TXT_REFERENSI, TXT_LANGSUNG_NS,
                         TXT_KLASIK,
                         TXT_KLASIK_DOH, TXT_HEMAT,
-                        TXT_VAYDNS, NULL_VAYDNS
+                        TXT_VAYDNS
                     )
                 } else {
                     listOf(
+                        NULL_VAYDNS, TXT_QNAME_PENDEK,
                         TXT_KLASIK, TXT_LANGSUNG_NS,
-                        TXT_HEMAT, TXT_VAYDNS, NULL_VAYDNS
+                        TXT_HEMAT, TXT_VAYDNS
                     )
                 }
                 SlowDnsRecord.NULL -> listOf(NULL_VAYDNS)
@@ -1116,7 +1133,11 @@ class SlowDnsEngine : BaseTunnelEngine() {
         private const val LISTENER_TIMEOUT_MS = 20_000L
 
         /** Batas satu percobaan fallback Otomatis. */
-        private const val AUTO_ATTEMPT_TIMEOUT_MS = 40_000
+        // 0.2.97: 40 dtk x 7 percobaan = varian terakhir
+        // tidak pernah teruji dalam jendela trial.
+        // Referensi CONNECTED 3 detik; 18 dtk cukup
+        // untuk handshake yang benar-benar dijawab.
+        private const val AUTO_ATTEMPT_TIMEOUT_MS = 18_000
         private const val POLL_INTERVAL_MS = 250L
         private const val MAX_KEPT_LINES = 20
         const val SSH_CONNECT_TIMEOUT_MS = 120_000

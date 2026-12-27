@@ -38,7 +38,7 @@ class SlowDnsAttemptsTest {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = true
         )
-        assertEquals("TXT referensi (compat)", attempts[0].label)
+        assertEquals("NULL", attempts[0].label)
     }
 
     @org.junit.Test
@@ -48,19 +48,20 @@ class SlowDnsAttemptsTest {
         )
         assertEquals(
             listOf(
+                "NULL",
+                "TXT qname pendek (compat)",
                 "TXT referensi (compat)",
                 "TXT langsung NS (compat)",
                 "TXT klasik (compat)",
                 "TXT klasik DoH (compat)",
                 "TXT hemat (compat)",
-                "TXT (alternatif)",
-                "NULL"
+                "TXT (alternatif)"
             ),
             attempts.map { it.label }
         )
         assertEquals(
             SlowDnsType.DOH,
-            attempts[3].resolverTypeOverride
+            attempts[5].resolverTypeOverride
         )
     }
 
@@ -77,7 +78,7 @@ class SlowDnsAttemptsTest {
             SlowDnsRecord.AUTO, defaultResolver = false
         )
         assertEquals(
-            "TXT langsung NS (compat)", attempts[1].label
+            "TXT langsung NS (compat)", attempts[3].label
         )
     }
 
@@ -166,9 +167,9 @@ class SlowDnsAttemptsTest {
         val attempts = SlowDnsEngine.Attempts.forRecord(
             SlowDnsRecord.AUTO, defaultResolver = false
         )
-        assertEquals(5, attempts.size)
+        assertEquals(6, attempts.size)
         assertEquals(
-            "TXT klasik (compat)", attempts.first().label
+            "NULL", attempts.first().label
         )
     }
 }
