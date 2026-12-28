@@ -222,6 +222,15 @@ object LogCompactor {
             // Channel/QUIC/IPv6 counter: detail log
             // lengkap saja, tidak tampil di mini.
             isChannelRejected(t) -> null
+            // WARN subprocess Hysteria2 + ringkasan
+            // hitungannya (v0.3.14): log lengkap saja.
+            // Mini tetap connecting/TERHUBUNG/IP/ping/
+            // failure; sebab gagal Hysteria2 tampil lewat
+            // baris "Connection failed:" di atas.
+            t.startsWith("Hysteria:") -> null
+            t.startsWith("Hysteria2:") &&
+                t.contains("(diringkas)") -> null
+            t.startsWith("Hysteria2 diagnostik:") -> null
             t.startsWith("Auto Ping: HTTP OK") -> null
             t.startsWith("Ping:") -> t
             // OpenVPN (bukti HP 2026-12-28): baris core

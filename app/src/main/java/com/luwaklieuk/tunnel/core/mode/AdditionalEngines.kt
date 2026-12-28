@@ -101,23 +101,26 @@ class Hysteria2Engine : BaseTunnelEngine() {
         }
 
         logInit(config, onLog)
-        // Diagnostik jujur (0.3.13) sebelum start: panjang
-        // auth + ada/tidaknya obfs/SNI/insecure/ALPN, TANPA
-        // nilai apa pun. Buat membedakan auth terpotong/
-        // kosong dari penolakan server (mis. 404) tanpa
-        // membocorkan kredensial ke log.
+        // Diagnostik jujur (0.3.13, kata diperbaiki
+        // 0.3.14) sebelum start: panjang auth +
+        // ada/tidaknya obfs/SNI/insecure/ALPN, TANPA nilai
+        // apa pun. Buat membedakan auth terpotong/kosong
+        // dari penolakan server (mis. 404) tanpa
+        // membocorkan kredensial ke log. Bentuk kata lama
+        // ditelan LogSanitizer ("obfs tersamar"), jadi
+        // teksnya dibangun HysteriaLogCollapser.
+        // diagnosticText yang tahan sanitasi.
         onLog(
             LogLine(
-                "Hysteria2 diagnostik: auth ${auth.length} karakter" +
-                    (if (':' in auth) " (bentuk user:pass)" else "") +
-                    " • obfs " +
-                    (if (config.hysteriaObfsType.isNotBlank()) "ada" else "tidak") +
-                    " • SNI " +
-                    (if (config.sni.isNotBlank()) "ada" else "tidak") +
-                    " • insecure " +
-                    (if (config.hysteriaInsecure) "ya" else "tidak") +
-                    " • ALPN " +
-                    (if (config.v2rayAlpn.isNotBlank()) "ada" else "tidak"),
+                HysteriaLogCollapser.diagnosticText(
+                    authLength = auth.length,
+                    authTwoPart = ':' in auth,
+                    hasObfs =
+                        config.hysteriaObfsType.isNotBlank(),
+                    hasSni = config.sni.isNotBlank(),
+                    insecure = config.hysteriaInsecure,
+                    hasAlpn = config.v2rayAlpn.isNotBlank()
+                ),
                 LogKind.NORMAL
             )
         )
@@ -508,9 +511,23 @@ class Hysteria2Engine : BaseTunnelEngine() {
 
     private fun lastErrorLine(): String? {
         synchronized(lastLines) {
+            // Fatal/auth asli menang atas WARN SOCKS5
+            // berulang (v0.3.14): sesi sehat bisa punya
+            // puluhan "SOCKS5 TCP error" sesudah baris
+            // penting, dan pesan Failed harus menyebut
+            // sebab fatalnya, bukan WARN terakhir.
             return lastLines.lastOrNull {
+                it.contains("fatal", ignoreCase = true) ||
+                    it.contains(
+                        "authentication error",
+                        ignoreCase = true
+                    ) ||
+                    it.contains(
+                        "failed to initialize",
+                        ignoreCase = true
+                    )
+            } ?: lastLines.lastOrNull {
                 it.contains("error", ignoreCase = true) ||
-                    it.contains("fatal", ignoreCase = true) ||
                     it.contains("failed", ignoreCase = true)
             } ?: lastLines.lastOrNull()
         }
@@ -522,6 +539,12 @@ class Hysteria2Engine : BaseTunnelEngine() {
         onLog: (LogLine) -> Unit
     ) {
         Thread {
+            // Perapian WARN berulang (v0.3.14): baris
+            // pertama tiap jenis tampil, ulangan diringkas
+            // hitungan. lastLines tetap menyimpan baris
+            // mentah terakhir apa adanya untuk
+            // lastErrorLine/deathReason.
+            val collapser = HysteriaLogCollapser()
             try {
                 proc.inputStream.bufferedReader().useLines { lines ->
                     for (raw in lines) {
@@ -540,15 +563,26 @@ class Hysteria2Engine : BaseTunnelEngine() {
                             lastLines.addLast(line)
                             while (lastLines.size > MAX_KEPT_LINES) lastLines.removeFirst()
                         }
-                        val kind = if (
-                            line.contains("error", ignoreCase = true) ||
-                            line.contains("fatal", ignoreCase = true)
-                        ) LogKind.PINK else LogKind.NORMAL
-                        onLog(LogLine("Hysteria: $line", kind))
+                        for (emitted in collapser.offer(
+                            line,
+                            System.currentTimeMillis()
+                        )) {
+                            onLog(emitted)
+                        }
                     }
                 }
             } catch (_: Exception) {
                 // Stream tertutup saat proses berhenti — normal.
+            } finally {
+                // Hitungan WARN tertahan tetap keluar saat
+                // proses berhenti/sesi berakhir, supaya
+                // ringkasannya jujur dan tidak hilang.
+                try {
+                    for (emitted in collapser.flush()) {
+                        onLog(emitted)
+                    }
+                } catch (_: Exception) {
+                }
             }
         }.apply {
             isDaemon = true
