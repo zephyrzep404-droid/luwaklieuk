@@ -149,8 +149,8 @@ class SubscriptionLinkTest {
             "https://sub.example.com/token-dummy",
             fetchOne = { _, _ ->
                 SubscriptionLink.Result.Ok(
-                    "{\"outbounds\":[{\"type\":\"direct\"," +
-                        "\"tag\":\"direct\"}]}"
+                    ("{\"outbounds\":[{\"type\":\"direct\"," +
+                        "\"tag\":\"direct\"}]}")
                         .encodeToByteArray()
                 )
             },
