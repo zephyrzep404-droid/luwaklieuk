@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 304
-        versionName = "0.3.4" // OpenVPN mbedTLS hostname + log mini/lengkap
+        versionCode = 305
+        versionName = "0.3.5" // diet: ikon launcher PNG -> WebP lossless
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -599,6 +599,18 @@ val decodeLogoResources by tasks.registering {
         (logoB64Dir.walkTopDown().toList() +
             soundB64Dir.walkTopDown().toList())
             .filter { it.isFile && (it.name.endsWith(".png.b64") || it.name.endsWith(".mp3.b64") || it.name.endsWith(".jpg.b64") || it.name.endsWith(".webp.b64")) }
+            // Diet v0.3.5: ikon launcher PNG -> WebP lossless
+            // (piksel identik terverifikasi). Bila .webp.b64
+            // sepasang ada, .png.b64 lama dilewati supaya tidak
+            // ada resource dobel; file PNG lama tetap di repo
+            // sebagai sumber asli, tidak masuk APK.
+            .filter {
+                !it.name.endsWith(".png.b64") ||
+                    !File(
+                        it.parentFile,
+                        it.name.removeSuffix(".png.b64") + ".webp.b64"
+                    ).exists()
+            }
             .forEach { b64File ->
                 val baseDir = if (b64File.path.startsWith(soundB64Dir.path)) soundB64Dir else logoB64Dir
                 val relative = b64File.relativeTo(baseDir).path
