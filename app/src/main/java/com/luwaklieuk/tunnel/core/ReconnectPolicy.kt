@@ -2,15 +2,27 @@ package com.luwaklieuk.tunnel.core
 
 /**
  * Kebijakan sambung ulang otomatis sesudah putus.
- * AUTH_FAILED (bukti HP OpenVPN 2026-12-28) tidak
- * di-retry diam-diam dengan kredensial yang sama:
- * server menolak auth / server publik penuh, mencoba
- * lagi 5 kali hanya membanjiri log dan server. User
- * CONNECT manual sesudah ganti server/kredensial.
- * Kill switch tetap berlaku (ditangani service).
+ * Kegagalan FINAL tidak di-retry diam-diam dan kill
+ * switch dilepas sendiri sesudahnya (bukti HP
+ * 2026-12-28: AUTH_FAILED final, notifikasi tetap
+ * "internet ditahan kill switch" sampai DISCONNECT
+ * manual). Selama connecting/reconnect masih jalan
+ * kill switch tetap menahan; putus tak terduga biasa
+ * sesudah CONNECTED tetap perilaku lama.
  */
 object ReconnectPolicy {
 
     fun allowAutoReconnect(reason: String): Boolean =
-        !reason.contains("AUTH_FAILED", ignoreCase = true)
+        !isFinalFailure(reason)
+
+    /** Gagal total: retry sama tidak akan mengubah hasil. */
+    fun isFinalFailure(reason: String): Boolean {
+        val r = reason.lowercase()
+        return r.contains("auth_failed") ||
+            r.contains("decrypt_error berulang") ||
+            r.contains("keepalive_timeout berulang") ||
+            r.contains("timeout 90 detik menunggu connected") ||
+            r.contains("konfig sudah lewat masa berlaku") ||
+            r.contains("dynamic challenge")
+    }
 }

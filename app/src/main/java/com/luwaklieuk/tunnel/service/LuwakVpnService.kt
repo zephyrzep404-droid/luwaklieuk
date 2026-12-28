@@ -475,6 +475,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
     @Volatile private var sessionStartId: Int = 0
     @Volatile private var connectedAtMs: Long = 0L
     @Volatile private var killSwitchFd: ParcelFileDescriptor? = null
+    @Volatile private var lastFailureReason: String = ""
     // Koreksi v0.2.51: asal TUN pemblokir. True hanya
     // bila dinaikkan untuk connect pertama (point 3
     // Batch 2) — gagal final sesudah itu melepasnya.
@@ -1165,6 +1166,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * sekarang adalah generasi yang lebih baru.
      */
     private fun failConnect(generation: Int, startId: Int, mode: TunnelMode, reason: String) {
+        lastFailureReason = reason
         val wasConnected = connectedAtMs != 0L
         var generationAfter = -1
         val resources = synchronized(stateLock) {
@@ -1236,7 +1238,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         if (wasConnected && !autoPingUserStop.get() &&
             handleUnexpectedDrop(
                 allowReconnect =
-                    ReconnectPolicy.allowAutoReconnect(reason)
+                    ReconnectPolicy.allowAutoReconnect(reason),
+                finalFailure =
+                    ReconnectPolicy.isFinalFailure(reason)
             )
         ) {
             return
@@ -1280,8 +1284,28 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * [autoPingUserStop].
      */
     private fun handleUnexpectedDrop(
-        allowReconnect: Boolean = true
+        allowReconnect: Boolean = true,
+        finalFailure: Boolean = false
     ): Boolean {
+        // Gagal final (AUTH_FAILED/fail-fast/timeout):
+        // kill switch + notifikasi dilepas sendiri,
+        // internet kembali. Bukti HP 2026-12-28 blokir
+        // nyangkut sesudah AUTH_FAILED final.
+        if (finalFailure) {
+            if (killSwitchFd != null) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Kill switch dilepas: gagal final, " +
+                            "internet kembali lewat jaringan biasa",
+                        LogKind.PINK
+                    )
+                )
+            }
+            closeKillSwitchFd()
+            cancelTunnelNotification()
+            setState(ConnectionState.DISCONNECTED)
+            return false
+        }
         val settings = AppSettingsStore.readConnectionSettings(this)
         val config = sessionConfig ?: return false
         if (!settings.killSwitch &&
@@ -1442,6 +1466,17 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             if (dropToken.get() != token ||
                 autoPingUserStop.get()
             ) {
+                return
+            }
+            if (ReconnectPolicy.isFinalFailure(
+                    lastFailureReason
+                )
+            ) {
+                releaseKillSwitchAndStop(
+                    startId,
+                    "Kill switch dilepas: gagal final, " +
+                        "internet kembali lewat jaringan biasa"
+                )
                 return
             }
         }

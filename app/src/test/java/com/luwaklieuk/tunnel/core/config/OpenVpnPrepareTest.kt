@@ -101,7 +101,7 @@ class OpenVpnPrepareTest {
     }
 
     @Test
-    fun cipherCbcSoftEtherDinegosiasikanUlangAeadVerbDibatasi() {
+    fun cipherCbcSoftEtherDiteruskanApaAdanyaVerbDibatasi() {
         val prepared = OpenVpn.prepareForEngine(
             "client\ndev tun\nproto tcp\n" +
                 "remote server.example.com 443\n" +
@@ -111,12 +111,15 @@ class OpenVpnPrepareTest {
                 caBlock,
             hasEditorCredentials = true
         )
-        assertTrue(prepared.cipherUpgradedFromCbc)
         assertTrue(prepared.cappedVerbosity)
+        // v0.3.7: negosiasi ulang CBC dicabut (CHACHA
+        // juga DECRYPT_ERROR di HP), cipher apa adanya.
         assertTrue(
-            prepared.text.contains("cipher CHACHA20-POLY1305")
+            prepared.text.contains("cipher AES-128-CBC")
         )
-        assertFalse(prepared.text.contains("AES-128-CBC"))
+        assertFalse(
+            prepared.text.contains("CHACHA20-POLY1305")
+        )
         assertFalse(prepared.text.contains("verb 3"))
         assertTrue(prepared.text.contains("\nverb 1\n"))
         assertTrue(prepared.addedAuthUserPass)
@@ -130,7 +133,6 @@ class OpenVpnPrepareTest {
                 "verb 1\n" + caBlock,
             hasEditorCredentials = true
         )
-        assertFalse(prepared.cipherUpgradedFromCbc)
         assertFalse(prepared.cappedVerbosity)
         assertTrue(prepared.text.contains("cipher AES-256-GCM"))
     }

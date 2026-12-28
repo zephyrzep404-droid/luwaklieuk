@@ -161,18 +161,6 @@ class OpenVpnEngine : BaseTunnelEngine() {
                 )
             )
         }
-        if (sanitized.cipherUpgradedFromCbc) {
-            onLog(
-                LogLine(
-                    "OpenVPN: cipher CBC profil dinegosiasikan " +
-                        "ulang ke CHACHA20-POLY1305 saat connect " +
-                        "(CBC ternegosiasi tapi trafik tidak " +
-                        "kembali di bukti HP; profil tersimpan " +
-                        "tidak diubah)",
-                    LogKind.CYAN
-                )
-            )
-        }
         if (sanitized.cappedVerbosity) {
             onLog(
                 LogLine(

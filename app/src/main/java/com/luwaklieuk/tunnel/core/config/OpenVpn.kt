@@ -451,9 +451,7 @@ object OpenVpn {
         val authFileRemoved: Boolean,
         val addedAuthUserPass: Boolean,
         /** verb profil >1 diturunkan runtime ke 1. */
-        val cappedVerbosity: Boolean = false,
-        /** Cipher CBC profil dinegosiasikan ulang AEAD. */
-        val cipherUpgradedFromCbc: Boolean = false
+        val cappedVerbosity: Boolean = false
     )
 
     /**
@@ -488,23 +486,11 @@ object OpenVpn {
             additions.add("auth-user-pass")
             addedAuth = true
         }
-        // Bukti HP 2026-12-28 (dua server publik SoftEther):
-        // cipher AES-128-CBC + auth SHA1 dari profil
-        // ternegosiasi, TUN naik, tapi download 0,
-        // KEEPALIVE_TIMEOUT ~10 detik (UDP) dan
-        // DECRYPT_ERROR seketika (TCP). data-ciphers di
-        // profil diabaikan core build ini (log core:
-        // unsupported option), jadi satu-satunya tuas
-        // negosiasi yang sampai ke core adalah direktif
-        // cipher. Profil CBC-only dinegosiasikan ulang ke
-        // AEAD CHACHA20-POLY1305 saat runtime (profil
-        // tersimpan tidak diubah, di-log engine). Server
-        // yang benar-benar hanya CBC akan gagal jujur di
-        // negosiasi, bukan CONNECTED tanpa trafik.
-        // Profil yang sudah AEAD tidak disentuh.
-        val ciphers = profileCiphers(sanitized.text)
-        val upgradeCbc = ciphers.isNotEmpty() &&
-            ciphers.all { it.endsWith("-CBC") }
+        // Cipher profil diteruskan apa adanya. Negosiasi
+        // ulang CBC->CHACHA20-POLY1305 v0.3.6 DICABUT
+        // v0.3.7: bukti HP 2026-12-28 CHACHA juga
+        // DECRYPT_ERROR seketika sesudah CONNECTED,
+        // hipotesis cipher salah.
         // verb 3 di profil contoh SoftEther membuat core
         // men-dump sertifikat VERIFY OK depth 0-3 tiap
         // reconnect (log penuh, keluhan conk 2026-12-28).
@@ -534,10 +520,6 @@ object OpenVpn {
             val tokens = directiveTokens(rawLine)
             val name = directiveName(tokens)
             when {
-                upgradeCbc && (name == "cipher" ||
-                    name == "data-ciphers" ||
-                    name == "data-ciphers-fallback" ||
-                    name == "keysize") -> Unit
                 name == "verb" &&
                     (tokens.getOrNull(1)?.toIntOrNull() ?: 0) > 1 -> {
                     cappedVerb = true
@@ -545,7 +527,6 @@ object OpenVpn {
                 else -> kept.add(rawLine)
             }
         }
-        if (upgradeCbc) additions.add("cipher CHACHA20-POLY1305")
         if (cappedVerb) additions.add("verb 1")
         val baseText = kept.joinToString("\n").trim() + "\n"
         val preparedText = if (additions.isEmpty()) {
@@ -559,47 +540,8 @@ object OpenVpn {
             removedDirectives = sanitized.removedDirectives,
             authFileRemoved = sanitized.authFileRemoved,
             addedAuthUserPass = addedAuth,
-            cappedVerbosity = cappedVerb,
-            cipherUpgradedFromCbc = upgradeCbc
+            cappedVerbosity = cappedVerb
         )
     }
 
-    /** Semua cipher tertulis di profil (cipher/data-ciphers). */
-    private fun profileCiphers(text: String): List<String> {
-        val result = mutableListOf<String>()
-        var inlineBlock: String? = null
-        for (rawLine in text.lineSequence()) {
-            val trimmed = rawLine.trim()
-            val openTag = Regex("""^<([a-z0-9-]+)>$""")
-                .matchEntire(trimmed.lowercase())
-                ?.groupValues?.get(1)
-            val closeTag = Regex("""^</([a-z0-9-]+)>$""")
-                .matchEntire(trimmed.lowercase())
-                ?.groupValues?.get(1)
-            if (inlineBlock != null) {
-                if (closeTag == inlineBlock) inlineBlock = null
-                continue
-            }
-            if (openTag != null) {
-                inlineBlock = openTag
-                continue
-            }
-            val tokens = directiveTokens(rawLine)
-            val name = directiveName(tokens)
-            if (name == "cipher" || name == "data-ciphers" ||
-                name == "data-ciphers-fallback"
-            ) {
-                val arg = tokens.getOrNull(1) ?: continue
-                for (cipher in arg.split(':')) {
-                    val normalized = cipher.trim().uppercase()
-                    if (normalized.isNotEmpty() &&
-                        normalized != "NONE"
-                    ) {
-                        result.add(normalized)
-                    }
-                }
-            }
-        }
-        return result
-    }
 }
