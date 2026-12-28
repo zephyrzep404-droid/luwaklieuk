@@ -18,6 +18,7 @@ import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.core.LogKind
 import com.luwaklieuk.tunnel.ui.i18n.tr
 import com.luwaklieuk.tunnel.core.LogLine
+import com.luwaklieuk.tunnel.core.ReconnectPolicy
 import com.luwaklieuk.tunnel.core.SessionSecretFiles
 import com.luwaklieuk.tunnel.core.SlowDnsRecord
 import com.luwaklieuk.tunnel.core.SlowDnsType
@@ -1233,7 +1234,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // kill switch + sambung ulang otomatis mengambil
         // alih service; true = service tetap foreground.
         if (wasConnected && !autoPingUserStop.get() &&
-            handleUnexpectedDrop()
+            handleUnexpectedDrop(
+                allowReconnect =
+                    ReconnectPolicy.allowAutoReconnect(reason)
+            )
         ) {
             return
         }
@@ -1275,14 +1279,28 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * Stop user selalu menang lewat [dropToken] +
      * [autoPingUserStop].
      */
-    private fun handleUnexpectedDrop(): Boolean {
+    private fun handleUnexpectedDrop(
+        allowReconnect: Boolean = true
+    ): Boolean {
         val settings = AppSettingsStore.readConnectionSettings(this)
         val config = sessionConfig ?: return false
-        if (!settings.killSwitch && !settings.autoReconnect) {
+        if (!settings.killSwitch &&
+            (!settings.autoReconnect || !allowReconnect)
+        ) {
             return false
         }
         if (settings.killSwitch) establishKillSwitch()
-        if (!settings.autoReconnect) {
+        if (!settings.autoReconnect || !allowReconnect) {
+            if (!allowReconnect) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "Sambung ulang otomatis tidak dijalankan: " +
+                            "auth ditolak server — ganti " +
+                            "server/kredensial lalu CONNECT manual",
+                        LogKind.PINK
+                    )
+                )
+            }
             // Kill switch saja: blokir sampai user CONNECT
             // manual / DISCONNECT dari aplikasi/widget.
             return killSwitchFd != null

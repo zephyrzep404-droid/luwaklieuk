@@ -93,6 +93,94 @@ object LogCompactor {
         return collapsed
     }
 
+    /**
+     * Tampilan Log Lengkap (keluhan conk 2026-12-28):
+     * dump sertifikat VERIFY OK depth 0-3 + field-nya,
+     * baris IV_* peer info, dan PUSH_REQUEST berulang
+     * diringkas jadi baris hitungan. Sebab gagal
+     * (AUTH_FAILED, DECRYPT_ERROR, KEEPALIVE_TIMEOUT),
+     * CONNECTED, dan reconnect TIDAK diringkas hilang.
+     * Data log penuh untuk Salin/Ekspor tidak diubah;
+     * ini saringan tampilan saja.
+     */
+    fun fullDisplay(lines: List<LogLine>): List<LogLine> {
+        val out = mutableListOf<LogLine>()
+        var certDump = 0
+        var certFirst: LogLine? = null
+        fun flushCert() {
+            val first = certFirst ?: return
+            out.add(
+                first.copy(
+                    text = "OpenVPN: sertifikat server " +
+                        "terverifikasi (dump $certDump baris " +
+                        "diringkas)"
+                )
+            )
+            certDump = 0
+            certFirst = null
+        }
+        for (line in lines) {
+            val t = line.text.trim()
+            if (isCertDumpLine(t)) {
+                if (certFirst == null) certFirst = line
+                certDump++
+                continue
+            }
+            flushCert()
+            val mapped = when {
+                t.startsWith("OpenVPN: IV_") -> null
+                t.startsWith("OpenVPN: Sending Peer Info") -> null
+                else -> line
+            }
+            if (mapped == null) continue
+            val last = out.lastOrNull()
+            if (last != null &&
+                runBaseText(last.text) == mapped.text &&
+                isRepeatableFullLine(mapped.text)
+            ) {
+                val count = countOfFull(last.text) + 1
+                out[out.lastIndex] = last.copy(
+                    text = "${mapped.text} (×$count, diringkas)"
+                )
+            } else {
+                out.add(mapped)
+            }
+        }
+        flushCert()
+        return out
+    }
+
+    private fun countOfFull(text: String): Int =
+        Regex(" \\(×(\\d+), diringkas\\)$")
+            .find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+
+    private fun isRepeatableFullLine(text: String): Boolean =
+        text.contains("Sending PUSH_REQUEST") ||
+            text.contains("Client terminated, restarting") ||
+            text == "OpenVPN event: RECONNECTING" ||
+            text.contains("AUTH_FAILED")
+
+    private fun isCertDumpLine(t: String): Boolean {
+        if (!t.startsWith("OpenVPN: ")) return false
+        val body = t.removePrefix("OpenVPN: ")
+        return body.startsWith("VERIFY OK") ||
+            body.startsWith("cert. version") ||
+            body.startsWith("serial number") ||
+            body.startsWith("issuer name") ||
+            body.startsWith("subject name") ||
+            body.startsWith("issued  on") ||
+            body.startsWith("expires on") ||
+            body.startsWith("signed using") ||
+            body.startsWith("RSA key size") ||
+            body.startsWith("basic constraints") ||
+            body.startsWith("basic tersamar") ||
+            body.startsWith("key usage") ||
+            body.startsWith("ext key usage") ||
+            body.startsWith("certificate policies") ||
+            body.startsWith("subject alt name") ||
+            body.startsWith("dNSName")
+    }
+
     private fun runBaseText(text: String): String =
         text.replace(Regex(" \\(×\\d+, diringkas\\)$"), "")
 
@@ -158,6 +246,14 @@ object LogCompactor {
                 t.startsWith("OpenVPN: sesi berakhir") ||
                 t.startsWith("OpenVPN: connect berakhir") ->
                 "Tunnel terputus • OpenVPN"
+            t.contains("AUTH_FAILED") ->
+                "Gagal: OpenVPN AUTH_FAILED — server menolak " +
+                    "auth (server publik bisa penuh)"
+            t.contains("DECRYPT_ERROR") ->
+                "Gagal: OpenVPN DECRYPT_ERROR — data channel " +
+                    "tidak bisa didekripsi"
+            t.contains("KEEPALIVE_TIMEOUT") ->
+                "Tunnel terputus • OpenVPN keepalive timeout"
             ESSENTIAL_PREFIXES.any { t.startsWith(it) } -> t
             else -> null
         }

@@ -161,6 +161,28 @@ class OpenVpnEngine : BaseTunnelEngine() {
                 )
             )
         }
+        if (sanitized.cipherUpgradedFromCbc) {
+            onLog(
+                LogLine(
+                    "OpenVPN: cipher CBC profil dinegosiasikan " +
+                        "ulang ke CHACHA20-POLY1305 saat connect " +
+                        "(CBC ternegosiasi tapi trafik tidak " +
+                        "kembali di bukti HP; profil tersimpan " +
+                        "tidak diubah)",
+                    LogKind.CYAN
+                )
+            )
+        }
+        if (sanitized.cappedVerbosity) {
+            onLog(
+                LogLine(
+                    "OpenVPN: verb profil diturunkan ke 1 saat " +
+                        "connect supaya dump sertifikat tidak " +
+                        "memenuhi log",
+                    LogKind.CYAN
+                )
+            )
+        }
         if (config.proxyHost.isNotBlank()) {
             onLog(
                 LogLine(
@@ -474,6 +496,13 @@ class OpenVpnEngine : BaseTunnelEngine() {
         @Volatile
         var lastEvent: String? = null
 
+        /** DECRYPT_ERROR beruntun sesi ini (fail-fast). */
+        val decryptErrors = java.util.concurrent.atomic.AtomicInteger(0)
+
+        /** KEEPALIVE_TIMEOUT beruntun sesi ini (fail-fast). */
+        val keepaliveTimeouts =
+            java.util.concurrent.atomic.AtomicInteger(0)
+
         fun failBeforeConnected(reason: String) {
             if (failureReason == null) failureReason = reason
             latch.countDown()
@@ -635,7 +664,42 @@ class OpenVpnEngine : BaseTunnelEngine() {
                     attempt.onLog(
                         LogLine("OpenVPN: ${trimmed.take(400)}", LogKind.NORMAL)
                     )
+                    failFastOnBrokenDataChannel(trimmed)
                 }
+            }
+        }
+
+        /**
+         * Bukti HP 2026-12-28: DECRYPT_ERROR seketika
+         * sesudah CONNECTED (TCP) dan KEEPALIVE_TIMEOUT
+         * berulang download 0 (UDP) membuat core reconnect
+         * tanpa henti ke server yang sama. Berhenti jujur
+         * sesudah batas kecil supaya user bisa ganti
+         * server, bukan banjir reconnect/log.
+         */
+        private fun failFastOnBrokenDataChannel(line: String) {
+            if (attempt.stopRequested.get()) return
+            val reason = when {
+                line.contains("DECRYPT_ERROR") &&
+                    attempt.decryptErrors.incrementAndGet() >= 2 ->
+                    "OpenVPN: DECRYPT_ERROR berulang — data " +
+                        "channel server tidak bisa didekripsi, " +
+                        "berhenti mencoba server ini; coba " +
+                        "server/profil lain"
+                line.contains("KEEPALIVE_TIMEOUT") &&
+                    attempt.keepaliveTimeouts.incrementAndGet() >= 3 ->
+                    "OpenVPN: KEEPALIVE_TIMEOUT berulang — " +
+                        "server tidak mengembalikan trafik, " +
+                        "berhenti mencoba server ini; coba " +
+                        "server/profil lain"
+                else -> return
+            }
+            attempt.onLog(LogLine(reason, LogKind.PINK))
+            attempt.session?.stop()
+            if (attempt.connected.get()) {
+                attempt.notifySessionEnded(reason)
+            } else {
+                attempt.failBeforeConnected(reason)
             }
         }
 

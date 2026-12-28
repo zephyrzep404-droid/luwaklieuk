@@ -99,4 +99,39 @@ class OpenVpnPrepareTest {
             prepared.text.contains("verify-x509-name")
         )
     }
+
+    @Test
+    fun cipherCbcSoftEtherDinegosiasikanUlangAeadVerbDibatasi() {
+        val prepared = OpenVpn.prepareForEngine(
+            "client\ndev tun\nproto tcp\n" +
+                "remote server.example.com 443\n" +
+                "cipher AES-128-CBC\n" +
+                "data-ciphers AES-128-CBC\n" +
+                "auth SHA1\nverb 3\n#auth-user-pass\n" +
+                caBlock,
+            hasEditorCredentials = true
+        )
+        assertTrue(prepared.cipherUpgradedFromCbc)
+        assertTrue(prepared.cappedVerbosity)
+        assertTrue(
+            prepared.text.contains("cipher CHACHA20-POLY1305")
+        )
+        assertFalse(prepared.text.contains("AES-128-CBC"))
+        assertFalse(prepared.text.contains("verb 3"))
+        assertTrue(prepared.text.contains("\nverb 1\n"))
+        assertTrue(prepared.addedAuthUserPass)
+    }
+
+    @Test
+    fun cipherAeadProfilTidakDisentuh() {
+        val prepared = OpenVpn.prepareForEngine(
+            "client\nremote server.example.com 1194\n" +
+                "cipher AES-256-GCM\nauth-user-pass\n" +
+                "verb 1\n" + caBlock,
+            hasEditorCredentials = true
+        )
+        assertFalse(prepared.cipherUpgradedFromCbc)
+        assertFalse(prepared.cappedVerbosity)
+        assertTrue(prepared.text.contains("cipher AES-256-GCM"))
+    }
 }

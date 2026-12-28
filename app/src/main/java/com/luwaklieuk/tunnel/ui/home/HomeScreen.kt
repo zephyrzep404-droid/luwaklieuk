@@ -1149,7 +1149,11 @@ private fun LogOverlayPanel(
     // v0.2.60: promo HTML tidak lagi tampil di log
     // mini maupun Log Lengkap (perintah conk).
     if (logFullOpen) {
-        val fullLogs = logs.takeLast(count)
+        // Dump sertifikat/IV_*/PUSH_REQUEST berulang
+        // diringkas tampilan (keluhan conk 2026-12-28);
+        // data log Salin/Ekspor tetap utuh.
+        val fullLogs = LogCompactor.fullDisplay(logs)
+            .takeLast(count)
         val fullScroll = rememberScrollState()
         LaunchedEffect(fullLogs.size, count) {
             fullScroll.scrollTo(fullScroll.maxValue)

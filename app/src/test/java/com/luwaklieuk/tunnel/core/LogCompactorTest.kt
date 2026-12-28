@@ -200,4 +200,37 @@ class LogCompactorTest {
         )
         assertEquals(8, lines.size)
     }
+
+    @Test
+    fun `log lengkap ringkas dump sertifikat sebab gagal tetap`() {
+        val lines = listOf(
+            LogLine("OpenVPN: VERIFY OK : depth=1", LogKind.NORMAL, 1L),
+            LogLine("OpenVPN: issuer name : CN=Contoh", LogKind.NORMAL, 2L),
+            LogLine("OpenVPN: subject name : CN=server.example.com", LogKind.NORMAL, 3L),
+            LogLine("OpenVPN: IV_VER=3.11.8", LogKind.NORMAL, 4L),
+            LogLine("OpenVPN: Sending PUSH_REQUEST to server...", LogKind.NORMAL, 5L),
+            LogLine("OpenVPN: Sending PUSH_REQUEST to server...", LogKind.NORMAL, 6L),
+            LogLine("OpenVPN event: CONNECTED", LogKind.CYAN, 7L),
+            LogLine("OpenVPN: Session invalidated: DECRYPT_ERROR", LogKind.NORMAL, 8L),
+            LogLine("OpenVPN: AUTH_FAILED", LogKind.NORMAL, 9L)
+        )
+        val full = LogCompactor.fullDisplay(lines)
+        assertEquals(
+            listOf(
+                "OpenVPN: sertifikat server terverifikasi " +
+                    "(dump 3 baris diringkas)",
+                "OpenVPN: Sending PUSH_REQUEST to server... " +
+                    "(×2, diringkas)",
+                "OpenVPN event: CONNECTED",
+                "OpenVPN: Session invalidated: DECRYPT_ERROR",
+                "OpenVPN: AUTH_FAILED"
+            ),
+            full.map { it.text }
+        )
+        // Data asli tidak dibuang.
+        assertEquals(9, lines.size)
+        val mini = LogCompactor.miniDisplay(lines)
+        assertTrue(mini.any { it.text.contains("DECRYPT_ERROR") })
+        assertTrue(mini.any { it.text.contains("AUTH_FAILED") })
+    }
 }
