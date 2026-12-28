@@ -200,4 +200,61 @@ class SingBoxJsonTest {
         assertTrue(result.config.rawV2rayJson.isNotBlank())
         assertEquals("vless.example.com", result.config.serverHost)
     }
+
+    @Test
+    fun outboundBersarangDitemukanRekursif() {
+        // Kerangka level atas direct/selector/urltest,
+        // konfig asli bersarang di daftar profil (0.3.11).
+        val result = success(
+            """
+            {"outbounds":[
+               {"type":"direct","tag":"direct"},
+               {"type":"selector","tag":"pilih",
+                "outbounds":["HY Dummy"]},
+               {"type":"urltest","tag":"auto",
+                "outbounds":["HY Dummy"]}],
+             "profiles":[
+               {"name":"profil-dummy","config":{"outbounds":[
+                 {"type":"hysteria2","tag":"HY Dummy",
+                  "server":"hy.example.com","server_port":443,
+                  "password":"authdummy",
+                  "tls":{"enabled":true,
+                         "server_name":"hy.example.com"}},
+                 {"type":"vless","tag":"VL Dummy",
+                  "server":"vl.example.com","server_port":8443,
+                  "uuid":"11111111-2222-3333-4444-555555555555",
+                  "transport":{"type":"ws","path":"/wsdummy"}}
+               ]}}]}
+            """.trimIndent()
+        )
+        val configs = listOf(result.config) + result.extraConfigs
+        assertEquals(2, configs.size)
+        assertEquals(TunnelMode.HYSTERIA2, configs[0].mode)
+        assertEquals("hy.example.com", configs[0].serverHost)
+        assertEquals("vl.example.com", configs[1].serverHost)
+        // direct/selector/urltest terhitung gagal jujur,
+        // transport ws tidak ikut terhitung.
+        assertEquals(3, result.failedCount)
+    }
+
+    @Test
+    fun kerangkaSajaGagalJujurMenyebutTipe() {
+        val result = ConfigDetector.import(
+            "link-langganan.txt",
+            """
+            {"outbounds":[
+              {"type":"direct","tag":"direct"},
+              {"type":"selector","tag":"pilih",
+               "outbounds":["direct"]},
+              {"type":"urltest","tag":"auto",
+               "outbounds":["direct"]}]}
+            """.trimIndent().encodeToByteArray()
+        )
+        assertTrue(result is ImportResult.Failure)
+        val reason = (result as ImportResult.Failure).reason
+        assertTrue(reason.contains("3 entri"))
+        assertTrue(reason.contains("direct"))
+        assertTrue(reason.contains("selector"))
+        assertTrue(reason.contains("urltest"))
+    }
 }

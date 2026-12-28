@@ -11,12 +11,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * JSON langganan gaya sing-box (0.3.10): object ber-
- * "outbounds" yang tiap entri-nya ber-field "type" +
- * "tag" + "server"/"server_port" (BUKAN "protocol" gaya
- * Xray — itu tetap jalur RawV2rayJson), "endpoints"
- * (WireGuard gaya sing-box baru), atau root array berisi
- * outbound object yang sama.
+ * JSON langganan gaya sing-box (0.3.10, rekursif
+ * 0.3.11): object ber-"outbounds" yang tiap entri-nya
+ * ber-field "type" + "tag" + "server"/"server_port"
+ * (BUKAN "protocol" gaya Xray — itu tetap jalur
+ * RawV2rayJson), "endpoints" (WireGuard gaya sing-box
+ * baru), root array berisi outbound object yang sama,
+ * atau outbound yang BERSARANG di struktur lain (mis.
+ * daftar profil yang tiap profilnya berisi config
+ * sing-box utuh). Bukti HP 0.3.10: JSON terbaca cuma
+ * 3 entri direct/selector/urltest di level atas, jadi
+ * pencarian sekarang menyapu seluruh JSON (batas
+ * kedalaman/jumlah wajar), bukan cuma level atas.
  *
  * Isi link langganan HTTPS sebagian penyedia memang
  * bentuk ini; sebelum 0.3.10 JSON-nya salah masuk jalur
@@ -43,6 +49,111 @@ object SingBoxJsonImporter {
         "shadowsocks", "wireguard", "socks", "http", "ssh"
     )
 
+    /** Alias tipe yang ditemui di langganan nyata. */
+    private val ALIASES = mapOf(
+        "hy2" to "hysteria2",
+        "ss" to "shadowsocks",
+        "socks5" to "socks"
+    )
+
+    /**
+     * Tipe outbound dikenal tapi tidak didukung mode
+     * Luwaklieuk: tetap dihitung jujur di pesan gagal.
+     * Objek ber-"type" lain (transport ws, obfs, tls)
+     * bukan outbound dan tidak dihitung.
+     */
+    private val KNOWN_UNSUPPORTED = setOf(
+        "direct", "block", "dns", "selector", "urltest",
+        "tuic", "anytls", "shadowtls", "tor", "hysteria",
+        "naive", "relay", "fallback"
+    )
+
+    /** Sub-pohon yang bukan daftar outbound. */
+    private val SKIP_KEYS = setOf(
+        "transport", "tls", "obfs", "multiplex", "headers",
+        "dialer", "detour", "route", "dns", "inbounds",
+        "experimental", "log", "ntp", "certificate"
+    )
+
+    private const val MAX_DEPTH = 8
+    private const val MAX_ENTRIES = 500
+
+    private fun canonicalType(entry: JSONObject): String {
+        val raw = entry.optString("type").trim().lowercase()
+        return ALIASES[raw] ?: raw
+    }
+
+    /** Objek ini outbound (didukung atau dikenal)? */
+    private fun isOutbound(entry: JSONObject): Boolean {
+        val type = canonicalType(entry)
+        if (type.isBlank()) return false
+        if (type in SUPPORTED || type in KNOWN_UNSUPPORTED) {
+            return true
+        }
+        // Tipe asing tapi bentuknya outbound: ada server.
+        return entry.optString("server").isNotBlank() &&
+            (entry.has("server_port") || entry.has("port"))
+    }
+
+    /**
+     * Sapu rekursif seluruh JSON: kumpulkan objek
+     * outbound di kedalaman mana pun (level atas tetap
+     * urutan pertama karena disapu duluan), plus deteksi
+     * outbound ber-"protocol" gaya Xray di mana pun.
+     */
+    private class Sweep {
+        val entries = mutableListOf<JSONObject>()
+        var hasProtocol = false
+    }
+
+    private fun sweep(node: Any?, depth: Int, out: Sweep) {
+        if (depth > MAX_DEPTH ||
+            out.entries.size >= MAX_ENTRIES
+        ) {
+            return
+        }
+        when (node) {
+            is JSONObject -> {
+                if (node.optString("protocol")
+                        .isNotBlank()
+                ) {
+                    out.hasProtocol = true
+                }
+                if (isOutbound(node)) {
+                    out.entries.add(node)
+                }
+                val keys = node.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    if (key.lowercase() in SKIP_KEYS) continue
+                    sweep(node.opt(key), depth + 1, out)
+                }
+            }
+            is JSONArray -> {
+                for (i in 0 until node.length()) {
+                    sweep(node.opt(i), depth + 1, out)
+                    if (out.entries.size >= MAX_ENTRIES) return
+                }
+            }
+        }
+    }
+
+    private fun sweepJson(jsonText: String): Sweep? {
+        val trimmed = jsonText.trim()
+        val root: Any = try {
+            when {
+                trimmed.startsWith("{") -> JSONObject(trimmed)
+                trimmed.startsWith("[") -> JSONArray(trimmed)
+                else -> return null
+            }
+        } catch (e: Exception) {
+            return null
+        }
+        val out = Sweep()
+        sweep(root, 0, out)
+        return out
+    }
+
     /**
      * True kalau JSON ini bentuk sing-box: ada outbounds/
      * endpoints ber-"type" dan TIDAK ada outbound
@@ -50,41 +161,9 @@ object SingBoxJsonImporter {
      * lama supaya tidak ada yang berkurang).
      */
     fun looksLike(jsonText: String): Boolean {
-        val trimmed = jsonText.trim()
-        return try {
-            when {
-                trimmed.startsWith("{") -> {
-                    val root = JSONObject(trimmed)
-                    val outbounds = root.optJSONArray("outbounds")
-                    val endpoints = root.optJSONArray("endpoints")
-                    val entries = listOfNotNull(outbounds, endpoints)
-                    entries.isNotEmpty() &&
-                        entries.any { arrayHasType(it) } &&
-                        (outbounds == null || !arrayHasProtocol(outbounds))
-                }
-                trimmed.startsWith("[") -> {
-                    val array = JSONArray(trimmed)
-                    array.length() > 0 && arrayHasType(array) &&
-                        !arrayHasProtocol(array)
-                }
-                else -> false
-            }
-        } catch (e: Exception) {
-            false
-        }
+        val swept = sweepJson(jsonText) ?: return false
+        return swept.entries.isNotEmpty() && !swept.hasProtocol
     }
-
-    private fun arrayHasType(array: JSONArray): Boolean =
-        (0 until array.length()).any { i ->
-            array.optJSONObject(i)
-                ?.optString("type")?.isNotBlank() == true
-        }
-
-    private fun arrayHasProtocol(array: JSONArray): Boolean =
-        (0 until array.length()).any { i ->
-            array.optJSONObject(i)
-                ?.optString("protocol")?.isNotBlank() == true
-        }
 
     /**
      * Parse JSON langganan sing-box. Null = bukan bentuk
@@ -92,51 +171,27 @@ object SingBoxJsonImporter {
      * bentuk ini tapi isinya yang menentukan.
      */
     fun parse(fileName: String, jsonText: String): ImportResult? {
-        if (!looksLike(jsonText)) return null
-        val trimmed = jsonText.trim()
-        val entries = mutableListOf<JSONObject>()
-        try {
-            if (trimmed.startsWith("[")) {
-                val array = JSONArray(trimmed)
-                for (i in 0 until array.length()) {
-                    array.optJSONObject(i)?.let { entries.add(it) }
-                }
-            } else {
-                val root = JSONObject(trimmed)
-                for (key in listOf("outbounds", "endpoints")) {
-                    val array = root.optJSONArray(key) ?: continue
-                    for (i in 0 until array.length()) {
-                        array.optJSONObject(i)?.let { entries.add(it) }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            return ImportResult.Failure(
-                fileName,
-                "JSON langganan tidak terbaca utuh — periksa " +
-                    "isi link/file-nya, atau impor link URI " +
-                    "langsung (hysteria2://, vless://, ss://)."
-            )
-        }
-        if (entries.isEmpty()) {
-            return ImportResult.Failure(
-                fileName,
-                "JSON langganan terbaca tapi daftar servernya " +
-                    "(outbounds) kosong — tidak ada konfig " +
-                    "yang bisa diimpor."
-            )
-        }
-
+        val swept = sweepJson(jsonText) ?: return null
+        if (swept.hasProtocol) return null
+        val entries = swept.entries
+        if (entries.isEmpty()) return null
         val configs = mutableListOf<LuwakConfig>()
         val seenKeys = mutableSetOf<String>()
         var duplicates = 0
         var failed = 0
         val skippedTypes = mutableListOf<String>()
         var firstFailureReason = ""
+        val seenSkipped = mutableSetOf<String>()
         for (entry in entries) {
-            val type = entry.optString("type").trim().lowercase()
+            val type = canonicalType(entry)
             if (type !in SUPPORTED) {
-                failed++
+                // Kerangka yang sama bisa muncul bersarang
+                // berulang; hitung sekali per tipe+tag.
+                val skipKey = type + "|" +
+                    entry.optString("tag").trim()
+                if (seenSkipped.add(skipKey)) {
+                    failed++
+                }
                 if (type.isNotBlank() && type !in skippedTypes) {
                     skippedTypes.add(type)
                 }
@@ -172,7 +227,8 @@ object SingBoxJsonImporter {
             }
             return ImportResult.Failure(
                 fileName,
-                "JSON langganan terbaca (${entries.size} entri) " +
+                "JSON langganan terbaca (${entries.size} entri " +
+                    "di seluruh JSON) " +
                     "tapi tidak ada yang bisa diimpor ke mode " +
                     "Luwaklieuk (yang didukung: " +
                     SUPPORTED.joinToString(", ") + ")." +

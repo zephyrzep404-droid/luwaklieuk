@@ -15,13 +15,36 @@ import java.net.URL
  * boleh jalan tanpa enkripsi), redirect hanya ke https,
  * timeout terbatas, ukuran dibatasi batas impor yang sama.
  * Kegagalan = sebab jujur, bukan "tersegel".
+ *
+ * Format isi dipilih server berdasarkan User-Agent
+ * (0.3.11): bukti HP 0.3.10, UA "Luwaklieuk" diberi
+ * kerangka JSON sing-box berisi direct/selector/urltest
+ * saja, tanpa konfig asli. Jadi unduh dicoba berurutan
+ * dengan UA klien langganan umum: daftar URI dulu,
+ * lalu sing-box, terakhir bawaan; berhenti pada hasil
+ * pertama yang benar-benar menghasilkan konfig bisa
+ * diimpor. Ini hanya memilih format langganan milik
+ * user sendiri, bukan melewati paywall/akses.
  */
 object SubscriptionLink {
 
     sealed class Result {
-        data class Ok(val bytes: ByteArray) : Result()
+        data class Ok(
+            val bytes: ByteArray,
+            val strategy: String = ""
+        ) : Result()
+
         data class Fail(val reason: String) : Result()
     }
+
+    /** Satu cara minta format ke server langganan. */
+    data class Strategy(val label: String, val userAgent: String)
+
+    val STRATEGIES = listOf(
+        Strategy("daftar URI", "v2rayNG/1.10.11"),
+        Strategy("sing-box", "sing-box/1.11.0"),
+        Strategy("bawaan Luwaklieuk", "Luwaklieuk")
+    )
 
     private const val MAX_REDIRECTS = 5
     private const val TIMEOUT_MS = 15_000
@@ -56,8 +79,74 @@ object SubscriptionLink {
             head.startsWith("<html")
     }
 
-    /** Unduh isi link langganan. Panggil dari thread IO. */
-    fun fetch(url: String): Result {
+    /**
+     * Unduh isi link langganan, coba tiap strategi UA
+     * berurutan sampai ada yang menghasilkan konfig bisa
+     * diimpor. Panggil dari thread IO.
+     */
+    fun fetch(url: String): Result =
+        fetchWithStrategies(
+            url,
+            fetchOne = { u, ua -> fetchOne(u, ua) },
+            unusableReason = { bytes ->
+                when {
+                    looksLikeHtml(bytes) ->
+                        "halaman web, bukan daftar konfig"
+                    else -> when (
+                        val parsed = ConfigDetector.import(
+                            "link-langganan.txt", bytes
+                        )
+                    ) {
+                        is ImportResult.Success -> null
+                        is ImportResult.Failure -> parsed.reason
+                    }
+                }
+            }
+        )
+
+    /**
+     * Inti strategi, terpisah supaya bisa diuji dengan
+     * fetcher mock. [unusableReason] null = isi bisa
+     * diimpor; selain itu sebab singkatnya untuk pesan
+     * gagal akhir yang menyebut semua yang dicoba.
+     */
+    fun fetchWithStrategies(
+        url: String,
+        fetchOne: (String, String) -> Result,
+        unusableReason: (ByteArray) -> String?,
+        strategies: List<Strategy> = STRATEGIES
+    ): Result {
+        val attempts = mutableListOf<String>()
+        for (strategy in strategies) {
+            when (val result = fetchOne(url, strategy.userAgent)) {
+                is Result.Ok -> {
+                    val reason = unusableReason(result.bytes)
+                    if (reason == null) {
+                        return Result.Ok(
+                            result.bytes, strategy.label
+                        )
+                    }
+                    attempts.add(
+                        "format ${strategy.label}: $reason"
+                    )
+                }
+                is Result.Fail -> attempts.add(
+                    "format ${strategy.label}: ${result.reason}"
+                )
+            }
+        }
+        return Result.Fail(
+            "tidak ada format yang menghasilkan konfig bisa " +
+                "diimpor — dicoba " +
+                attempts.joinToString("; ") +
+                ". Periksa link langganannya masih aktif, " +
+                "atau minta format link URI (hysteria2://, " +
+                "vless://, ss://) ke penyedianya"
+        )
+    }
+
+    /** Satu unduhan dengan satu User-Agent. Thread IO. */
+    private fun fetchOne(url: String, userAgent: String): Result {
         var current = url
         repeat(MAX_REDIRECTS + 1) {
             if (!current.startsWith("https://", ignoreCase = true)) {
@@ -73,7 +162,7 @@ object SubscriptionLink {
                         connectTimeout = TIMEOUT_MS
                         readTimeout = TIMEOUT_MS
                         instanceFollowRedirects = false
-                        setRequestProperty("User-Agent", "Luwaklieuk")
+                        setRequestProperty("User-Agent", userAgent)
                         setRequestProperty(
                             "Accept", "text/plain, */*"
                         )
@@ -125,13 +214,6 @@ object SubscriptionLink {
                 if (bytes.isEmpty()) {
                     return Result.Fail(
                         "server langganan mengembalikan isi kosong"
-                    )
-                }
-                if (looksLikeHtml(bytes)) {
-                    return Result.Fail(
-                        "server langganan mengembalikan halaman web, " +
-                            "bukan daftar konfig — periksa link-nya " +
-                            "link langganan yang benar"
                     )
                 }
                 return Result.Ok(bytes)

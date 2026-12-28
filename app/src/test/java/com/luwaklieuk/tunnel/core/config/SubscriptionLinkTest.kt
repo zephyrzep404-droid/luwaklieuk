@@ -101,4 +101,73 @@ class SubscriptionLinkTest {
             )
         )
     }
+
+    @Test
+    fun strategiUaMemilihHasilValidPertama() {
+        val dicoba = mutableListOf<String>()
+        val result = SubscriptionLink.fetchWithStrategies(
+            "https://sub.example.com/token-dummy",
+            fetchOne = { _, ua ->
+                dicoba.add(ua)
+                when {
+                    ua.startsWith("v2rayNG") ->
+                        SubscriptionLink.Result.Ok(
+                            "{\"outbounds\":[{\"type\":\"direct\"}]}"
+                                .encodeToByteArray()
+                        )
+                    ua.startsWith("sing-box") ->
+                        SubscriptionLink.Result.Ok(
+                            ("hysteria2://authdummy@" +
+                                "hy.example.com:443#HY-Dummy")
+                                .encodeToByteArray()
+                        )
+                    else -> SubscriptionLink.Result.Fail(
+                        "server menjawab 500"
+                    )
+                }
+            },
+            unusableReason = { bytes ->
+                when (val parsed = ConfigDetector.import(
+                    "link-langganan.txt", bytes
+                )) {
+                    is ImportResult.Success -> null
+                    is ImportResult.Failure -> parsed.reason
+                }
+            }
+        )
+        assertTrue(result is SubscriptionLink.Result.Ok)
+        val ok = result as SubscriptionLink.Result.Ok
+        assertEquals("sing-box", ok.strategy)
+        // Berhenti di hasil valid pertama: UA bawaan
+        // tidak ikut dicoba.
+        assertEquals(2, dicoba.size)
+    }
+
+    @Test
+    fun semuaStrategiGagalMenyebutYangDicoba() {
+        val result = SubscriptionLink.fetchWithStrategies(
+            "https://sub.example.com/token-dummy",
+            fetchOne = { _, _ ->
+                SubscriptionLink.Result.Ok(
+                    "{\"outbounds\":[{\"type\":\"direct\"," +
+                        "\"tag\":\"direct\"}]}"
+                        .encodeToByteArray()
+                )
+            },
+            unusableReason = { bytes ->
+                when (val parsed = ConfigDetector.import(
+                    "link-langganan.txt", bytes
+                )) {
+                    is ImportResult.Success -> null
+                    is ImportResult.Failure -> parsed.reason
+                }
+            }
+        )
+        assertTrue(result is SubscriptionLink.Result.Fail)
+        val reason = (result as SubscriptionLink.Result.Fail).reason
+        assertTrue(reason.contains("daftar URI"))
+        assertTrue(reason.contains("sing-box"))
+        assertTrue(reason.contains("bawaan Luwaklieuk"))
+        assertTrue(reason.contains("direct"))
+    }
 }
