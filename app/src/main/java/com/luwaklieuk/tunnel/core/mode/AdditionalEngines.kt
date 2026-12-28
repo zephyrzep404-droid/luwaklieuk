@@ -143,7 +143,7 @@ class Hysteria2Engine : BaseTunnelEngine() {
             configFile = yamlFile
             onLog(
                 LogLine(
-                    "Hysteria2 client resmi v2.14.0 (subprocess) — handshake QUIC + auth...",
+                    "Hysteria2 client v2.14.0 (subprocess) — handshake QUIC + auth...",
                     LogKind.NORMAL
                 )
             )

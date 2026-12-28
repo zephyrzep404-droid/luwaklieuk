@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 311
-        versionName = "0.3.11" // perbaiki baca langganan: parser rekursif + strategi UA
+        versionCode = 312
+        versionName = "0.3.12" // Hysteria2 dibangun dari source API 24, jalan di Android 9
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -281,7 +281,7 @@ android {
     }
 
     // Hysteria2 + SlowDNS memakai biner client sebagai
-    // subprocess (libhysteria.so diunduh task downloadHysteria,
+    // subprocess (libhysteria.so dibangun task buildHysteria,
     // libdnstt.so dibangun dari source task buildDnstt, keduanya
     // di bawah). Supaya biner itu bisa DIEKSEKUSI, installer
     // harus mengekstrak .so ke nativeLibraryDir:
@@ -302,9 +302,9 @@ android {
             // membengkak. Split per ABI di atas yang
             // menentukan isi tiap APK split.
             excludes += listOf("lib/x86/**", "lib/x86_64/**")
-            // Jangan strip biner Hysteria: byte yang dipaketkan
-            // harus persis byte rilis resmi yang di-pin SHA256.
-            // libdnstt.so sudah di-strip ldflags -s -w saat
+            // libhysteria.so + libdnstt.so sudah di-strip
+            // ldflags -s -w saat build dari source; jangan
+            // di-strip ulang AGP.
             // build; jangan di-strip ulang AGP.
             // libopenvpn3.so (engine OpenVPN native, dibangun
             // task buildOpenVpn3) SENGAJA tidak masuk daftar
@@ -320,7 +320,8 @@ android {
             // PNG logo/launcher hasil decode Base64 (task
             // decodeLogoResources) — MENAMBAH res bawaan.
             res.srcDir(generatedLogoResDir)
-            // libhysteria.so hasil unduhan (build/generated,
+            // libhysteria.so hasil build dari source terpin
+            // (task buildHysteria di bawah, build/generated,
             // di-gitignore lewat app/build/) — JANGAN commit
             // binernya ke repo. srcDir ini MENAMBAH, bukan
             // mengganti, jniLibs bawaan src/main/jniLibs.
@@ -779,27 +780,8 @@ val downloadLibV2ray by tasks.registering {
     }
 }
 
-// Biner client Hysteria resmi v2.14.0 (MIT, HyNetworks/hysteria)
-// untuk engine Hysteria2 — DIUNDUH SAAT BUILD, pola yang sama
-// dengan libv2ray di atas, ditambah verifikasi SHA256.
-// Ditaruh sebagai jniLibs libhysteria.so per ABI di
-// build/generated/hysteriaJniLibs (sudah di-gitignore lewat
-// app/build/) supaya dipaketkan ke APK dan diekstrak installer
-// ke nativeLibraryDir, tempat engine menjalankannya sebagai
-// subprocess. JANGAN commit binernya.
-val hysteriaBaseUrl =
-    "https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.0"
-val hysteriaJniLibsDir =
-    File(layout.buildDirectory.get().asFile, "generated/hysteriaJniLibs")
-val hysteriaArm64File = File(hysteriaJniLibsDir, "arm64-v8a/libhysteria.so")
-val hysteriaArmv7File = File(hysteriaJniLibsDir, "armeabi-v7a/libhysteria.so")
-val hysteriaArm64Size = 23342384L
-val hysteriaArm64Sha256 =
-    "7d3c67ed4e2e537d72006b06d17019db5ee0edbda566141b14cf575eeeecd9eb"
-val hysteriaArmv7Size = 24279212L
-val hysteriaArmv7Sha256 =
-    "610e9730285621837c3cbd3486f40cd51a3b53cd06c46ca948db8a5dfe4bdddf"
-
+// sha256Hex dipakai task unduh/build di bawah (libv2ray,
+// buildDnstt, buildHysteria, buildOpenVpn3).
 fun sha256Hex(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
@@ -811,65 +793,6 @@ fun sha256Hex(file: File): String {
         }
     }
     return digest.digest().joinToString("") { "%02x".format(it) }
-}
-
-fun hysteriaFileOk(file: File, expectedSize: Long, expectedSha256: String): Boolean =
-    file.exists() && file.length() == expectedSize &&
-        sha256Hex(file) == expectedSha256
-
-fun downloadHysteriaAsset(
-    assetName: String,
-    outFile: File,
-    expectedSize: Long,
-    expectedSha256: String
-) {
-    if (hysteriaFileOk(outFile, expectedSize, expectedSha256)) return
-    outFile.parentFile.mkdirs()
-    // Unduh ke file sementara dulu; hanya file yang lolos pin
-    // ukuran + SHA256 yang boleh jadi libhysteria.so.
-    val tmpFile = File(outFile.parentFile, outFile.name + ".download")
-    downloadWithRetry("$hysteriaBaseUrl/$assetName", tmpFile)
-    if (tmpFile.length() != expectedSize || sha256Hex(tmpFile) != expectedSha256) {
-        val gotSize = tmpFile.length()
-        val gotSha = if (tmpFile.exists()) sha256Hex(tmpFile) else "-"
-        tmpFile.delete()
-        throw GradleException(
-            "$assetName pin mismatch: expected $expectedSize bytes " +
-                "sha256 $expectedSha256, got $gotSize bytes sha256 $gotSha. " +
-                "URL/rilis Hysteria v2.14.0 mungkin sudah berubah."
-        )
-    }
-    if (outFile.exists()) outFile.delete()
-    if (!tmpFile.renameTo(outFile)) {
-        tmpFile.copyTo(outFile, overwrite = true)
-        tmpFile.delete()
-    }
-    outFile.setExecutable(true, false)
-}
-
-val downloadHysteria by tasks.registering {
-    description =
-        "Downloads official Hysteria v2.14.0 client binaries (arm64/armv7) for the Hysteria2 engine"
-    outputs.files(hysteriaArm64File, hysteriaArmv7File)
-    // Skip kalau kedua biner sudah ada dan lolos pin.
-    outputs.upToDateWhen {
-        hysteriaFileOk(hysteriaArm64File, hysteriaArm64Size, hysteriaArm64Sha256) &&
-            hysteriaFileOk(hysteriaArmv7File, hysteriaArmv7Size, hysteriaArmv7Sha256)
-    }
-    doLast {
-        downloadHysteriaAsset(
-            "hysteria-android-arm64",
-            hysteriaArm64File,
-            hysteriaArm64Size,
-            hysteriaArm64Sha256
-        )
-        downloadHysteriaAsset(
-            "hysteria-android-armv7",
-            hysteriaArmv7File,
-            hysteriaArmv7Size,
-            hysteriaArmv7Sha256
-        )
-    }
 }
 
 // Client SlowDNS — DIBANGUN DARI SOURCE SAAT BUILD.
@@ -1256,13 +1179,206 @@ val buildDnstt by tasks.registering {
     }
 }
 
+// Client Hysteria2 — DIBANGUN DARI SOURCE SAAT BUILD
+// (0.3.12). Sebelumnya biner resmi v2.14.0 diunduh, tapi
+// build resmi memakai clang android29 (hyperbole.py
+// upstream), jadi binernya menuntut simbol
+// android_get_device_api_level@LIBC_Q (API 29) dan gagal
+// jalan di Android 9: "CANNOT LINK EXECUTABLE" terbukti di
+// HP conk 2026-12-28. Sekarang source yang sama persis
+// (tag app/v2.14.0, commit terpin di bawah, MIT) dibangun
+// sendiri dengan clang NDK API 24 (minSdk 24), pola yang
+// sama dengan buildDnstt yang terbukti jalan di Android 9.
+// Hasilnya libhysteria.so per ABI di
+// build/generated/hysteriaJniLibs. JANGAN commit binernya.
+val hysteriaRepoUrl = "https://github.com/HyNetworks/hysteria.git"
+val hysteriaCommit = "c2b181e0b0e72b077e4b0b7297735af14d1f9929"
+val hysteriaVersion = "v2.14.0"
+val hysteriaWorkDir = File(layout.buildDirectory.get().asFile, "hysteria-work")
+val hysteriaJniLibsDir =
+    File(layout.buildDirectory.get().asFile, "generated/hysteriaJniLibs")
+val hysteriaArm64File = File(hysteriaJniLibsDir, "arm64-v8a/libhysteria.so")
+val hysteriaArmv7File = File(hysteriaJniLibsDir, "armeabi-v7a/libhysteria.so")
+
+val buildHysteria by tasks.registering {
+    description =
+        "Builds Hysteria v2.14.0 client from pinned source for arm64/armv7 (API 24)"
+    inputs.property("hysteriaCommit", hysteriaCommit)
+    inputs.property("goVersion", goVersion)
+    inputs.property("goTarballSha256", goTarballSha256)
+    outputs.files(hysteriaArm64File, hysteriaArmv7File)
+    outputs.upToDateWhen {
+        hysteriaArm64File.exists() && hysteriaArm64File.length() > 0 &&
+            hysteriaArmv7File.exists() && hysteriaArmv7File.length() > 0
+    }
+    doLast {
+        hysteriaWorkDir.mkdirs()
+        hysteriaArm64File.parentFile.mkdirs()
+        hysteriaArmv7File.parentFile.mkdirs()
+
+        // 1. Toolchain Go terpin yang sama dengan buildDnstt
+        // (tarball + pin ukuran/SHA256 yang sama).
+        val goTarball = File(hysteriaWorkDir, goTarballName)
+        val tarballOk = goTarball.exists() &&
+            goTarball.length() == goTarballSize &&
+            sha256Hex(goTarball) == goTarballSha256
+        if (!tarballOk) {
+            val tmpFile = File(hysteriaWorkDir, "$goTarballName.download")
+            downloadWithRetry(goTarballUrl, tmpFile)
+            if (tmpFile.length() != goTarballSize ||
+                sha256Hex(tmpFile) != goTarballSha256
+            ) {
+                val gotSize = tmpFile.length()
+                val gotSha = if (tmpFile.exists()) sha256Hex(tmpFile) else "-"
+                tmpFile.delete()
+                throw GradleException(
+                    "$goTarballName pin mismatch: expected $goTarballSize " +
+                        "bytes sha256 $goTarballSha256, got $gotSize bytes " +
+                        "sha256 $gotSha. URL/rilis Go $goVersion mungkin berubah."
+                )
+            }
+            if (goTarball.exists()) goTarball.delete()
+            if (!tmpFile.renameTo(goTarball)) {
+                tmpFile.copyTo(goTarball, overwrite = true)
+                tmpFile.delete()
+            }
+        }
+        val goBinary = File(hysteriaWorkDir, "go/bin/go")
+        if (!goBinary.exists()) {
+            File(hysteriaWorkDir, "go").deleteRecursively()
+            runBuildCommand(
+                "Ekstrak toolchain Go (hysteria)",
+                hysteriaWorkDir,
+                emptyMap(),
+                listOf("tar", "-xzf", goTarball.absolutePath, "-C", hysteriaWorkDir.absolutePath)
+            )
+        }
+        if (!goBinary.exists()) {
+            throw GradleException(
+                "Toolchain Go tidak ada sesudah ekstrak: ${goBinary.absolutePath}"
+            )
+        }
+
+        // 2. Source hysteria terpin: clone sekali, checkout
+        // commit pin, verifikasi HEAD persis pin itu.
+        val srcDir = File(hysteriaWorkDir, "hysteria-src")
+        fun gitHead(): String = runBuildCommand(
+            "git rev-parse HEAD hysteria",
+            srcDir,
+            emptyMap(),
+            listOf("git", "-C", srcDir.absolutePath, "rev-parse", "HEAD")
+        ).trim()
+        if (File(srcDir, ".git").exists()) {
+            if (gitHead() != hysteriaCommit) {
+                runBuildCommand(
+                    "git fetch hysteria",
+                    srcDir,
+                    emptyMap(),
+                    listOf("git", "-C", srcDir.absolutePath, "fetch", "--quiet", "origin")
+                )
+                runBuildCommand(
+                    "git checkout hysteria terpin",
+                    srcDir,
+                    emptyMap(),
+                    listOf(
+                        "git", "-C", srcDir.absolutePath,
+                        "checkout", "--quiet", hysteriaCommit
+                    )
+                )
+            }
+        } else {
+            srcDir.deleteRecursively()
+            runBuildCommand(
+                "git clone hysteria",
+                hysteriaWorkDir,
+                emptyMap(),
+                listOf("git", "clone", "--quiet", hysteriaRepoUrl, srcDir.absolutePath)
+            )
+            runBuildCommand(
+                "git checkout hysteria terpin",
+                srcDir,
+                emptyMap(),
+                listOf(
+                    "git", "-C", srcDir.absolutePath,
+                    "checkout", "--quiet", hysteriaCommit
+                )
+            )
+        }
+        val head = gitHead()
+        if (head != hysteriaCommit) {
+            throw GradleException(
+                "Source hysteria HEAD $head != commit terpin $hysteriaCommit — " +
+                    "berhenti, jangan build source yang tidak terpin."
+            )
+        }
+
+        // 3. Cross-compile dua ABI dengan clang NDK API 24
+        // (minSdk 24) — BUKAN android29 seperti build resmi.
+        // ldflags versi mengikuti hyperbole.py upstream,
+        // termasuk -checklinkname=0 yang wajib di Android.
+        val goPathDir = File(hysteriaWorkDir, "gopath")
+        val goCacheDir = File(hysteriaWorkDir, "gocache")
+        val cmdPkg = "github.com/apernet/hysteria/app/v2/cmd"
+        val builds = listOf(
+            Triple("arm64", "aarch64-linux-android24-clang", hysteriaArm64File),
+            Triple("arm", "armv7a-linux-androideabi24-clang", hysteriaArmv7File)
+        )
+        for ((goArch, clangName, outFile) in builds) {
+            val clang = findNdkClang(clangName)
+            val appArch = if (goArch == "arm") "armv7" else goArch
+            val ldflags = listOf(
+                "-s", "-w", "-checklinkname=0",
+                "-X", "$cmdPkg.appVersion=$hysteriaVersion",
+                "-X", "$cmdPkg.appType=release",
+                "-X", "$cmdPkg.appCommit=$hysteriaCommit",
+                "-X", "$cmdPkg.appPlatform=android",
+                "-X", "$cmdPkg.appArch=$appArch",
+                "-X", "$cmdPkg.libVersion=$hysteriaVersion"
+            ).joinToString(" ")
+            val environment = mutableMapOf(
+                "PATH" to goBinary.parentFile.absolutePath +
+                    File.pathSeparator + (System.getenv("PATH") ?: ""),
+                "GOPATH" to goPathDir.absolutePath,
+                "GOCACHE" to goCacheDir.absolutePath,
+                "GOTOOLCHAIN" to "local",
+                "CGO_ENABLED" to "1",
+                "GOOS" to "android",
+                "GOARCH" to goArch,
+                "CC" to clang.absolutePath
+            )
+            if (goArch == "arm") environment["GOARM"] = "7"
+            runBuildCommand(
+                "go build hysteria android/$goArch",
+                srcDir,
+                environment,
+                listOf(
+                    goBinary.absolutePath, "build",
+                    "-trimpath", "-ldflags=$ldflags",
+                    "-o", outFile.absolutePath,
+                    "./app"
+                )
+            )
+            if (!outFile.exists() || outFile.length() == 0L) {
+                throw GradleException(
+                    "go build hysteria android/$goArch tidak menghasilkan ${outFile.absolutePath}"
+                )
+            }
+            outFile.setExecutable(true, false)
+            println(
+                "libhysteria.so android/$goArch: ${outFile.length()} bytes " +
+                    "(${outFile.absolutePath})"
+            )
+        }
+    }
+}
+
 // Engine OpenVPN native — DIBANGUN DARI SOURCE SAAT BUILD.
 // OpenVPN3 release/3.11.8 (commit 4f3bdef7…, dual-license
 // AGPL-3.0-only OR MPL-2.0; Luwaklieuk memilih MPL-2.0)
 // + Asio 1.32.0 (Boost-1.0) + mbedTLS 3.6.8 (Apache-2.0
 // dipilih) + LZ4 1.11.1 (BSD-2-Clause). Empat tarball
 // diunduh dengan pin URL + ukuran + SHA256 penuh (pola
-// downloadHysteria/buildDnstt), diekstrak, lalu CMake
+// buildHysteria/buildDnstt), diekstrak, lalu CMake
 // (app/src/main/cpp-openvpn/, glue JNI tulisan sendiri,
 // tanpa kode ics-openvpn/GPL) membangun libopenvpn3.so per
 // ABI dengan NDK yang sama seperti findNdkClang. Hasilnya
@@ -1486,7 +1602,7 @@ val buildOpenVpn3 by tasks.registering {
 // sudah ada saat compileKotlin / mergeNativeLibs membutuhkannya.
 tasks.named("preBuild") {
     dependsOn(
-        decodeLogoResources, downloadLibV2ray, downloadHysteria,
+        decodeLogoResources, downloadLibV2ray, buildHysteria,
         buildDnstt, buildOpenVpn3
     )
 }
@@ -1503,7 +1619,7 @@ tasks.matching {
 // generated Hysteria + dnstt + OpenVPN) — pastikan unduhan/build selesai
 // sebelum merge, jangan hanya mengandalkan preBuild.
 tasks.matching { it.name.contains("JniLibFolders") }
-    .configureEach { dependsOn(downloadHysteria, buildDnstt, buildOpenVpn3) }
+    .configureEach { dependsOn(buildHysteria, buildDnstt, buildOpenVpn3) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
