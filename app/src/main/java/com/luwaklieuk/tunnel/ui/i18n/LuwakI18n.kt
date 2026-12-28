@@ -833,7 +833,7 @@ object LuwakI18n {
         "Daftar Server" to "Server List",
         "Ping Semua" to "Ping All",
         "Ping berjalan..." to "Pinging...",
-        "Link, akun, atau JSON." to "Link, account, or JSON.",
+        "Link konfig, link langganan https, akun, atau JSON." to "Config link, https subscription link, account, or JSON.",
         "⚠ File tersegel tidak terbaca — minta ekspor terbuka JSON/URI, atau isi manual." to "⚠ Sealed files cannot be read — ask for an open JSON/URI export, or enter it manually.",
         "Ketuk baris = jadikan aktif. Ping Semua = ping host tiap server, bukan kecepatan tunnel." to "Tap a row to make it active. Ping All pings each server host, not tunnel speed.",
         "Buat Konfig Baru" to "New Config",

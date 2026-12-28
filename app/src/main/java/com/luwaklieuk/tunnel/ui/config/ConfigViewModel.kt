@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LockedExport
 import com.luwaklieuk.tunnel.core.config.ServerKeyClient
+import com.luwaklieuk.tunnel.core.config.SubscriptionLink
 import com.luwaklieuk.tunnel.core.config.QrConfigCodec
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.RelativeExpiry
@@ -268,7 +269,64 @@ class ConfigViewModel : ViewModel() {
             }
             return
         }
+        // Link langganan HTTPS tunggal (0.3.9): unduh
+        // isinya dulu (IO), lalu isi itu masuk jalur impor
+        // yang sama (daftar URI / Base64 / JSON, dedup +
+        // hitung berhasil/gagal apa adanya). URL tidak
+        // pernah ditampilkan/di-log (membawa token akun).
+        val subscriptionUrl = SubscriptionLink.detect(text)
+        if (subscriptionUrl != null) {
+            importSubscriptionLink(subscriptionUrl)
+            return
+        }
         importBytes("tempel-teks.txt", text.encodeToByteArray())
+    }
+
+    private fun importSubscriptionLink(url: String) {
+        if (connectionLocked("mengimpor konfig")) return
+        if (_uiState.value.importRunning ||
+            _uiState.value.pendingLockedName != null ||
+            _uiState.value.pendingDuplicateName != null
+        ) {
+            _uiState.update {
+                it.copy(
+                    lastImportOk = false,
+                    lastMessageShowConnect = false,
+                    lastMessage = "Selesaikan dulu impor yang " +
+                        "sedang berjalan/menunggu — link " +
+                        "langganan ini belum diimpor."
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    importRunning = true,
+                    lastImportOk = null,
+                    lastMessageShowConnect = false,
+                    lastMessage = "Mengunduh isi link langganan…"
+                )
+            }
+            val fetched = withContext(Dispatchers.IO) {
+                SubscriptionLink.fetch(url)
+            }
+            _uiState.update { it.copy(importRunning = false) }
+            when (fetched) {
+                is SubscriptionLink.Result.Ok ->
+                    importBytes("link-langganan.txt", fetched.bytes)
+                is SubscriptionLink.Result.Fail ->
+                    _uiState.update {
+                        it.copy(
+                            lastImportOk = false,
+                            lastMessageShowConnect = false,
+                            lastMessage = "Gagal impor link " +
+                                "langganan: " + fetched.reason +
+                                ". Daftar tidak berubah."
+                        )
+                    }
+            }
+        }
     }
 
     private var pendingLockedBytes: ByteArray? = null
@@ -1606,6 +1664,7 @@ class ConfigViewModel : ViewModel() {
 private fun importSourceLabel(fileName: String): String =
     when (fileName) {
         "tempel-teks.txt" -> "teks tempelan"
+        "link-langganan.txt" -> "link langganan"
         "qr-konfig.lwk" -> "QR konfig"
         else -> "\"$fileName\""
     }
