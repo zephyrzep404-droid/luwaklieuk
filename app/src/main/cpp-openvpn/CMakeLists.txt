@@ -64,6 +64,28 @@ foreach(dep mbedtls mbedx509 mbedcrypto lz4_static)
   target_compile_options(${dep} PRIVATE -fvisibility=hidden)
 endforeach()
 
+# mbedTLS 3.6.8 menolak handshake klien yang memverifikasi
+# sertifikat tanpa expected hostname (MBEDTLS_ERR_SSL_
+# CERTIFICATE_VERIFICATION_WITHOUT_HOSTNAME, bukti HP
+# 2026-12-28). OpenVPN3 3.11.8 membuat sesi SSL lewat
+# protostack ssl() TANPA hostname (sslctx.hpp: hostname
+# nullptr, mbedtls_ssl_set_hostname tidak pernah dipanggil
+# untuk jalur OpenVPN), jadi tanpa opsi ini SETIAP profil
+# ber-CA gagal sebelum auth — verify-x509-name di profil
+# tidak mengubahnya karena itu cek CN di verify callback
+# OpenVPN3, bukan hostname mbedTLS.
+# Opsi ini HANYA melewatkan cek hostname/SAN gaya web yang
+# memang tidak pernah dilakukan OpenVPN; verifikasi rantai
+# CA profil tetap wajib (VERIFY_REQUIRED) dan cek
+# verify-x509-name/tls-remote/remote-cert-tls dari profil
+# tetap ditegakkan verify callback OpenVPN3. Nama
+# sertifikat TIDAK ditebak dari remote (CN server OpenVPN
+# sering beda dari host remote, mis. wildcard/acak).
+# Setara perbaikan upstream OpenVPN 2.6.14
+# (mbedtls_ssl_set_hostname(NULL) untuk jalur ini).
+target_compile_definitions(mbedtls PRIVATE
+  MBEDTLS_SSL_CLI_ALLOW_WEAK_CERTIFICATE_VERIFICATION_WITHOUT_HOSTNAME)
+
 # Core client OpenVPN3. HAVE_LZ4 = kompresi LZ4 jalan;
 # LZO sengaja TIDAK dibangun (lzo2 GPL-2.0, konflik jalur
 # MPL-2.0) — profil comp-lzo ditolak jujur di preflight

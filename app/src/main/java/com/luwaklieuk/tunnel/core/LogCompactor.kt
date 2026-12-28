@@ -64,10 +64,37 @@ object LogCompactor {
      * tetap utuh untuk Salin/Ekspor (diagnosis), tidak
      * ada baris yang dibuang dari data log.
      */
-    fun miniDisplay(lines: List<LogLine>): List<LogLine> =
-        lines.mapNotNull { line ->
+    fun miniDisplay(lines: List<LogLine>): List<LogLine> {
+        val mapped = lines.mapNotNull { line ->
             miniText(line.text)?.let { line.copy(text = it) }
         }
+        // Baris perlu yang sama beruntun (mis. OpenVPN
+        // gagal verifikasi tiap percobaan ulang core)
+        // digabung satu baris hitungan, jam pertama
+        // dipertahankan — mini tidak banjir duplikat dan
+        // tidak kosong hanya karena baris awal terdesak
+        // keluar batas simpan log oleh banjir baris core.
+        val collapsed = mutableListOf<LogLine>()
+        var runCount = 0
+        for (line in mapped) {
+            val last = collapsed.lastOrNull()
+            if (last != null &&
+                runBaseText(last.text) == line.text
+            ) {
+                runCount += 1
+                collapsed[collapsed.lastIndex] = last.copy(
+                    text = "${line.text} (×$runCount, diringkas)"
+                )
+            } else {
+                runCount = 1
+                collapsed.add(line)
+            }
+        }
+        return collapsed
+    }
+
+    private fun runBaseText(text: String): String =
+        text.replace(Regex(" \\(×\\d+, diringkas\\)$"), "")
 
     private fun miniText(text: String): String? {
         // Status HTTP (mis. "HTTP/1.0 404 Not Found")
@@ -109,6 +136,28 @@ object LogCompactor {
             isChannelRejected(t) -> null
             t.startsWith("Auto Ping: HTTP OK") -> null
             t.startsWith("Ping:") -> t
+            // OpenVPN (bukti HP 2026-12-28): baris core
+            // teknis menyaring habis mini sampai kosong.
+            // Yang perlu saja: tahap menghubungkan,
+            // terhubung, sambung ulang, sebab gagal.
+            t.startsWith("OpenVPN: menghubungkan") ->
+                "Menghubungkan • OpenVPN"
+            t.startsWith("OpenVPN terhubung:") -> "TERHUBUNG"
+            t == "OpenVPN event: RECONNECTING" ||
+                t == "OpenVPN event: CLIENT_RESTART" ->
+                "Sambung ulang • OpenVPN"
+            t.startsWith("OpenVPN: Client exception") ->
+                "Gagal: OpenVPN ditolak core — " +
+                    t.removePrefix(
+                        "OpenVPN: Client exception in " +
+                            "transport_recv_excode: "
+                    ).take(120)
+            t.startsWith("OpenVPN: timeout") ->
+                "Gagal: " + t.removePrefix("OpenVPN: ")
+            t.startsWith("OpenVPN: DISCONNECTED") ||
+                t.startsWith("OpenVPN: sesi berakhir") ||
+                t.startsWith("OpenVPN: connect berakhir") ->
+                "Tunnel terputus • OpenVPN"
             ESSENTIAL_PREFIXES.any { t.startsWith(it) } -> t
             else -> null
         }

@@ -998,15 +998,34 @@ private fun LogOverlayPanel(
         }
         Spacer(Modifier.height(8.dp))
         if (lastLogs.isEmpty()) {
+            // Log ada tapi semua baris teknis tersaring
+            // mini (bukti HP 2026-12-28 OpenVPN): jangan
+            // bilang "belum ada log", dan ketuk membuka
+            // Log Lengkap yang menampilkan baris aslinya.
             Text(
-                text = tr(
-                    "Belum ada log \u2014 aktivitas " +
-                        "koneksi akan tampil di sini. " +
-                        "Salin/Hapus/Ekspor aktif " +
-                        "sesudah ada log."
-                ),
+                text = if (hasLogs) {
+                    tr(
+                        "Log teknis berjalan — ketuk " +
+                            "untuk lihat Log Lengkap."
+                    )
+                } else {
+                    tr(
+                        "Belum ada log \u2014 aktivitas " +
+                            "koneksi akan tampil di sini. " +
+                            "Salin/Hapus/Ekspor aktif " +
+                            "sesudah ada log."
+                    )
+                },
                 color = LuwakTokens.Muted,
-                fontSize = 11.5.sp
+                fontSize = 11.5.sp,
+                modifier = if (hasLogs) {
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { logFullOpen = true }
+                } else {
+                    Modifier
+                }
             )
         } else {
             // v0.2.57 (mock disetujui conk): teks log
@@ -1122,13 +1141,17 @@ private fun LogOverlayPanel(
     // hampir layar penuh dari ketuk area log mini.
     // Pilihan jumlah + Salin/Hapus/Ekspor tetap ada,
     // tombol
-    // ✕ atau Back kembali ke Beranda. Isi log sama
-    // persis panel mini (ringkas, tersanitasi).
+    // ✕ atau Back kembali ke Beranda. Isi = baris log
+    // ASLI terakhir (tersanitasi tampilan), BUKAN
+    // saringan mini — bukti HP 2026-12-28: banjir baris
+    // teknis OpenVPN membuat mini DAN dialog kosong
+    // padahal log salinan 500 baris ada isinya.
     // v0.2.60: promo HTML tidak lagi tampil di log
     // mini maupun Log Lengkap (perintah conk).
     if (logFullOpen) {
+        val fullLogs = logs.takeLast(count)
         val fullScroll = rememberScrollState()
-        LaunchedEffect(lastLogs.size, count) {
+        LaunchedEffect(fullLogs.size, count) {
             fullScroll.scrollTo(fullScroll.maxValue)
         }
         Dialog(
@@ -1245,7 +1268,7 @@ private fun LogOverlayPanel(
                         .verticalScroll(fullScroll)
                 ) {
                     LogLines(
-                        lines = lastLogs,
+                        lines = fullLogs,
                         fontSizeSp = 11.5f
                     )
                 }

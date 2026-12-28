@@ -449,16 +449,8 @@ object OpenVpn {
         val text: String,
         val removedDirectives: List<String>,
         val authFileRemoved: Boolean,
-        val addedAuthUserPass: Boolean,
-        val addedVerifyX509Name: Boolean
+        val addedAuthUserPass: Boolean
     )
-
-    private fun isIpLiteral(host: String): Boolean {
-        if (host.contains(':')) return true
-        val parts = host.split('.')
-        return parts.size == 4 &&
-            parts.all { it.toIntOrNull() in 0..255 }
-    }
 
     /**
      * Siapkan teks profil RUNTIME untuk core (profil
@@ -470,13 +462,15 @@ object OpenVpn {
      *    core tidak menganggap autologin dan mengabaikan
      *    kredensial editor (bukti HP 2026-12-28:
      *    Creds UsernameEmpty/PasswordEmpty).
-     * 3. Bila profil tidak punya verify-x509-name/
-     *    tls-remote dan remote adalah hostname, tambahkan
-     *    verify-x509-name <remote> name supaya mbedTLS
-     *    3.6.8 punya expected hostname; verifikasi
-     *    sertifikat TIDAK dimatikan, nama yang dicek persis
-     *    host remote profil. Remote IP literal dilewati
-     *    (nama sertifikat tidak bisa ditebak dari IP).
+     * verify-x509-name TIDAK ditambahkan/ditebak dari
+     * remote: CN sertifikat server OpenVPN sering beda
+     * dari host remote (wildcard/acak), dan error mbedTLS
+     * "without an expected hostname" (HP 2026-12-28)
+     * bukan soal direktif ini — OpenVPN3 tidak pernah
+     * meneruskan hostname ke mbedTLS, diperbaiki di
+     * build native (CMakeLists cpp-openvpn). Cek nama
+     * dari profil sendiri (verify-x509-name/tls-remote/
+     * remote-cert-tls) diteruskan apa adanya ke core.
      */
     fun prepareForEngine(
         text: String,
@@ -486,19 +480,9 @@ object OpenVpn {
         val parsed = parse(sanitized.text)
         val additions = mutableListOf<String>()
         var addedAuth = false
-        var addedVerify = false
         if (hasEditorCredentials && !parsed.hasAuthUserPass) {
             additions.add("auth-user-pass")
             addedAuth = true
-        }
-        if (!parsed.hasVerifyX509Name &&
-            parsed.remoteHost.isNotBlank() &&
-            !isIpLiteral(parsed.remoteHost)
-        ) {
-            additions.add(
-                "verify-x509-name ${parsed.remoteHost} name"
-            )
-            addedVerify = true
         }
         val preparedText = if (additions.isEmpty()) {
             sanitized.text
@@ -510,8 +494,7 @@ object OpenVpn {
             text = preparedText,
             removedDirectives = sanitized.removedDirectives,
             authFileRemoved = sanitized.authFileRemoved,
-            addedAuthUserPass = addedAuth,
-            addedVerifyX509Name = addedVerify
+            addedAuthUserPass = addedAuth
         )
     }
 }

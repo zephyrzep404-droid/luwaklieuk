@@ -134,4 +134,70 @@ class LogCompactorTest {
         )
         assertEquals(2, lines.size)
     }
+
+    @Test
+    fun `log mini OpenVPN tidak kosong saat banjir baris core`() {
+        // Bukti HP 2026-12-28: baris teknis core
+        // menyaring habis mini sampai "Belum ada log"
+        // padahal log penuh ada. Tahap + sebab gagal
+        // harus tampil, duplikat beruntun diringkas.
+        val lines = listOf(
+            LogLine(
+                "OpenVPN: menghubungkan contoh.invalid " +
+                    "(menunggu event CONNECTED core)",
+                LogKind.CYAN, 1L
+            ),
+            LogLine(
+                "OpenVPN: IV_VER=3.11.8",
+                LogKind.NORMAL, 2L
+            ),
+            LogLine(
+                "OpenVPN: Creds: Username/Password",
+                LogKind.NORMAL, 3L
+            ),
+            LogLine(
+                "OpenVPN: Client exception in " +
+                    "transport_recv_excode: mbed TLS: " +
+                    "SSL read error",
+                LogKind.NORMAL, 4L
+            ),
+            LogLine(
+                "OpenVPN event: RECONNECTING",
+                LogKind.CYAN, 5L
+            ),
+            LogLine(
+                "OpenVPN: Client exception in " +
+                    "transport_recv_excode: mbed TLS: " +
+                    "SSL read error",
+                LogKind.NORMAL, 6L
+            ),
+            LogLine(
+                "OpenVPN: Client exception in " +
+                    "transport_recv_excode: mbed TLS: " +
+                    "SSL read error",
+                LogKind.NORMAL, 7L
+            ),
+            LogLine(
+                "OpenVPN: timeout 90 detik menunggu " +
+                    "CONNECTED",
+                LogKind.PINK, 8L
+            )
+        )
+        val mini = LogCompactor.miniDisplay(lines)
+        assertEquals(
+            listOf(
+                "Menghubungkan • OpenVPN",
+                "Gagal: OpenVPN ditolak core — " +
+                    "mbed TLS: SSL read error",
+                "Sambung ulang • OpenVPN",
+                "Gagal: OpenVPN ditolak core — " +
+                    "mbed TLS: SSL read error " +
+                    "(×2, diringkas)",
+                "Gagal: timeout 90 detik menunggu " +
+                    "CONNECTED"
+            ),
+            mini.map { it.text }
+        )
+        assertEquals(8, lines.size)
+    }
 }

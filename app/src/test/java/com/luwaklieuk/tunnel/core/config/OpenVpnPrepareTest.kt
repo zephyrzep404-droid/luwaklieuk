@@ -5,18 +5,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Persiapan runtime profil OpenVPN (v0.3.3) — dummy saja.
+ * Persiapan runtime profil OpenVPN — dummy saja.
  * Bukti HP 2026-12-28: profil #auth-user-pass terkomentar
- * membuat core autologin (kredensial editor diabaikan) dan
- * tanpa verify-x509-name mbedTLS menolak verifikasi
- * sertifikat tanpa expected hostname.
+ * membuat core autologin (kredensial editor diabaikan).
+ * verify-x509-name TIDAK ditebak dari remote (v0.3.4):
+ * CN sertifikat server sering beda dari host remote, dan
+ * error mbedTLS expected-hostname diperbaiki di build
+ * native, bukan direktif profil.
  */
 class OpenVpnPrepareTest {
 
     private val caBlock = "<ca>\nDUMMYCA\n</ca>\n"
 
     @Test
-    fun authTerkomentarDanTanpaVerifyDitambahRuntime() {
+    fun authTerkomentarDitambahRuntimeVerifyTidakDitebak() {
         val prepared = OpenVpn.prepareForEngine(
             "client\ndev tun\nproto udp\n" +
                 "remote server.example.com 1195\n" +
@@ -24,14 +26,11 @@ class OpenVpnPrepareTest {
             hasEditorCredentials = true
         )
         assertTrue(prepared.addedAuthUserPass)
-        assertTrue(prepared.addedVerifyX509Name)
         assertTrue(
             prepared.text.contains("\nauth-user-pass\n")
         )
-        assertTrue(
-            prepared.text.contains(
-                "verify-x509-name server.example.com name"
-            )
+        assertFalse(
+            prepared.text.contains("verify-x509-name")
         )
     }
 
@@ -45,7 +44,12 @@ class OpenVpnPrepareTest {
             hasEditorCredentials = true
         )
         assertFalse(prepared.addedAuthUserPass)
-        assertFalse(prepared.addedVerifyX509Name)
+        // Cek nama dari profil diteruskan apa adanya.
+        assertTrue(
+            prepared.text.contains(
+                "verify-x509-name server.example.com name"
+            )
+        )
     }
 
     @Test
@@ -59,30 +63,40 @@ class OpenVpnPrepareTest {
         assertFalse(
             prepared.text.contains("auth-user-pass")
         )
-        assertTrue(prepared.addedVerifyX509Name)
-    }
-
-    @Test
-    fun remoteIpLiteralVerifyTidakDitebak() {
-        val prepared = OpenVpn.prepareForEngine(
-            "client\nremote 203.0.113.10 1194\n" +
-                "auth-user-pass\n" + caBlock,
-            hasEditorCredentials = true
-        )
-        assertFalse(prepared.addedVerifyX509Name)
         assertFalse(
             prepared.text.contains("verify-x509-name")
         )
     }
 
     @Test
-    fun tlsRemoteDianggapVerifySudahAda() {
+    fun remoteIpLiteralTidakDitambahApaApa() {
+        val prepared = OpenVpn.prepareForEngine(
+            "client\nremote 203.0.113.10 1194\n" +
+                "auth-user-pass\n" + caBlock,
+            hasEditorCredentials = true
+        )
+        assertFalse(prepared.addedAuthUserPass)
+        assertFalse(
+            prepared.text.contains("verify-x509-name")
+        )
+    }
+
+    @Test
+    fun tlsRemoteProfilDiteruskanApaAdanya() {
         val prepared = OpenVpn.prepareForEngine(
             "client\nremote server.example.com 1194\n" +
                 "auth-user-pass\n" +
                 "tls-remote server.example.com\n" + caBlock,
             hasEditorCredentials = true
         )
-        assertFalse(prepared.addedVerifyX509Name)
+        assertFalse(prepared.addedAuthUserPass)
+        assertTrue(
+            prepared.text.contains(
+                "tls-remote server.example.com"
+            )
+        )
+        assertFalse(
+            prepared.text.contains("verify-x509-name")
+        )
     }
 }

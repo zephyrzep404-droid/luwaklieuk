@@ -161,16 +161,6 @@ class OpenVpnEngine : BaseTunnelEngine() {
                 )
             )
         }
-        if (sanitized.addedVerifyX509Name) {
-            onLog(
-                LogLine(
-                    "OpenVPN: verifikasi sertifikat memakai " +
-                        "hostname remote profil " +
-                        "(verify-x509-name ditambahkan saat connect)",
-                    LogKind.CYAN
-                )
-            )
-        }
         if (config.proxyHost.isNotBlank()) {
             onLog(
                 LogLine(
