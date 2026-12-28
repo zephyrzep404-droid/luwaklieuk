@@ -120,9 +120,15 @@ class ImportBatchBTest {
                 """{"luwaklieuk_locked":1}""".encodeToByteArray()
             )
         )
-        assertNull(
+        assertEquals(
+            3,
             LockedExport.version(
                 """{"luwaklieuk_locked":3}""".encodeToByteArray()
+            )
+        )
+        assertNull(
+            LockedExport.version(
+                """{"luwaklieuk_locked":4}""".encodeToByteArray()
             )
         )
         assertNull(
