@@ -164,6 +164,66 @@ class UriImporterTest {
     }
 
     @Test
+    fun hysteria2PasswordTerEncodeKarakterKhususUtuh() {
+        // %40=@ %3A=: %2F=/ %23=# di auth dan obfs-password
+        // harus ter-decode utuh, bukan memutus link.
+        val config = success(
+            "hysteria2://p%40ss%3Adummy%2F%23x@hy.example.com:443" +
+                "/?obfs=salamander&obfs-password=ob%40fs%3Adummy#HY2"
+        ).config
+        assertEquals("p@ss:dummy/#x", config.hysteriaAuth)
+        assertEquals("ob@fs:dummy", config.hysteriaObfsPassword)
+    }
+
+    @Test
+    fun hysteria2UserPassDigabungApaAdanya() {
+        val config = success(
+            "hy2://userdummy:passdummy@hy.example.com:443#HY2"
+        ).config
+        assertEquals("userdummy:passdummy", config.hysteriaAuth)
+    }
+
+    @Test
+    fun hysteria2AlpnTerbacaDanDicatatJujur() {
+        val h3 = success(
+            "hysteria2://authdummy@hy.example.com:443/?alpn=h3#HY2"
+        ).config
+        assertEquals("h3", h3.v2rayAlpn)
+        assertFalse(h3.importNote.contains("ALPN"))
+        // ALPN selain h3: disimpan, tapi client resmi tidak
+        // mendukungnya — catatan jujur, bukan diam-diam.
+        val custom = success(
+            "hysteria2://authdummy@hy.example.com:443" +
+                "/?alpn=h3,customproto#HY2"
+        )
+        assertEquals("h3,customproto", custom.config.v2rayAlpn)
+        assertTrue(custom.note.contains("ALPN"))
+        assertTrue(custom.note.contains("tidak diteruskan"))
+    }
+
+    @Test
+    fun hysteria2PasswordKarakterKhususTanpaEncodeTidakTerpotong() {
+        // Provider kadang tidak percent-encode , ; ( ) { }
+        // di password. Satu baris link utuh tidak boleh
+        // terpotong di karakter itu (0.3.13).
+        val config = success(
+            "hysteria2://pa,ss;du(m)my{x}@hy.example.com:443#HY2"
+        ).config
+        assertEquals("pa,ss;du(m)my{x}", config.hysteriaAuth)
+        assertEquals("hy.example.com", config.serverHost)
+    }
+
+    @Test
+    fun linkDiTengahKalimatTandaBacaPenutupDibuang() {
+        val config = success(
+            "coba link ini (hy2://authdummy@hy.example.com:443#HY2), ya"
+        ).config
+        assertEquals("authdummy", config.hysteriaAuth)
+        assertEquals("hy.example.com", config.serverHost)
+        assertEquals("HY2", config.name)
+    }
+
+    @Test
     fun hysteria2RangeTerbalikGagal() {
         val result = failure(
             "hy2://authdummy@hy.example.com:30000-20000#HY2"

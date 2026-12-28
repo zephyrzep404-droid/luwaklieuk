@@ -267,9 +267,15 @@ class UriImporter : ConfigImporter {
 
         /**
          * Semua URI dikenal dalam satu baris teks bebas.
-         * Token berhenti di spasi/tab/kutip/kurung tutup/
-         * koma/titik-koma — link sah tidak mengandung itu
-         * tanpa percent-encoding.
+         * Token hanya berhenti di spasi/tab/kutip/kurung
+         * sudut (0.3.13): password provider kadang berisi
+         * , ; ( ) { } [ ] TANPA percent-encoding, dan
+         * memutus token di situ memotong auth diam-diam
+         * sampai server menolak login. Tanda baca penutup
+         * kalimat di ujung token teks bebas (koma/titik-
+         * koma/kurung tutup tak berpasangan) tetap dibuang,
+         * tapi baris yang isinya satu link utuh tidak
+         * dipotong sama sekali.
          */
         private fun extractKnownUris(line: String): List<String> {
             val prefixes = PREFIXES + "darktunnel://"
@@ -286,9 +292,19 @@ class UriImporter : ConfigImporter {
                         !lower[index - 1].isLetterOrDigit()
                     if (beforeOk) {
                         val rest = line.substring(index)
-                        val token = rest.takeWhile { c ->
-                            !c.isWhitespace() && c !in
-                                "\"'<>()[]{},;"
+                        var token = rest.takeWhile { c ->
+                            !c.isWhitespace() && c !in "\"'<>"
+                        }
+                        // Link di tengah kalimat: buang tanda
+                        // baca penutup yang menempel di ujung.
+                        // Baris satu link utuh (index 0 dan
+                        // token = seluruh baris) tidak disentuh,
+                        // password boleh berakhir karakter apa
+                        // pun.
+                        val wholeLine = index == 0 &&
+                            token.length == line.length
+                        if (!wholeLine) {
+                            token = trimTrailingPunctuation(token)
                         }
                         if (token.length > prefix.length) {
                             hits.add(index to token)
@@ -298,6 +314,32 @@ class UriImporter : ConfigImporter {
                 }
             }
             return hits.sortedBy { it.first }.map { it.second }
+        }
+
+        /**
+         * Buang , ; dan kurung tutup tak berpasangan di
+         * ujung token dari teks bebas ("link-nya: hy2://…,
+         * coba ya" / "(hy2://…)"). Kurung yang berpasangan
+         * di dalam token (bisa bagian password) dipertahankan.
+         */
+        private fun trimTrailingPunctuation(token: String): String {
+            var result = token
+            while (result.isNotEmpty()) {
+                val last = result.last()
+                val drop = when (last) {
+                    ',', ';' -> true
+                    ')' -> result.count { it == ')' } >
+                        result.count { it == '(' }
+                    ']' -> result.count { it == ']' } >
+                        result.count { it == '[' }
+                    '}' -> result.count { it == '}' } >
+                        result.count { it == '{' }
+                    else -> false
+                }
+                if (!drop) break
+                result = result.dropLast(1)
+            }
+            return result
         }
 
         /**
@@ -765,6 +807,23 @@ class UriImporter : ConfigImporter {
                         "salamander, gecko) — CONNECT mungkin gagal jujur."
                 )
             }
+            // ALPN (0.3.13): dibaca + disimpan (v2rayAlpn,
+            // sama seperti entri hysteria2 sing-box), tapi
+            // config client resmi Hysteria tidak punya field
+            // alpn — ALPN QUIC-nya tetap bawaan client (h3).
+            // Nilai selain h3 dicatat jujur, tidak diteruskan
+            // diam-diam seolah dipakai.
+            val alpn = (query["alpn"] ?: "").trim()
+            if (alpn.isNotBlank() &&
+                alpn.split(',').map { it.trim().lowercase() }
+                    .any { it.isNotEmpty() && it != "h3" }
+            ) {
+                notes.add(
+                    "Link hysteria2 meminta ALPN '$alpn' — client " +
+                        "Hysteria tidak mendukung ALPN custom, nilai " +
+                        "disimpan tapi tidak diteruskan (bawaan h3)."
+                )
+            }
             val note = notes.joinToString(" ")
             val config = LuwakConfig(
                 name = name.ifBlank { host },
@@ -787,6 +846,7 @@ class UriImporter : ConfigImporter {
                 hysteriaDownMbps = parseMbps(query["downmbps"] ?: query["down"]),
                 hysteriaPortRange = portRange,
                 hysteriaPinSha256 = query["pinsha256"] ?: "",
+                v2rayAlpn = alpn,
                 sourceFormat = ConfigFormat.URI_LINK,
                 sourceFileName = fileName,
                 importNote = note

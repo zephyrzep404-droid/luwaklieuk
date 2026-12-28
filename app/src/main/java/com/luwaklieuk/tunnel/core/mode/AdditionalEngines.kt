@@ -101,6 +101,26 @@ class Hysteria2Engine : BaseTunnelEngine() {
         }
 
         logInit(config, onLog)
+        // Diagnostik jujur (0.3.13) sebelum start: panjang
+        // auth + ada/tidaknya obfs/SNI/insecure/ALPN, TANPA
+        // nilai apa pun. Buat membedakan auth terpotong/
+        // kosong dari penolakan server (mis. 404) tanpa
+        // membocorkan kredensial ke log.
+        onLog(
+            LogLine(
+                "Hysteria2 diagnostik: auth ${auth.length} karakter" +
+                    (if (':' in auth) " (bentuk user:pass)" else "") +
+                    " • obfs " +
+                    (if (config.hysteriaObfsType.isNotBlank()) "ada" else "tidak") +
+                    " • SNI " +
+                    (if (config.sni.isNotBlank()) "ada" else "tidak") +
+                    " • insecure " +
+                    (if (config.hysteriaInsecure) "ya" else "tidak") +
+                    " • ALPN " +
+                    (if (config.v2rayAlpn.isNotBlank()) "ada" else "tidak"),
+                LogKind.NORMAL
+            )
+        )
         val obfsType = config.hysteriaObfsType.trim().lowercase()
         onLog(
             LogLine(
