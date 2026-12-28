@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 302
-        versionName = "0.3.2" // routing plugin Shadowsocks legacy
+        versionCode = 303
+        versionName = "0.3.3" // OpenVPN verify hostname + auth editor
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

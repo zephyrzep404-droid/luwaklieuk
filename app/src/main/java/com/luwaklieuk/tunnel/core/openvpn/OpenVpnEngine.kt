@@ -123,8 +123,14 @@ class OpenVpnEngine : BaseTunnelEngine() {
             return fail(onLog, "OpenVPN: $loadError")
         }
 
-        // --- Sanitasi wajib sebelum teks ke core ---
-        val sanitized = OpenVpn.sanitize(raw)
+        // --- Sanitasi + persiapan runtime wajib sebelum
+        // teks ke core (profil tersimpan tidak diubah) ---
+        val sanitized = OpenVpn.prepareForEngine(
+            raw,
+            hasEditorCredentials =
+                config.sshUsername.isNotBlank() &&
+                    config.sshPassword.isNotBlank()
+        )
         if (sanitized.removedDirectives.isNotEmpty()) {
             onLog(
                 LogLine(
@@ -142,6 +148,26 @@ class OpenVpnEngine : BaseTunnelEngine() {
                         "kredensial eksternal — file tidak ikut, " +
                         "username/password diambil dari editor",
                     LogKind.PINK
+                )
+            )
+        }
+        if (sanitized.addedAuthUserPass) {
+            onLog(
+                LogLine(
+                    "OpenVPN: profil tanpa auth-user-pass aktif " +
+                        "— ditambahkan saat connect supaya " +
+                        "username/password editor diteruskan ke core",
+                    LogKind.CYAN
+                )
+            )
+        }
+        if (sanitized.addedVerifyX509Name) {
+            onLog(
+                LogLine(
+                    "OpenVPN: verifikasi sertifikat memakai " +
+                        "hostname remote profil " +
+                        "(verify-x509-name ditambahkan saat connect)",
+                    LogKind.CYAN
                 )
             )
         }

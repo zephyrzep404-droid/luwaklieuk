@@ -88,6 +88,8 @@ object OpenVpn {
         val hasAuthUserPass: Boolean = false,
         /** auth-user-pass menunjuk file kredensial eksternal. */
         val authUserPassFile: Boolean = false,
+        /** verify-x509-name/tls-remote aktif di profil. */
+        val hasVerifyX509Name: Boolean = false,
         /** Direktif berbahaya yang ditemukan (nama saja). */
         val dangerousDirectives: List<String> = emptyList(),
         /** Direktif file eksternal lain (cert/key/dll). */
@@ -213,6 +215,7 @@ object OpenVpn {
         var hasExternalCa = false
         var hasAuthUserPass = false
         var authUserPassFile = false
+        var hasVerifyX509Name = false
         val dangerous = mutableListOf<String>()
         val externalRefs = mutableListOf<String>()
         var usesCompLzo = false
@@ -300,6 +303,10 @@ object OpenVpn {
                     hasAuthUserPass = true
                     if (arg.isNotBlank()) authUserPassFile = true
                 }
+                name == "verify-x509-name" ||
+                    name == "tls-remote" -> {
+                    if (arg.isNotBlank()) hasVerifyX509Name = true
+                }
                 name in FILE_REF_DIRECTIVES && arg.isNotBlank() -> {
                     if (name !in externalRefs) externalRefs.add(name)
                 }
@@ -339,6 +346,7 @@ object OpenVpn {
             hasExternalCa = hasExternalCa,
             hasAuthUserPass = hasAuthUserPass,
             authUserPassFile = authUserPassFile,
+            hasVerifyX509Name = hasVerifyX509Name,
             dangerousDirectives = dangerous,
             externalFileRefs = externalRefs,
             usesCompLzo = usesCompLzo,
@@ -433,6 +441,77 @@ object OpenVpn {
             text = kept.joinToString("\n").trim() + "\n",
             removedDirectives = removed,
             authFileRemoved = authFileRemoved
+        )
+    }
+
+    /** Hasil persiapan runtime profil untuk core. */
+    data class Prepared(
+        val text: String,
+        val removedDirectives: List<String>,
+        val authFileRemoved: Boolean,
+        val addedAuthUserPass: Boolean,
+        val addedVerifyX509Name: Boolean
+    )
+
+    private fun isIpLiteral(host: String): Boolean {
+        if (host.contains(':')) return true
+        val parts = host.split('.')
+        return parts.size == 4 &&
+            parts.all { it.toIntOrNull() in 0..255 }
+    }
+
+    /**
+     * Siapkan teks profil RUNTIME untuk core (profil
+     * tersimpan user tidak diubah):
+     * 1. Sanitasi direktif berbahaya (sanitize).
+     * 2. Bila editor punya username+password tapi profil
+     *    tidak punya auth-user-pass aktif (mis. terkomentar
+     *    #auth-user-pass), tambahkan auth-user-pass supaya
+     *    core tidak menganggap autologin dan mengabaikan
+     *    kredensial editor (bukti HP 2026-12-28:
+     *    Creds UsernameEmpty/PasswordEmpty).
+     * 3. Bila profil tidak punya verify-x509-name/
+     *    tls-remote dan remote adalah hostname, tambahkan
+     *    verify-x509-name <remote> name supaya mbedTLS
+     *    3.6.8 punya expected hostname; verifikasi
+     *    sertifikat TIDAK dimatikan, nama yang dicek persis
+     *    host remote profil. Remote IP literal dilewati
+     *    (nama sertifikat tidak bisa ditebak dari IP).
+     */
+    fun prepareForEngine(
+        text: String,
+        hasEditorCredentials: Boolean
+    ): Prepared {
+        val sanitized = sanitize(text)
+        val parsed = parse(sanitized.text)
+        val additions = mutableListOf<String>()
+        var addedAuth = false
+        var addedVerify = false
+        if (hasEditorCredentials && !parsed.hasAuthUserPass) {
+            additions.add("auth-user-pass")
+            addedAuth = true
+        }
+        if (!parsed.hasVerifyX509Name &&
+            parsed.remoteHost.isNotBlank() &&
+            !isIpLiteral(parsed.remoteHost)
+        ) {
+            additions.add(
+                "verify-x509-name ${parsed.remoteHost} name"
+            )
+            addedVerify = true
+        }
+        val preparedText = if (additions.isEmpty()) {
+            sanitized.text
+        } else {
+            sanitized.text.trimEnd() + "\n" +
+                additions.joinToString("\n") + "\n"
+        }
+        return Prepared(
+            text = preparedText,
+            removedDirectives = sanitized.removedDirectives,
+            authFileRemoved = sanitized.authFileRemoved,
+            addedAuthUserPass = addedAuth,
+            addedVerifyX509Name = addedVerify
         )
     }
 }
