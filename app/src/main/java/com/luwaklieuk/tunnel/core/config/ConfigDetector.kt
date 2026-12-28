@@ -8,6 +8,7 @@ import com.luwaklieuk.tunnel.core.config.importers.JsonLenient
 import com.luwaklieuk.tunnel.core.config.importers.LuwakImporter
 import com.luwaklieuk.tunnel.core.config.importers.OpenJsonImporter
 import com.luwaklieuk.tunnel.core.config.importers.OpenVpnImporter
+import com.luwaklieuk.tunnel.core.config.importers.SingBoxJsonImporter
 import com.luwaklieuk.tunnel.core.config.importers.UriImporter
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONObject
@@ -36,7 +37,9 @@ import org.json.JSONObject
  * 4. Ekstensi dikenal -> importer-nya (.lwk, .hc/.oc,
  *    .ehi/.enc/.bin/.ehil, .dark/.dtunnel/.dt, .ovpn).
  * 5. Sniffing isi JSON / Base64-JSON: export JSON terbuka
- *    (OpenJsonImporter) -> JSON Xray mentah ber-"outbounds"
+ *    (OpenJsonImporter) -> JSON langganan gaya sing-box
+ *    ber-"outbounds[].type" (SingBoxJsonImporter, 0.3.10)
+ *    -> JSON Xray mentah ber-"outbounds[].protocol"
  *    (rawV2rayJson, engine membaca sejak 0.1.17) ->
  *    semi-terbaca lenient -> app lain lenient. Pesan
  *    "terkunci" spesifik diteruskan apa adanya.
@@ -88,17 +91,20 @@ object ConfigDetector {
         }
         // 1. Baris kandidat link/akun di teks non-JSON
         //    (satu atau banyak, boleh campur jenis).
-        if (!trimmed.startsWith("{") && UriImporter.hasKnownCandidates(text)) {
+        if (!trimmed.startsWith("{") && !trimmed.startsWith("[") &&
+            UriImporter.hasKnownCandidates(text)
+        ) {
             return importerFor(ConfigFormat.URI_LINK).import(fileName, bytes)
         }
         // 2. Subscription Base64 -> teks multi-link. Hanya
         //    kalau hasil decode BUKAN JSON (Base64-JSON .dark/
         //    .hc tetap jalur sniffing di bawah) dan benar
         //    berisi kandidat link/akun.
-        if (!trimmed.startsWith("{")) {
+        if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
             val decoded = JsonLenient.decodeBase64Text(trimmed)
             if (decoded != null &&
                 !decoded.trimStart().startsWith("{") &&
+                !decoded.trimStart().startsWith("[") &&
                 UriImporter.hasKnownCandidates(decoded)
             ) {
                 val result = importerFor(ConfigFormat.URI_LINK)
@@ -132,12 +138,15 @@ object ConfigDetector {
         }
         // 5. Sniffing isi JSON / Base64-JSON.
         val jsonText = when {
-            trimmed.startsWith("{") -> trimmed
+            trimmed.startsWith("{") || trimmed.startsWith("[") ->
+                trimmed
             else -> JsonLenient.decodeBase64Text(trimmed)
                 ?.trimStart()
-                ?.takeIf { it.startsWith("{") }
+                ?.takeIf {
+                    it.startsWith("{") || it.startsWith("[")
+                }
         }
-        if (jsonText != null && isJsonObject(jsonText)) {
+        if (jsonText != null && isJsonObjectOrArray(jsonText)) {
             // 0.1.74: file ekspor .lwk sendiri dikenali dari
             // ISI walau dialog simpan sistem mengubah nama
             // jadi .lwk.json/.json/.txt — impor ekspor sendiri
@@ -168,6 +177,14 @@ object ConfigDetector {
             } catch (e: Exception) {
                 // Lanjut sniffing di bawah.
             }
+            // JSON langganan gaya sing-box (outbounds[]
+            // ber-"type", tanpa "protocol"): petakan per
+            // entri ke mode kita (0.3.10). Dicek sebelum
+            // Xray mentah supaya tidak salah gagal
+            // "tidak punya field protocol"; campuran
+            // ber-"protocol" tidak diambil jalur ini.
+            SingBoxJsonImporter.parse(fileName, jsonText)
+                ?.let { return it }
             // JSON Xray mentah utuh (ber-"outbounds"): simpan
             // sebagai rawV2rayJson mode V2Ray; engine
             // memvalidasi + mengumpannya ke core dengan
@@ -307,8 +324,12 @@ object ConfigDetector {
     private fun importerFor(format: ConfigFormat): ConfigImporter =
         importers.first { it.format == format }
 
-    private fun isJsonObject(text: String): Boolean = try {
-        JSONObject(text)
+    private fun isJsonObjectOrArray(text: String): Boolean = try {
+        if (text.trimStart().startsWith("[")) {
+            org.json.JSONArray(text)
+        } else {
+            JSONObject(text)
+        }
         true
     } catch (e: Exception) {
         false
