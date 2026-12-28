@@ -10,6 +10,7 @@ import com.luwaklieuk.tunnel.core.config.importers.OpenJsonImporter
 import com.luwaklieuk.tunnel.core.config.importers.OpenVpnImporter
 import com.luwaklieuk.tunnel.core.config.importers.SingBoxJsonImporter
 import com.luwaklieuk.tunnel.core.config.importers.UriImporter
+import com.luwaklieuk.tunnel.core.config.importers.WireGuardConfImporter
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONObject
 
@@ -89,6 +90,13 @@ object ConfigDetector {
         ) {
             return importerFor(ConfigFormat.DARK_TUNNEL).import(fileName, bytes)
         }
+        // 0b. File WireGuard standar [Interface]/[Peer]
+        //     (0.3.15): diawali '[' sehingga dulu salah
+        //     masuk sniffing JSON array dan gagal "field
+        //     server tidak ditemukan" di HP. Dicek sebelum
+        //     JSON; parser lama tidak dikurangi.
+        WireGuardConfImporter.parse(fileName, text)
+            ?.let { return it }
         // 1. Baris kandidat link/akun di teks non-JSON
         //    (satu atau banyak, boleh campur jenis).
         if (!trimmed.startsWith("{") && !trimmed.startsWith("[") &&
@@ -102,6 +110,12 @@ object ConfigDetector {
         //    berisi kandidat link/akun.
         if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
             val decoded = JsonLenient.decodeBase64Text(trimmed)
+            // Base64 yang ter-decode jadi .conf WireGuard
+            // (subscription sebagian penyedia): parser sama.
+            if (decoded != null) {
+                WireGuardConfImporter.parse(fileName, decoded)
+                    ?.let { return it }
+            }
             if (decoded != null &&
                 !decoded.trimStart().startsWith("{") &&
                 !decoded.trimStart().startsWith("[") &&
@@ -246,7 +260,8 @@ object ConfigDetector {
                 "vmess://, vless://, trojan://, ss://, ssh://, " +
                 "hysteria2:// (boleh banyak " +
                 "sekaligus dalam teks bebas / subscription " +
-                "Base64), dan profil OpenVPN .ovpn. Akun/mode " +
+                "Base64), profil OpenVPN .ovpn, dan file " +
+                "WireGuard .conf. Akun/mode " +
                 "UDP Custom dan Psiphon sudah dihapus dan " +
                 "ditolak. File native tersegel " +
                 "tidak terbaca isinya — minta ekspor terbuka " +

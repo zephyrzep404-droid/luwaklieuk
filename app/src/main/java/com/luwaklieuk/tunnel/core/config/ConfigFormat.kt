@@ -36,7 +36,10 @@ enum class ConfigFormat(
     OPEN_JSON("JSON terbuka generik", emptyList()),
     // Link URI standar — dikenali dari awalan isi
     // (vmess:// dst), bukan ekstensi file.
-    URI_LINK("Link URI (vmess/vless/trojan/ss/ssh)", emptyList());
+    URI_LINK("Link URI (vmess/vless/trojan/ss/ssh)", emptyList()),
+    // File WireGuard standar [Interface]/[Peer] (0.3.15) —
+    // dikenali dari isi, bukan ekstensi (.conf bisa apa saja).
+    WIREGUARD_CONF("WireGuard (.conf)", emptyList());
 
     companion object {
         fun fromFileName(fileName: String): ConfigFormat? {

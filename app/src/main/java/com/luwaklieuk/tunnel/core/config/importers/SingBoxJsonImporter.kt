@@ -296,12 +296,48 @@ object SingBoxJsonImporter {
         entry: JSONObject,
         type: String
     ): LuwakConfig? {
-        val host = entry.optString("server").trim()
-            .ifBlank { entry.optString("address").trim() }
+        // WireGuard gaya sing-box endpoint (0.3.15):
+        // host/port ada di peers[0].address/port, BUKAN
+        // server/server_port; field "address" entri
+        // adalah alamat lokal tunnel (array). Dulu host
+        // kosong -> entri gagal dan pesan generik "field
+        // server tidak ditemukan" menelan format ini
+        // (bukti HP: link langganan WireGuard).
+        val firstPeer = entry.optJSONArray("peers")
+            ?.optJSONObject(0)
+        var host = entry.optString("server").trim()
         var port = intOf(entry, "server_port")
             .takeIf { it in 1..65535 }
             ?: intOf(entry, "port").takeIf { it in 1..65535 }
             ?: 0
+        if (type == "wireguard") {
+            if (host.isBlank()) {
+                host = firstPeer?.optString("address")
+                    ?.trim().orEmpty()
+            }
+            if (port == 0) {
+                port = firstPeer?.let { intOf(it, "port") }
+                    ?.takeIf { it in 1..65535 } ?: 0
+            }
+            // Varian endpoint "host:port" satu string.
+            val endpointText = entry.optString("endpoint")
+                .trim().ifBlank {
+                    firstPeer?.optString("endpoint")
+                        ?.trim().orEmpty()
+                }
+            if ((host.isBlank() || port == 0) &&
+                endpointText.isNotBlank()
+            ) {
+                WireGuardConfImporter.parseEndpoint(endpointText)
+                    ?.let { (h, p) ->
+                        if (host.isBlank()) host = h
+                        if (port == 0) port = p
+                    }
+            }
+        }
+        if (host.isBlank() && type != "wireguard") {
+            host = entry.optString("address").trim()
+        }
         // Hysteria2 port hopping: server_ports ["20000:30000"]
         // (gaya sing-box, titik dua) atau ["20000-30000"].
         var portRange = ""
@@ -502,18 +538,33 @@ object SingBoxJsonImporter {
                             ?.optString("pre_shared_key")
                             ?.trim().orEmpty()
                     }
-                val address = stringList(
+                // Address lokal: array local_address/address
+                // gaya sing-box, atau string tunggal varian
+                // penyedia lain. Editor satu CIDR: ambil
+                // pertama (IPv4 didahulukan).
+                val addressList = stringList(
                     entry.optJSONArray("local_address")
+                ).ifEmpty {
+                    stringList(entry.optJSONArray("address"))
+                }.ifEmpty {
+                    listOf(
+                        entry.optString("local_address").trim(),
+                        entry.optString("address").trim()
+                    ).filter { it.isNotBlank() }
+                }
+                val address = addressList
+                    .firstOrNull { ':' !in it }
+                    ?: addressList.firstOrNull().orEmpty()
+                val allowedIps = stringList(
+                    firstPeer?.optJSONArray("allowed_ips")
                 ).joinToString(",")
                     .ifBlank {
-                        stringList(entry.optJSONArray("address"))
-                            .joinToString(",")
+                        firstPeer?.optString("allowed_ips")
+                            ?.trim().orEmpty()
                     }
-                val allowedIps = stringList(
-                    entry.optJSONArray("peers")
-                        ?.optJSONObject(0)
-                        ?.optJSONArray("allowed_ips")
-                ).joinToString(",")
+                val keepalive = firstPeer
+                    ?.let { intOf(it, "persistent_keepalive") }
+                    ?: 0
                 base.copy(
                     mode = TunnelMode.WIREGUARD,
                     v2rayProtocol = V2RayProtocol.WIREGUARD,
@@ -526,17 +577,29 @@ object SingBoxJsonImporter {
                     wireguardAllowedIps = allowedIps,
                     wireguardMtu = intOf(entry, "mtu")
                         .coerceAtLeast(0),
-                    importNote = if (privateKey.isBlank() ||
-                        peerPublicKey.isBlank() ||
-                        address.isBlank()
-                    ) {
-                        "Entri wireguard terbaca tapi private " +
-                            "key / peer public key / address " +
-                            "belum lengkap — lengkapi manual " +
-                            "sebelum CONNECT."
-                    } else {
-                        ""
-                    }
+                    importNote = listOf(
+                        if (privateKey.isBlank() ||
+                            peerPublicKey.isBlank() ||
+                            address.isBlank()
+                        ) {
+                            "Entri wireguard terbaca tapi " +
+                                "private key / peer public " +
+                                "key / address belum lengkap " +
+                                "— lengkapi manual sebelum " +
+                                "CONNECT."
+                        } else {
+                            ""
+                        },
+                        if (keepalive > 0) {
+                            "PersistentKeepalive $keepalive " +
+                                "belum ada field-nya di " +
+                                "Luwaklieuk, jadi tidak " +
+                                "dijalankan."
+                        } else {
+                            ""
+                        }
+                    ).filter { it.isNotBlank() }
+                        .joinToString(" ")
                 )
             }
             "socks", "http" -> base.copy(
