@@ -37,6 +37,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigExporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.ExportField
 import com.luwaklieuk.tunnel.core.config.LockedExport
+import com.luwaklieuk.tunnel.core.config.ServerKeyClient
 import com.luwaklieuk.tunnel.core.initialLogs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1650,13 +1651,14 @@ class HomeViewModel(application: Application) :
         promoHtml: String,
         expiresAtEpochMs: Long,
         visibleFields: Set<ExportField>,
-        // 0.1.76 A3: nama file manual dari halaman Ekspor.
-        fileName: String? = null
-    ): Pair<String, String>? {
+        fileName: String? = null,
+        onResult: (Pair<String, String>?) -> Unit
+    ) {
         val config = activeConfig
         if (config == null || !config.isValid) {
             notice("Belum ada konfig aktif — impor konfig dulu sebelum ekspor")
-            return null
+            onResult(null)
+            return
         }
         val effective = config.copy(
             promoHtml = promoHtml,
@@ -1665,33 +1667,66 @@ class HomeViewModel(application: Application) :
         val exportFileName = ConfigExporter.sanitizeFileName(
             fileName, effective
         )
-        val lockedJson = LockedExport.toLockedJson(
-            effective, password.trim(), visibleFields
-        )
-        // Round-trip terkunci diverifikasi sebelum ditulis:
-        // kata sandi yang baru dimasukkan harus membuka
-        // file-nya dan hasil bukanya harus terimpor.
-        val unlocked = LockedExport.unlock(
-            lockedJson.encodeToByteArray(), password.trim()
-        )
-        val roundTrip = unlocked?.let {
-            ConfigDetector.import(exportFileName, it)
-        }
-        if (roundTrip !is ImportResult.Success) {
-            notice(
-                "Ekspor terkunci dibatalkan: file gagal uji " +
-                    "buka/impor-balik, tidak ada file dibuat"
+        notice("Menghubungi server kunci…")
+        viewModelScope.launch {
+            val configId = LockedExport.newConfigId()
+            val fetched = withContext(Dispatchers.IO) {
+                ServerKeyClient.fetchKey(
+                    LockedExport.DEFAULT_KEY_SERVER, configId
+                )
+            }
+            val serverKey = when (fetched) {
+                is ServerKeyClient.Result.Ok -> fetched.key
+                is ServerKeyClient.Result.Fail -> {
+                    notice(
+                        "Ekspor terkunci dibatalkan: " +
+                            fetched.reason +
+                            ". Tidak ada file dibuat."
+                    )
+                    onResult(null)
+                    return@launch
+                }
+            }
+            val lockedJson = withContext(Dispatchers.IO) {
+                runCatching {
+                    LockedExport.toLockedJsonV3(
+                        effective, password.trim(), visibleFields,
+                        configId, LockedExport.DEFAULT_KEY_SERVER,
+                        serverKey
+                    )
+                }.getOrNull()
+            }
+            val unlocked = lockedJson?.let {
+                withContext(Dispatchers.IO) {
+                    LockedExport.unlockV3(
+                        it.encodeToByteArray(),
+                        password.trim(), serverKey
+                    )
+                }
+            }
+            val roundTrip = unlocked?.let {
+                ConfigDetector.import(exportFileName, it)
+            }
+            if (lockedJson == null ||
+                roundTrip !is ImportResult.Success
+            ) {
+                notice(
+                    "Ekspor terkunci dibatalkan: file gagal uji " +
+                        "buka/impor-balik, tidak ada file dibuat"
+                )
+                onResult(null)
+                return@launch
+            }
+            appendLog(
+                LogLine(
+                    "Ekspor terkunci server ${config.displayName}: " +
+                        "field Private terenkripsi kata sandi + " +
+                        "kunci server",
+                    LogKind.NORMAL
+                )
             )
-            return null
+            onResult(exportFileName to lockedJson)
         }
-        appendLog(
-            LogLine(
-                "Ekspor terkunci ${config.displayName}: field " +
-                    "Private terenkripsi kata sandi",
-                LogKind.NORMAL
-            )
-        )
-        return exportFileName to lockedJson
     }
 
     /** Hasil penulisan file ekspor dari MainActivity. */

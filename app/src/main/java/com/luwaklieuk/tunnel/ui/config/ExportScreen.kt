@@ -508,7 +508,10 @@ fun ExportScreen(
             }
             Text(
                 tr(
-"⚠ Tanpa kata sandi, semua isi file terbaca."
+"⚠ Tanpa kata sandi, semua isi file terbaca. " +
+                        "Terkunci = kata sandi + kunci server, " +
+                        "perlu internet saat ekspor/impor, " +
+                        "bukan jaminan mutlak."
                 ),
                 color = LuwakTokens.Danger,
                 fontWeight = FontWeight.Bold,
@@ -633,7 +636,7 @@ fun ExportScreen(
         }
         if (hasPassword) {
             ExportActionButton(
-                label = "Ekspor .lwk Terkunci (kata sandi)",
+                label = "Ekspor .lwk Terkunci (server)",
                 primary = true,
                 onClick = exportLocked,
                 modifier = Modifier.fillMaxWidth()
@@ -652,7 +655,7 @@ fun ExportScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             ExportActionButton(
-                label = "Ekspor .lwk Terkunci (kata sandi)",
+                label = "Ekspor .lwk Terkunci (server)",
                 primary = false,
                 onClick = exportLocked,
                 modifier = Modifier.fillMaxWidth()
@@ -674,7 +677,7 @@ fun ExportScreen(
         ) {
             if (hasPassword) {
                 ExportActionButton(
-                    label = "Buat QR Terkunci (kata sandi)",
+                    label = "Buat QR Terkunci (server)",
                     primary = true,
                     onClick = qrLocked,
                     modifier = Modifier.weight(1f)
@@ -693,7 +696,7 @@ fun ExportScreen(
                     modifier = Modifier.weight(1f)
                 )
                 ExportActionButton(
-                    label = "Buat QR Terkunci (kata sandi)",
+                    label = "Buat QR Terkunci (server)",
                     primary = false,
                     onClick = qrLocked,
                     modifier = Modifier.weight(1f)

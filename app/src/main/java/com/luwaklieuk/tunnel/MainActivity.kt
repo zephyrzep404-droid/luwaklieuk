@@ -2146,16 +2146,17 @@ class MainActivity : ComponentActivity() {
                             ExportScreen(
                                 config = configState.activeConfig,
                                 onExportLocked = { pw, promo, expiry, visible, fileName ->
-                                    val pending = homeViewModel
-                                        .exportLockedConfig(
-                                            pw, promo, expiry, visible,
-                                            fileName
-                                        )
-                                    if (pending != null) {
-                                        pendingExport = pending
-                                        pendingExportIsBackup =
-                                            false
-                                        exportLauncher.launch(pending.first)
+                                    homeViewModel.exportLockedConfig(
+                                        pw, promo, expiry, visible,
+                                        fileName
+                                    ) { pending ->
+                                        if (pending != null) {
+                                            pendingExport = pending
+                                            pendingExportIsBackup = false
+                                            exportLauncher.launch(
+                                                pending.first
+                                            )
+                                        }
                                     }
                                 },
                                 onExportPlain = { promo, expiry, fileName ->
@@ -2173,14 +2174,12 @@ class MainActivity : ComponentActivity() {
                                     showExportConfirm = true
                                 },
                                 onQrLocked = { pw, promo, expiry, visible, fileName ->
-                                    showQr(
-                                        homeViewModel
-                                            .exportLockedConfig(
-                                                pw, promo, expiry,
-                                                visible, fileName
-                                            ),
-                                        locked = true
-                                    )
+                                    homeViewModel.exportLockedConfig(
+                                        pw, promo, expiry, visible,
+                                        fileName
+                                    ) { pending ->
+                                        showQr(pending, locked = true)
+                                    }
                                 },
                                 modifier = Modifier.weight(1f),
                                 onDirtyChanged = {

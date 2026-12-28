@@ -6,6 +6,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigBackup
 import com.luwaklieuk.tunnel.core.config.ConfigDetector
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LockedExport
+import com.luwaklieuk.tunnel.core.config.ServerKeyClient
 import com.luwaklieuk.tunnel.core.config.QrConfigCodec
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.RelativeExpiry
@@ -304,8 +305,29 @@ class ConfigViewModel : ViewModel() {
                 )
             }
             try {
+                var serverFail: String? = null
                 val unlocked = withContext(Dispatchers.IO) {
-                    LockedExport.unlock(bytes, password)
+                    if (version == 3) {
+                        val info = LockedExport.serverInfo(bytes)
+                        if (info == null) {
+                            serverFail = "info server kunci di file rusak"
+                            null
+                        } else {
+                            when (val fetched = ServerKeyClient
+                                .fetchKey(info.second, info.first)) {
+                                is ServerKeyClient.Result.Ok ->
+                                    LockedExport.unlockV3(
+                                        bytes, password, fetched.key
+                                    )
+                                is ServerKeyClient.Result.Fail -> {
+                                    serverFail = fetched.reason
+                                    null
+                                }
+                            }
+                        }
+                    } else {
+                        LockedExport.unlock(bytes, password)
+                    }
                 }
                 if (token != pendingLockedToken) {
                     // Dibatalkan saat unlock berjalan.
@@ -316,8 +338,14 @@ class ConfigViewModel : ViewModel() {
                         it.copy(
                             lastImportOk = false,
                             lastMessageShowConnect = false,
-                            lastMessage = "Kata sandi salah atau file " +
-                                "\"$name\" rusak — konfig tidak diimpor." +
+                            lastMessage = (if (serverFail != null) {
+                                "Konfig terkunci server tidak bisa " +
+                                    "dibuka: " + serverFail +
+                                    " — konfig tidak diimpor."
+                            } else {
+                                "Kata sandi salah atau file " +
+                                    "\"$name\" rusak — konfig tidak diimpor."
+                            }) +
                                 if (version == 1) {
                                     "\n" + LEGACY_V1_WARNING
                                 } else {

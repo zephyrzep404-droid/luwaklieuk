@@ -257,4 +257,31 @@ class LockedExportTest {
         }
         assertTrue(rejected)
     }
+
+    @Test
+    fun v3ServerKeyRoundTripDanSalahGagal() {
+        val serverKey = ByteArray(32) { it.toByte() }
+        val wrongKey = ByteArray(32) { (it + 1).toByte() }
+        val id = LockedExport.newConfigId()
+        val locked = LockedExport.toLockedJsonV3(
+            config, "kata-sandi-dummy",
+            setOf(ExportField.NAME), id,
+            LockedExport.DEFAULT_KEY_SERVER, serverKey
+        )
+        val bytes = locked.encodeToByteArray()
+        assertEquals(3, LockedExport.version(bytes))
+        assertEquals(id to LockedExport.DEFAULT_KEY_SERVER,
+            LockedExport.serverInfo(bytes))
+        assertFalse(locked.contains("passdummy-rahasia"))
+        // Tanpa kunci server benar / kata sandi benar: gagal.
+        assertNull(LockedExport.unlockV3(bytes, "kata-sandi-dummy", wrongKey))
+        assertNull(LockedExport.unlockV3(bytes, "kata-sandi-salah", serverKey))
+        // Jalur lama tidak membuka v3.
+        assertNull(LockedExport.unlock(bytes, "kata-sandi-dummy"))
+        val unlocked = LockedExport.unlockV3(
+            bytes, "kata-sandi-dummy", serverKey
+        )
+        assertNotNull(unlocked)
+        assertTrue(unlocked!!.decodeToString().contains("passdummy-rahasia"))
+    }
 }
