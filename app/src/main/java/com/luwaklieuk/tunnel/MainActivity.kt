@@ -79,6 +79,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.luwaklieuk.tunnel.core.CrashLog
 import com.luwaklieuk.tunnel.core.SessionSecretFiles
+import com.luwaklieuk.tunnel.core.LogCompactor
 import com.luwaklieuk.tunnel.core.LogSanitizer
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.service.LuwakTileService
@@ -706,7 +707,8 @@ class MainActivity : ComponentActivity() {
                     // Sanitasi (0.1.83): host/SNI/IP/username
                     // disamarkan sebelum masuk clipboard.
                     val text = LogSanitizer.sanitize(
-                        logs.joinToString("\n") { it.displayText }
+                        LogCompactor.fullDisplay(logs)
+                            .joinToString("\n") { it.displayText }
                     )
                     val clipboard =
                         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -768,7 +770,8 @@ class MainActivity : ComponentActivity() {
                     val logs = homeState.logs
                     if (logs.isEmpty()) return
                     pendingLogExport = LogSanitizer.sanitize(
-                        logs.joinToString("\n") { it.displayText }
+                        LogCompactor.fullDisplay(logs)
+                            .joinToString("\n") { it.displayText }
                     )
                     val stamp = SimpleDateFormat(
                         "yyyyMMdd-HHmmss", Locale.US

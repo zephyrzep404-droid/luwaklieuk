@@ -130,6 +130,16 @@ object LogCompactor {
             val mapped = when {
                 t.startsWith("OpenVPN: IV_") -> null
                 t.startsWith("OpenVPN: Sending Peer Info") -> null
+                // OPTIONS push per baris diringkas: nilai
+                // penting (ping/DNS/cipher) sudah disebut
+                // baris diagnostik + DNS + TUN naik.
+                isOptionsLine(t) -> null
+                t == "OpenVPN: OPTIONS:" ||
+                    t == "OpenVPN: PROTOCOL OPTIONS:" ->
+                    line.copy(
+                        text = "OpenVPN: opsi push server " +
+                            "diterima (detail diringkas)"
+                    )
                 else -> line
             }
             if (mapped == null) continue
@@ -159,6 +169,14 @@ object LogCompactor {
             text.contains("Client terminated, restarting") ||
             text == "OpenVPN event: RECONNECTING" ||
             text.contains("AUTH_FAILED")
+
+    private fun isOptionsLine(t: String): Boolean {
+        if (!t.startsWith("OpenVPN: ")) return false
+        val body = t.removePrefix("OpenVPN: ")
+        return Regex("""^\d+ \[""").containsMatchIn(body) ||
+            body.startsWith("key-derivation:") ||
+            body.startsWith("data channel:")
+    }
 
     private fun isCertDumpLine(t: String): Boolean {
         if (!t.startsWith("OpenVPN: ")) return false

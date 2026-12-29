@@ -233,4 +233,33 @@ class LogCompactorTest {
         assertTrue(mini.any { it.text.contains("DECRYPT_ERROR") })
         assertTrue(mini.any { it.text.contains("AUTH_FAILED") })
     }
+
+    @Test
+    fun `log lengkap ringkas OPTIONS dan peer info sebab tetap`() {
+        fun line(text: String) = LogLine(text, LogKind.NORMAL)
+        val lines = listOf(
+            line("OpenVPN: Sending Peer Info:"),
+            line("OpenVPN: IV_VER=3.11.8"),
+            line("OpenVPN: IV_PLAT=android"),
+            line("OpenVPN: OPTIONS:"),
+            line("OpenVPN: 0 [ping] 10"),
+            line("OpenVPN: 1 [ping-restart] 60"),
+            line("OpenVPN: 2 [ifconfig] [10.0.0.2] [10.0.0.1]"),
+            line("OpenVPN: PROTOCOL OPTIONS:"),
+            line("OpenVPN: key-derivation: OpenVPN PRF"),
+            line("OpenVPN: data channel: cipher AES-128-CBC"),
+            line("OpenVPN: Session invalidated: KEEPALIVE_TIMEOUT"),
+            line("OpenVPN event: AUTH_FAILED")
+        )
+        val full = LogCompactor.fullDisplay(lines)
+        assertTrue(full.none { it.text.contains("IV_") })
+        assertTrue(full.none { it.text.contains("[ping]") })
+        assertTrue(
+            full.any { it.text.contains("opsi push server") }
+        )
+        assertTrue(
+            full.any { it.text.contains("KEEPALIVE_TIMEOUT") }
+        )
+        assertTrue(full.any { it.text.contains("AUTH_FAILED") })
+    }
 }

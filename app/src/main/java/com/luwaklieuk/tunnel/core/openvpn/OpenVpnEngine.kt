@@ -698,6 +698,26 @@ class OpenVpnEngine : BaseTunnelEngine() {
         }
 
         override fun onLog(text: ByteArray) {
+            try {
+                onLogGuarded(text)
+            } catch (e: Throwable) {
+                // Callback native tidak boleh menjatuhkan app
+                // (bukti HP 2026-12-29 aplikasi keluar sendiri
+                // sesudah putus; sebab belum terbukti).
+                runCatching {
+                    attempt.onLog(
+                        LogLine(
+                            "OpenVPN diagnostik: callback log " +
+                                "gagal (${e.javaClass.simpleName}) " +
+                                "— sesi diteruskan",
+                            LogKind.PINK
+                        )
+                    )
+                }
+            }
+        }
+
+        private fun onLogGuarded(text: ByteArray) {
             // Log core bisa multi-baris; pecah supaya tab LOG
             // tetap satu baris per entri. Tanpa isi profil/
             // kredensial — core tidak me-log itu.
