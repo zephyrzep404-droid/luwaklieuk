@@ -207,8 +207,12 @@ class OpenVpnEngine : BaseTunnelEngine() {
                 profileContent = sanitized.text,
                 guiVersion = "Luwaklieuk ${BuildConfig.VERSION_NAME}",
                 connTimeoutSec = 0,
-                compressionMode =
-                    if (parsed.usesCompression) "asym" else "no"
+                // Bawaan referensi resmi (level legacy) asym
+                // untuk semua profil; kontrol sesi sama
+                // 2026-12-29 profil tanpa kompresi stabil di
+                // resmi dengan asym, TUN masuk 0 di kita
+                // dengan "no". Samakan.
+                compressionMode = "asym"
             )
         } catch (e: Throwable) {
             current.cleanupAsync()
@@ -540,7 +544,9 @@ class OpenVpnEngine : BaseTunnelEngine() {
                                     stats.transportBytesOut,
                                 lastPacketReceivedMs =
                                     stats.lastPacketReceivedMs,
-                                nowMs = System.currentTimeMillis()
+                                nowMs = System.currentTimeMillis(),
+                                tunErrorsIn = stats.tunErrorsIn,
+                                tunErrorsOut = stats.tunErrorsOut
                             ),
                             LogKind.NORMAL
                         )

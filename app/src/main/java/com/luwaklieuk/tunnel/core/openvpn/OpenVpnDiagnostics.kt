@@ -62,7 +62,9 @@ object OpenVpnDiagnostics {
         transportBytesIn: Long,
         transportBytesOut: Long,
         lastPacketReceivedMs: Long,
-        nowMs: Long
+        nowMs: Long,
+        tunErrorsIn: Long = 0,
+        tunErrorsOut: Long = 0
     ): String {
         // Core mengembalikan epoch DETIK, bukan ms (bukti HP
         // v0.3.17: umur terbaca 1,7 miliar detik). Nilai di
@@ -80,7 +82,8 @@ object OpenVpnDiagnostics {
         return "OpenVPN diagnostik data: TUN masuk " +
             "$tunBytesIn B keluar $tunBytesOut B • transport " +
             "masuk $transportBytesIn B keluar " +
-            "$transportBytesOut B • paket server terakhir " +
-            lastAge
+            "$transportBytesOut B • error TUN masuk " +
+            "$tunErrorsIn keluar $tunErrorsOut • paket " +
+            "server terakhir " + lastAge
     }
 }

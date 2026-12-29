@@ -44,8 +44,11 @@ class OpenVpnDiagnosticsTest {
             transportBytesOut = 30000,
             // Core mengembalikan epoch detik.
             lastPacketReceivedMs = 1_700_000_000,
-            nowMs = 1_700_000_010_000
+            nowMs = 1_700_000_010_000,
+            tunErrorsIn = 7,
+            tunErrorsOut = 2
         )
+        assertTrue(line.contains("error TUN masuk 7 keluar 2"))
         assertTrue(line.contains("TUN masuk 0 B"))
         assertTrue(line.contains("transport masuk 1200 B"))
         assertTrue(line.contains("10 dtk lalu"))

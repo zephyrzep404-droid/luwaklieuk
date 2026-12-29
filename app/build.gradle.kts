@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 319
-        versionName = "0.3.19" // OpenVPN samakan TUN referensi resmi
+        versionCode = 320
+        versionName = "0.3.20" // OpenVPN samakan opsi legacy referensi
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

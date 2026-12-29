@@ -952,6 +952,13 @@ Java_com_luwaklieuk_tunnel_core_openvpn_OpenVpnNative_nativeEval(
         // TIDAK diaktifkan.
         config.enableNonPreferredDCAlgorithms = true;
         config.enableLegacyAlgorithms = false;
+        // Samakan level keamanan bawaan referensi resmi
+        // (bedah struktur 2026-12-29 + kontrol sesi sama:
+        // profil sama stabil di resmi, TUN masuk 0 di kita).
+        // Dua opsi ini belum pernah kita set: profil sertifikat
+        // legacy (RSA 1024/SHA1 diizinkan) dan TLS minimum 1.2.
+        config.tlsCertProfileOverride = "legacy";
+        config.tlsVersionMinOverride = "tls_1_2";
         // TUN tidak di-persist antar reconnect (host
         // tunPersist=false); samakan di Config.
         config.tunPersist = false;
