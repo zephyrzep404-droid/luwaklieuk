@@ -259,7 +259,7 @@ private val GUIDE_ENTRIES = listOf(
         "Suara & Pengingat Shalat",
         "Pengaturan > LOG & NOTIFIKASI: sakelar " +
             "Suara notifikasi menghidupkan atau " +
-            "mematikan bunyi Connected dan Disconnect; " +
+            "mematikan bunyi Connected dan Disconnected; " +
             "Suara koneksi memilih suara Cewek atau " +
             "Cowok. Sakelar Pengingat shalat " +
             "menghidupkan pengingat suara 15 menit " +

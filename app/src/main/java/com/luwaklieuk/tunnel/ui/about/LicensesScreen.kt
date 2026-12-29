@@ -168,7 +168,7 @@ private val LICENSE_ENTRIES = listOf(
     LicenseEntry(
         name = "Suara notifikasi & pengingat shalat",
         license = "Buatan tim aconk&bhod",
-        note = "Suara Connected/Disconnect cewek dan " +
+        note = "Suara Connected/Disconnected cewek dan " +
             "cowok serta pengingat shalat dibuat " +
             "sendiri untuk Luwaklieuk. Nada awal " +
             "pengingat memakai pola Westminster " +

@@ -303,7 +303,7 @@ subtitle = null,
             SettingsNavRow(
                 icon = LuwakIcons.Notifications,
                 label = "Suara koneksi",
-                subtitle = "Connected dan Disconnect.",
+                subtitle = "Connected dan Disconnected.",
                 value = if (voiceChoice == "MALE") "Cowok" else "Cewek",
                 onClick = { showVoiceDialog = true }
             )
