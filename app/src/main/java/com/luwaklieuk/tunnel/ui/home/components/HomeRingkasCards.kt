@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.core.mode.ConnectionState
-import com.luwaklieuk.tunnel.core.mode.InternetProof
 import com.luwaklieuk.tunnel.ui.home.HomeUiState
 import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
 import com.luwaklieuk.tunnel.ui.i18n.tr
@@ -74,40 +73,32 @@ import java.util.TimeZone
  */
 
 /**
- * v0.3.32 (mock conk status-warna): pill status kecil
+ * v0.3.33 (mock conk hijau-merah): pill status kecil
  * pojok kanan atas bernapas terang-memudar (siklus
- * 2,4 detik), tidak mengelilingi. Warna dari kualitas
- * nyata: merah DISCONNECTED, kuning CONNECTING/
- * DISCONNECTING atau CONNECTED sinyal lemah (internet
- * belum terbukti, ping gagal, atau ping > 300 ms),
- * hijau CONNECTED internet terbukti dan ping <= 300 ms
- * (ping belum ada tidak menghukum). Teks kuning lemah
- * "SINYAL LEMAH" sesuai mock; arti warna tetap
+ * 2,4 detik), tidak mengelilingi. Hanya dua warna:
+ * hijau CONNECTED, merah DISCONNECTED/CONNECTING/
+ * DISCONNECTING (belum terhubung). Kuning sinyal
+ * lemah dihapus atas perintah conk; arti warna tetap
  * TalkBack, bukan warna saja.
  */
 @Composable
 fun HomeStatusPill(state: HomeUiState, modifier: Modifier = Modifier) {
-    val weak = state.connectionState == ConnectionState.CONNECTED &&
-        (state.internetProof != InternetProof.VERIFIED ||
-            (state.lastPingMs != null &&
-                (state.lastPingMs < 0L || state.lastPingMs > 300L)))
     val pillColor = when (state.connectionState) {
-        ConnectionState.CONNECTED ->
-            if (weak) Color(0xFFFFCD28) else Color(0xFF40FF8C)
+        ConnectionState.CONNECTED -> Color(0xFF40FF8C)
         ConnectionState.CONNECTING,
-        ConnectionState.DISCONNECTING -> Color(0xFFFFCD28)
+        ConnectionState.DISCONNECTING,
         ConnectionState.DISCONNECTED -> Color(0xFFFF4040)
     }
-    val pillText = if (weak) tr("SINYAL LEMAH") else state.statusText
-    val legendText = when {
-        weak -> tr("kuning: terhubung, sinyal lemah")
-        state.connectionState == ConnectionState.CONNECTED ->
-            tr("hijau: internet terbukti, sinyal bagus")
-        state.connectionState == ConnectionState.CONNECTING ->
-            tr("kuning: sedang menghubungkan")
-        state.connectionState == ConnectionState.DISCONNECTING ->
-            tr("kuning: sedang memutus koneksi")
-        else -> tr("merah: belum terhubung")
+    val pillText = state.statusText
+    val legendText = when (state.connectionState) {
+        ConnectionState.CONNECTED ->
+            tr("hijau: terhubung")
+        ConnectionState.CONNECTING ->
+            tr("merah: sedang menghubungkan")
+        ConnectionState.DISCONNECTING ->
+            tr("merah: sedang memutus koneksi")
+        ConnectionState.DISCONNECTED ->
+            tr("merah: belum terhubung")
     }
     val transition = rememberInfiniteTransition(label = "statusPill")
     val breath by transition.animateFloat(
