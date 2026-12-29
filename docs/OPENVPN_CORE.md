@@ -32,15 +32,19 @@ jujur. Biner dan source hasil unduhan tidak di-commit.
 |---|---|---|---|---|
 | OpenVPN3 | release/3.11.8, commit `4f3bdef73245d4ee9e8216c5d65baccc9568f6ef` | MPL-2.0 | 2.329.444 B | `ae9849055aabf9ac70885097c14aa7abbe00e80fc7703944fb0f7f0c5bfe425f` |
 | Asio | 1.32.0 | Boost-1.0 | 2.857.719 B | `f1b94b80eeb00bb63a3c8cef5047d4e409df4d8a3fe502305976965827d95672` |
-| mbedTLS | 3.6.8 | Apache-2.0 | 5.558.127 B | `bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b` |
+| OpenSSL | 3.5.10 LTS | Apache-2.0 | 53.337.293 B | `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03` |
 | LZ4 | 1.11.1 | BSD-2-Clause (lib) | 553.363 B | `683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7` |
 
 Catatan: arsip codeload GitHub (OpenVPN3/Asio) hash-nya
 tidak dijamin stabil selamanya; commit/tag pin adalah
 jangkar. Hash mismatch berarti berhenti dan update pin
-secara sadar, bukan mengabaikan verifikasi. mbedTLS 4.x
-sengaja tidak dipakai: API deprecated yang masih dipakai
-OpenVPN3 sudah dihapus di 4.x.
+secara sadar, bukan mengabaikan verifikasi. Sejak 0.3.22
+backend TLS OpenSSL statis per ABI (Configure
+android-arm64/android-arm, API 24, no-shared/no-legacy),
+menggantikan mbedTLS 3.6.8: profil VPN Gate yang sama
+stabil di aplikasi resmi (OpenSSL) tetapi TUN masuk
+berhenti 56 B di Luwaklieuk mbedTLS (bukti HP
+2026-12-29). Belum terbukti sembuh sebelum tes HP.
 
 **Kewajiban corresponding source (MPL-2.0):** source
 OpenVPN3 yang dipakai adalah tarball terpin di atas tanpa
@@ -73,7 +77,7 @@ Wrapper CMake (`cpp-openvpn/CMakeLists.txt`) merakit target
 static `ovpncli` dari `client/ovpncli.cpp` +
 `openvpn/crypto/data_epoch.cpp` karena upstream tidak
 menyediakan target static Android. Defines:
-`ASIO_STANDALONE USE_ASIO HAVE_LZ4 USE_MBEDTLS`.
+`ASIO_STANDALONE USE_ASIO HAVE_LZ4 USE_OPENSSL`.
 `-fvisibility=hidden` + version script: hanya simbol JNI
 `OpenVpnNative` yang terekspos.
 
@@ -143,7 +147,7 @@ kosong, `dev tap`, referensi file eksternal
 (ca/cert/key/pkcs12/tls-auth/tls-crypt/dll — pakai inline),
 `comp-lzo`/`compress lzo` (LZO tidak dibangun: lzo2
 GPL-2.0 konflik jalur MPL), cipher BF-CBC/CAST5/RC2 (tidak
-ada di mbedTLS). Sesudah eval core menolak jujur: profil
+tidak dibangun tanpa legacy provider). Sesudah eval core menolak jujur: profil
 tidak valid (pesan core apa adanya), External PKI
 (cert/key Android Keystore belum didukung), static
 challenge dan dynamic challenge (UI challenge belum ada),

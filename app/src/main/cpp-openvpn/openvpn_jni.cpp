@@ -947,8 +947,8 @@ Java_com_luwaklieuk_tunnel_core_openvpn_OpenVpnNative_nativeEval(
                 (mode == "asym" || mode == "yes") ? mode : "no";
         }
         // Izinkan cipher non-preferred (mis. AES-256-CBC yang
-        // umum di profil penyedia); BF-CBC tetap mustahil di
-        // mbedTLS dan ditolak preflight. Legacy (BF/DES/RC2)
+        // umum di profil penyedia); BF-CBC tetap mustahil tanpa
+        // legacy provider OpenSSL dan ditolak preflight. Legacy
         // TIDAK diaktifkan.
         config.enableNonPreferredDCAlgorithms = true;
         config.enableLegacyAlgorithms = false;

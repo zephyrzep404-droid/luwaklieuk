@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 321
-        versionName = "0.3.21" // OpenVPN sisa beda struktural + verb diagnostik
+        versionCode = 322
+        versionName = "0.3.22" // OpenVPN backend TLS OpenSSL
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -1375,8 +1375,8 @@ val buildHysteria by tasks.registering {
 // Engine OpenVPN native — DIBANGUN DARI SOURCE SAAT BUILD.
 // OpenVPN3 release/3.11.8 (commit 4f3bdef7…, dual-license
 // AGPL-3.0-only OR MPL-2.0; Luwaklieuk memilih MPL-2.0)
-// + Asio 1.32.0 (Boost-1.0) + mbedTLS 3.6.8 (Apache-2.0
-// dipilih) + LZ4 1.11.1 (BSD-2-Clause). Empat tarball
+// + Asio 1.32.0 (Boost-1.0) + OpenSSL 3.5.10 LTS
+// (Apache-2.0, statis per ABI) + LZ4 1.11.1 (BSD-2-Clause). Empat tarball
 // diunduh dengan pin URL + ukuran + SHA256 penuh (pola
 // buildHysteria/buildDnstt), diekstrak, lalu CMake
 // (app/src/main/cpp-openvpn/, glue JNI tulisan sendiri,
@@ -1415,12 +1415,12 @@ val openVpnTarballs = listOf(
         "asio/include/asio.hpp"
     ),
     listOf(
-        "mbedtls-3.6.8.tar.bz2",
-        "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2",
-        "5558127",
-        "bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b",
-        "mbedtls-3.6.8",
-        "include/mbedtls/ssl.h"
+        "openssl-3.5.10.tar.gz",
+        "https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz",
+        "53337293",
+        "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03",
+        "openssl-3.5.10",
+        "include/openssl/ssl.h"
     ),
     listOf(
         "lz4-1.11.1.tar.gz",
@@ -1434,7 +1434,7 @@ val openVpnTarballs = listOf(
 
 val buildOpenVpn3 by tasks.registering {
     description =
-        "Builds libopenvpn3.so (OpenVPN3 3.11.8 MPL-2.0 + Asio/mbedTLS/LZ4) from pinned source for arm64/armv7"
+        "Builds libopenvpn3.so (OpenVPN3 3.11.8 MPL-2.0 + Asio/OpenSSL/LZ4) from pinned source for arm64/armv7"
     // Pin + glue sendiri ikut jadi input: ganti pin/CMake/
     // JNI di repo = task jalan lagi, bukan memakai .so lama
     // diam-diam.
@@ -1553,6 +1553,69 @@ val buildOpenVpn3 by tasks.registering {
             "armeabi-v7a" to openVpnArmv7File
         )
         for ((abi, outFile) in builds) {
+            // OpenSSL statis per ABI (API 24). Configure
+            // android-arm64/android-arm butuh ANDROID_NDK_ROOT
+            // + toolchain bin di PATH. no-legacy: cipher
+            // BF-CBC/CAST5/RC2 tetap ditolak preflight jujur.
+            val sslPrefix = File(openVpnWorkDir, "openssl-$abi")
+            val sslLib = File(sslPrefix, "lib/libssl.a")
+            val sslCrypto = File(sslPrefix, "lib/libcrypto.a")
+            if (!sslLib.exists() || !sslCrypto.exists()) {
+                val sslSrc = File(srcRoot, "openssl-3.5.10")
+                val sslBuild = File(openVpnWorkDir, "openssl-build-$abi")
+                sslBuild.deleteRecursively(); sslBuild.mkdirs()
+                val target = if (abi == "arm64-v8a") {
+                    "android-arm64"
+                } else {
+                    "android-arm"
+                }
+                val toolchainBin = clang.parentFile
+                val sslEnv = mapOf(
+                    "ANDROID_NDK_ROOT" to ndkDir.absolutePath,
+                    "PATH" to toolchainBin.absolutePath + ":" +
+                        (System.getenv("PATH") ?: "")
+                )
+                runBuildCommand(
+                    "OpenSSL Configure $abi",
+                    sslBuild,
+                    sslEnv,
+                    listOf(
+                        "perl",
+                        File(sslSrc, "Configure").absolutePath,
+                        target,
+                        "-D__ANDROID_API__=24",
+                        "--prefix=" + sslPrefix.absolutePath,
+                        "--openssldir=" + sslPrefix.absolutePath,
+                        "no-shared", "no-tests", "no-apps",
+                        "no-docs", "no-legacy", "no-module",
+                        "no-dso", "no-engine", "-Os"
+                    )
+                )
+                runBuildCommand(
+                    "OpenSSL build $abi",
+                    sslBuild,
+                    sslEnv,
+                    listOf("make", "-j4", "build_libs")
+                )
+                runBuildCommand(
+                    "OpenSSL install $abi",
+                    sslBuild,
+                    sslEnv,
+                    listOf("make", "install_dev")
+                )
+            }
+            if (!sslLib.exists() || !sslCrypto.exists()) {
+                throw GradleException(
+                    "Build OpenSSL $abi tidak menghasilkan " +
+                        "libssl.a/libcrypto.a di " +
+                        sslPrefix.absolutePath
+                )
+            }
+            println(
+                "OpenSSL $abi: libssl.a " + sslLib.length() +
+                    " bytes, libcrypto.a " + sslCrypto.length() +
+                    " bytes"
+            )
             val buildDir = File(openVpnWorkDir, "build-$abi")
             runBuildCommand(
                 "CMake configure OpenVPN3 $abi",
@@ -1570,7 +1633,7 @@ val buildOpenVpn3 by tasks.registering {
                     "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
                     "-DOVPN3_DIR=${File(srcRoot, "openvpn3-release-3.11.8").absolutePath}",
                     "-DASIO_DIR=${File(srcRoot, "asio-asio-1-32-0").absolutePath}",
-                    "-DMBEDTLS_DIR=${File(srcRoot, "mbedtls-3.6.8").absolutePath}",
+                    "-DOPENSSL_DIR=${sslPrefix.absolutePath}",
                     "-DLZ4_DIR=${File(srcRoot, "lz4-1.11.1").absolutePath}"
                 )
             )

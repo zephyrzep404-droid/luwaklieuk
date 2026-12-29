@@ -67,10 +67,10 @@ private val LICENSE_ENTRIES = listOf(
         note = "Header-only, dipakai OpenVPN3 (ASIO_STANDALONE)."
     ),
     LicenseEntry(
-        name = "mbedTLS 3.6.8",
-        license = "Apache-2.0 (dipilih dari dual Apache-2.0 OR GPL-2.0-or-later)",
-        note = "Kripto/TLS engine OpenVPN. Cipher BF-CBC " +
-            "tidak tersedia di mbedTLS."
+        name = "OpenSSL 3.5.10",
+        license = "Apache-2.0",
+        note = "Kripto/TLS engine OpenVPN. Cipher legacy " +
+            "BF-CBC/CAST5/RC2 tidak dibangun."
     ),
     LicenseEntry(
         name = "LZ4 1.11.1",

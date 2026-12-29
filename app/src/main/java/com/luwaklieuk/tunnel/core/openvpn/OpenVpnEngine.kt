@@ -463,7 +463,7 @@ class OpenVpnEngine : BaseTunnelEngine() {
         if (parsed.unsupportedCiphers.isNotEmpty()) {
             return "OpenVPN: cipher profil " +
                 parsed.unsupportedCiphers.joinToString(", ") +
-                " tidak ada di mbedTLS engine — minta profil " +
+                " tidak ada di engine OpenSSL tanpa legacy — minta profil " +
                 "AES-GCM/ChaCha20-Poly1305/AES-CBC ke penyedia " +
                 "server"
         }

@@ -112,7 +112,7 @@ object OpenVpn {
          */
         val usesCompression: Boolean = false,
         /**
-         * Cipher profil yang tidak ada di mbedTLS (BF-CBC,
+         * Cipher profil legacy yang tidak dibangun (BF-CBC,
          * CAST5-*, RC2-*): engine menolak jujur sebelum
          * connect, bukan gagal misterius di handshake.
          */

@@ -3,7 +3,7 @@ package com.luwaklieuk.tunnel.core.openvpn
 /**
  * Jembatan JNI ke libopenvpn3.so — OpenVPN3 release/3.11.8
  * (commit 4f3bdef7…, lisensi dipilih MPL-2.0) + Asio 1.32.0
- * + mbedTLS 3.6.8 + LZ4 1.11.1, dibangun dari source terpin
+ * + OpenSSL 3.5.10 + LZ4 1.11.1, dibangun dari source terpin
  * saat build Gradle (task buildOpenVpn3, lihat
  * app/build.gradle.kts + app/src/main/cpp-openvpn/).
  * Glue C++ tulisan sendiri; kode ics-openvpn (GPL) tidak
