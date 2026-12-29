@@ -101,7 +101,7 @@ fun LuwakDrawerContent(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .fillMaxWidth(0.58f)
+            .fillMaxWidth(0.55f)
             .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 8.dp)
