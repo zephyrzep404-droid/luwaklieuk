@@ -915,7 +915,8 @@ Java_com_luwaklieuk_tunnel_core_openvpn_OpenVpnNative_nativeDestroy(
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_luwaklieuk_tunnel_core_openvpn_OpenVpnNative_nativeEval(
     JNIEnv *env, jobject /*thiz*/, jlong handle, jbyteArray content,
-    jbyteArray guiVersion, jint connTimeoutSec)
+    jbyteArray guiVersion, jint connTimeoutSec,
+    jbyteArray compressionMode)
 {
     Session *session = fromHandle(handle);
     std::vector<std::string> fields(13);
@@ -933,10 +934,18 @@ Java_com_luwaklieuk_tunnel_core_openvpn_OpenVpnNative_nativeEval(
         // 0 = core retry tanpa batas; engine Kotlin membatasi
         // connect pertama dengan latch timeout + stop().
         config.connTimeout = connTimeoutSec;
-        // Kompresi: asym = hanya downlink (arah aman dari
-        // VORACLE), LZ4 jalan, LZO hanya stub (profil comp-lzo
-        // ditolak preflight Kotlin).
-        config.compressionMode = "asym";
+        // Kompresi ditentukan Kotlin dari profil: "asym"
+        // hanya bila profil memang meminta kompresi (lz4);
+        // profil tanpa kompresi memakai "no" — stub framing
+        // asym tidak kompatibel dengan server tanpa kompresi
+        // / comp-lzo no (SoftEther: CONNECTED, TUN masuk 0,
+        // KEEPALIVE_TIMEOUT; bukti HP 2026-12-29). Nilai tak
+        // dikenal jatuh ke "no" yang aman.
+        {
+            const std::string mode = bytesToString(env, compressionMode);
+            config.compressionMode =
+                (mode == "asym" || mode == "yes") ? mode : "no";
+        }
         // Izinkan cipher non-preferred (mis. AES-256-CBC yang
         // umum di profil penyedia); BF-CBC tetap mustahil di
         // mbedTLS dan ditolak preflight. Legacy (BF/DES/RC2)

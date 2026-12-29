@@ -145,13 +145,15 @@ object OpenVpnNative {
         fun eval(
             profileContent: String,
             guiVersion: String,
-            connTimeoutSec: Int = 0
+            connTimeoutSec: Int = 0,
+            compressionMode: String = "no"
         ): EvalResult {
             val fields = nativeEval(
                 handle,
                 profileContent.toByteArray(Charsets.UTF_8),
                 guiVersion.toByteArray(Charsets.UTF_8),
-                connTimeoutSec
+                connTimeoutSec,
+                compressionMode.toByteArray(Charsets.UTF_8)
             ).map { String(it, Charsets.UTF_8) }
             fun field(index: Int): String = fields.getOrElse(index) { "" }
             fun flag(index: Int): Boolean = field(index) == "true"
@@ -274,7 +276,8 @@ object OpenVpnNative {
         handle: Long,
         content: ByteArray,
         guiVersion: ByteArray,
-        connTimeoutSec: Int
+        connTimeoutSec: Int,
+        compressionMode: ByteArray
     ): Array<ByteArray>
 
     private external fun nativeProvideCreds(

@@ -136,4 +136,34 @@ class OpenVpnPrepareTest {
         assertFalse(prepared.cappedVerbosity)
         assertTrue(prepared.text.contains("cipher AES-256-GCM"))
     }
+
+    @Test
+    fun profilTanpaKompresiTidakMemintaCompression() {
+        val parsed = OpenVpn.parse(
+            "client\ndev tun\nproto udp\n" +
+                "remote server.example.com 1195\n" +
+                "cipher AES-128-CBC\nauth SHA1\n" + caBlock
+        )
+        assertFalse(parsed.usesCompression)
+        assertFalse(parsed.usesCompLzo)
+    }
+
+    @Test
+    fun compLzoNoBukanKompresiAktif() {
+        val parsed = OpenVpn.parse(
+            "client\nremote server.example.com 1195\n" +
+                "comp-lzo no\n" + caBlock
+        )
+        assertFalse(parsed.usesCompression)
+    }
+
+    @Test
+    fun compressLz4MemintaCompression() {
+        val parsed = OpenVpn.parse(
+            "client\nremote server.example.com 1195\n" +
+                "compress lz4\n" + caBlock
+        )
+        assertTrue(parsed.usesCompression)
+        assertFalse(parsed.usesCompLzo)
+    }
 }

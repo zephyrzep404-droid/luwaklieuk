@@ -206,7 +206,9 @@ class OpenVpnEngine : BaseTunnelEngine() {
             session.eval(
                 profileContent = sanitized.text,
                 guiVersion = "Luwaklieuk ${BuildConfig.VERSION_NAME}",
-                connTimeoutSec = 0
+                connTimeoutSec = 0,
+                compressionMode =
+                    if (parsed.usesCompression) "asym" else "no"
             )
         } catch (e: Throwable) {
             current.cleanupAsync()

@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 317
-        versionName = "0.3.17" // diagnostik jalur data OpenVPN
+        versionCode = 318
+        versionName = "0.3.18" // perbaikan penyerahan paket TUN OpenVPN
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

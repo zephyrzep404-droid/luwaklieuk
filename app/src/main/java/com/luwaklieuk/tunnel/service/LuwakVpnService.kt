@@ -2483,7 +2483,15 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         )
                     }
                 }
-                if (snapshot.mtu > 0) builder.setMtu(snapshot.mtu)
+                // Core tidak pernah push MTU (tun-mtu profil
+                // 1500, link-mtu 1557): Builder 1500 membuat
+                // paket terenkapsulasi melebihi path MTU dan
+                // terfragmentasi di jaringan seluler. Default
+                // 1400 memberi ruang overhead OpenVPN.
+                builder.setMtu(
+                    if (snapshot.mtu > 0) snapshot.mtu else 1400
+                )
+                builder.setBlocking(false)
                 applyAllowFamily(builder, snapshot)
                 applyProxy(builder, snapshot)
                 applySplitToBuilder(builder, split, onLog)
@@ -2518,8 +2526,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             if (snapshot.mtu > 0) {
                                 "${snapshot.mtu} (push core)"
                             } else {
-                                "default Builder 1500 " +
-                                    "(core tidak set MTU)"
+                                "1400 (core tidak set MTU; " +
+                                    "ruang overhead enkapsulasi)"
                             },
                         LogKind.CYAN
                     )
@@ -3542,7 +3550,11 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         "Tes koneksi internal: DNS + HTTP lewat SOCKS " +
                             "127.0.0.1:$sessionSocksPort ..."
                     } else {
-                        "Tes koneksi internal: DNS + HTTP lewat TUN OpenVPN ..."
+                        "Tes koneksi internal OpenVPN: aplikasi " +
+                            "sendiri dikecualikan dari TUN, jadi " +
+                            "probe DNS/HTTP ini lewat jalur fisik " +
+                            "dan BUKAN bukti tunnel; bukti tunnel " +
+                            "dari counter TUN masuk ..."
                     },
                     LogKind.NORMAL
                 )
@@ -3586,14 +3598,48 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 TunnelLogBus.emit(LogLine(socksCounters, LogKind.NORMAL))
             }
             if (!isCurrent(generation)) return@Thread
+            // OpenVPN: probe fisik tidak membuktikan tunnel.
+            // Bukti hanya counter TUN masuk (rx) engine > 0.
+            val openVpnTunRx = if (viaSocks) {
+                null
+            } else {
+                try {
+                    Thread.sleep(3_000)
+                } catch (_: InterruptedException) {
+                }
+                (TunnelEngineManager.engineFor(config.mode)
+                    as? com.luwaklieuk.tunnel.core.openvpn
+                        .OpenVpnEngine)?.stats()?.getOrNull(3)
+            }
+            if (openVpnTunRx != null) {
+                TunnelLogBus.emit(
+                    LogLine(
+                        "OpenVPN counter TUN masuk: " +
+                            "$openVpnTunRx B" +
+                            if (openVpnTunRx > 0) {
+                                " — paket server sampai ke TUN"
+                            } else {
+                                " — belum ada paket server " +
+                                    "sampai ke TUN"
+                            },
+                        if (openVpnTunRx > 0) {
+                            LogKind.CYAN
+                        } else {
+                            LogKind.PINK
+                        }
+                    )
+                )
+            }
+            val internetProven =
+                if (viaSocks) result.allOk else (openVpnTunRx ?: 0) > 0
             TunnelLogBus.setInternetProof(
-                if (result.allOk) {
+                if (internetProven) {
                     InternetProof.VERIFIED
                 } else {
                     InternetProof.UNPROVEN
                 }
             )
-            if (result.allOk) {
+            if (internetProven) {
                 // 0.1.65: baris sukses dipersingkat jadi
                 // TERHUBUNG saja (detail DNS/HTTP sudah di
                 // baris tes di atas); timestamp dicatat

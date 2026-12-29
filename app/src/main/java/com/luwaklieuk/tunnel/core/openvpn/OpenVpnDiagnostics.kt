@@ -39,8 +39,16 @@ object OpenVpnDiagnostics {
         lastPacketReceivedMs: Long,
         nowMs: Long
     ): String {
-        val lastAge = if (lastPacketReceivedMs > 0) {
-            "${(nowMs - lastPacketReceivedMs).coerceAtLeast(0) / 1000} dtk lalu"
+        // Core mengembalikan epoch DETIK, bukan ms (bukti HP
+        // v0.3.17: umur terbaca 1,7 miliar detik). Nilai di
+        // bawah 10^11 diperlakukan sebagai detik.
+        val lastMs = if (lastPacketReceivedMs in 1 until 100_000_000_000L) {
+            lastPacketReceivedMs * 1000
+        } else {
+            lastPacketReceivedMs
+        }
+        val lastAge = if (lastMs > 0) {
+            "${(nowMs - lastMs).coerceAtLeast(0) / 1000} dtk lalu"
         } else {
             "belum ada"
         }

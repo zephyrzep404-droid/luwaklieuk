@@ -102,6 +102,16 @@ object OpenVpn {
          */
         val usesCompLzo: Boolean = false,
         /**
+         * Kompresi data-channel diminta profil (compress
+         * lz4/lz4-v2/stub atau comp-lzo aktif). Profil TANPA
+         * direktif kompresi harus jalan compressionMode "no":
+         * mode "asym" mengaktifkan stub framing yang tidak
+         * kompatibel dengan server tanpa kompresi/comp-lzo no
+         * (SoftEther/VPN Gate: CONNECTED tapi TUN masuk 0,
+         * KEEPALIVE_TIMEOUT, bukti HP 2026-12-29).
+         */
+        val usesCompression: Boolean = false,
+        /**
          * Cipher profil yang tidak ada di mbedTLS (BF-CBC,
          * CAST5-*, RC2-*): engine menolak jujur sebelum
          * connect, bukan gagal misterius di handshake.
@@ -219,6 +229,7 @@ object OpenVpn {
         val dangerous = mutableListOf<String>()
         val externalRefs = mutableListOf<String>()
         var usesCompLzo = false
+        var usesCompression = false
         val unsupportedCiphers = mutableListOf<String>()
         var inlineBlock: String? = null
         var inlineHasContent = false
@@ -313,10 +324,19 @@ object OpenVpn {
                 name == "comp-lzo" -> {
                     // comp-lzo [yes|no|adaptive]: hanya "no"
                     // yang berarti LZO dimatikan.
-                    if (arg.lowercase() != "no") usesCompLzo = true
+                    if (arg.lowercase() != "no") {
+                        usesCompLzo = true
+                        usesCompression = true
+                    }
                 }
                 name == "compress" -> {
                     if (arg.lowercase() == "lzo") usesCompLzo = true
+                    if (arg.lowercase() in setOf(
+                            "lz4", "lz4-v2", "stub", "stub-v2", "lzo"
+                        )
+                    ) {
+                        usesCompression = true
+                    }
                 }
                 name == "cipher" || name == "data-ciphers" ||
                     name == "data-ciphers-fallback" -> {
@@ -350,6 +370,7 @@ object OpenVpn {
             dangerousDirectives = dangerous,
             externalFileRefs = externalRefs,
             usesCompLzo = usesCompLzo,
+            usesCompression = usesCompression,
             unsupportedCiphers = unsupportedCiphers
         )
     }

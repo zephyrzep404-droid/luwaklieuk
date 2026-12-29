@@ -42,12 +42,23 @@ class OpenVpnDiagnosticsTest {
             tunBytesOut = 26489,
             transportBytesIn = 1200,
             transportBytesOut = 30000,
-            lastPacketReceivedMs = 1_000,
-            nowMs = 11_000
+            // Core mengembalikan epoch detik.
+            lastPacketReceivedMs = 1_700_000_000,
+            nowMs = 1_700_000_010_000
         )
         assertTrue(line.contains("TUN masuk 0 B"))
         assertTrue(line.contains("transport masuk 1200 B"))
         assertTrue(line.contains("10 dtk lalu"))
+    }
+
+    @Test
+    fun `epoch milidetik tetap terbaca benar`() {
+        val line = OpenVpnDiagnostics.statsLine(
+            0, 0, 0, 0,
+            lastPacketReceivedMs = 1_700_000_000_000,
+            nowMs = 1_700_000_005_000
+        )
+        assertTrue(line.contains("5 dtk lalu"))
     }
 
     @Test
