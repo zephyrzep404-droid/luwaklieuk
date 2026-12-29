@@ -1,0 +1,62 @@
+package com.luwaklieuk.tunnel.core.openvpn
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OpenVpnDiagnosticsTest {
+
+    @Test
+    fun `ping push terbaca dari baris OPTIONS dummy`() {
+        assertEquals(
+            10,
+            OpenVpnDiagnostics.pingPushSec("0 [ping] 10")
+        )
+        assertEquals(
+            60,
+            OpenVpnDiagnostics.pingRestartPushSec(
+                "1 [ping-restart] 60"
+            )
+        )
+    }
+
+    @Test
+    fun `baris lain tidak menghasilkan nilai ping`() {
+        assertNull(
+            OpenVpnDiagnostics.pingPushSec(
+                "2 [ifconfig] [10.0.0.2] [10.0.0.1]"
+            )
+        )
+        assertNull(
+            OpenVpnDiagnostics.pingRestartPushSec(
+                "0 [ping] 10"
+            )
+        )
+    }
+
+    @Test
+    fun `baris statistik menyebut TUN transport dan umur paket`() {
+        val line = OpenVpnDiagnostics.statsLine(
+            tunBytesIn = 0,
+            tunBytesOut = 26489,
+            transportBytesIn = 1200,
+            transportBytesOut = 30000,
+            lastPacketReceivedMs = 1_000,
+            nowMs = 11_000
+        )
+        assertTrue(line.contains("TUN masuk 0 B"))
+        assertTrue(line.contains("transport masuk 1200 B"))
+        assertTrue(line.contains("10 dtk lalu"))
+    }
+
+    @Test
+    fun `belum ada paket server disebut jujur`() {
+        val line = OpenVpnDiagnostics.statsLine(
+            0, 0, 0, 0,
+            lastPacketReceivedMs = 0,
+            nowMs = 5_000
+        )
+        assertTrue(line.contains("belum ada"))
+    }
+}

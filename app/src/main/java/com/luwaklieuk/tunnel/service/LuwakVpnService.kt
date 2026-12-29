@@ -2073,16 +2073,14 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             } catch (_: Exception) {
                 false
             }
-            if (!ok) {
-                onLog(
-                    LogLine(
-                        "OpenVPN: protect() socket ke " +
-                            "${remote.ifBlank { "server" }} gagal — " +
-                            "core akan berhenti",
-                        LogKind.PINK
-                    )
+            onLog(
+                LogLine(
+                    "OpenVPN diagnostik: protect() socket " +
+                        (if (ipv6) "IPv6" else "IPv4") +
+                        if (ok) " berhasil" else " GAGAL",
+                    if (ok) LogKind.NORMAL else LogKind.PINK
                 )
-            }
+            )
             return ok
         }
 
@@ -2510,12 +2508,18 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             snapshot.addresses.joinToString(", ") {
                                 "${it.first}/${it.second}"
                             } +
-                            " • $routeCount route • DNS " +
+                            " • $routeCount route (" +
+                            snapshot.routes.joinToString(", ") {
+                                "${it.first}/${it.second}"
+                            }.ifBlank { "default reroute" } +
+                            ") • DNS " +
                             dnsUsed.joinToString(", ") +
+                            " • MTU " +
                             if (snapshot.mtu > 0) {
-                                " • MTU ${snapshot.mtu}"
+                                "${snapshot.mtu} (push core)"
                             } else {
-                                ""
+                                "default Builder 1500 " +
+                                    "(core tidak set MTU)"
                             },
                         LogKind.CYAN
                     )

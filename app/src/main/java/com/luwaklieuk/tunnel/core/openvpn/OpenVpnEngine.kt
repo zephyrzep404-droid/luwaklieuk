@@ -496,6 +496,60 @@ class OpenVpnEngine : BaseTunnelEngine() {
             latch.countDown()
         }
 
+        private val diagnosticsStarted = AtomicBoolean(false)
+
+        /**
+         * v0.3.17: statistik TUN vs transport tiap 5 detik
+         * sesudah CONNECTED, berhenti saat stop/sesi akhir.
+         * Menjawab download 0: transport masuk diam atau
+         * TUN masuk yang diam.
+         */
+        fun startStatsDiagnostics() {
+            if (!diagnosticsStarted.compareAndSet(false, true)) {
+                return
+            }
+            Thread {
+                while (!stopRequested.get() &&
+                    !sessionEndedNotified.get()
+                ) {
+                    try {
+                        Thread.sleep(5_000)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                    if (stopRequested.get() ||
+                        sessionEndedNotified.get()
+                    ) {
+                        break
+                    }
+                    val stats = try {
+                        session?.stats()
+                    } catch (_: Throwable) {
+                        null
+                    } ?: continue
+                    onLog(
+                        LogLine(
+                            OpenVpnDiagnostics.statsLine(
+                                tunBytesIn = stats.tunBytesIn,
+                                tunBytesOut = stats.tunBytesOut,
+                                transportBytesIn =
+                                    stats.transportBytesIn,
+                                transportBytesOut =
+                                    stats.transportBytesOut,
+                                lastPacketReceivedMs =
+                                    stats.lastPacketReceivedMs,
+                                nowMs = System.currentTimeMillis()
+                            ),
+                            LogKind.NORMAL
+                        )
+                    )
+                }
+            }.apply {
+                isDaemon = true
+                name = "luwak-openvpn-diagnostik"
+            }.start()
+        }
+
         fun notifySessionEnded(reason: String) {
             if (stopRequested.get()) return
             if (sessionEndedNotified.compareAndSet(false, true)) {
@@ -558,6 +612,7 @@ class OpenVpnEngine : BaseTunnelEngine() {
                 eventName == "CONNECTED" -> {
                     if (attempt.connected.compareAndSet(false, true)) {
                         logConnectionInfo()
+                        attempt.startStatsDiagnostics()
                         attempt.latch.countDown()
                     } else {
                         attempt.onLog(
@@ -652,6 +707,29 @@ class OpenVpnEngine : BaseTunnelEngine() {
                     attempt.onLog(
                         LogLine("OpenVPN: ${trimmed.take(400)}", LogKind.NORMAL)
                     )
+                    // Nilai ping push tertutup sanitizer di
+                    // baris OPTIONS; sebut ulang bentuk yang
+                    // lolos sanitizer (v0.3.17 diagnostik).
+                    OpenVpnDiagnostics.pingPushSec(trimmed)?.let {
+                        attempt.onLog(
+                            LogLine(
+                                "OpenVPN diagnostik: ping push " +
+                                    "$it detik",
+                                LogKind.CYAN
+                            )
+                        )
+                    }
+                    OpenVpnDiagnostics
+                        .pingRestartPushSec(trimmed)?.let {
+                            attempt.onLog(
+                                LogLine(
+                                    "OpenVPN diagnostik: " +
+                                        "ping-restart push " +
+                                        "$it detik",
+                                    LogKind.CYAN
+                                )
+                            )
+                        }
                     failFastOnBrokenDataChannel(trimmed)
                 }
             }
