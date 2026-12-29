@@ -121,7 +121,7 @@ class OpenVpnPrepareTest {
             prepared.text.contains("CHACHA20-POLY1305")
         )
         assertFalse(prepared.text.contains("verb 3"))
-        assertTrue(prepared.text.contains("\nverb 1\n"))
+        assertTrue(prepared.text.contains("\nverb 4\n"))
         assertTrue(prepared.addedAuthUserPass)
     }
 
@@ -133,7 +133,11 @@ class OpenVpnPrepareTest {
                 "verb 1\n" + caBlock,
             hasEditorCredentials = true
         )
-        assertFalse(prepared.cappedVerbosity)
+        // v0.3.21 verb runtime selalu 4 (diagnostik data
+        // channel), verb profil diganti apa pun nilainya.
+        assertTrue(prepared.cappedVerbosity)
+        assertTrue(prepared.text.contains("\nverb 4\n"))
+        assertFalse(prepared.text.contains("verb 1"))
         assertTrue(prepared.text.contains("cipher AES-256-GCM"))
     }
 

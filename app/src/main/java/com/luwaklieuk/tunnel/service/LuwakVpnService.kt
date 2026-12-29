@@ -2407,27 +2407,67 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 val builder = Builder()
                 // Nama sesi VPN seragam (perintah conk).
                 builder.setSession("Luwaklieuk Tunnel")
+                // Samakan referensi resmi (bedah 2026-12-29):
+                // setConfigureIntent + setMetered(false) di
+                // SDK 29+ sebelum establish.
+                try {
+                    builder.setConfigureIntent(
+                        PendingIntent.getActivity(
+                            this@LuwakVpnService,
+                            0,
+                            Intent(
+                                this@LuwakVpnService,
+                                MainActivity::class.java
+                            ),
+                            PendingIntent.FLAG_IMMUTABLE
+                        )
+                    )
+                } catch (_: Exception) {
+                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    try {
+                        builder.setMetered(false)
+                    } catch (_: Exception) {
+                    }
+                }
+                var routeCount = 0
+                val installedRoutes = mutableListOf<String>()
                 for ((address, prefix, ipv6) in snapshot.addresses) {
                     builder.addAddress(address, prefix)
                     // Referensi resmi menambah route subnet
                     // alamat TUN IPv4 di add_address; kita
                     // dulu tidak (bedah struktur 2026-12-29).
+                    // v0.3.21 route ini ikut terhitung dan
+                    // ter-log: log v0.3.20 terbaca "1 route"
+                    // padahal subnet sudah terpasang.
                     if (!ipv6) {
                         OpenVpnDiagnostics.networkAddressV4(
                             address, prefix
                         )?.let { network ->
                             try {
                                 builder.addRoute(network, prefix)
-                            } catch (_: Exception) {
+                                routeCount++
+                                installedRoutes.add(
+                                    "$network/$prefix (subnet TUN)"
+                                )
+                            } catch (e: Exception) {
+                                onLog(
+                                    LogLine(
+                                        "OpenVPN: route subnet " +
+                                            "$network/$prefix gagal " +
+                                            "(${e.message})",
+                                        LogKind.PINK
+                                    )
+                                )
                             }
                         }
                     }
                 }
-                var routeCount = 0
                 for ((address, prefix, _) in snapshot.routes) {
                     try {
                         builder.addRoute(address, prefix)
                         routeCount++
+                        installedRoutes.add("$address/$prefix")
                     } catch (e: Exception) {
                         onLog(
                             LogLine(
@@ -2470,6 +2510,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             )
                         )
                     }
+                }
+                if (snapshot.rerouteIpv4 &&
+                    !snapshot.emulateExcludeRoutes
+                ) {
+                    installedRoutes.add("0.0.0.0/0 (reroute)")
+                }
+                if (snapshot.rerouteIpv6 &&
+                    !snapshot.emulateExcludeRoutes
+                ) {
+                    installedRoutes.add("::/0 (reroute)")
                 }
                 // Batch 42 point 6: route nol = gagal jujur,
                 // bukan CONNECTED kosong. Return -1 ke core
@@ -2539,10 +2589,9 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             snapshot.addresses.joinToString(", ") {
                                 "${it.first}/${it.second}"
                             } +
-                            " • $routeCount route (" +
-                            snapshot.routes.joinToString(", ") {
-                                "${it.first}/${it.second}"
-                            }.ifBlank { "default reroute" } +
+                            " • $routeCount route terpasang (" +
+                            installedRoutes.joinToString(", ")
+                                .ifBlank { "tidak ada" } +
                             ") • DNS " +
                             dnsUsed.joinToString(", ") +
                             " • MTU " +
@@ -2641,20 +2690,19 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
             builder: Builder,
             snapshot: EstablishSnapshot
         ) {
-            // Keluarga tanpa alamat TUN diblokir Android secara
-            // default (anti bocor); allowFamily membuka bypass
-            // hanya bila core memintanya DAN keluarga itu
-            // memang tidak punya alamat di TUN ini.
+            // Samakan referensi resmi (bedah 2026-12-29):
+            // allowFamily dipanggil tanpa syarat alamat
+            // keluarga itu ada/tidak di TUN. Syarat lama kita
+            // (hanya bila keluarga tanpa alamat) adalah sisa
+            // beda struktural; log peringatan tetap tampil
+            // apa adanya bila bypass dibuka.
             for ((af, allow) in snapshot.allowFamily) {
                 val familyName = when (af) {
                     OsConstants.AF_INET -> "IPv4"
                     OsConstants.AF_INET6 -> "IPv6"
                     else -> "AF $af"
                 }
-                val hasAddress = snapshot.addresses.any {
-                    it.third == (af == OsConstants.AF_INET6)
-                }
-                if (allow && !hasAddress) {
+                if (allow) {
                     try {
                         builder.allowFamily(af)
                         onLog(

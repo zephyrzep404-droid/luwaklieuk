@@ -164,9 +164,9 @@ class OpenVpnEngine : BaseTunnelEngine() {
         if (sanitized.cappedVerbosity) {
             onLog(
                 LogLine(
-                    "OpenVPN: verb profil diturunkan ke 1 saat " +
-                        "connect supaya dump sertifikat tidak " +
-                        "memenuhi log",
+                    "OpenVPN: verb runtime diset 4 saat " +
+                        "connect supaya error data channel " +
+                        "dan ping push terbaca di log",
                     LogKind.CYAN
                 )
             )

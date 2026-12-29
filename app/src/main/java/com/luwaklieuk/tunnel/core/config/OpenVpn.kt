@@ -471,7 +471,7 @@ object OpenVpn {
         val removedDirectives: List<String>,
         val authFileRemoved: Boolean,
         val addedAuthUserPass: Boolean,
-        /** verb profil >1 diturunkan runtime ke 1. */
+        /** verb runtime diset 4 untuk diagnostik data channel. */
         val cappedVerbosity: Boolean = false
     )
 
@@ -512,11 +512,12 @@ object OpenVpn {
         // v0.3.7: bukti HP 2026-12-28 CHACHA juga
         // DECRYPT_ERROR seketika sesudah CONNECTED,
         // hipotesis cipher salah.
-        // verb 3 di profil contoh SoftEther membuat core
-        // men-dump sertifikat VERIFY OK depth 0-3 tiap
-        // reconnect (log penuh, keluhan conk 2026-12-28).
-        // Runtime dibatasi verb 1; sebab gagal/CONNECTED
-        // tetap di-log core + engine.
+        // verb runtime diset 4 (v0.3.21): verb 1 menyembunyikan
+        // OPTIONS push (ping/ping-restart) dan error data
+        // channel (DECRYPT_ERROR/replay/HMAC), padahal bukti
+        // HP 2026-12-29 TUN masuk berhenti 56 B lalu
+        // KEEPALIVE_TIMEOUT tanpa sebab terbaca. Dump
+        // sertifikat/OPTIONS diringkas LogCompactor.
         var cappedVerb = false
         val kept = mutableListOf<String>()
         var inlineBlock: String? = null
@@ -541,14 +542,14 @@ object OpenVpn {
             val tokens = directiveTokens(rawLine)
             val name = directiveName(tokens)
             when {
-                name == "verb" &&
-                    (tokens.getOrNull(1)?.toIntOrNull() ?: 0) > 1 -> {
+                name == "verb" -> {
                     cappedVerb = true
                 }
                 else -> kept.add(rawLine)
             }
         }
-        if (cappedVerb) additions.add("verb 1")
+        additions.add("verb 4")
+        cappedVerb = true
         val baseText = kept.joinToString("\n").trim() + "\n"
         val preparedText = if (additions.isEmpty()) {
             baseText
