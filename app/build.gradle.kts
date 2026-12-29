@@ -1693,6 +1693,19 @@ tasks.matching {
         it.name.contains("Resources")
 }.configureEach { dependsOn(decodeLogoResources) }
 
+
+// Diet v0.3.28: packaging.resources.excludes terbukti tidak
+// membuang aset AAR (geoip-only masih masuk APK v0.3.27),
+// jadi file tak terpakai itu dihapus dari output mergeAssets.
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }
+    .configureEach {
+        doLast {
+            outputs.files.asFileTree
+                .matching { include("**/geoip-only-cn-private.dat") }
+                .forEach { it.delete() }
+        }
+    }
+
 // merge*JniLibFolders membaca sourceSets jniLibs (termasuk dir
 // generated Hysteria + dnstt + OpenVPN) — pastikan unduhan/build selesai
 // sebelum merge, jangan hanya mengandalkan preBuild.
