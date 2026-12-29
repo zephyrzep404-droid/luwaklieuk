@@ -47,7 +47,7 @@ fun HomeHeader(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         HeaderIconButton(LuwakIcons.Menu, "Menu", onMenuClick)
@@ -66,7 +66,7 @@ fun HomeHeader(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 8.dp)
+                .padding(start = 10.dp)
         ) {
             // Judul emas di semua halaman; aksen merah-cyan
             // di border logo + subjudul cyan.

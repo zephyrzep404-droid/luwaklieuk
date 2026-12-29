@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 323
-        versionName = "0.3.23" // drawer setengah + diet launcher
+        versionCode = 324
+        versionName = "0.3.24" // drawer 60 + header + diet geo
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -294,6 +294,12 @@ android {
     // perangkat — ruang terpakai sesudah install lebih besar
     // daripada mode tanpa ekstraksi.
     packaging {
+        resources {
+            // Diet v0.3.24: geoip-only-cn-private.dat dari
+            // AAR Xray tidak dipakai (geoip.dat penuh tetap
+            // ada); hemat 22.278 byte terkompresi per APK.
+            excludes += listOf("assets/geoip-only-cn-private.dat")
+        }
         jniLibs {
             useLegacyPackaging = true
             // ARM saja (pengganti ndk abiFilters, lihat
