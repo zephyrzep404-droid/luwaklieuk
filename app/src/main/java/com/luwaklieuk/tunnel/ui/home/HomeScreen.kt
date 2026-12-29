@@ -711,6 +711,39 @@ fun HomeScreen(
             // v0.3.31 (mock conk): tombol CONNECT lama
             // pindah ke bawah Beranda, tepat di atas
             // menu bawah; tampilan tombol tidak diubah.
+            // v0.3.32 (mock conk): bar keterangan di
+            // atas tombol CONNECT, tidak menimpa
+            // tombol. Ruang tetap supaya tombol tidak
+            // loncat saat keterangan muncul/hilang.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 40.dp)
+                    .padding(top = 8.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                state.notice?.let { notice ->
+                    Text(
+                        text = tr(notice),
+                        color = LuwakTokens.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                LuwakTokens.InnerCard,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .border(
+                                1.dp, LuwakTokens.Gold,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .padding(
+                                horizontal = 14.dp,
+                                vertical = 10.dp
+                            )
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             ConnectButton(
                 connectionState = state.connectionState,

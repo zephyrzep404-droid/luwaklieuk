@@ -41,8 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
@@ -76,110 +74,61 @@ import java.util.TimeZone
  */
 
 /**
- * v0.3.31 (mock conk): status kecil pojok kanan atas
- * header — titik + CONNECTED/DISCONNECTED dalam pill
- * garis hijau terang yang bergerak cepat mengelilingi
- * teks (satu putaran ~1,15 detik). Garis digambar di
- * dalam batas pill (inset setengah ketebalan), tidak
- * ada garis keluar/cacat. Warna titik sama persis
- * baris status lama; arti titik tetap TalkBack.
+ * v0.3.32 (mock conk status-warna): pill status kecil
+ * pojok kanan atas bernapas terang-memudar (siklus
+ * 2,4 detik), tidak mengelilingi. Warna dari kualitas
+ * nyata: merah DISCONNECTED, kuning CONNECTING/
+ * DISCONNECTING atau CONNECTED sinyal lemah (internet
+ * belum terbukti, ping gagal, atau ping > 300 ms),
+ * hijau CONNECTED internet terbukti dan ping <= 300 ms
+ * (ping belum ada tidak menghukum). Teks kuning lemah
+ * "SINYAL LEMAH" sesuai mock; arti warna tetap
+ * TalkBack, bukan warna saja.
  */
 @Composable
 fun HomeStatusPill(state: HomeUiState, modifier: Modifier = Modifier) {
-    val dotColor = when (state.connectionState) {
+    val weak = state.connectionState == ConnectionState.CONNECTED &&
+        (state.internetProof != InternetProof.VERIFIED ||
+            (state.lastPingMs != null &&
+                (state.lastPingMs < 0L || state.lastPingMs > 300L)))
+    val pillColor = when (state.connectionState) {
         ConnectionState.CONNECTED ->
-            if (state.internetProof == InternetProof.VERIFIED) {
-                LuwakTokens.Green
-            } else {
-                LuwakTokens.Gold
-            }
+            if (weak) Color(0xFFFFCD28) else Color(0xFF40FF8C)
         ConnectionState.CONNECTING,
-        ConnectionState.DISCONNECTING -> LuwakTokens.Gold
-        ConnectionState.DISCONNECTED -> LuwakTokens.Danger
+        ConnectionState.DISCONNECTING -> Color(0xFFFFCD28)
+        ConnectionState.DISCONNECTED -> Color(0xFFFF4040)
     }
-    val legendText = when (state.connectionState) {
-        ConnectionState.CONNECTED ->
-            if (state.internetProof == InternetProof.VERIFIED) {
-                tr("titik hijau: internet terbukti")
-            } else {
-                tr("titik emas: internet belum terbukti")
-            }
-        ConnectionState.CONNECTING ->
-            tr("titik emas: sedang menghubungkan")
-        ConnectionState.DISCONNECTING ->
-            tr("titik emas: sedang memutus koneksi")
-        ConnectionState.DISCONNECTED ->
-            tr("titik merah: belum terhubung")
+    val pillText = if (weak) tr("SINYAL LEMAH") else state.statusText
+    val legendText = when {
+        weak -> tr("kuning: terhubung, sinyal lemah")
+        state.connectionState == ConnectionState.CONNECTED ->
+            tr("hijau: internet terbukti, sinyal bagus")
+        state.connectionState == ConnectionState.CONNECTING ->
+            tr("kuning: sedang menghubungkan")
+        state.connectionState == ConnectionState.DISCONNECTING ->
+            tr("kuning: sedang memutus koneksi")
+        else -> tr("merah: belum terhubung")
     }
     val transition = rememberInfiniteTransition(label = "statusPill")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
+    val breath by transition.animateFloat(
+        initialValue = 0.35f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1150, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
+            animation = tween(1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
         ),
-        label = "statusPillPhase"
+        label = "statusPillBreath"
     )
-    val bright = Color(0xFF00FF66)
     Box(
         modifier = modifier
             .semantics(mergeDescendants = true) {
-                contentDescription =
-                    "${state.statusText}. $legendText"
+                contentDescription = "$pillText. $legendText"
             }
             .clip(RoundedCornerShape(50))
-            .background(LuwakTokens.InnerCard),
+            .background(LuwakTokens.InnerCard)
+            .border(2.dp, pillColor.copy(alpha = breath), RoundedCornerShape(50)),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            val stroke = 2.dp.toPx()
-            val inset = stroke / 2f
-            val radius = (size.height / 2f) - inset
-            val path = Path().apply {
-                addRoundRect(
-                    androidx.compose.ui.geometry.RoundRect(
-                        left = inset,
-                        top = inset,
-                        right = size.width - inset,
-                        bottom = size.height - inset,
-                        cornerRadius = CornerRadius(radius, radius)
-                    )
-                )
-            }
-            // Garis dasar hijau redup diam.
-            drawPath(
-                path, bright.copy(alpha = 0.35f),
-                style = Stroke(width = stroke)
-            )
-            // Segmen hijau terang bergerak cepat
-            // mengelilingi teks.
-            val measure = PathMeasure()
-            measure.setPath(path, false)
-            val length = measure.length
-            if (length > 0f) {
-                val segment = Path()
-                val start = phase * length
-                val segLen = length * 0.35f
-                if (start + segLen <= length) {
-                    measure.getSegment(start, start + segLen, segment, true)
-                } else {
-                    measure.getSegment(start, length, segment, true)
-                    val rest = Path()
-                    measure.getSegment(
-                        0f, start + segLen - length, rest, true
-                    )
-                    segment.addPath(rest)
-                }
-                drawPath(
-                    segment, bright,
-                    style = Stroke(
-                        width = stroke,
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round
-                    )
-                )
-            }
-        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -191,11 +140,11 @@ fun HomeStatusPill(state: HomeUiState, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(dotColor)
+                    .background(pillColor.copy(alpha = breath))
                     .border(1.dp, LuwakTokens.White, CircleShape)
             )
             Text(
-                text = state.statusText,
+                text = pillText,
                 color = LuwakTokens.White,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Black,

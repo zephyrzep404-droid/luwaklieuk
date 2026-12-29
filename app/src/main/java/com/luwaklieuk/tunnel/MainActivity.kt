@@ -1682,8 +1682,16 @@ class MainActivity : ComponentActivity() {
                 }
 
                 homeState.notice?.let { notice ->
-                    LaunchedEffect(notice) {
-                        snackbarHostState.showSnackbar(tr(notice))
+                    // v0.3.32: di Beranda keterangan tampil
+                    // di bar atas tombol CONNECT (bukan
+                    // Snackbar menimpa tombol); layar lain
+                    // tetap Snackbar seperti sebelumnya.
+                    LaunchedEffect(notice, screen) {
+                        if (screen == Screen.HOME) {
+                            delay(4000)
+                        } else {
+                            snackbarHostState.showSnackbar(tr(notice))
+                        }
                         homeViewModel.clearNotice()
                     }
                 }
