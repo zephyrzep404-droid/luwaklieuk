@@ -94,7 +94,9 @@ class ShadowsocksMethodTest {
             serverPort = 8388,
             v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
             v2rayMethod = "chacha20-ietf-poly1305",
-            v2rayPassword = "passdummy"
+            v2rayPassword = "passdummy",
+            sourceFormat = ConfigFormat.LUWAK,
+            sourceFileName = "dummy.txt"
         )
         assertNull(V2RayConfigBuilder.validate(lama))
         val json = V2RayConfigBuilder.build(lama)
@@ -111,7 +113,9 @@ class ShadowsocksMethodTest {
             serverPort = 8388,
             v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
             v2rayMethod = "cipher-aneh",
-            v2rayPassword = "passdummy"
+            v2rayPassword = "passdummy",
+            sourceFormat = ConfigFormat.LUWAK,
+            sourceFileName = "dummy.txt"
         )
         val alasan = V2RayConfigBuilder.validate(aneh)
         assertNotNull(alasan)
