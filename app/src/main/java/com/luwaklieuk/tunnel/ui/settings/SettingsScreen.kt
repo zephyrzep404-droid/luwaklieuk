@@ -51,6 +51,7 @@ import com.luwaklieuk.tunnel.service.LuwakTileService
 import com.luwaklieuk.tunnel.widget.LuwakWidgetProvider
 import com.luwaklieuk.tunnel.core.openExternalLink
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.sound.PrayerReminder
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.core.tools.SplitMode
 import com.luwaklieuk.tunnel.core.update.UpdateChecker
@@ -113,6 +114,15 @@ fun SettingsScreen(
     var soundOn by remember {
         mutableStateOf(
             AppSettingsStore.readNotificationSoundEnabled(context)
+        )
+    }
+    var voiceChoice by remember {
+        mutableStateOf(AppSettingsStore.readNotificationVoice(context))
+    }
+    var showVoiceDialog by remember { mutableStateOf(false) }
+    var prayerOn by remember {
+        mutableStateOf(
+            AppSettingsStore.readPrayerReminderEnabled(context)
         )
     }
     var updateChecking by remember { mutableStateOf(false) }
@@ -289,6 +299,34 @@ subtitle = null,
                         )
                 }
             )
+            SettingsDivider()
+            SettingsNavRow(
+                icon = LuwakIcons.Notifications,
+                label = "Suara koneksi",
+                subtitle = "Connected dan Disconnect.",
+                value = if (voiceChoice == "MALE") "Cowok" else "Cewek",
+                onClick = { showVoiceDialog = true }
+            )
+            SettingsDivider()
+            SettingsToggleRow(
+                icon = LuwakIcons.Notifications,
+                label = "Pengingat shalat",
+                subtitle = if (PrayerReminder.exactAllowed(context)) {
+                    "15 menit sebelum, Jakarta, offline, " +
+                        "zona waktu ikut HP."
+                } else {
+                    "15 menit sebelum, Jakarta, offline. " +
+                        "Izin alarm tepat belum aktif, " +
+                        "bunyi bisa bergeser."
+                },
+                checked = prayerOn,
+                onToggle = {
+                    prayerOn = !prayerOn
+                    AppSettingsStore.savePrayerReminderEnabled(
+                        context, prayerOn)
+                    PrayerReminder.schedule(context)
+                }
+            )
         }
 
         SettingsGroup(title = "TENTANG") {
@@ -423,6 +461,38 @@ subtitle = null,
             confirmButton = {
                 TextButton(
                     onClick = { showLanguageDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(tr("Tutup")) }
+            }
+        )
+    }
+
+    if (showVoiceDialog) {
+        AlertDialog(
+            onDismissRequest = { showVoiceDialog = false },
+            title = { Text(tr("Suara koneksi")) },
+            text = {
+                Column {
+                    listOf(
+                        "FEMALE" to "Cewek",
+                        "MALE" to "Cowok"
+                    ).forEach { (choice, label) ->
+                        SettingsRadioRow(
+                            label = label,
+                            selected = voiceChoice == choice,
+                            onClick = {
+                                voiceChoice = choice
+                                AppSettingsStore.saveNotificationVoice(
+                                    context, choice)
+                                showVoiceDialog = false
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showVoiceDialog = false },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(tr("Tutup")) }
             }

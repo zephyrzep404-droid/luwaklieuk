@@ -65,6 +65,10 @@ object AppSettingsStore {
     // Suara notifikasi 0.2.21 default ON.
     private const val KEY_NOTIFICATION_SOUND_ENABLED =
         "notification_sound_enabled"
+    private const val KEY_NOTIFICATION_VOICE =
+        "notification_voice"
+    private const val KEY_PRAYER_REMINDER_ENABLED =
+        "prayer_reminder_enabled"
     const val KEY_LOG_PANEL_MINI_ENABLED = "log_panel_mini_enabled_v2"
 
     // Kunci ping otomatis 0.1.30 (toggle + interval) —
@@ -259,6 +263,31 @@ object AppSettingsStore {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_NOTIFICATION_SOUND_ENABLED, enabled)
+            .apply()
+    }
+
+    /** Pilihan suara koneksi 0.3.27: FEMALE/MALE. */
+    fun readNotificationVoice(context: Context): String =
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .safeString(KEY_NOTIFICATION_VOICE, "FEMALE")
+        }.getOrDefault("FEMALE") ?: "FEMALE"
+
+    fun saveNotificationVoice(context: Context, voice: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_NOTIFICATION_VOICE, voice).apply()
+    }
+
+    /** Pengingat shalat 0.3.27, default ON pilihan conk. */
+    fun readPrayerReminderEnabled(context: Context): Boolean =
+        runCatching {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .safeBoolean(KEY_PRAYER_REMINDER_ENABLED, true)
+        }.getOrDefault(true)
+
+    fun savePrayerReminderEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_PRAYER_REMINDER_ENABLED, enabled)
             .apply()
     }
 

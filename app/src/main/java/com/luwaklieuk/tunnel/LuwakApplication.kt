@@ -3,6 +3,7 @@ package com.luwaklieuk.tunnel
 import android.app.Application
 import com.luwaklieuk.tunnel.core.CrashLog
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.sound.PrayerReminder
 import com.luwaklieuk.tunnel.ui.i18n.AppLanguage
 import com.luwaklieuk.tunnel.ui.i18n.LuwakI18n
 
@@ -19,6 +20,7 @@ class LuwakApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         runCatching { CrashLog.install(this) }
+        runCatching { PrayerReminder.schedule(this) }
         // Batch 4 point 28: bahasa tersimpan dimuat
         // sedini Application supaya widget/tile/service
         // yang mulai tanpa MainActivity tetap menghormati

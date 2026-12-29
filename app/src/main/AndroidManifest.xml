@@ -12,6 +12,10 @@
          Receiver-nya exported=false, hanya broadcast
          sistem BOOT_COMPLETED/MY_PACKAGE_REPLACED. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Pengingat shalat tepat 15 menit sebelum (0.3.27).
+         Android 12+ user bisa mencabutnya; tanpa izin ini
+         alarm dipasang tidak tepat dan Pengaturan menyebutnya. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Pendaftaran asisten digital (0.2.66, Ganti IP):
          Android mensyaratkan izin ini di manifest untuk
          app asisten. Luwaklieuk TIDAK pernah memintanya
@@ -177,6 +181,19 @@
             </intent-filter>
         </receiver>
 
+
+        <!-- Pengingat shalat 0.3.27: alarm + boot/zona waktu. -->
+        <receiver
+            android:name=".core.sound.PrayerReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.luwaklieuk.tunnel.action.PRAYER" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
 
         <!-- Asisten digital (0.2.66, Ganti IP): jalur
              resmi Mode Pesawat dari sesi asisten.

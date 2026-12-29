@@ -37,13 +37,26 @@ object NotificationSound {
             NotificationManager.INTERRUPTION_FILTER_UNKNOWN
     }
 
-    fun playConnected(context: Context) =
-        play(context, R.raw.luwak_connected)
+    fun playConnected(context: Context) = play(
+        context,
+        if (AppSettingsStore.readNotificationVoice(context) == "MALE")
+            R.raw.luwak_connected_male else R.raw.luwak_connected
+    )
 
-    fun playDisconnected(context: Context) =
-        play(context, R.raw.luwak_disconnected)
+    fun playDisconnected(context: Context) = play(
+        context,
+        if (AppSettingsStore.readNotificationVoice(context) == "MALE")
+            R.raw.luwak_disconnected_male else R.raw.luwak_disconnected
+    )
 
-    private fun play(context: Context, resId: Int) {
+    /** Suara pengingat shalat: sakelarnya sendiri, tetap
+     * hormati mode senyap/getar dan DND. */
+    fun playPrayer(context: Context, resId: Int) =
+        play(context, resId, prayer = true)
+
+    private fun play(
+        context: Context, resId: Int, prayer: Boolean = false
+    ) {
         runCatching {
             val audio = context.getSystemService(
                 Context.AUDIO_SERVICE
@@ -54,7 +67,7 @@ object NotificationSound {
             val filter = nm?.currentInterruptionFilter
                 ?: NotificationManager.INTERRUPTION_FILTER_UNKNOWN
             if (!shouldPlay(
-                    AppSettingsStore
+                    prayer || AppSettingsStore
                         .readNotificationSoundEnabled(context),
                     audio?.ringerMode
                         ?: AudioManager.RINGER_MODE_NORMAL,
