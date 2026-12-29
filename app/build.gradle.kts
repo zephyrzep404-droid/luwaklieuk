@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 327
-        versionName = "0.3.27" // suara pria + pengingat shalat
+        versionCode = 328
+        versionName = "0.3.28" // panduan + lisensi diperbarui
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -298,7 +298,7 @@ android {
             // Diet v0.3.24: geoip-only-cn-private.dat dari
             // AAR Xray tidak dipakai (geoip.dat penuh tetap
             // ada); hemat 22.278 byte terkompresi per APK.
-            excludes += listOf("assets/geoip-only-cn-private.dat")
+            excludes += listOf("assets/geoip-only-cn-private.dat", "**/geoip-only-cn-private.dat")
         }
         jniLibs {
             useLegacyPackaging = true

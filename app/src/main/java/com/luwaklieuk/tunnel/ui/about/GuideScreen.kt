@@ -51,7 +51,7 @@ private val GUIDE_ENTRIES = listOf(
         "Navigasi bawah: Beranda, Konfig, Utilitas, " +
             "Pengaturan. Mode dipilih dari menu samping " +
             "(ikon menu) > MODE TUNNELING — 10 mode: SSH " +
-            "Direct, SSH Websocket, SSH SSL/TLS, SSH " +
+            "Direct, SSH Websocket, SSH SSL/TLS SNI, SSH " +
             "Payload, V2Ray, SlowDNS, OpenVPN, " +
             "Shadowsocks, WireGuard, " +
             "Hysteria2. Ketuk mode sama dengan konfig " +
@@ -73,7 +73,7 @@ private val GUIDE_ENTRIES = listOf(
         "Metode Gabungan",
         "Payload / Enhanced / TLS/SNI / SlowDNS bisa digabung " +
             "per konfig (editor > Lanjutan > Metode Gabungan). " +
-            "Cari SNI? Pilih mode SSH SSL/TLS dari menu " +
+            "Cari SNI? Pilih mode SSH SSL/TLS SNI dari menu " +
             "samping > MODE TUNNELING, atau nyalakan " +
             "metode TLS/SNI di editor konfig (tab Konfig " +
             "> ketuk konfig) — kolom SNI " +
@@ -253,6 +253,25 @@ private val GUIDE_ENTRIES = listOf(
             "Luwaklieuk tidak mencegat TLS dan tidak " +
             "mengalihkan DNS aman ke DNS biasa " +
             "diam-diam.",
+        true
+    ),
+    GuideEntry(
+        "Suara & Pengingat Shalat",
+        "Pengaturan > LOG & NOTIFIKASI: sakelar " +
+            "Suara notifikasi menghidupkan atau " +
+            "mematikan bunyi Connected dan Disconnect; " +
+            "Suara koneksi memilih suara Cewek atau " +
+            "Cowok. Sakelar Pengingat shalat " +
+            "menghidupkan pengingat suara 15 menit " +
+            "sebelum Subuh, Zuhur, Asar, Magrib, dan " +
+            "Isya. Jadwal dihitung offline di HP " +
+            "metode Indonesia dengan koordinat " +
+            "Jakarta, zona waktu mengikuti HP; di " +
+            "luar Jakarta jadwalnya bisa meleset. " +
+            "Suara diam saat mode senyap/getar atau " +
+            "Jangan Ganggu. Di Android 12 ke atas " +
+            "tanpa izin alarm tepat waktu, bunyi " +
+            "pengingat bisa bergeser.",
         true
     ),
     GuideEntry(

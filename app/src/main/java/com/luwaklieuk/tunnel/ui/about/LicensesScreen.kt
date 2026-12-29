@@ -113,7 +113,9 @@ private val LICENSE_ENTRIES = listOf(
     LicenseEntry(
         name = "Hysteria client v2.14.0 (engine Hysteria2)",
         license = "MIT (HyNetworks/hysteria)",
-        note = "Biner resmi terpin SHA256 diunduh saat build, " +
+        note = "Dibangun sendiri dari source terpin " +
+            "v2.14.0 saat build untuk Android API 24 " +
+            "(biner resmi butuh API lebih baru), " +
             "dijalankan sebagai subprocess."
     ),
     LicenseEntry(
@@ -162,6 +164,17 @@ private val LICENSE_ENTRIES = listOf(
         license = "Apache-2.0",
         note = "UI dan library Android Jetpack " +
             "(Compose BOM 2024.09.00)."
+    ),
+    LicenseEntry(
+        name = "Suara notifikasi & pengingat shalat",
+        license = "Buatan tim aconk&bhod",
+        note = "Suara Connected/Disconnect cewek dan " +
+            "cowok serta pengingat shalat dibuat " +
+            "sendiri untuk Luwaklieuk. Nada awal " +
+            "pengingat memakai pola Westminster " +
+            "Chimes (melodi publik 1793) dengan " +
+            "bunyi lonceng sintetis buatan tim, " +
+            "bukan rekaman pengumuman stasiun asli."
     ),
     LicenseEntry(
         name = "Kotlin + kotlinx-coroutines",
