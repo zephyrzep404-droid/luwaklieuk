@@ -76,7 +76,7 @@ import com.luwaklieuk.tunnel.ui.home.components.DefaultBannerBackground
 import com.luwaklieuk.tunnel.ui.home.components.DefaultBannerLogoArt
 import com.luwaklieuk.tunnel.ui.home.components.HtmlBannerFrame
 import com.luwaklieuk.tunnel.ui.home.components.CollapseChevron
-import com.luwaklieuk.tunnel.ui.home.components.HomeStatusLine
+import com.luwaklieuk.tunnel.ui.home.components.HomeStatusPill
 import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
 import com.luwaklieuk.tunnel.ui.home.components.TrafficRingkasCard
 import com.luwaklieuk.tunnel.core.TunnelConfig
@@ -274,7 +274,8 @@ fun HomeScreen(
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             HomeHeader(
-                onMenuClick = onMenuClick
+                onMenuClick = onMenuClick,
+                trailing = { HomeStatusPill(state = state) }
             )
             // Notice hanya Snackbar (MainActivity) — teks
             // inline lama membuat pesan tampil dobel.
@@ -283,14 +284,7 @@ fun HomeScreen(
             // status satu baris, tombol lebar, kartu
             // Jalur Terpilih + konfig menyatu, DNS
             // Cloudflare terlihat, kartu Trafik.
-            HomeStatusLine(state = state)
-            Spacer(Modifier.height(4.dp))
-            ConnectButton(
-                connectionState = state.connectionState,
-                onClick = onToggleConnection,
-                modifier = Modifier.fillMaxWidth()
-            )
-            // Peringatan mode-beda tepat di bawah CONNECT
+            // Peringatan mode-beda di bawah header
             // (audit v0.2.32; dulu terkubur di bawah
             // tumpukan kartu), teks dipersingkat.
             val activeModeWarning = state.config?.mode
@@ -714,6 +708,15 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(12.dp))
             }
+            // v0.3.31 (mock conk): tombol CONNECT lama
+            // pindah ke bawah Beranda, tepat di atas
+            // menu bawah; tampilan tombol tidak diubah.
+            Spacer(Modifier.height(8.dp))
+            ConnectButton(
+                connectionState = state.connectionState,
+                onClick = onToggleConnection,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         // Snackbar Urungkan (audit v0.2.32): overlay
         // bawah Home, hilang sendiri 5 detik; Urungkan

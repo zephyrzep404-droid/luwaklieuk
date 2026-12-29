@@ -37,13 +37,15 @@ import com.luwaklieuk.tunnel.ui.theme.LuwakTokens
  * SHOW_HEADER_ACTIONS + menu + callback share/salin
  * ringkasan) dihapus 0.2.37 (sisa audit 42) supaya
  * header kanan tidak lagi menyisakan jalur mati.
- * Status + tombol CONNECT ada di bawah header
- * (HomeStatusLine + ConnectButton lebar penuh).
+ * v0.3.31 (mock conk): status kecil di pojok kanan
+ * atas header (slot trailing), tombol CONNECT lama
+ * pindah ke bawah Beranda di atas menu bawah.
  */
 @Composable
 fun HomeHeader(
     onMenuClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {}
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -66,7 +68,7 @@ fun HomeHeader(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 10.dp)
+                .padding(start = 4.dp)
         ) {
             // Judul emas di semua halaman; aksen merah-cyan
             // di border logo + subjudul cyan.
@@ -74,7 +76,7 @@ fun HomeHeader(
                 "LUWAKLIEUK",
                 style = TextStyle(
                     color = LuwakTokens.Gold,
-                    fontSize = 18.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp
                 ),
@@ -83,12 +85,13 @@ fun HomeHeader(
             )
             Text(
                 "V P N   T U N N E L I N G",
-                fontSize = 10.5.sp,
+                fontSize = 9.sp,
                 color = LuwakTokens.Cyan,
                 maxLines = 1,
                 softWrap = false
             )
         }
+        trailing()
     }
 }
 

@@ -1,6 +1,12 @@
 package com.luwaklieuk.tunnel.ui.home.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
@@ -67,8 +75,17 @@ import java.util.TimeZone
  * yang belum ada tampil "—"/"mengecek…"/"gagal dicek".
  */
 
+/**
+ * v0.3.31 (mock conk): status kecil pojok kanan atas
+ * header — titik + CONNECTED/DISCONNECTED dalam pill
+ * garis hijau terang yang bergerak cepat mengelilingi
+ * teks (satu putaran ~1,15 detik). Garis digambar di
+ * dalam batas pill (inset setengah ketebalan), tidak
+ * ada garis keluar/cacat. Warna titik sama persis
+ * baris status lama; arti titik tetap TalkBack.
+ */
 @Composable
-fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
+fun HomeStatusPill(state: HomeUiState, modifier: Modifier = Modifier) {
     val dotColor = when (state.connectionState) {
         ConnectionState.CONNECTED ->
             if (state.internetProof == InternetProof.VERIFIED) {
@@ -80,11 +97,6 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
         ConnectionState.DISCONNECTING -> LuwakTokens.Gold
         ConnectionState.DISCONNECTED -> LuwakTokens.Danger
     }
-    // Koreksi v0.2.51 (mock disetujui conk): keterangan
-    // arti titik TIDAK tampil visual lagi — status
-    // kembali polos titik + CONNECTED/DISCONNECTED
-    // seperti sedia kala. Arti titik tetap dibaca
-    // TalkBack lewat contentDescription di bawah.
     val legendText = when (state.connectionState) {
         ConnectionState.CONNECTED ->
             if (state.internetProof == InternetProof.VERIFIED) {
@@ -99,50 +111,96 @@ fun HomeStatusLine(state: HomeUiState, modifier: Modifier = Modifier) {
         ConnectionState.DISCONNECTED ->
             tr("titik merah: belum terhubung")
     }
-    val lightTheme = LuwakTokens.resolved != ResolvedTheme.DARK
-    Row(
-        // TalkBack membaca status + arti titik sekali
-        // sebagai satu baris (point 14).
+    val transition = rememberInfiniteTransition(label = "statusPill")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1150, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "statusPillPhase"
+    )
+    val bright = Color(0xFF00FF66)
+    Box(
         modifier = modifier
-            .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 contentDescription =
                     "${state.statusText}. $legendText"
-            },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            }
+            .clip(RoundedCornerShape(50))
+            .background(LuwakTokens.InnerCard),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(11.dp)
-                .clip(CircleShape)
-                .background(dotColor)
-                // Point 18: bingkai titik diperkuat di
-                // tema terang — warna token White di
-                // terang adalah navy gelap (di gelap
-                // putih asli, tampilan lama), ketebalan
-                // 1,5dp di terang, 1dp di gelap.
-                .border(
-                    if (lightTheme) 1.5.dp else 1.dp,
-                    LuwakTokens.White,
-                    CircleShape
+        Canvas(Modifier.matchParentSize()) {
+            val stroke = 2.dp.toPx()
+            val inset = stroke / 2f
+            val radius = (size.height / 2f) - inset
+            val path = Path().apply {
+                addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(
+                        left = inset,
+                        top = inset,
+                        right = size.width - inset,
+                        bottom = size.height - inset,
+                        cornerRadius = CornerRadius(radius, radius)
+                    )
                 )
-        )
-        // 0.2.1 (mock koreksi v0.2.0): pil "Status OK"
-        // dihilangkan atas minta conk; status cukup
-        // titik warna + teks CONNECTED/DISCONNECTED.
-        Column(modifier = Modifier.weight(1f)) {
+            }
+            // Garis dasar hijau redup diam.
+            drawPath(
+                path, bright.copy(alpha = 0.35f),
+                style = Stroke(width = stroke)
+            )
+            // Segmen hijau terang bergerak cepat
+            // mengelilingi teks.
+            val measure = PathMeasure()
+            measure.setPath(path, false)
+            val length = measure.length
+            if (length > 0f) {
+                val segment = Path()
+                val start = phase * length
+                val segLen = length * 0.35f
+                if (start + segLen <= length) {
+                    measure.getSegment(start, start + segLen, segment, true)
+                } else {
+                    measure.getSegment(start, length, segment, true)
+                    val rest = Path()
+                    measure.getSegment(
+                        0f, start + segLen - length, rest, true
+                    )
+                    segment.addPath(rest)
+                }
+                drawPath(
+                    segment, bright,
+                    style = Stroke(
+                        width = stroke,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
+                )
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(
+                horizontal = 10.dp, vertical = 5.dp
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+                    .border(1.dp, LuwakTokens.White, CircleShape)
+            )
             Text(
                 text = state.statusText,
                 color = LuwakTokens.White,
-                fontSize = 16.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Black,
-                // Font besar: membungkus maks 2 baris,
-                // ellipsis jelas bila tetap tidak muat
-                // (point 15), tidak terpotong diam-diam.
-                maxLines = 2,
-                softWrap = true,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
