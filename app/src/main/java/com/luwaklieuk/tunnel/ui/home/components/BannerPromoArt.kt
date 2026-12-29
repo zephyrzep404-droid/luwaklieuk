@@ -188,7 +188,7 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
                 logoSize = logoSize,
                 ringRadii = listOf(
                     stageSize * 0.424f, stageSize * 0.444f,
-                    stageSize * 0.464f, stageSize * 0.484f
+                    stageSize * 0.464f
                 ),
                 variant = RingLogoVariant.C,
                 animate = animate

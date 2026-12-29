@@ -50,7 +50,9 @@ enum class RingLogoVariant { B, C }
  * (dalam 12 detik searah jarum jam, tengah 18 detik
  * berlawanan, luar 24 detik searah jarum jam).
  * Varian B = tiga ring full emas (splash).
- * Varian C = ring tengah aksen merah-cyan (banner).
+ * Varian C = ring tengah aksen merah-cyan (banner),
+ * tiga ring sama seperti semula, hanya putaran
+ * dipercepat sedikit: 9/14/19 detik (v0.3.26).
  * TANPA warna tambahan/glow mata, TANPA bintang,
  * TANPA kilau putih berjalan, TANPA garis kecil.
  * Fase dibaca di Canvas saja.
@@ -73,21 +75,15 @@ fun RingLogoArt(
     val middle: State<Float> = if (animate) {
         val tr = rememberInfiniteTransition(label = "ringTengah")
         tr.animateFloat(0.9028f, 1.9028f, infiniteRepeatable(
-            tween(if (variant == RingLogoVariant.C) 13000 else 18000, easing = LinearEasing), RepeatMode.Restart),
+            tween(if (variant == RingLogoVariant.C) 14000 else 18000, easing = LinearEasing), RepeatMode.Restart),
             label = "ringTengahPhase")
     } else remember { mutableFloatStateOf(0.9028f) }
     val outer: State<Float> = if (animate) {
         val tr = rememberInfiniteTransition(label = "ringLuar")
         tr.animateFloat(0.8472f, 1.8472f, infiniteRepeatable(
-            tween(if (variant == RingLogoVariant.C) 17000 else 24000, easing = LinearEasing), RepeatMode.Restart),
+            tween(if (variant == RingLogoVariant.C) 19000 else 24000, easing = LinearEasing), RepeatMode.Restart),
             label = "ringLuarPhase")
     } else remember { mutableFloatStateOf(0.8472f) }
-    val fourth: State<Float> = if (animate) {
-        val tr = rememberInfiniteTransition(label = "ringKeempat")
-        tr.animateFloat(0.80f, 1.80f, infiniteRepeatable(
-            tween(21000, easing = LinearEasing), RepeatMode.Restart),
-            label = "ringKeempatPhase")
-    } else remember { mutableFloatStateOf(0.80f) }
     val scale = stageSize / 372.dp
 
     Box(modifier.size(stageSize), contentAlignment = Alignment.Center) {
@@ -134,15 +130,6 @@ fun RingLogoArt(
             arc(ringRadii[2], a3, 79.2f, goldC, 3f)
             arc(ringRadii[2], a3 + 118.8f, 79.2f, goldC, 3f)
             arc(ringRadii[2], a3 + 237.6f, 79.2f, goldC, 3f)
-            // v0.3.25 banner: ring keempat cyan
-            // berlawanan arah 21 detik (mock conk).
-            if (ringRadii.size > 3) {
-                val a4 = -fourth.value * 360f
-                arc(ringRadii[3], a4, 64.8f,
-                    Color(0xFF22D3EE).copy(alpha = 0.65f), 2.5f)
-                arc(ringRadii[3], a4 + 180f, 36f,
-                    Color(0xFF22D3EE).copy(alpha = 0.65f), 2.5f)
-            }
         }
     }
 }

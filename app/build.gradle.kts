@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 325
-        versionName = "0.3.25" // drawer 65 + banner ring 4
+        versionCode = 326
+        versionName = "0.3.26" // ring banner 3 semula, putaran 9/14/19
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
