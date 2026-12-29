@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -103,11 +101,10 @@ fun LuwakDrawerContent(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .fillMaxWidth(0.78f)
-            .widthIn(max = 292.dp)
+            .fillMaxWidth(0.5f)
             .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 10.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
         // Header drawer 0.2.1 (mock koreksi v0.2.0):
         // logo diperbesar pindah ke KANAN, teks kiri
@@ -122,7 +119,7 @@ fun LuwakDrawerContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     tr("LUWAKLIEUK"),
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
                     letterSpacing = 1.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = LuwakTokens.Gold,
@@ -133,7 +130,7 @@ fun LuwakDrawerContent(
                 Text(
                     tr("VPN TUNNELING"),
                     fontSize = 10.sp,
-                    letterSpacing = 5.sp,
+                    letterSpacing = 3.sp,
                     color = LuwakTokens.Cyan,
                     maxLines = 1,
                     softWrap = false,
@@ -158,7 +155,7 @@ fun LuwakDrawerContent(
                 Spacer(Modifier.height(3.dp))
                 Text(
                     tr("2026 © aconk&bhod team"),
-                    fontSize = 11.5.sp,
+                    fontSize = 10.sp,
                     color = LuwakTokens.White,
                     maxLines = 1,
                     softWrap = false,
@@ -187,20 +184,6 @@ fun LuwakDrawerContent(
                         )
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            Image(
-                painter = painterResource(R.drawable.luwak_logo),
-                contentDescription = tr("Logo Luwaklieuk"),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .border(
-                        2.5.dp,
-                        LuwakTokens.Gold,
-                        CircleShape
-                    )
-            )
         }
         Spacer(Modifier.height(5.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
@@ -223,11 +206,11 @@ fun LuwakDrawerContent(
                         "edit, mode beda = buat baru"
                 }
             ),
-            color = LuwakTokens.Muted, fontSize = 11.sp,
+            color = LuwakTokens.Muted, fontSize = 10.sp,
             modifier = Modifier.padding(start = 2.dp, top = 4.dp, bottom = 6.dp)
         )
         DrawerSectionTitle("TAMBAH KONFIG")
-        DrawerConfigButton("Tempel Link / Akun / JSON", 40, true) {
+        DrawerConfigButton("Tempel Link / JSON", 36, true) {
             onConfigAction("paste")
         }
         Spacer(Modifier.height(5.dp))
@@ -235,10 +218,10 @@ fun LuwakDrawerContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            DrawerConfigButton("Impor File", 38, false, Modifier.weight(1f)) {
+            DrawerConfigButton("Impor", 34, false, Modifier.weight(1f)) {
                 onConfigAction("import")
             }
-            DrawerConfigButton("Manual", 38, false, Modifier.weight(1f)) {
+            DrawerConfigButton("Manual", 34, false, Modifier.weight(1f)) {
                 onConfigAction("manual")
             }
         }
@@ -247,28 +230,28 @@ fun LuwakDrawerContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            DrawerConfigButton("Pindai QR", 38, false, Modifier.weight(1f)) {
+            DrawerConfigButton("QR", 34, false, Modifier.weight(1f)) {
                 onConfigAction("scan")
             }
-            DrawerConfigButton("QR dari Gambar", 38, false, Modifier.weight(1f)) {
+            DrawerConfigButton("QR Gambar", 34, false, Modifier.weight(1f)) {
                 onConfigAction("qrimage")
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(5.dp))
         DrawerSectionTitle("BAGIKAN · CADANGAN")
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            DrawerConfigButton("Ekspor / QR", 38, false, Modifier.weight(1f)) {
+            DrawerConfigButton("Ekspor / QR", 34, false, Modifier.weight(1f)) {
                 onConfigAction("export")
             }
-            DrawerConfigButton("Pulihkan", 38, false, Modifier.weight(1f)) {
+            DrawerConfigButton("Pulihkan", 34, false, Modifier.weight(1f)) {
                 onConfigAction("restore")
             }
         }
         Spacer(Modifier.height(5.dp))
-        DrawerConfigButton("Cadangkan Semua", 38, false) {
+        DrawerConfigButton("Cadangkan Semua", 34, false) {
             onConfigAction("backup")
         }
         // 0.2.74: TENTANG dobel dihapus dari drawer;
@@ -308,7 +291,7 @@ private fun DrawerConfigButton(
         Text(
             tr(label),
             color = LuwakTokens.White,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
@@ -356,7 +339,7 @@ private fun DrawerModeGrid(
                             // chip sama tinggi 52dp (font
                             // sangat besar boleh tumbuh),
                             // nama satu baris sejajar.
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = 34.dp)
                             .alpha(if (modeLocked) 0.55f else 1f)
                             .clip(RoundedCornerShape(LuwakTokens.FieldRadius))
                             .background(
@@ -389,7 +372,7 @@ private fun DrawerModeGrid(
                             painter = painterResource(R.drawable.luwak_logo),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(14.dp)
                                 .clip(CircleShape)
                                 .border(1.dp, LuwakTokens.Gold, CircleShape)
                         )
@@ -403,7 +386,7 @@ private fun DrawerModeGrid(
                             // pengaman HP/font sangat besar.
                             tr(mode.drawerLabel()),
                             color = LuwakTokens.White,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
@@ -433,10 +416,10 @@ private fun DrawerModeGrid(
 }
 
 private fun TunnelMode.drawerLabel(): String = when (this) {
-    TunnelMode.SSH_DIRECT -> "SSH Direct"
-    TunnelMode.SSH_WEBSOCKET -> "SSH Websocket"
-    TunnelMode.SSH_SSL_TLS -> "SSH SSL/TLS"
-    TunnelMode.SSH_PAYLOAD -> "SSH Payload"
+    TunnelMode.SSH_DIRECT -> "Direct"
+    TunnelMode.SSH_WEBSOCKET -> "Websocket"
+    TunnelMode.SSH_SSL_TLS -> "SSL/TLS"
+    TunnelMode.SSH_PAYLOAD -> "Payload"
     TunnelMode.V2RAY -> "V2Ray"
     TunnelMode.SLOW_DNS -> "SlowDNS"
     TunnelMode.OPEN_VPN -> "OpenVPN"

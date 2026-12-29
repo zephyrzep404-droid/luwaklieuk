@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 322
-        versionName = "0.3.22" // OpenVPN backend TLS OpenSSL
+        versionCode = 323
+        versionName = "0.3.23" // drawer setengah + diet launcher
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -605,6 +605,15 @@ val decodeLogoResources by tasks.registering {
             // sepasang ada, .png.b64 lama dilewati supaya tidak
             // ada resource dobel; file PNG lama tetap di repo
             // sebagai sumber asli, tidak masuk APK.
+            // Diet v0.3.23: launcher mdpi/hdpi/xhdpi
+            // dilewati; Android menskala xxhdpi/xxxhdpi
+            // ke bawah, tampilan sama, hemat terukur.
+            .filter {
+                !(it.parentFile.name in setOf(
+                    "mipmap-mdpi", "mipmap-hdpi",
+                    "mipmap-xhdpi"
+                ) && it.name.endsWith(".webp.b64"))
+            }
             .filter {
                 !it.name.endsWith(".png.b64") ||
                     !File(
