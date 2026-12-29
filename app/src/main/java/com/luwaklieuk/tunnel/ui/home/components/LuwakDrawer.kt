@@ -102,7 +102,7 @@ fun LuwakDrawerContent(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .fillMaxWidth(0.60f)
+            .fillMaxWidth(0.65f)
             .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 8.dp)
@@ -236,7 +236,7 @@ fun LuwakDrawerContent(
             DrawerConfigButton("Impor", 34, false, Modifier.weight(1f)) {
                 onConfigAction("import")
             }
-            DrawerConfigButton("Manual", 34, false, Modifier.weight(1f)) {
+            DrawerConfigButton("Edit Manual", 34, false, Modifier.weight(1f)) {
                 onConfigAction("manual")
             }
         }
@@ -433,7 +433,7 @@ private fun DrawerModeGrid(
 private fun TunnelMode.drawerLabel(): String = when (this) {
     TunnelMode.SSH_DIRECT -> "Direct"
     TunnelMode.SSH_WEBSOCKET -> "Websocket"
-    TunnelMode.SSH_SSL_TLS -> "SSL/TLS"
+    TunnelMode.SSH_SSL_TLS -> "SSL/TLS SNI"
     TunnelMode.SSH_PAYLOAD -> "Payload"
     TunnelMode.V2RAY -> "V2Ray"
     TunnelMode.SLOW_DNS -> "SlowDNS"

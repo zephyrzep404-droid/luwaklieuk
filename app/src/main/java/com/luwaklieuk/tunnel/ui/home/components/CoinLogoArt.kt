@@ -67,21 +67,27 @@ fun RingLogoArt(
     val inner: State<Float> = if (animate) {
         val tr = rememberInfiniteTransition(label = "ringDalam")
         tr.animateFloat(0.95f, 1.95f, infiniteRepeatable(
-            tween(12000, easing = LinearEasing), RepeatMode.Restart),
+            tween(if (variant == RingLogoVariant.C) 9000 else 12000, easing = LinearEasing), RepeatMode.Restart),
             label = "ringDalamPhase")
     } else remember { mutableFloatStateOf(0.95f) }
     val middle: State<Float> = if (animate) {
         val tr = rememberInfiniteTransition(label = "ringTengah")
         tr.animateFloat(0.9028f, 1.9028f, infiniteRepeatable(
-            tween(18000, easing = LinearEasing), RepeatMode.Restart),
+            tween(if (variant == RingLogoVariant.C) 13000 else 18000, easing = LinearEasing), RepeatMode.Restart),
             label = "ringTengahPhase")
     } else remember { mutableFloatStateOf(0.9028f) }
     val outer: State<Float> = if (animate) {
         val tr = rememberInfiniteTransition(label = "ringLuar")
         tr.animateFloat(0.8472f, 1.8472f, infiniteRepeatable(
-            tween(24000, easing = LinearEasing), RepeatMode.Restart),
+            tween(if (variant == RingLogoVariant.C) 17000 else 24000, easing = LinearEasing), RepeatMode.Restart),
             label = "ringLuarPhase")
     } else remember { mutableFloatStateOf(0.8472f) }
+    val fourth: State<Float> = if (animate) {
+        val tr = rememberInfiniteTransition(label = "ringKeempat")
+        tr.animateFloat(0.80f, 1.80f, infiniteRepeatable(
+            tween(21000, easing = LinearEasing), RepeatMode.Restart),
+            label = "ringKeempatPhase")
+    } else remember { mutableFloatStateOf(0.80f) }
     val scale = stageSize / 372.dp
 
     Box(modifier.size(stageSize), contentAlignment = Alignment.Center) {
@@ -128,6 +134,15 @@ fun RingLogoArt(
             arc(ringRadii[2], a3, 79.2f, goldC, 3f)
             arc(ringRadii[2], a3 + 118.8f, 79.2f, goldC, 3f)
             arc(ringRadii[2], a3 + 237.6f, 79.2f, goldC, 3f)
+            // v0.3.25 banner: ring keempat cyan
+            // berlawanan arah 21 detik (mock conk).
+            if (ringRadii.size > 3) {
+                val a4 = -fourth.value * 360f
+                arc(ringRadii[3], a4, 64.8f,
+                    Color(0xFF22D3EE).copy(alpha = 0.65f), 2.5f)
+                arc(ringRadii[3], a4 + 180f, 36f,
+                    Color(0xFF22D3EE).copy(alpha = 0.65f), 2.5f)
+            }
         }
     }
 }
