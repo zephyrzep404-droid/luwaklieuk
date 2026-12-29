@@ -10,6 +10,7 @@ import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
 import com.luwaklieuk.tunnel.core.config.RemoteProxy
+import com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
 import org.json.JSONObject
 
@@ -605,7 +606,9 @@ class DarkTunnelImporter : ConfigImporter {
             v2raySecurity = v2?.security ?: "auto",
             v2rayFlow = v2?.flow ?: "",
             v2rayPassword = v2?.password ?: "",
-            v2rayMethod = v2?.method ?: "aes-128-gcm",
+            v2rayMethod = ShadowsocksMethod.normalize(
+                v2?.method ?: "aes-128-gcm"
+            ),
             v2rayPath = v2?.path ?: "",
             v2rayHost = v2?.host ?: "",
             v2rayServiceName = v2?.serviceName ?: "",

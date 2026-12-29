@@ -7,6 +7,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
+import com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -503,7 +504,9 @@ object SingBoxJsonImporter {
                     v2rayTransport = V2RayTransport.RAW,
                     v2rayTls = false,
                     v2rayPassword = password,
-                    v2rayMethod = method.ifBlank { "aes-128-gcm" },
+                    v2rayMethod = ShadowsocksMethod.normalize(
+                        method.ifBlank { "aes-128-gcm" }
+                    ),
                     ssPlugin = ssPlugin,
                     importNote = when {
                         ssPlugin.isNotBlank() ->

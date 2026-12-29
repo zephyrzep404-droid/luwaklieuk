@@ -263,7 +263,8 @@ data class ConfigDraft(
             v2raySecurity = config.v2raySecurity,
             v2rayFlow = config.v2rayFlow,
             v2rayPassword = config.v2rayPassword,
-            v2rayMethod = config.v2rayMethod,
+            v2rayMethod = com.luwaklieuk.tunnel.core.config
+                .ShadowsocksMethod.normalize(config.v2rayMethod),
             v2rayPath = config.v2rayPath,
             v2rayHost = config.v2rayHost,
             v2rayServiceName = config.v2rayServiceName,
@@ -386,7 +387,8 @@ private fun validateShadowsocksDraft(
     if (draft.v2rayMethod.isBlank()) {
         return DraftValidationError("ssMethod", "Method Shadowsocks tidak boleh kosong (mis. aes-128-gcm).")
     }
-    if (draft.v2rayMethod.trim().lowercase() !in
+    if (com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
+            .normalize(draft.v2rayMethod) !in
         V2RayConfigBuilder.SUPPORTED_SS_METHODS &&
         !com.luwaklieuk.tunnel.core.ss.LegacyShadowsocks
             .isLegacy(draft.v2rayMethod)
@@ -984,7 +986,8 @@ fun draftToConfig(draft: ConfigDraft, base: LuwakConfig?): LuwakConfig {
             draft.mode == TunnelMode.HYSTERIA2 -> draft.hysteriaAuth
             else -> draft.v2rayPassword
         },
-        v2rayMethod = draft.v2rayMethod.trim(),
+        v2rayMethod = com.luwaklieuk.tunnel.core.config
+            .ShadowsocksMethod.normalize(draft.v2rayMethod),
         v2rayPath = draft.v2rayPath.trim(),
         v2rayHost = draft.v2rayHost.trim(),
         v2rayServiceName = draft.v2rayServiceName.trim(),

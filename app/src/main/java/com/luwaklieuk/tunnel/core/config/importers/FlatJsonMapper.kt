@@ -9,6 +9,7 @@ import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.config.ConfigFormat
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.RemoteProxy
+import com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -719,7 +720,9 @@ internal object FlatJsonMapper {
             v2rayFlow = v2?.flow ?: "",
             v2rayPassword = v2?.password?.ifBlank { password }
                 ?: password,
-            v2rayMethod = v2?.method ?: method.ifBlank { "aes-128-gcm" },
+            v2rayMethod = ShadowsocksMethod.normalize(
+                v2?.method ?: method.ifBlank { "aes-128-gcm" }
+            ),
             v2rayPath = v2?.path ?: "",
             v2rayHost = v2Host,
             v2rayServiceName = v2?.serviceName ?: "",

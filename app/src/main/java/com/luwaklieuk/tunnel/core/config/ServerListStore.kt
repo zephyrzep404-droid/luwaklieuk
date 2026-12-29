@@ -697,7 +697,9 @@ object ServerListStore {
                 v2raySecurity = obj.optString("v2ray_security", "auto"),
                 v2rayFlow = obj.optString("v2ray_flow"),
                 v2rayPassword = obj.optString("v2ray_password"),
-                v2rayMethod = obj.optString("v2ray_method", "aes-128-gcm"),
+                v2rayMethod = ShadowsocksMethod.normalize(
+                    obj.optString("v2ray_method", "aes-128-gcm")
+                ),
                 v2rayPath = obj.optString("v2ray_path"),
                 v2rayHost = obj.optString("v2ray_host"),
                 v2rayServiceName = obj.optString("v2ray_service_name"),

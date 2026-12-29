@@ -6,6 +6,7 @@ import com.luwaklieuk.tunnel.core.TunnelMode
 import com.luwaklieuk.tunnel.core.V2RayTransport
 import com.luwaklieuk.tunnel.core.ss.LegacyShadowsocks
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -105,7 +106,7 @@ object V2RayConfigBuilder {
                         "Xray tidak menjalankan plugin; plugin obfs " +
                         "jalan di mode Shadowsocks standalone jalur " +
                         "legacy cipher stream."
-                } else if (config.v2rayMethod.trim().lowercase() !in
+                } else if (ShadowsocksMethod.normalize(config.v2rayMethod) !in
                     SUPPORTED_SS_METHODS
                 ) {
                     return "Metode Shadowsocks '${config.v2rayMethod}' tidak " +
@@ -376,7 +377,10 @@ object V2RayConfigBuilder {
                 val server = JSONObject()
                 server.put("address", config.serverHost)
                 server.put("port", config.serverPort)
-                server.put("method", config.v2rayMethod)
+                server.put(
+                    "method",
+                    ShadowsocksMethod.normalize(config.v2rayMethod)
+                )
                 server.put("password", config.v2rayPassword)
                 // UoT: UDP lewat TCP — perlu karena trafik UDP dari
                 // hev masuk lewat SOCKS, dan SS tanpa UoT tidak bisa

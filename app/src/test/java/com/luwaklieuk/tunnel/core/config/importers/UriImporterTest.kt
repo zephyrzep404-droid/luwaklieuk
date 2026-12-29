@@ -139,7 +139,7 @@ class UriImporterTest {
                 .encodeToByteArray()
         )
         val config = success("ss://$authority#Legacy").config
-        assertEquals("chacha20-ietf-poly1305", config.v2rayMethod)
+        assertEquals("chacha20-poly1305", config.v2rayMethod)
         assertEquals("ss.example.com", config.serverHost)
         assertEquals(443, config.serverPort)
     }

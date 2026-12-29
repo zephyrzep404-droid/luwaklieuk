@@ -5,6 +5,7 @@ import com.luwaklieuk.tunnel.core.LogLine
 import com.luwaklieuk.tunnel.core.V2RayProtocol
 import android.content.Context
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
+import com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
 import com.luwaklieuk.tunnel.core.config.SlowDnsV2Ray
 import com.luwaklieuk.tunnel.core.net.ConnectivityTest
 import com.luwaklieuk.tunnel.core.v2ray.RawV2rayJson
@@ -917,6 +918,7 @@ class ShadowsocksEngine : XrayCoreEngine() {
     }
 
     override fun prepare(config: LuwakConfig): LuwakConfig = config.copy(
+        v2rayMethod = ShadowsocksMethod.normalize(config.v2rayMethod),
         v2rayProtocol = V2RayProtocol.SHADOWSOCKS,
         v2rayTls = false,
         v2rayReality = false,
@@ -924,7 +926,7 @@ class ShadowsocksEngine : XrayCoreEngine() {
     )
 
     override fun modeLog(config: LuwakConfig): String =
-        "Shadowsocks: ${config.v2rayMethod} • " +
+        "Shadowsocks: ${ShadowsocksMethod.normalize(config.v2rayMethod)} • " +
             "${config.serverHost}:${config.serverPort} • UDP via UoT"
 }
 

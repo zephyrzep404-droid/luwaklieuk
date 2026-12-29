@@ -27,6 +27,7 @@ import com.luwaklieuk.tunnel.core.mode.TunnelLogBus
 import com.luwaklieuk.tunnel.core.net.PublicIpInfo
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 import com.luwaklieuk.tunnel.core.config.ServerListStore
+import com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
 import com.luwaklieuk.tunnel.core.tools.LoadBalanceStore
 import com.luwaklieuk.tunnel.core.tools.LoadBalanceStrategy
 import com.luwaklieuk.tunnel.core.tools.loadBalancePrimaryIsA
@@ -257,7 +258,8 @@ class HomeViewModel(application: Application) :
                                 ""
                             }
                     }
-                    TunnelMode.SHADOWSOCKS -> config.v2rayMethod
+                    TunnelMode.SHADOWSOCKS ->
+                        ShadowsocksMethod.normalize(config.v2rayMethod)
                     TunnelMode.WIREGUARD -> config.wireguardAddress.ifBlank { "10.0.0.2/32" }
                     TunnelMode.SLOW_DNS -> config.dnsttServerName.ifBlank { "—" }
                     TunnelMode.OPEN_VPN ->

@@ -8,6 +8,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.ServerListStore
+import com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
 import org.json.JSONObject
 
 /**
@@ -625,7 +626,9 @@ class UriImporter : ConfigImporter {
                 v2rayTransport = V2RayTransport.RAW,
                 v2rayTls = false,
                 v2rayPassword = password,
-                v2rayMethod = method.ifBlank { "aes-128-gcm" },
+                v2rayMethod = ShadowsocksMethod.normalize(
+                    method.ifBlank { "aes-128-gcm" }
+                ),
                 ssPlugin = pluginValue,
                 sourceFormat = ConfigFormat.URI_LINK,
                 sourceFileName = fileName,

@@ -11,6 +11,7 @@ import com.luwaklieuk.tunnel.core.config.ConfigImporter
 import com.luwaklieuk.tunnel.core.config.ImportResult
 import com.luwaklieuk.tunnel.core.config.LuwakConfig
 import com.luwaklieuk.tunnel.core.config.OpenVpn
+import com.luwaklieuk.tunnel.core.config.ShadowsocksMethod
 import org.json.JSONObject
 
 /**
@@ -138,7 +139,9 @@ class LuwakImporter : ConfigImporter {
                 // (fallback engine + editor lama).
                 v2rayPassword = (v2?.password ?: "")
                     .ifBlank { v2?.hysteriaAuth ?: "" },
-                v2rayMethod = v2?.method ?: "aes-128-gcm",
+                v2rayMethod = ShadowsocksMethod.normalize(
+                v2?.method ?: "aes-128-gcm"
+            ),
                 v2rayPath = v2?.path ?: "",
                 v2rayHost = v2?.host ?: "",
                 v2rayServiceName = v2?.serviceName ?: "",

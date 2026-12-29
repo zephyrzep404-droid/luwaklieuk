@@ -226,9 +226,9 @@ fun LuwakConfig.jalurTerpilih(): JalurTerpilih = when (mode) {
     TunnelMode.SHADOWSOCKS -> JalurTerpilih(
         modeText = mode.label,
         layersText = if (ssPlugin.isNotBlank()) {
-            "$v2rayMethod + obfs"
+            "${ShadowsocksMethod.normalize(v2rayMethod)} + obfs"
         } else {
-            v2rayMethod
+            ShadowsocksMethod.normalize(v2rayMethod)
         },
         protocolBadge = "TCP",
         engineReady = true
