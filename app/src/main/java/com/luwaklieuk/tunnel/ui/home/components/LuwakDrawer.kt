@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -119,7 +120,7 @@ fun LuwakDrawerContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     tr("LUWAKLIEUK"),
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     letterSpacing = 1.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = LuwakTokens.Gold,
@@ -184,6 +185,20 @@ fun LuwakDrawerContent(
                         )
                 )
             }
+            Spacer(Modifier.width(6.dp))
+            Image(
+                painter = painterResource(R.drawable.luwak_logo),
+                contentDescription = tr("Logo Luwaklieuk"),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .border(
+                        2.dp,
+                        LuwakTokens.Gold,
+                        CircleShape
+                    )
+            )
         }
         Spacer(Modifier.height(5.dp))
         HorizontalDivider(color = LuwakTokens.CardBorder)
