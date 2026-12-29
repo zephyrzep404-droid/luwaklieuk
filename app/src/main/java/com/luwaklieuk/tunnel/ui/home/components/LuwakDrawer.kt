@@ -102,7 +102,7 @@ fun LuwakDrawerContent(
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .fillMaxWidth(0.65f)
+            .fillMaxWidth(0.70f)
             .background(LuwakTokens.Card)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 8.dp)
@@ -191,7 +191,7 @@ fun LuwakDrawerContent(
                 contentDescription = tr("Logo Luwaklieuk"),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(65.dp)
                     .clip(CircleShape)
                     .border(
                         2.dp,
@@ -434,7 +434,7 @@ private fun TunnelMode.drawerLabel(): String = when (this) {
     TunnelMode.SSH_DIRECT -> "Direct"
     TunnelMode.SSH_WEBSOCKET -> "Websocket"
     TunnelMode.SSH_SSL_TLS -> "SSL/TLS SNI"
-    TunnelMode.SSH_PAYLOAD -> "Payload"
+    TunnelMode.SSH_PAYLOAD -> "SSH Payload"
     TunnelMode.V2RAY -> "V2Ray"
     TunnelMode.SLOW_DNS -> "SlowDNS"
     TunnelMode.OPEN_VPN -> "OpenVPN"
