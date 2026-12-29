@@ -62,6 +62,28 @@ class OpenVpnDiagnosticsTest {
     }
 
     @Test
+    fun `alamat jaringan TUN IPv4 dummy`() {
+        assertEquals(
+            "10.8.0.0",
+            OpenVpnDiagnostics.networkAddressV4("10.8.0.2", 30)
+        )
+        assertEquals(
+            "10.8.0.0",
+            OpenVpnDiagnostics.networkAddressV4("10.8.0.2", 24)
+        )
+        assertEquals(
+            "0.0.0.0",
+            OpenVpnDiagnostics.networkAddressV4("10.8.0.2", 0)
+        )
+        assertNull(
+            OpenVpnDiagnostics.networkAddressV4("bukan-ip", 24)
+        )
+        assertNull(
+            OpenVpnDiagnostics.networkAddressV4("10.8.0.2", 33)
+        )
+    }
+
+    @Test
     fun `belum ada paket server disebut jujur`() {
         val line = OpenVpnDiagnostics.statsLine(
             0, 0, 0, 0,

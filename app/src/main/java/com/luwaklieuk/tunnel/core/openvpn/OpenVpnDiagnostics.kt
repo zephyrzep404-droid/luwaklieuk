@@ -15,6 +15,31 @@ object OpenVpnDiagnostics {
     private val pingRestartOption =
         Regex("""\[ping-restart]\s+(\d+)""")
 
+    /**
+     * Alamat jaringan IPv4 dari alamat TUN + prefix, untuk
+     * route subnet di Builder (referensi resmi menambah
+     * route ini di tun_builder_add_address; kita dulu
+     * tidak). Null bila alamat/prefix tidak valid.
+     */
+    fun networkAddressV4(address: String, prefix: Int): String? {
+        if (prefix !in 0..32) return null
+        val parts = address.split(".")
+        if (parts.size != 4) return null
+        var value = 0L
+        for (part in parts) {
+            val octet = part.toIntOrNull() ?: return null
+            if (octet !in 0..255) return null
+            value = (value shl 8) or octet.toLong()
+        }
+        val mask = if (prefix == 0) 0L else {
+            (0xFFFFFFFFL shl (32 - prefix)) and 0xFFFFFFFFL
+        }
+        val network = value and mask
+        return listOf(24, 16, 8, 0).joinToString(".") {
+            ((network shr it) and 0xFF).toString()
+        }
+    }
+
     /** Nilai ping push (detik) dari baris OPTIONS core. */
     fun pingPushSec(line: String): Int? =
         pingOption.find(line)?.groupValues?.get(1)?.toIntOrNull()

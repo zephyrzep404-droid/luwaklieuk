@@ -60,6 +60,7 @@ import com.luwaklieuk.tunnel.widget.LuwakWidgetProvider
 import com.luwaklieuk.tunnel.core.ssh.SshTunnelEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnEngine
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnHostProvider
+import com.luwaklieuk.tunnel.core.openvpn.OpenVpnDiagnostics
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnRouteGate
 import com.luwaklieuk.tunnel.core.openvpn.OpenVpnTunHost
 import java.math.BigInteger
@@ -2406,8 +2407,21 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 val builder = Builder()
                 // Nama sesi VPN seragam (perintah conk).
                 builder.setSession("Luwaklieuk Tunnel")
-                for ((address, prefix, _) in snapshot.addresses) {
+                for ((address, prefix, ipv6) in snapshot.addresses) {
                     builder.addAddress(address, prefix)
+                    // Referensi resmi menambah route subnet
+                    // alamat TUN IPv4 di add_address; kita
+                    // dulu tidak (bedah struktur 2026-12-29).
+                    if (!ipv6) {
+                        OpenVpnDiagnostics.networkAddressV4(
+                            address, prefix
+                        )?.let { network ->
+                            try {
+                                builder.addRoute(network, prefix)
+                            } catch (_: Exception) {
+                            }
+                        }
+                    }
                 }
                 var routeCount = 0
                 for ((address, prefix, _) in snapshot.routes) {
@@ -2483,21 +2497,30 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         )
                     }
                 }
-                // Core tidak pernah push MTU (tun-mtu profil
-                // 1500, link-mtu 1557): Builder 1500 membuat
-                // paket terenkapsulasi melebihi path MTU dan
-                // terfragmentasi di jaringan seluler. Default
-                // 1400 memberi ruang overhead OpenVPN.
-                builder.setMtu(
-                    if (snapshot.mtu > 0) snapshot.mtu else 1400
-                )
-                builder.setBlocking(false)
+                // MTU hanya dari push core, seperti referensi
+                // resmi (bedah struktur 2026-12-29): tanpa
+                // push, Builder memakai default-nya sendiri.
+                // Paksa 1400 v0.3.18 tidak menyembuhkan TUN
+                // masuk 0 dan menyimpang dari referensi.
+                if (snapshot.mtu > 0) {
+                    builder.setMtu(snapshot.mtu)
+                }
                 applyAllowFamily(builder, snapshot)
                 applyProxy(builder, snapshot)
                 applySplitToBuilder(builder, split, onLog)
                 // Blocking TIDAK diaktifkan: fd TUN non-blocking
                 // (default Builder) yang diharapkan loop async
-                // core OpenVPN3.
+                // core OpenVPN3; referensi resmi juga tidak
+                // memanggil setBlocking.
+                // TUN pemblokir kill switch ditutup SEBELUM
+                // establish ini, bukan sesudah CONNECTED di
+                // markConnected: referensi resmi hanya punya
+                // satu interface VPN. Menutup fd interface
+                // lama sesudah interface baru naik diduga
+                // membongkar jalur paket masuk di sebagian
+                // perangkat (bukti HP: TUN keluar naik, TUN
+                // masuk 0 terus, 2026-12-29).
+                closeKillSwitchFd()
                 val pfd = builder.establish()
                 if (pfd == null) {
                     onLog(
@@ -2526,8 +2549,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                             if (snapshot.mtu > 0) {
                                 "${snapshot.mtu} (push core)"
                             } else {
-                                "1400 (core tidak set MTU; " +
-                                    "ruang overhead enkapsulasi)"
+                                "default Builder (core " +
+                                    "tidak push MTU)"
                             },
                         LogKind.CYAN
                     )
