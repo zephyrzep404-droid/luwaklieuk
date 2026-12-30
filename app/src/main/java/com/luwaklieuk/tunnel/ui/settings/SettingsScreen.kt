@@ -122,7 +122,10 @@ fun SettingsScreen(
         mutableStateOf(AppSettingsStore.readNotificationVoice(context))
     }
     var showVoiceDialog by remember { mutableStateOf(false) }
-    var showPrayerPreview by remember { mutableStateOf(false) }
+    var previewExpanded by remember { mutableStateOf(false) }
+    var playingPrayer by remember {
+        mutableStateOf<Prayer?>(null) }
+    var playingPhase by remember { mutableStateOf(15) }
     var prayerOn by remember {
         mutableStateOf(
             AppSettingsStore.readPrayerReminderEnabled(context)
@@ -334,11 +337,85 @@ subtitle = null,
             SettingsNavRow(
                 icon = LuwakIcons.Notifications,
                 label = "Dengar pengingat shalat",
-                subtitle = "Tes suara lengkap 15 & 10 menit " +
-                    "tiap waktu, tanpa tunggu adzan.",
+                subtitle = "Tes suara lengkap tanpa tunggu adzan.",
                 value = null,
-                onClick = { showPrayerPreview = true }
+                trailing = if (previewExpanded) "▴" else "▾",
+                onClick = { previewExpanded = !previewExpanded }
             )
+            if (previewExpanded) {
+                Text(
+                    "Teng-tong + suara cowok, 15 & 10 menit",
+                    color = LuwakTokens.Cyan,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(
+                        start = 30.dp, top = 4.dp, bottom = 4.dp)
+                )
+                Prayer.entries.forEach { prayer ->
+                    val playing = playingPrayer == prayer
+                    Row(
+                        verticalAlignment =
+                            Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(start = 30.dp)
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                prayer.label,
+                                color = if (playing)
+                                    LuwakTokens.Green
+                                else LuwakTokens.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                if (playing)
+                                    "Memutar $playingPhase menit…"
+                                else "Suara lengkap",
+                                color = if (playing)
+                                    LuwakTokens.Green
+                                else LuwakTokens.Muted,
+                                fontSize = 12.sp
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                if (playing) {
+                                    NotificationSound
+                                        .stopPrayerPreview()
+                                    playingPrayer = null
+                                } else {
+                                    playingPrayer = prayer
+                                    NotificationSound
+                                        .playPrayerPreview(
+                                            context, prayer,
+                                            onPhase = {
+                                                playingPhase = it
+                                            },
+                                            onDone = {
+                                                if (playingPrayer ==
+                                                    prayer) {
+                                                    playingPrayer =
+                                                        null
+                                                }
+                                            })
+                                }
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                if (playing) "■ Berhenti"
+                                else "▶ Dengar",
+                                color = if (playing)
+                                    LuwakTokens.Green
+                                else LuwakTokens.Cyan
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         SettingsGroup(title = "TENTANG") {
@@ -505,46 +582,6 @@ subtitle = null,
             confirmButton = {
                 TextButton(
                     onClick = { showVoiceDialog = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text(tr("Tutup")) }
-            }
-        )
-    }
-
-    if (showPrayerPreview) {
-        AlertDialog(
-            onDismissRequest = { showPrayerPreview = false },
-            title = { Text(tr("Dengar pengingat shalat")) },
-            text = {
-                Column {
-                    Text(
-                        "Ketuk waktu untuk dengar suara " +
-                            "lengkap 15 lalu 10 menit.",
-                        fontSize = 13.sp
-                    )
-                    Prayer.entries.forEach { prayer ->
-                        TextButton(
-                            onClick = {
-                                showPrayerPreview = false
-                                NotificationSound
-                                    .playPrayerPreview(
-                                        context, prayer)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Text(
-                                prayer.label,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showPrayerPreview = false },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(tr("Tutup")) }
             }

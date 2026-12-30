@@ -21,6 +21,7 @@ object NotificationSound {
     // Referensi kuat: player lokal bisa ter-GC saat receiver
     // selesai, suara kepotong di tengah (bukti HP 0.3.34).
     @Volatile private var activePlayer: MediaPlayer? = null
+    @Volatile private var generation = 0
 
     /** Keputusan murni untuk unit test. */
     fun shouldPlay(
@@ -73,19 +74,37 @@ object NotificationSound {
      * 10 menit untuk satu waktu, tanpa tunggu adzan.
      * Ketuk eksplisit user, jadi tetap bunyi walau
      * pengingat mati / mode senyap. */
-    fun playPrayerPreview(context: Context, prayer: Prayer) {
+    fun playPrayerPreview(
+        context: Context, prayer: Prayer,
+        onPhase: (Int) -> Unit = {},
+        onDone: () -> Unit = {}
+    ) {
+        val gen = ++generation
+        onPhase(15)
         play(context, prayer.rawRes, prayer = true,
-            force = true, onDone = {
+            force = true, gen = gen, onDone = {
+                if (gen != generation) return@play
+                onPhase(10)
                 play(context, prayer.rawRes10, prayer = true,
                     nextRes = prayer.randomClosingRes(),
-                    force = true)
+                    force = true, gen = gen, onDone = {
+                        if (gen == generation) onDone()
+                    })
             })
+    }
+
+    /** Berhenti pratinjau (tombol Berhenti di mock). */
+    fun stopPrayerPreview() {
+        generation++
+        activePlayer?.runCatching { stop() }
+        activePlayer?.runCatching { release() }
+        activePlayer = null
     }
 
     private fun play(
         context: Context, resId: Int, prayer: Boolean = false,
         nextRes: Int = 0, onDone: () -> Unit = {},
-        force: Boolean = false
+        force: Boolean = false, gen: Int = generation
     ) {
         runCatching {
             val audio = context.getSystemService(
@@ -130,7 +149,7 @@ object NotificationSound {
                 if (activePlayer === it) activePlayer = null
                 if (nextRes != 0) {
                     play(context, nextRes, prayer = prayer,
-                        onDone = onDone, force = force)
+                        onDone = onDone, force = force, gen = gen)
                 } else onDone()
             }
             player.setOnErrorListener { mp, _, _ ->
@@ -138,7 +157,7 @@ object NotificationSound {
                 if (activePlayer === mp) activePlayer = null
                 if (nextRes != 0) {
                     play(context, nextRes, prayer = prayer,
-                        onDone = onDone, force = force)
+                        onDone = onDone, force = force, gen = gen)
                 } else onDone()
                 true
             }
