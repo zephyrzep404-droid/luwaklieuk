@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 343
-        versionName = "0.3.43" // splash logo samar + banner acak lambat
+        versionCode = 344
+        versionName = "0.3.44" // banner dominan tegak + diet ID3/metadata
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -299,6 +299,15 @@ android {
             // AAR Xray tidak dipakai (geoip.dat penuh tetap
             // ada); hemat 22.278 byte terkompresi per APK.
             excludes += listOf("assets/geoip-only-cn-private.dat", "**/geoip-only-cn-private.dat")
+            // Diet v0.3.44 aman: metadata library yang
+            // tidak dibaca runtime Android (manifest
+            // OSGi multi-release + file .version
+            // AndroidX/Kotlin untuk tooling). Lisensi
+            // META-INF/LICENSE* tetap dipertahankan.
+            excludes += listOf(
+                "META-INF/versions/**",
+                "META-INF/*.version"
+            )
         }
         jniLibs {
             useLegacyPackaging = true

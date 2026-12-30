@@ -20,10 +20,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,6 +53,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.luwaklieuk.tunnel.R
 
 @Composable
@@ -484,18 +488,28 @@ fun HtmlBannerFrame(
 }
 
 /**
- * v0.3.43 (mock banner acak lambat banyak rumus
- * disetujui conk 2026-12-30): 12 posisi rumus
- * acak-acakan di mana saja di dalam banner (tidak
- * rapih beruntun, tidak masuk logo tengah, tidak
- * keluar banner; posisi sisi tengah hanya rumus
- * pendek), bergantian dari 48 rumus unik semuanya
- * berbeda, tidak ada teks yang sama tampil
- * bersamaan. Tiap rumus muncul membesar perlahan,
- * bertahan, lalu hilang memudar lambat siklus
- * 22-32 detik, sesudah hilang diganti rumus lain.
- * Logo diam, ring berputar (di pemanggil).
+ * v0.3.44 (mock banner dominan tegak disetujui conk
+ * 2026-12-31): rumus biasa tidak miring DOMINAN —
+ * 26 posisi tegak acak-acakan mendekati garis luar
+ * logo dan garis banner/sudut, di luar logo (tidak
+ * masuk/menghalangi logo+ring, perbaikan screenshot
+ * v0.3.43). Yang miring hanya 4 posisi, jarang
+ * muncul (siklus 52-68 detik, terlihat sebentar)
+ * dan saat muncul menimpa rumus tegak di dekatnya.
+ * Bergantian dari 48 rumus unik semuanya berbeda,
+ * tidak ada teks yang sama tampil bersamaan
+ * (pemilih indeks menghindari yang sedang tampil).
+ * Rumus tegak muncul membesar lalu hilang memudar
+ * lambat siklus 22-32 detik. Logo diam, ring
+ * berputar (di pemanggil).
  */
+private data class FormulaSlot(
+    val fx: Float, val fy: Float, val size: Float,
+    val maxLen: Int, val rotation: Float,
+    val duration: Float, val offset: Float,
+    val startIndex: Int
+)
+
 @Composable
 private fun ProfessorBannerFormulas(animate: Boolean) {
     // 48 rumus unik (mock): semua teks berbeda.
@@ -520,101 +534,180 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
         "C(n,r) = n!/r!(n\u2212r)!", "y = mx + c", "f(x) = x\u00B2",
         "g(x) = \u221Ax", "h(x) = 1/x"
     )
-    // 12 posisi acak (pusat teks, fraksi lebar/tinggi
-    // banner, ukuran font sp) sama seperti mock.
+    // 26 posisi tegak + 4 miring (pusat teks fraksi
+    // lebar/tinggi banner, font sp, batas panjang,
+    // rotasi, durasi+offset detik, indeks awal).
+    // Posisi mock disesuaikan geometri banner APK
+    // (panggung 282dp, ring luar diameter 262dp di
+    // tengah kotak 406dp): sisi tengah digeser ke
+    // tepi supaya teks tidak masuk logo/ring.
     val slots = listOf(
-        Triple(0.18f, 0.09f, 12f), Triple(0.55f, 0.06f, 11f),
-        Triple(0.83f, 0.13f, 12.5f), Triple(0.15f, 0.27f, 11f),
-        Triple(0.86f, 0.24f, 11.5f), Triple(0.15f, 0.46f, 11f),
-        Triple(0.86f, 0.50f, 11f), Triple(0.15f, 0.66f, 11.5f),
-        Triple(0.86f, 0.63f, 11f), Triple(0.22f, 0.85f, 12f),
-        Triple(0.50f, 0.93f, 11f), Triple(0.80f, 0.80f, 12.5f)
+        // tegak mendekati garis luar logo
+        FormulaSlot(0.24f, 0.14f, 11.5f, 10, 0f, 24f, 3f, 5),
+        FormulaSlot(0.42f, 0.07f, 14f, 15, 0f, 29f, 17f, 18),
+        FormulaSlot(0.66f, 0.08f, 11.5f, 11, 0f, 22f, 8f, 1),
+        FormulaSlot(0.79f, 0.11f, 14f, 10, 0f, 31f, 21f, 8),
+        FormulaSlot(0.88f, 0.28f, 12.5f, 7, 0f, 26f, 12f, 3),
+        FormulaSlot(0.94f, 0.42f, 9.5f, 6, 0f, 32f, 26f, 13),
+        FormulaSlot(0.94f, 0.60f, 9.5f, 6, 0f, 23f, 5f, 23),
+        FormulaSlot(0.74f, 0.89f, 13f, 12, 0f, 28f, 19f, 26),
+        FormulaSlot(0.56f, 0.92f, 11.5f, 12, 0f, 30f, 14f, 17),
+        FormulaSlot(0.34f, 0.92f, 14f, 14, 0f, 25f, 9f, 10),
+        FormulaSlot(0.13f, 0.78f, 12.5f, 7, 0f, 27f, 23f, 20),
+        FormulaSlot(0.06f, 0.50f, 9.5f, 6, 0f, 22.5f, 1f, 12),
+        FormulaSlot(0.09f, 0.33f, 11f, 7, 0f, 29.5f, 15f, 16),
+        // tegak mendekati garis banner dan sudut
+        FormulaSlot(0.10f, 0.05f, 11f, 7, 0f, 26.5f, 7f, 0),
+        FormulaSlot(0.27f, 0.04f, 11f, 12, 0f, 23.5f, 18f, 2),
+        FormulaSlot(0.51f, 0.035f, 10.5f, 10, 0f, 30.5f, 11f, 6),
+        FormulaSlot(0.90f, 0.05f, 11f, 8, 0f, 24.5f, 20f, 7),
+        FormulaSlot(0.93f, 0.20f, 11f, 7, 0f, 28.5f, 4f, 21),
+        FormulaSlot(0.945f, 0.53f, 9.5f, 6, 0f, 22f, 24f, 24),
+        FormulaSlot(0.92f, 0.82f, 11f, 7, 0f, 31.5f, 13f, 27),
+        FormulaSlot(0.81f, 0.95f, 11.5f, 10, 0f, 25.5f, 27f, 14),
+        FormulaSlot(0.64f, 0.965f, 10.5f, 9, 0f, 27.5f, 6f, 19),
+        FormulaSlot(0.20f, 0.965f, 10.5f, 10, 0f, 32f, 22f, 47),
+        FormulaSlot(0.10f, 0.92f, 11f, 7, 0f, 23f, 16f, 29),
+        FormulaSlot(0.07f, 0.68f, 11f, 7, 0f, 29f, 10f, 32),
+        FormulaSlot(0.07f, 0.18f, 11f, 7, 0f, 26f, 25f, 35),
+        // miring: sedikit, jarang, menimpa tegak
+        FormulaSlot(0.30f, 0.10f, 11.5f, 10, -9f, 58f, 20f, 4),
+        FormulaSlot(0.89f, 0.16f, 11f, 7, 8f, 64f, 40f, 22),
+        FormulaSlot(0.70f, 0.95f, 11f, 9, -7f, 52f, 30f, 30),
+        FormulaSlot(0.065f, 0.58f, 10f, 6, 10f, 68f, 50f, 38)
     )
-    // Indeks awal tiap posisi: semua beda sisa bagi 12,
-    // jadi pergantian +12 tiap siklus tidak pernah
-    // menampilkan teks yang sama bersamaan. Posisi
-    // sisi tengah (3,4,5,6,7,8) mulai dari rumus pendek.
-    val startIndex = listOf(0, 10, 2, 3, 4, 13, 23, 5, 7, 20, 9, 6)
-    // Durasi siklus lambat 22-32 detik + jeda acak
-    // tetap per posisi (tidak serempak, mock).
-    val durations = listOf(
-        24f, 29f, 22f, 31f, 26f, 32f,
-        23f, 28f, 30f, 25f, 27f, 22.5f
-    )
-    val offsets = listOf(
-        3f, 17f, 8f, 21f, 12f, 26f,
-        5f, 19f, 14f, 9f, 23f, 1f
-    )
+    // Indeks yang sedang tampil tiap posisi; awalnya
+    // semua beda, pergantian menghindari yang tampil.
+    val indices = remember {
+        mutableStateListOf<Int>().apply {
+            addAll(slots.map { it.startIndex })
+        }
+    }
     val phaseState: State<Float> = if (animate) {
         val transition = rememberInfiniteTransition(
-            label = "bannerProfesorAcak"
+            label = "bannerProfesorTegak"
         )
         transition.animateFloat(
             initialValue = 0f, targetValue = 960f,
             animationSpec = infiniteRepeatable(
                 animation = tween(960000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
-            ), label = "bannerProfesorAcakPhase"
+            ), label = "bannerProfesorTegakPhase"
         )
     } else {
         remember { mutableFloatStateOf(0f) }
     }
     Box(Modifier.fillMaxWidth().heightIn(min = 406.dp)) {
-        slots.forEachIndexed { i, (fx, fy, size) ->
+        slots.forEachIndexed { i, slot ->
+            val tilted = slot.rotation != 0f
             // Siklus dibaca lewat derivedStateOf: teks
             // hanya recompose saat siklus berganti,
             // fase per frame dibaca di graphicsLayer.
             val cycleState = remember(i) {
                 derivedStateOf {
-                    ((phaseState.value + offsets[i]) /
-                        durations[i]).toInt()
+                    ((phaseState.value + slot.offset) /
+                        slot.duration).toInt()
                 }
             }
-            val text = pool[
-                (startIndex[i] + cycleState.value * 12) % pool.size
-            ]
+            val prevCycle = remember(i) {
+                mutableIntStateOf(cycleState.value)
+            }
+            LaunchedEffect(cycleState.value) {
+                if (!animate ||
+                    cycleState.value == prevCycle.intValue
+                ) {
+                    return@LaunchedEffect
+                }
+                prevCycle.intValue = cycleState.value
+                // Ganti rumus sesudah siklus selesai
+                // (teks sudah memudar hilang): pilih
+                // berikutnya yang muat dan tidak sedang
+                // tampil di posisi lain.
+                val current = indices[i]
+                var next = current
+                for (step in 1..pool.size) {
+                    val candidate =
+                        (current + step * 7) % pool.size
+                    if (pool[candidate].length <= slot.maxLen &&
+                        candidate !in indices
+                    ) {
+                        next = candidate
+                        break
+                    }
+                }
+                if (next != current) indices[i] = next
+            }
             Box(
                 modifier = Modifier.matchParentSize()
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 4.dp)
+                    .zIndex(if (tilted) 1f else 0f),
                 contentAlignment = androidx.compose.ui.BiasAlignment(
-                    fx * 2f - 1f, fy * 2f - 1f
+                    slot.fx * 2f - 1f, slot.fy * 2f - 1f
                 )
             ) {
                 androidx.compose.material3.Text(
-                    text = text, color = Color.White,
-                    fontSize = size.sp,
+                    text = pool[indices[i]],
+                    color = Color.White,
+                    fontSize = slot.size.sp,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1, softWrap = false,
                     modifier = Modifier.graphicsLayer {
+                        rotationZ = slot.rotation
                         if (!animate) {
-                            alpha = 0.85f
+                            // Diam: tegak tampil, miring
+                            // disembunyikan (jarang muncul).
+                            alpha = if (tilted) 0f else 0.85f
                             return@graphicsLayer
                         }
-                        val elapsed = phaseState.value + offsets[i]
-                        val t = (elapsed / durations[i]) -
-                            (elapsed / durations[i]).toInt()
-                        // Muncul membesar perlahan 0-24%
-                        // siklus, bertahan, hilang memudar
-                        // 68-100% (mock lambat).
-                        alpha = when {
-                            t < 0.24f -> t / 0.24f
-                            t < 0.68f -> 1f - (t - 0.24f) * 0.23f
-                            t < 0.88f ->
-                                0.9f - (t - 0.68f) * 3.6f
-                            else ->
-                                (0.18f - (t - 0.88f) * 1.5f)
-                                    .coerceAtLeast(0f)
+                        val elapsed =
+                            phaseState.value + slot.offset
+                        val t = (elapsed / slot.duration) -
+                            (elapsed / slot.duration).toInt()
+                        if (tilted) {
+                            // Jarang: hanya terlihat
+                            // 55-80% siklus panjang.
+                            alpha = when {
+                                t < 0.55f -> 0f
+                                t < 0.64f -> (t - 0.55f) / 0.09f
+                                t < 0.72f -> 1f
+                                t < 0.80f ->
+                                    1f - (t - 0.72f) / 0.08f
+                                else -> 0f
+                            }
+                            val scale = when {
+                                t < 0.64f ->
+                                    0.82f + (t - 0.55f) * 2.44f
+                                t < 0.72f ->
+                                    1.04f - (t - 0.64f) * 0.5f
+                                else -> 0.86f
+                            }
+                            scaleX = scale; scaleY = scale
+                        } else {
+                            // Muncul membesar perlahan
+                            // 0-24% siklus, bertahan,
+                            // hilang memudar 68-100%.
+                            alpha = when {
+                                t < 0.24f -> t / 0.24f
+                                t < 0.68f ->
+                                    1f - (t - 0.24f) * 0.23f
+                                t < 0.88f ->
+                                    0.9f - (t - 0.68f) * 3.6f
+                                else ->
+                                    (0.18f - (t - 0.88f) * 1.5f)
+                                        .coerceAtLeast(0f)
+                            }
+                            val scale = when {
+                                t < 0.24f -> 0.78f + t * 1.25f
+                                t < 0.42f ->
+                                    1.08f - (t - 0.24f) * 0.44f
+                                t < 0.68f ->
+                                    1f - (t - 0.42f) * 0.08f
+                                else ->
+                                    0.98f - (t - 0.68f) * 0.63f
+                            }
+                            scaleX = scale; scaleY = scale
                         }
-                        val scale = when {
-                            t < 0.24f -> 0.78f + t * 1.25f
-                            t < 0.42f ->
-                                1.08f - (t - 0.24f) * 0.44f
-                            t < 0.68f ->
-                                1f - (t - 0.42f) * 0.08f
-                            else -> 0.98f - (t - 0.68f) * 0.63f
-                        }
-                        scaleX = scale; scaleY = scale
                     }
                 )
             }
