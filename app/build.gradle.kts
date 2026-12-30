@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 337
-        versionName = "0.3.37" // tema profesor merah emas cyan samar
+        versionCode = 338
+        versionName = "0.3.38" // banner+splash profesor
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);

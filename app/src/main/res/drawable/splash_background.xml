@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Latar jendela sebelum Compose jalan (0.1.30): hitam pekat
-     POLOS, tanpa logo. Splash yang dilihat user hanya satu:
-     splash neon Compose (cincin gradien + LUWAKLIEUK).
-     Dulu di sini ada bitmap logo 220dp + ikon splash sistem
-     Android 12, jadi user melihat logo kotak dulu baru
-     splash neon (splash dobel, temuan tes 0.1.29). -->
+<!-- v0.3.38: latar jendela awal tema merah gelap profesor,
+     langsung tampil sejak ikon diketuk (bukan hitam polos lama). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/black" />
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="270"
+                android:startColor="#2A0810"
+                android:centerColor="#1C050B"
+                android:endColor="#14060A" />
+        </shape>
+    </item>
 </layer-list>

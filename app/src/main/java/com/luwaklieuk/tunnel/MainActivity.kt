@@ -1705,7 +1705,7 @@ class MainActivity : ComponentActivity() {
                 // sebelum splash neon (splash dobel 0.1.29).
                 var showSplash by rememberSaveable { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    delay(1650)
+                    delay(2400)
                     showSplash = false
                 }
                 if (showSplash) {

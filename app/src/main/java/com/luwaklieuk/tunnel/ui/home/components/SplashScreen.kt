@@ -65,7 +65,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
     // dan bertemu lagi di bawah tepat di akhir.
     var p by remember { mutableStateOf(0f) }
     LaunchedEffect(Unit) {
-        val durationMillis = 1400f
+        val durationMillis = 2000f
         var startMillis = -1L
         while (p < 1f) {
             withFrameMillis { frameMillis ->
@@ -75,7 +75,10 @@ fun SplashScreen(modifier: Modifier = Modifier) {
             }
         }
     }
-    val textAlpha = ((p - 0.25f) / 0.75f).coerceIn(0f, 1f)
+    val textAlpha = (p / 0.55f).coerceIn(0f, 1f)
+    // v0.3.38: judul kecil dulu masuk membesar (0-55%),
+    // lalu jeda diam sampai splash selesai.
+    val titleScale = 0.55f + 0.45f * (p / 0.55f).coerceIn(0f, 1f)
 
     // Loading full emas tua antik nomor 4 saja,
     // menyesuaikan gambar PP, tanpa warna lain.
@@ -144,6 +147,30 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 )
         )
 
+        // v0.3.38: 14 rumus putih tegak unik di tepi atas/bawah,
+        // sebagian bertumpuk, tidak kena logo/judul.
+        val splashFormulas = listOf(
+            "E = mc\u00B2", "\u03C0 \u2248 3,14159", "\u222B f(x) dx",
+            "F = m\u00B7a", "a\u00B2 + b\u00B2 = c\u00B2", "\u221A2 \u2248 1,414",
+            "\u03BB = c/f", "PV = nRT", "sin\u00B2\u03B8 + cos\u00B2\u03B8 = 1",
+            "e^(i\u03C0) + 1 = 0", "\u0394 = b\u00B2\u22124ac", "log\u2082 8 = 3",
+            "\u03A3 n = n(n+1)/2", "\u221E"
+        )
+        splashFormulas.forEachIndexed { i, formula ->
+            val topRow = i < 7
+            Text(
+                text = formula, color = Color.White.copy(alpha = 0.75f),
+                fontSize = 13.sp, maxLines = 1, softWrap = false,
+                modifier = Modifier
+                    .align(if (topRow) Alignment.TopStart else Alignment.BottomStart)
+                    .offset(
+                        x = (12 + (i % 7) * 48).dp,
+                        y = if (topRow) (18 + (i % 3) * 26).dp
+                            else (-(18 + (i % 3) * 26)).dp
+                    )
+            )
+        }
+
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // v0.2.84 mock splash A: panggung 372 diskala
             // 340dp. Koin A 238dp di tengah, ring emas
@@ -210,7 +237,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 letterSpacing = 2.sp,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.graphicsLayer { alpha = textAlpha }
+                modifier = Modifier.graphicsLayer { alpha = textAlpha; scaleX = titleScale; scaleY = titleScale }
             )
             Spacer(modifier = Modifier.height(5.dp))
             Text(
@@ -220,7 +247,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.graphicsLayer { alpha = textAlpha }
+                modifier = Modifier.graphicsLayer { alpha = textAlpha; scaleX = titleScale; scaleY = titleScale }
             )
         }
     }

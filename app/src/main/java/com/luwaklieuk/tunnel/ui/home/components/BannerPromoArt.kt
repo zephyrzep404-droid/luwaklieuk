@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -44,7 +45,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.luwaklieuk.tunnel.R
 
 @Composable
@@ -180,7 +184,7 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
         val logoSize = stageSize * 0.82f
         Box(
             modifier = Modifier.fillMaxWidth()
-                .heightIn(min = stageSize + 30.dp),
+                .heightIn(min = stageSize + 124.dp),
             contentAlignment = Alignment.Center
         ) {
             RingLogoArt(
@@ -193,6 +197,7 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
                 variant = RingLogoVariant.C,
                 animate = animate
             )
+            ProfessorBannerFormulas(animate = animate)
         }
     }
 }
@@ -475,4 +480,105 @@ fun HtmlBannerFrame(
             content()
         }
     }
+}
+
+/**
+ * v0.3.38 (mock banner profesor v4 disetujui conk):
+ * 36 rumus putih tegak, semuanya unik, 9 di tiap sisi
+ * atas/bawah/kiri/kanan di luar lingkaran logo (tidak
+ * kena logo), muncul membesar lalu mengecil perlahan
+ * dan hilang bergantian, siklus lambat 16-22 detik.
+ */
+@Composable
+private fun ProfessorBannerFormulas(animate: Boolean) {
+    val top = listOf(
+        "E = mc\u00B2", "\u03C0 \u2248 3,14159", "\u222B f(x) dx",
+        "a\u00B2 + b\u00B2 = c\u00B2", "sin\u00B2\u03B8 + cos\u00B2\u03B8 = 1",
+        "e^(i\u03C0) + 1 = 0", "\u0394x \u00B7 \u0394p \u2265 \u0127/2",
+        "\u03A3 n = n(n+1)/2", "x = (\u2212b \u00B1 \u221A\u0394) / 2a"
+    )
+    val bottom = listOf(
+        "\u2207 \u00B7 E = \u03C1 / \u03B5\u2080", "lim x\u2192\u221E 1/x = 0",
+        "s = v\u2080t + \u00BDat\u00B2", "tan \u03B8 = sin \u03B8 / cos \u03B8",
+        "Q = m \u00B7 c \u00B7 \u0394T", "\u2202y/\u2202x",
+        "\u221A(x\u00B2 + y\u00B2)", "\u03B1 \u03B2 \u03B3 \u03B8 \u03C6 \u03A9",
+        "\u03C6 = (1 + \u221A5) / 2"
+    )
+    val left = listOf(
+        "F = m\u00B7a", "\u03BB = c/f", "PV = nRT", "P = V\u00B7I",
+        "f = 1/T", "W = F\u00B7s", "A = \u03C0r\u00B2", "E = h\u00B7f", "v = s/t"
+    )
+    val right = listOf(
+        "\u221A2 \u2248 1,414", "\u0394 = b\u00B2\u22124ac", "log\u2082 8 = 3",
+        "g \u2248 9,8 m/s\u00B2", "\u03C1 = m/V", "\u03C9 = 2\u03C0f",
+        "K = \u00BDmv\u00B2", "p = m\u00B7v", "\u03C4 = r\u00B7F"
+    )
+    val phaseState: State<Float> = if (animate) {
+        val transition = rememberInfiniteTransition(label = "bannerProfesor")
+        transition.animateFloat(
+            initialValue = 0f, targetValue = 22f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(22000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ), label = "bannerProfesorPhase"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 406.dp)) {
+        val w = maxWidth
+        val cx = w / 2
+        // strip atas/bawah: 3 baris x 3 kolom di luar ring
+        top.forEachIndexed { i, text ->
+            FormulaText(text, i, animate, phaseState,
+                x = (w * (0.02f + (i % 3) * 0.34f)),
+                y = (2 + (i / 3) * 19).dp, size = 11f)
+        }
+        bottom.forEachIndexed { i, text ->
+            FormulaText(text, i + 9, animate, phaseState,
+                x = (w * (0.02f + (i % 3) * 0.34f)),
+                y = (352 + (i / 3) * 19).dp, size = 11f)
+        }
+        left.forEachIndexed { i, text ->
+            FormulaText(text, i + 18, animate, phaseState,
+                x = 2.dp, y = (70 + i * 30).dp, size = 10.5f)
+        }
+        right.forEachIndexed { i, text ->
+            FormulaText(text, i + 27, animate, phaseState,
+                x = (w - 74.dp), y = (70 + i * 30).dp, size = 10.5f)
+        }
+    }
+}
+
+@Composable
+private fun FormulaText(
+    text: String, index: Int, animate: Boolean,
+    phaseState: State<Float>,
+    x: androidx.compose.ui.unit.Dp,
+    y: androidx.compose.ui.unit.Dp, size: Float
+) {
+    androidx.compose.material3.Text(
+        text = text, color = Color.White, fontSize = size.sp,
+        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
+        maxLines = 1, softWrap = false,
+        modifier = Modifier.offset(x = x, y = y).graphicsLayer {
+            if (!animate) { alpha = 0.85f; return@graphicsLayer }
+            val duration = 16f + (index % 7)
+            val t = ((phaseState.value / duration) +
+                index * 0.618f) % 1f
+            alpha = when {
+                t < 0.30f -> t / 0.30f
+                t < 0.55f -> 1f - (t - 0.30f) * 0.32f
+                t < 0.80f -> 0.92f - (t - 0.55f) * 1.88f
+                else -> (0.45f - (t - 0.80f) * 2.25f).coerceAtLeast(0f)
+            }
+            val scale = when {
+                t < 0.30f -> 0.55f + t * 2f
+                t < 0.55f -> 1.15f - (t - 0.30f) * 0.6f
+                t < 0.80f -> 1f - (t - 0.55f) * 0.6f
+                else -> 0.85f - (t - 0.80f) * 1.25f
+            }
+            scaleX = scale; scaleY = scale
+        }
+    )
 }
