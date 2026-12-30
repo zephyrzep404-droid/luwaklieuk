@@ -75,7 +75,7 @@ import com.luwaklieuk.tunnel.ui.home.components.ConnectButton
 import com.luwaklieuk.tunnel.ui.home.components.DefaultBannerBackground
 import com.luwaklieuk.tunnel.ui.home.components.DefaultBannerLogoArt
 import com.luwaklieuk.tunnel.ui.home.components.HtmlBannerFrame
-import com.luwaklieuk.tunnel.ui.home.components.ProfessorHomeEmptyFormulas
+import com.luwaklieuk.tunnel.ui.home.components.HackerHomeEmptyText
 import com.luwaklieuk.tunnel.ui.home.components.CollapseChevron
 import com.luwaklieuk.tunnel.ui.home.components.HomeStatusPill
 import com.luwaklieuk.tunnel.ui.home.components.JalurConfigCard
@@ -623,13 +623,13 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .padding(vertical = 12.dp)
                     )
-                    // v0.3.45 (mock conk): area kosong
-                    // diisi rumus profesor acak tegak
-                    // dominan + miring sedikit jarang.
-                    ProfessorHomeEmptyFormulas(
+                    // v0.3.46 (mock conk): area kosong
+                    // diisi teks hacker hijau penjelasan
+                    // netral ritme ketik-diam.
+                    HackerHomeEmptyText(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(430.dp)
+                            .height(560.dp)
                     )
                 }
                 if (state.selectedMode == TunnelMode.V2RAY) {

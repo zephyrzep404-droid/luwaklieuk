@@ -50,11 +50,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.luwaklieuk.tunnel.R
+import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 @Composable
 private fun animationsEnabled(): Boolean {
@@ -488,235 +494,170 @@ fun HtmlBannerFrame(
 }
 
 /**
- * v0.3.44 (mock banner dominan tegak disetujui conk
- * 2026-12-31): rumus biasa tidak miring DOMINAN —
- * 26 posisi tegak acak-acakan mendekati garis luar
- * logo dan garis banner/sudut, di luar logo (tidak
- * masuk/menghalangi logo+ring, perbaikan screenshot
- * v0.3.43). Yang miring hanya 4 posisi, jarang
- * muncul (siklus 52-68 detik, terlihat sebentar)
- * dan saat muncul menimpa rumus tegak di dekatnya.
- * Bergantian dari 48 rumus unik semuanya berbeda,
- * tidak ada teks yang sama tampil bersamaan
- * (pemilih indeks menghindari yang sedang tampil).
- * Rumus tegak muncul membesar lalu hilang memudar
- * lambat siklus 22-32 detik. Logo diam, ring
- * berputar (di pemanggil).
+ * v0.3.46 (mock gelombang Bodhi kanan disetujui
+ * conk 2026-12-31): 23 rumus tegak dominan acak-
+ * acakan + 5 miring (2 di ruang kosong kanan,
+ * tampil sebentar gelombang bergantian menimpa
+ * tegak). Gelombang 21,5 detik: muncul satu-satu
+ * makin banyak 0-8 dtk, penuh 8-10,5 dtk, hilang
+ * satu-satu 10,5-18,5 dtk, kosong total jeda
+ * tepat 3 dtk, ulang rumus/urutan acak berbeda
+ * dari 48 rumus unik, tidak ada teks sama tampil
+ * bersamaan. Posisi mock disesuaikan geometri
+ * banner APK (lebih sempit dari panel mock):
+ * sisi didorong ke tepi, font diperkecil, supaya
+ * teks di luar logo/ring. Logo diam, ring
+ * berputar (di pemanggil). Animasi mati/di luar
+ * layar: tegak tampil diam, miring disembunyikan.
  */
-private data class FormulaSlot(
+private data class WaveSlot(
     val fx: Float, val fy: Float, val size: Float,
     val maxLen: Int, val rotation: Float,
-    val duration: Float, val offset: Float,
     val startIndex: Int
 )
 
-// 48 rumus unik (mock): semua teks berbeda, dipakai
-// banner promosi dan Beranda kartu disembunyikan.
 private val PROFESSOR_FORMULA_POOL = listOf(
-        "E = mc\u00B2", "\u03C0 \u2248 3,14159",
-        "a\u00B2 + b\u00B2 = c\u00B2", "F = m\u00B7a",
-        "\u03BB = c/f", "\u0394 = b\u00B2\u22124ac",
-        "\u221A2 \u2248 1,414", "PV = nRT",
-        "log\u2082 8 = 3", "e^(i\u03C0) + 1 = 0",
-        "\u03A3 n = n(n+1)/2", "sin\u00B2\u03B8 + cos\u00B2\u03B8 = 1",
-        "v = s/t", "P = F/A", "Q = m\u00B7c\u00B7\u0394T",
-        "x = \u2212b/2a", "\u222B f(x) dx", "d/dx x\u00B2 = 2x",
-        "lim x\u2192\u221E 1/x = 0", "\u03C6 \u2248 1,618",
-        "W = F\u00B7s", "\u03C1 = m/V", "\u03A9 = V/I",
-        "V = I\u00B7R", "p = m\u00B7v", "a = \u0394v/\u0394t",
-        "T = 2\u03C0\u221A(L/g)", "E = h\u00B7f", "c = \u03BB\u00B7f",
-        "A = \u03C0r\u00B2", "K = \u00BDmv\u00B2", "U = m\u00B7g\u00B7h",
-        "\u03C4 = r\u00B7F", "n = c/v", "\u03B8 = s/r",
-        "\u03C9 = 2\u03C0f", "\u03B1 = \u0394\u03C9/\u0394t",
-        "\u03BC = F/N", "\u03C3 = F/A", "\u03B5 = \u0394L/L",
-        "\u03B7 = W/Q", "\u03C7 = x\u0304 \u00B1 s", "P(A) = n/N",
-        "C(n,r) = n!/r!(n\u2212r)!", "y = mx + c", "f(x) = x\u00B2",
-        "g(x) = \u221Ax", "h(x) = 1/x"
-    )
+    "E = mc\u00B2", "\u03C0 \u2248 3,14159",
+    "a\u00B2 + b\u00B2 = c\u00B2", "F = m\u00B7a",
+    "\u03BB = c/f", "\u0394 = b\u00B2\u22124ac",
+    "\u221A2 \u2248 1,414", "PV = nRT",
+    "log\u2082 8 = 3", "e^(i\u03C0) + 1 = 0",
+    "\u03A3 n = n(n+1)/2", "sin\u00B2\u03B8 + cos\u00B2\u03B8 = 1",
+    "v = s/t", "P = F/A", "Q = m\u00B7c\u00B7\u0394T",
+    "x = \u2212b/2a", "\u222B f(x) dx", "d/dx x\u00B2 = 2x",
+    "lim x\u2192\u221E 1/x = 0", "\u03C6 \u2248 1,618",
+    "W = F\u00B7s", "\u03C1 = m/V", "\u03A9 = V/I",
+    "V = I\u00B7R", "p = m\u00B7v", "a = \u0394v/\u0394t",
+    "T = 2\u03C0\u221A(L/g)", "E = h\u00B7f", "c = \u03BB\u00B7f",
+    "A = \u03C0r\u00B2", "K = \u00BDmv\u00B2", "U = m\u00B7g\u00B7h",
+    "\u03C4 = r\u00B7F", "n = c/v", "\u03B8 = s/r",
+    "\u03C9 = 2\u03C0f", "\u03B1 = \u0394\u03C9/\u0394t",
+    "\u03BC = F/N", "\u03C3 = F/A", "\u03B5 = \u0394L/L",
+    "\u03B7 = W/Q", "\u03C7 = x\u0304 \u00B1 s", "P(A) = n/N",
+    "C(n,r) = n!/r!(n\u2212r)!", "y = mx + c", "f(x) = x\u00B2",
+    "g(x) = \u221Ax", "h(x) = 1/x"
+)
+
+// 23 tegak + 5 miring (pusat fraksi, font sp,
+// batas panjang, rotasi, indeks awal mock).
+private val BANNER_WAVE_SLOTS = listOf(
+    WaveSlot(0.515f, 0.061f, 8.6f, 9, 0f, 36),
+    WaveSlot(0.070f, 0.465f, 10.2f, 7, 0f, 38),
+    WaveSlot(0.110f, 0.876f, 12.3f, 7, 0f, 33),
+    WaveSlot(0.896f, 0.753f, 8.2f, 20, 0f, 43),
+    WaveSlot(0.737f, 0.062f, 9.4f, 12, 0f, 2),
+    WaveSlot(0.717f, 0.857f, 9.3f, 7, 0f, 22),
+    WaveSlot(0.908f, 0.235f, 7.7f, 17, 0f, 11),
+    WaveSlot(0.102f, 0.775f, 9.9f, 7, 0f, 40),
+    WaveSlot(0.088f, 0.149f, 11.6f, 8, 0f, 30),
+    WaveSlot(0.533f, 0.817f, 12.6f, 7, 0f, 20),
+    WaveSlot(0.549f, 0.915f, 10.4f, 14, 0f, 9),
+    WaveSlot(0.361f, 0.118f, 8.6f, 15, 0f, 18),
+    WaveSlot(0.090f, 0.394f, 10.2f, 8, 0f, 39),
+    WaveSlot(0.120f, 0.947f, 10.5f, 10, 0f, 14),
+    WaveSlot(0.070f, 0.304f, 9.6f, 9, 0f, 25),
+    WaveSlot(0.131f, 0.058f, 9.9f, 10, 0f, 6),
+    WaveSlot(0.781f, 0.170f, 8.6f, 10, 0f, 5),
+    WaveSlot(0.070f, 0.536f, 10.2f, 7, 0f, 13),
+    WaveSlot(0.893f, 0.943f, 11.8f, 7, 0f, 35),
+    WaveSlot(0.930f, 0.056f, 9.9f, 9, 0f, 46),
+    WaveSlot(0.905f, 0.316f, 10.2f, 7, 0f, 21),
+    WaveSlot(0.930f, 0.878f, 11.7f, 7, 0f, 24),
+    WaveSlot(0.898f, 0.600f, 10.2f, 9, 0f, 31),
+    // miring: 3 menimpa tegak + 2 ruang kosong kanan
+    WaveSlot(0.096f, 0.266f, 10.5f, 11, -10f, 1),
+    WaveSlot(0.158f, 0.741f, 8.4f, 7, 14f, 4),
+    WaveSlot(0.930f, 0.797f, 9.4f, 7, 8f, 27),
+    WaveSlot(0.930f, 0.429f, 10.2f, 10, -12f, 41),
+    WaveSlot(0.930f, 0.151f, 10.2f, 7, 10f, 34)
+)
+
 @Composable
 private fun ProfessorBannerFormulas(animate: Boolean) {
-    ProfessorFormulasOverlay(
-        slots = BANNER_FORMULA_SLOTS,
-        pool = PROFESSOR_FORMULA_POOL,
-        animate = animate,
-        modifier = Modifier.fillMaxWidth()
-            .heightIn(min = 406.dp)
-    )
-}
-
-/**
- * v0.3.45 (mock conk): Beranda semua kartu
- * disembunyikan — area kosong diisi rumus profesor
- * acak, 20 posisi tegak dominan + 3 miring jarang
- * menimpa tegak, bergantian dari 45 rumus unik.
- * Animasi hanya saat terlihat + animasi sistem hidup.
- */
-@Composable
-fun ProfessorHomeEmptyFormulas(
-    modifier: Modifier = Modifier
-) {
-    val animationsOn = animationsEnabled()
-    val (visibleModifier, visible) =
-        rememberVisibleModifier()
-    ProfessorFormulasOverlay(
-        slots = HOME_EMPTY_FORMULA_SLOTS,
-        pool = PROFESSOR_FORMULA_POOL.take(45),
-        animate = animationsOn && visible,
-        modifier = modifier.then(visibleModifier)
-    )
-}
-
-// 26 posisi tegak + 4 miring banner (pusat teks fraksi
-    // lebar/tinggi banner, font sp, batas panjang,
-    // rotasi, durasi+offset detik, indeks awal).
-    // Posisi mock disesuaikan geometri banner APK
-    // (panggung 282dp, ring luar diameter 262dp di
-    // tengah kotak 406dp): sisi tengah digeser ke
-    // tepi supaya teks tidak masuk logo/ring.
-private val BANNER_FORMULA_SLOTS = listOf(
-        // tegak mendekati garis luar logo
-        FormulaSlot(0.24f, 0.14f, 11.5f, 10, 0f, 24f, 3f, 5),
-        FormulaSlot(0.42f, 0.07f, 14f, 15, 0f, 29f, 17f, 18),
-        FormulaSlot(0.66f, 0.08f, 11.5f, 11, 0f, 22f, 8f, 1),
-        FormulaSlot(0.79f, 0.11f, 14f, 10, 0f, 31f, 21f, 8),
-        FormulaSlot(0.88f, 0.28f, 12.5f, 7, 0f, 26f, 12f, 3),
-        FormulaSlot(0.94f, 0.42f, 9.5f, 6, 0f, 32f, 26f, 13),
-        FormulaSlot(0.94f, 0.60f, 9.5f, 6, 0f, 23f, 5f, 23),
-        FormulaSlot(0.74f, 0.89f, 13f, 12, 0f, 28f, 19f, 26),
-        FormulaSlot(0.56f, 0.92f, 11.5f, 12, 0f, 30f, 14f, 17),
-        FormulaSlot(0.34f, 0.92f, 14f, 14, 0f, 25f, 9f, 10),
-        FormulaSlot(0.13f, 0.78f, 12.5f, 7, 0f, 27f, 23f, 20),
-        FormulaSlot(0.06f, 0.50f, 9.5f, 6, 0f, 22.5f, 1f, 12),
-        FormulaSlot(0.09f, 0.33f, 11f, 7, 0f, 29.5f, 15f, 16),
-        // tegak mendekati garis banner dan sudut
-        FormulaSlot(0.10f, 0.05f, 11f, 7, 0f, 26.5f, 7f, 0),
-        FormulaSlot(0.27f, 0.04f, 11f, 12, 0f, 23.5f, 18f, 2),
-        FormulaSlot(0.51f, 0.035f, 10.5f, 10, 0f, 30.5f, 11f, 6),
-        FormulaSlot(0.90f, 0.05f, 11f, 8, 0f, 24.5f, 20f, 7),
-        FormulaSlot(0.93f, 0.20f, 11f, 7, 0f, 28.5f, 4f, 21),
-        FormulaSlot(0.945f, 0.53f, 9.5f, 6, 0f, 22f, 24f, 24),
-        FormulaSlot(0.92f, 0.82f, 11f, 7, 0f, 31.5f, 13f, 27),
-        FormulaSlot(0.81f, 0.95f, 11.5f, 10, 0f, 25.5f, 27f, 14),
-        FormulaSlot(0.64f, 0.965f, 10.5f, 9, 0f, 27.5f, 6f, 19),
-        FormulaSlot(0.20f, 0.965f, 10.5f, 10, 0f, 32f, 22f, 47),
-        FormulaSlot(0.10f, 0.92f, 11f, 7, 0f, 23f, 16f, 29),
-        FormulaSlot(0.07f, 0.68f, 11f, 7, 0f, 29f, 10f, 32),
-        FormulaSlot(0.07f, 0.18f, 11f, 7, 0f, 26f, 25f, 35),
-        // miring: sedikit, jarang, menimpa tegak
-        FormulaSlot(0.30f, 0.10f, 11.5f, 10, -9f, 58f, 20f, 4),
-        FormulaSlot(0.89f, 0.16f, 11f, 7, 8f, 64f, 40f, 22),
-        FormulaSlot(0.70f, 0.95f, 11f, 9, -7f, 52f, 30f, 30),
-        FormulaSlot(0.065f, 0.58f, 10f, 6, 10f, 68f, 50f, 38)
-    )
-
-// 20 posisi tegak acak + 3 miring jarang Beranda
-// kosong (mock): tersebar di seluruh area kosong,
-// miring menimpa tegak di dekatnya.
-private val HOME_EMPTY_FORMULA_SLOTS = listOf(
-        FormulaSlot(0.18f, 0.06f, 12f, 10, 0f, 24f, 2f, 0),
-        FormulaSlot(0.55f, 0.04f, 13f, 15, 0f, 29f, 13f, 11),
-        FormulaSlot(0.86f, 0.09f, 11.5f, 11, 0f, 22f, 7f, 1),
-        FormulaSlot(0.08f, 0.20f, 11f, 8, 0f, 27f, 18f, 7),
-        FormulaSlot(0.38f, 0.16f, 12.5f, 12, 0f, 31f, 5f, 2),
-        FormulaSlot(0.72f, 0.22f, 11f, 10, 0f, 25f, 21f, 5),
-        FormulaSlot(0.93f, 0.34f, 10.5f, 8, 0f, 30f, 10f, 8),
-        FormulaSlot(0.16f, 0.38f, 13f, 12, 0f, 23f, 16f, 6),
-        FormulaSlot(0.47f, 0.33f, 11.5f, 14, 0f, 28f, 3f, 9),
-        FormulaSlot(0.80f, 0.47f, 12f, 10, 0f, 26f, 24f, 3),
-        FormulaSlot(0.07f, 0.55f, 11f, 9, 0f, 32f, 8f, 16),
-        FormulaSlot(0.33f, 0.52f, 12.5f, 12, 0f, 24.5f, 19f, 10),
-        FormulaSlot(0.62f, 0.60f, 11f, 11, 0f, 29.5f, 6f, 17),
-        FormulaSlot(0.90f, 0.68f, 12f, 9, 0f, 23.5f, 14f, 13),
-        FormulaSlot(0.20f, 0.72f, 11.5f, 12, 0f, 27.5f, 22f, 20),
-        FormulaSlot(0.52f, 0.78f, 13f, 14, 0f, 30.5f, 11f, 12),
-        FormulaSlot(0.84f, 0.86f, 11f, 10, 0f, 25.5f, 4f, 14),
-        FormulaSlot(0.12f, 0.90f, 12f, 11, 0f, 28.5f, 17f, 21),
-        FormulaSlot(0.42f, 0.94f, 11.5f, 12, 0f, 22.5f, 9f, 18),
-        FormulaSlot(0.70f, 0.96f, 10.5f, 10, 0f, 31.5f, 26f, 15),
-        // miring: sedikit, jarang, menimpa tegak
-        FormulaSlot(0.44f, 0.20f, 11.5f, 12, -8f, 58f, 25f, 4),
-        FormulaSlot(0.76f, 0.52f, 11f, 9, 9f, 64f, 45f, 23),
-        FormulaSlot(0.26f, 0.80f, 11f, 10, -6f, 52f, 35f, 19)
-    )
-
-@Composable
-private fun ProfessorFormulasOverlay(
-    slots: List<FormulaSlot>,
-    pool: List<String>,
-    animate: Boolean,
-    modifier: Modifier = Modifier
-) {
-    // Indeks yang sedang tampil tiap posisi; awalnya
-    // semua beda, pergantian menghindari yang tampil.
-    val indices = remember {
-        mutableStateListOf<Int>().apply {
-            addAll(slots.map { it.startIndex })
-        }
-    }
+    val uprightCount = 23
+    // Fase gelombang dibaca di graphicsLayer;
+    // nomor gelombang menentukan rumus/urutan acak.
     val phaseState: State<Float> = if (animate) {
         val transition = rememberInfiniteTransition(
-            label = "bannerProfesorTegak"
+            label = "bannerGelombang"
         )
         transition.animateFloat(
-            initialValue = 0f, targetValue = 960f,
+            initialValue = 0f, targetValue = 2150f,
             animationSpec = infiniteRepeatable(
-                animation = tween(960000, easing = LinearEasing),
+                animation = tween(2150000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
-            ), label = "bannerProfesorTegakPhase"
+            ), label = "bannerGelombangPhase"
         )
     } else {
-        remember { mutableFloatStateOf(0f) }
+        remember { mutableFloatStateOf(10f) }
     }
-    Box(modifier) {
-        slots.forEachIndexed { i, slot ->
-            val tilted = slot.rotation != 0f
-            // Siklus dibaca lewat derivedStateOf: teks
-            // hanya recompose saat siklus berganti,
-            // fase per frame dibaca di graphicsLayer.
-            val cycleState = remember(i) {
-                derivedStateOf {
-                    ((phaseState.value + slot.offset) /
-                        slot.duration).toInt()
-                }
-            }
-            val prevCycle = remember(i) {
-                mutableIntStateOf(cycleState.value)
-            }
-            LaunchedEffect(cycleState.value) {
-                if (!animate ||
-                    cycleState.value == prevCycle.intValue
-                ) {
-                    return@LaunchedEffect
-                }
-                prevCycle.intValue = cycleState.value
-                // Ganti rumus sesudah siklus selesai
-                // (teks sudah memudar hilang): pilih
-                // berikutnya yang muat dan tidak sedang
-                // tampil di posisi lain.
-                val current = indices[i]
-                var next = current
-                for (step in 1..pool.size) {
-                    val candidate =
-                        (current + step * 7) % pool.size
-                    if (pool[candidate].length <= slot.maxLen &&
-                        candidate !in indices
+    val waveState = remember {
+        derivedStateOf { (phaseState.value / 21.5f).toInt() }
+    }
+    // Rumus + urutan muncul/hilang per gelombang:
+    // acak deterministik, tanpa teks sama bersamaan,
+    // batas panjang tiap posisi dijaga.
+    val plan = remember(waveState.value) {
+        val wave = waveState.value
+        if (!animate || wave == 0) {
+            Triple(
+                BANNER_WAVE_SLOTS.map { it.startIndex },
+                (0 until uprightCount).toList(),
+                (0 until uprightCount).toList()
+            )
+        } else {
+            val rnd = Random(987654321L + wave * 7919L)
+            val used = mutableSetOf<Int>()
+            val indices = BANNER_WAVE_SLOTS.map { slot ->
+                var pick = slot.startIndex
+                repeat(500) {
+                    val candidate = rnd.nextInt(
+                        PROFESSOR_FORMULA_POOL.size
+                    )
+                    if (candidate !in used &&
+                        PROFESSOR_FORMULA_POOL[candidate].length <=
+                        slot.maxLen
                     ) {
-                        next = candidate
-                        break
+                        pick = candidate
+                        return@repeat
                     }
                 }
-                if (next != current) indices[i] = next
+                // Cadangan deterministik bila acak gagal.
+                if (pick in used ||
+                    PROFESSOR_FORMULA_POOL[pick].length > slot.maxLen
+                ) {
+                    pick = PROFESSOR_FORMULA_POOL.indices.first {
+                        it !in used &&
+                            PROFESSOR_FORMULA_POOL[it].length <=
+                            slot.maxLen
+                    }
+                }
+                used += pick
+                pick
             }
+            Triple(
+                indices,
+                (0 until uprightCount).shuffled(rnd),
+                (0 until uprightCount).shuffled(rnd)
+            )
+        }
+    }
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 406.dp)
+    ) {
+        BANNER_WAVE_SLOTS.forEachIndexed { i, slot ->
+            val tilted = slot.rotation != 0f
             Box(
                 modifier = Modifier.matchParentSize()
                     .padding(horizontal = 4.dp)
                     .zIndex(if (tilted) 1f else 0f),
-                contentAlignment = androidx.compose.ui.BiasAlignment(
-                    slot.fx * 2f - 1f, slot.fy * 2f - 1f
-                )
+                contentAlignment =
+                    androidx.compose.ui.BiasAlignment(
+                        slot.fx * 2f - 1f, slot.fy * 2f - 1f
+                    )
             ) {
                 androidx.compose.material3.Text(
-                    text = pool[indices[i]],
+                    text = PROFESSOR_FORMULA_POOL[plan.first[i]],
                     color = Color.White,
                     fontSize = slot.size.sp,
                     fontFamily = FontFamily.Serif,
@@ -725,62 +666,205 @@ private fun ProfessorFormulasOverlay(
                     modifier = Modifier.graphicsLayer {
                         rotationZ = slot.rotation
                         if (!animate) {
-                            // Diam: tegak tampil, miring
-                            // disembunyikan (jarang muncul).
                             alpha = if (tilted) 0f else 0.85f
                             return@graphicsLayer
                         }
-                        val elapsed =
-                            phaseState.value + slot.offset
-                        val t = (elapsed / slot.duration) -
-                            (elapsed / slot.duration).toInt()
+                        val wave = waveState.value
+                        val t = phaseState.value - wave * 21.5f
+                        val appear: Float
+                        val disappear: Float
                         if (tilted) {
-                            // Jarang: hanya terlihat
-                            // 55-80% siklus panjang.
-                            alpha = when {
-                                t < 0.55f -> 0f
-                                t < 0.64f -> (t - 0.55f) / 0.09f
-                                t < 0.72f -> 1f
-                                t < 0.80f ->
-                                    1f - (t - 0.72f) / 0.08f
-                                else -> 0f
+                            if (wave % 2 != 0) {
+                                alpha = 0f
+                                return@graphicsLayer
                             }
-                            val scale = when {
-                                t < 0.64f ->
-                                    0.82f + (t - 0.55f) * 2.44f
-                                t < 0.72f ->
-                                    1.04f - (t - 0.64f) * 0.5f
-                                else -> 0.86f
-                            }
-                            scaleX = scale; scaleY = scale
+                            val k = i - uprightCount
+                            appear = 6.2f + k * 0.7f
+                            disappear = 10.8f + k * 0.7f
                         } else {
-                            // Muncul membesar perlahan
-                            // 0-24% siklus, bertahan,
-                            // hilang memudar 68-100%.
-                            alpha = when {
-                                t < 0.24f -> t / 0.24f
-                                t < 0.68f ->
-                                    1f - (t - 0.24f) * 0.23f
-                                t < 0.88f ->
-                                    0.9f - (t - 0.68f) * 3.6f
-                                else ->
-                                    (0.18f - (t - 0.88f) * 1.5f)
-                                        .coerceAtLeast(0f)
-                            }
-                            val scale = when {
-                                t < 0.24f -> 0.78f + t * 1.25f
-                                t < 0.42f ->
-                                    1.08f - (t - 0.24f) * 0.44f
-                                t < 0.68f ->
-                                    1f - (t - 0.42f) * 0.08f
-                                else ->
-                                    0.98f - (t - 0.68f) * 0.63f
-                            }
-                            scaleX = scale; scaleY = scale
+                            appear = plan.second.indexOf(i) *
+                                (8f / uprightCount)
+                            disappear = 10.5f +
+                                plan.third.indexOf(i) *
+                                (8f / uprightCount)
                         }
+                        val a = minOf(
+                            ((t - appear) / 0.8f).coerceIn(0f, 1f),
+                            ((disappear - t) / 0.8f)
+                                .coerceIn(0f, 1f)
+                        )
+                        alpha = a
+                        val scale = 0.82f + 0.22f * a
+                        scaleX = scale; scaleY = scale
                     }
                 )
             }
         }
+    }
+}
+
+/**
+ * v0.3.46 (mock hacker penjelasan v4 disetujui
+ * conk): semua kartu Beranda disembunyikan — teks
+ * hijau hacker mengetik penjelasan Luwaklieuk
+ * netral (10 mode tanpa status) dari kiri atas,
+ * baris penuh ke kanan turun ke bawah, ritme
+ * ketik beberapa baris lalu diam beberapa detik
+ * (kelompok 4/6/5/7/8, diam 2,8/3,4/2,6/3,6
+ * detik), kecepatan sama 20-56 ms/huruf, kursor
+ * blok berkedip, baris lama meredup, sesudah
+ * penuh jeda 2,6 detik lalu mengetik ulang.
+ * Menggantikan overlay rumus profesor v0.3.45 di
+ * area yang sama. Animasi hanya saat terlihat +
+ * animasi sistem hidup; diam = teks penuh tampil.
+ */
+private val HACKER_LINES = listOf(
+    "\$ luwaklieuk --tentang",
+    "> Luwaklieuk: VPN tunneling Android",
+    "> 10 mode dalam 1 aplikasi:",
+    "> SSH Direct",
+    "> SSH Websocket",
+    "> SSH SSL/TLS SNI",
+    "> SSH Payload",
+    "> V2Ray VLESS / VMess",
+    "> OpenVPN",
+    "> WireGuard",
+    "> Hysteria2",
+    "> SlowDNS",
+    "> Shadowsocks",
+    "> pilih mode sesuai akun/server",
+    "> atur server, port, dan akun",
+    "> tekan CONNECT untuk mulai",
+    "fitur: impor tempel / QR / file",
+    "fitur: ekspor .lwk terkunci sandi",
+    "fitur: kill switch anti bocor",
+    "fitur: log mini ringkas jelas",
+    "fitur: pengingat shalat 15+10 mnt",
+    "fitur: suara cewek / cowok",
+    "fitur: tema + banner profesor",
+    "fitur: kartu Beranda bisa diatur",
+    "> Android 7 ke atas, ARM 32/64-bit",
+    "> status koneksi tampil di layar",
+    "> trafik dan ping tampil ringkas",
+    "2026 \u00A9 aconk&bhod team",
+    "> siap: pilih mode, tekan CONNECT",
+    "\$ _"
+)
+
+@Composable
+fun HackerHomeEmptyText(
+    modifier: Modifier = Modifier
+) {
+    val animationsOn = animationsEnabled()
+    val (visibleModifier, visible) =
+        rememberVisibleModifier()
+    val animate = animationsOn && visible
+    var doneCount by remember { mutableIntStateOf(0) }
+    var charCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
+        val pauses = mapOf(
+            4 to 2800L, 10 to 3400L,
+            15 to 2600L, 22 to 3600L
+        )
+        val rnd = Random(System.nanoTime())
+        delay(450)
+        while (true) {
+            for (li in HACKER_LINES.indices) {
+                val line = HACKER_LINES[li]
+                for (ci in 1..line.length) {
+                    charCount = ci
+                    delay(20L + rnd.nextInt(37))
+                }
+                doneCount = li + 1
+                charCount = 0
+                val pause = pauses[li + 1]
+                if (pause != null) delay(pause) else delay(70)
+            }
+            delay(2600)
+            doneCount = 0
+            charCount = 0
+            delay(500)
+        }
+    }
+    val cursorState: State<Float> = if (animate) {
+        val transition = rememberInfiniteTransition(
+            label = "hackerCursor"
+        )
+        transition.animateFloat(
+            initialValue = 1f, targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(400, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ), label = "hackerCursorAlpha"
+        )
+    } else {
+        remember { mutableFloatStateOf(1f) }
+    }
+    val green = Color(0xFF2BFF6A)
+    val shownDone = if (animate) doneCount else HACKER_LINES.size
+    val text = buildAnnotatedString {
+        for (i in 0 until shownDone) {
+            val dim = i < shownDone - 6
+            withStyle(
+                SpanStyle(
+                    color = if (dim) {
+                        green.copy(alpha = 0.55f)
+                    } else {
+                        green
+                    }
+                )
+            ) { append(HACKER_LINES[i]) }
+            append("\n")
+        }
+        if (animate && doneCount < HACKER_LINES.size) {
+            withStyle(SpanStyle(color = green)) {
+                append(
+                    HACKER_LINES[doneCount]
+                        .take(charCount)
+                )
+            }
+        }
+        withStyle(
+            SpanStyle(
+                color = green.copy(
+                    alpha = cursorState.value
+                )
+            )
+        ) { append("\u2588") }
+    }
+    Box(modifier.then(visibleModifier)) {
+        Canvas(Modifier.matchParentSize()) {
+            var y = 0f
+            val step = 5.dp.toPx()
+            while (y < size.height) {
+                drawLine(
+                    color = green.copy(alpha = 0.045f),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 2.dp.toPx()
+                )
+                y += step
+            }
+        }
+        androidx.compose.material3.Text(
+            text = text,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            style = TextStyle(
+                shadow = androidx.compose.ui.graphics.Shadow(
+                    color = green.copy(alpha = 0.75f),
+                    offset = Offset(0f, 0f),
+                    blurRadius = 7f
+                )
+            ),
+            modifier = Modifier.padding(horizontal = 6.dp)
+                .clearAndSetSemantics {
+                    contentDescription =
+                        "Penjelasan Luwaklieuk"
+                }
+        )
     }
 }
