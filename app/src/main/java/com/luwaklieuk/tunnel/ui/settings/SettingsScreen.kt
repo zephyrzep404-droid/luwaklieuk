@@ -51,6 +51,8 @@ import com.luwaklieuk.tunnel.service.LuwakTileService
 import com.luwaklieuk.tunnel.widget.LuwakWidgetProvider
 import com.luwaklieuk.tunnel.core.openExternalLink
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
+import com.luwaklieuk.tunnel.core.sound.NotificationSound
+import com.luwaklieuk.tunnel.core.sound.Prayer
 import com.luwaklieuk.tunnel.core.sound.PrayerReminder
 import com.luwaklieuk.tunnel.core.tools.PerAppVpnStore
 import com.luwaklieuk.tunnel.core.tools.SplitMode
@@ -120,6 +122,7 @@ fun SettingsScreen(
         mutableStateOf(AppSettingsStore.readNotificationVoice(context))
     }
     var showVoiceDialog by remember { mutableStateOf(false) }
+    var showPrayerPreview by remember { mutableStateOf(false) }
     var prayerOn by remember {
         mutableStateOf(
             AppSettingsStore.readPrayerReminderEnabled(context)
@@ -327,6 +330,15 @@ subtitle = null,
                     PrayerReminder.schedule(context)
                 }
             )
+            SettingsDivider()
+            SettingsNavRow(
+                icon = LuwakIcons.Notifications,
+                label = "Dengar pengingat shalat",
+                subtitle = "Tes suara lengkap 15 & 10 menit " +
+                    "tiap waktu, tanpa tunggu adzan.",
+                value = null,
+                onClick = { showPrayerPreview = true }
+            )
         }
 
         SettingsGroup(title = "TENTANG") {
@@ -493,6 +505,46 @@ subtitle = null,
             confirmButton = {
                 TextButton(
                     onClick = { showVoiceDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(tr("Tutup")) }
+            }
+        )
+    }
+
+    if (showPrayerPreview) {
+        AlertDialog(
+            onDismissRequest = { showPrayerPreview = false },
+            title = { Text(tr("Dengar pengingat shalat")) },
+            text = {
+                Column {
+                    Text(
+                        "Ketuk waktu untuk dengar suara " +
+                            "lengkap 15 lalu 10 menit.",
+                        fontSize = 13.sp
+                    )
+                    Prayer.entries.forEach { prayer ->
+                        TextButton(
+                            onClick = {
+                                showPrayerPreview = false
+                                NotificationSound
+                                    .playPrayerPreview(
+                                        context, prayer)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text(
+                                prayer.label,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showPrayerPreview = false },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(tr("Tutup")) }
             }

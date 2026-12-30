@@ -69,9 +69,23 @@ object NotificationSound {
         context, firstRes, prayer = true,
         nextRes = secondRes, onDone = onDone)
 
+    /** Pratinjau dari Pengaturan: bunyi lengkap 15 lalu
+     * 10 menit untuk satu waktu, tanpa tunggu adzan.
+     * Ketuk eksplisit user, jadi tetap bunyi walau
+     * pengingat mati / mode senyap. */
+    fun playPrayerPreview(context: Context, prayer: Prayer) {
+        play(context, prayer.rawRes, prayer = true,
+            force = true, onDone = {
+                play(context, prayer.rawRes10, prayer = true,
+                    nextRes = prayer.randomClosingRes(),
+                    force = true)
+            })
+    }
+
     private fun play(
         context: Context, resId: Int, prayer: Boolean = false,
-        nextRes: Int = 0, onDone: () -> Unit = {}
+        nextRes: Int = 0, onDone: () -> Unit = {},
+        force: Boolean = false
     ) {
         runCatching {
             val audio = context.getSystemService(
@@ -82,7 +96,7 @@ object NotificationSound {
             ) as? NotificationManager
             val filter = nm?.currentInterruptionFilter
                 ?: NotificationManager.INTERRUPTION_FILTER_UNKNOWN
-            if (!shouldPlay(
+            if (!force && !shouldPlay(
                     prayer || AppSettingsStore
                         .readNotificationSoundEnabled(context),
                     audio?.ringerMode
@@ -116,7 +130,7 @@ object NotificationSound {
                 if (activePlayer === it) activePlayer = null
                 if (nextRes != 0) {
                     play(context, nextRes, prayer = prayer,
-                        onDone = onDone)
+                        onDone = onDone, force = force)
                 } else onDone()
             }
             player.setOnErrorListener { mp, _, _ ->
@@ -124,7 +138,7 @@ object NotificationSound {
                 if (activePlayer === mp) activePlayer = null
                 if (nextRes != 0) {
                     play(context, nextRes, prayer = prayer,
-                        onDone = onDone)
+                        onDone = onDone, force = force)
                 } else onDone()
                 true
             }
