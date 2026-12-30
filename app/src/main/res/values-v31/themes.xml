@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ splash sistem v0.3.40: logo langsung
-     tampil sejak ikon diketuk (bukan ikon transparan/
-     layar kosong), lalu splash hidup Compose mengambil
-     alih dengan judul membesar dan jeda. -->
+<!-- Android 12+ splash sistem v0.3.40: tanpa logo statis
+     (perintah conk v0.3.42): ikon transparan, latar
+     rumus profesor samar buram dari windowBackground,
+     lalu splash hidup Compose mengambil alih. -->
 <resources>
     <style name="Theme.Luwaklieuk" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_background</item>
         <item name="android:colorBackground">#14060A</item>
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowSplashScreenBackground">#14060A</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/luwak_logo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_transparent</item>
         <item name="android:windowSplashScreenAnimationDuration">200</item>
     </style>
 </resources>

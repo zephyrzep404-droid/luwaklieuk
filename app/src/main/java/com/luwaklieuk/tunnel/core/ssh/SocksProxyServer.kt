@@ -440,7 +440,12 @@ class SocksProxyServer(
             TunnelLogBus
                 .incrementChannelFailedAfterRetryCount()
             replyError(output, 0x05)
-            onLog(
+            // v0.3.42: log sesi lama jangan muncul sesudah
+            // DISCONNECT (bukti HP conk: SOCKS gagal telat
+            // 10 dtk sesudah putus, keterangan "sesi tetap
+            // jalan" salah). Hanya log bila server SOCKS
+            // dan sesi SSH masih hidup.
+            if (running.get() && session.isConnected) onLog(
                 LogLine(
                     "SOCKS gagal: channel ditolak server " +
                         "sesudah $attempt percobaan " +
