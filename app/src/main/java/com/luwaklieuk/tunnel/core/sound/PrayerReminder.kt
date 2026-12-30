@@ -21,12 +21,25 @@ import kotlin.math.*
  * Asar bayangan 1x, ihtiyath +2 menit), koordinat
  * Jakarta, zona waktu mengikuti HP. Tanpa internet dan
  * tanpa izin lokasi. */
-enum class Prayer(val label: String, val rawRes: Int) {
-    SUBUH("Subuh", R.raw.shalat_subuh),
-    ZUHUR("Zuhur", R.raw.shalat_zuhur),
-    ASAR("Asar", R.raw.shalat_asar),
-    MAGRIB("Magrib", R.raw.shalat_magrib),
-    ISYA("Isya", R.raw.shalat_isya)
+enum class Prayer(
+    val label: String, val rawRes: Int,
+    val rawRes10: Int, val closingRes: Int
+) {
+    SUBUH("Subuh", R.raw.shalat_subuh,
+        R.raw.shalat10_subuh, R.raw.shalat_penutup_1),
+    ZUHUR("Zuhur", R.raw.shalat_zuhur,
+        R.raw.shalat10_zuhur, R.raw.shalat_penutup_2),
+    ASAR("Asar", R.raw.shalat_asar,
+        R.raw.shalat10_asar, R.raw.shalat_penutup_3),
+    MAGRIB("Magrib", R.raw.shalat_magrib,
+        R.raw.shalat10_magrib, R.raw.shalat_penutup_4),
+    ISYA("Isya", R.raw.shalat_isya,
+        R.raw.shalat10_isya, R.raw.shalat_penutup_5);
+
+    /** Kalimat penutup acak untuk pengingat kedua,
+     * beda dari kalimat pengingat pertama waktu ini. */
+    fun randomClosingRes(): Int =
+        entries.filter { it != this }.random().closingRes
 }
 
 object PrayerTimes {
@@ -66,27 +79,34 @@ object PrayerTimes {
         )
     }
 
-    /** Alarm berikutnya: 15 menit sebelum waktu shalat. */
+    /** Alarm berikutnya: dua kali per waktu shalat,
+     * 15 lalu 10 menit sebelumnya. */
     fun next(nowMs: Long, zone: TimeZone = TimeZone.getDefault()):
-        Pair<Prayer, Long> {
+        Triple<Prayer, Long, Int> {
+        var best: Triple<Prayer, Long, Int>? = null
         for (add in 0..1) {
             val cal = Calendar.getInstance(zone).apply {
                 timeInMillis = nowMs
                 add(Calendar.DAY_OF_YEAR, add)
             }
             for ((prayer, minute) in minutes(cal)) {
-                val at = Calendar.getInstance(zone).apply {
-                    timeInMillis = cal.timeInMillis
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                    add(Calendar.MINUTE, minute - 15)
-                }.timeInMillis
-                if (at > nowMs) return prayer to at
+                for (before in intArrayOf(15, 10)) {
+                    val at = Calendar.getInstance(zone).apply {
+                        timeInMillis = cal.timeInMillis
+                        set(Calendar.HOUR_OF_DAY, 0)
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                        add(Calendar.MINUTE, minute - before)
+                    }.timeInMillis
+                    if (at > nowMs &&
+                        (best == null || at < best.second)) {
+                        best = Triple(prayer, at, before)
+                    }
+                }
             }
         }
-        error("jadwal shalat tidak ditemukan")
+        return best ?: error("jadwal shalat tidak ditemukan")
     }
 
     private fun julian(y: Int, m: Int, d: Int): Double {
@@ -118,12 +138,13 @@ object PrayerReminder {
     fun schedule(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE)
             as? AlarmManager ?: return
-        val pending = pendingIntent(context, null)
+        val pending = pendingIntent(context, null, 15)
         if (!AppSettingsStore.readPrayerReminderEnabled(context)) {
             am.cancel(pending); return
         }
-        val (prayer, at) = PrayerTimes.next(System.currentTimeMillis())
-        val pi = pendingIntent(context, prayer)
+        val (prayer, at, before) =
+            PrayerTimes.next(System.currentTimeMillis())
+        val pi = pendingIntent(context, prayer, before)
         runCatching {
             if (exactAllowed(context)) {
                 am.setExactAndAllowWhileIdle(
@@ -137,25 +158,27 @@ object PrayerReminder {
         }
     }
 
-    private fun pendingIntent(context: Context, prayer: Prayer?):
-        PendingIntent {
+    private fun pendingIntent(
+        context: Context, prayer: Prayer?, before: Int
+    ): PendingIntent {
         val intent = Intent(context, PrayerReceiver::class.java)
             .setAction(ACTION)
             .putExtra("prayer", prayer?.name)
+            .putExtra("before", before)
         return PendingIntent.getBroadcast(
             context, REQUEST, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or
                 PendingIntent.FLAG_IMMUTABLE)
     }
 
-    fun notify(context: Context, prayer: Prayer) {
+    fun notify(context: Context, prayer: Prayer, before: Int) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE)
             as? NotificationManager ?: return
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel(
                 CHANNEL, "Pengingat shalat",
                 NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "15 menit sebelum waktu shalat"
+                description = "15 dan 10 menit sebelum waktu shalat"
                 setSound(null, null)
             })
         }
@@ -164,7 +187,7 @@ object PrayerReminder {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or
                 PendingIntent.FLAG_IMMUTABLE)
-        val text = "15 menit lagi masuk waktu sholat ${prayer.label}."
+        val text = "$before menit lagi masuk waktu sholat ${prayer.label}."
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Pengingat shalat")
@@ -191,10 +214,18 @@ class PrayerReceiver : BroadcastReceiver() {
                     Prayer.valueOf(
                         intent?.getStringExtra("prayer") ?: "")
                 }.getOrNull()
+                val before = intent?.getIntExtra("before", 15) ?: 15
                 if (prayer != null &&
                     AppSettingsStore.readPrayerReminderEnabled(context)) {
-                    PrayerReminder.notify(context, prayer)
-                    NotificationSound.playPrayer(context, prayer.rawRes)
+                    PrayerReminder.notify(context, prayer, before)
+                    if (before == 10) {
+                        NotificationSound.playPrayerSequence(
+                            context, prayer.rawRes10,
+                            prayer.randomClosingRes())
+                    } else {
+                        NotificationSound.playPrayer(
+                            context, prayer.rawRes)
+                    }
                 }
                 PrayerReminder.schedule(context)
             }

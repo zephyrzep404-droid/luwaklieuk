@@ -262,7 +262,7 @@ private val GUIDE_ENTRIES = listOf(
             "mematikan bunyi Connected dan Disconnected; " +
             "Suara koneksi memilih suara Cewek atau " +
             "Cowok. Sakelar Pengingat shalat " +
-            "menghidupkan pengingat suara 15 menit " +
+            "menghidupkan pengingat suara dua kali, 15 lalu 10 menit " +
             "sebelum Subuh, Zuhur, Asar, Magrib, dan " +
             "Isya. Jadwal dihitung offline di HP " +
             "metode Indonesia dengan koordinat " +

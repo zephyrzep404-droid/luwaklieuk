@@ -54,8 +54,15 @@ object NotificationSound {
     fun playPrayer(context: Context, resId: Int) =
         play(context, resId, prayer = true)
 
+    /** Pengingat kedua: pembuka "10 menit lagi..." lalu
+     * kalimat penutup acak, diputar berurutan. */
+    fun playPrayerSequence(
+        context: Context, firstRes: Int, secondRes: Int
+    ) = play(context, firstRes, prayer = true, nextRes = secondRes)
+
     private fun play(
-        context: Context, resId: Int, prayer: Boolean = false
+        context: Context, resId: Int, prayer: Boolean = false,
+        nextRes: Int = 0
     ) {
         runCatching {
             val audio = context.getSystemService(
@@ -86,7 +93,12 @@ object NotificationSound {
                     .build(),
                 audio?.generateAudioSessionId() ?: 0
             ) ?: return
-            player.setOnCompletionListener { it.release() }
+            player.setOnCompletionListener {
+                it.release()
+                if (nextRes != 0) {
+                    play(context, nextRes, prayer = prayer)
+                }
+            }
             player.setOnErrorListener { mp, _, _ ->
                 mp.release(); true
             }

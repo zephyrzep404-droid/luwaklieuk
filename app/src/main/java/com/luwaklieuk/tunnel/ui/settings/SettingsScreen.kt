@@ -312,10 +312,10 @@ subtitle = null,
                 icon = LuwakIcons.Notifications,
                 label = "Pengingat shalat",
                 subtitle = if (PrayerReminder.exactAllowed(context)) {
-                    "15 menit sebelum, Jakarta, offline, " +
+                    "15 & 10 menit sebelum, Jakarta, offline, " +
                         "zona waktu ikut HP."
                 } else {
-                    "15 menit sebelum, Jakarta, offline. " +
+                    "15 & 10 menit sebelum, Jakarta, offline. " +
                         "Izin alarm tepat belum aktif, " +
                         "bunyi bisa bergeser."
                 },
