@@ -95,9 +95,10 @@ fun SplashScreen(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color(0xFF14060A)),
         contentAlignment = Alignment.Center
     ) {
+        ProfessorBackdrop()
         // Samar merah kiri atas, biru cyan kanan atas,
         // emas bawah — menyeimbangi warna logo.
         Box(
@@ -167,27 +168,6 @@ fun SplashScreen(modifier: Modifier = Modifier) {
                     val c = center
                     val topLeft = Offset(c.x - radius, c.y - radius)
                     val arcSize = Size(radius * 2f, radius * 2f)
-                    drawArc(
-                        color = Color(0xFFB98A3E).copy(alpha = 0.18f),
-                        startAngle = 90f, sweepAngle = 360f,
-                        useCenter = false, topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        brush = goldBrush, startAngle = 90f,
-                        sweepAngle = 360f * p, useCenter = false,
-                        topLeft = topLeft, size = arcSize,
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
-                    )
-                    val angle = Math.toRadians((90f + 360f * p).toDouble())
-                    drawCircle(
-                        color = Color(0xFFE8CF9A), radius = 3.7.dp.toPx(),
-                        center = Offset(
-                            c.x + radius * kotlin.math.cos(angle).toFloat(),
-                            c.y + radius * kotlin.math.sin(angle).toFloat()
-                        )
-                    )
                     // Teks putih melengkung di luar ring:
                     // busur bawah kiri->kanan, huruf tegak
                     // mengikuti lengkung, tengah di bawah.

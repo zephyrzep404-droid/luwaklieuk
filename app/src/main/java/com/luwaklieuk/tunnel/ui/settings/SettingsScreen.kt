@@ -216,7 +216,7 @@ subtitle = "Berlaku CONNECT berikutnya.",
 subtitle = null,
                 value = when (LuwakThemeState.choice) {
                     AppThemeChoice.SYSTEM -> "Sistem (ikut HP)"
-                    AppThemeChoice.DARK -> "Gelap"
+                    AppThemeChoice.DARK -> "Merah Emas Profesor"
                     AppThemeChoice.LIGHT_CREAM -> "Terang Krem"
                     AppThemeChoice.LIGHT_CYAN -> "Terang Cyan"
                 },
@@ -597,7 +597,7 @@ subtitle = null,
                     listOf(
                         AppThemeChoice.SYSTEM to
                             "Sistem (ikut HP)",
-                        AppThemeChoice.DARK to "Gelap",
+                        AppThemeChoice.DARK to "Merah Emas Profesor",
                         AppThemeChoice.LIGHT_CREAM to
                             "Terang Krem",
                         AppThemeChoice.LIGHT_CYAN to

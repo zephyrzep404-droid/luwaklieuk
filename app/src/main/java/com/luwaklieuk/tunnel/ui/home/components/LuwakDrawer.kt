@@ -99,11 +99,16 @@ fun LuwakDrawerContent(
     onConfigAction: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Box(
         modifier = modifier
             .fillMaxHeight()
             .fillMaxWidth(0.70f)
             .background(LuwakTokens.Card)
+    ) {
+    ProfessorBackdrop()
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
@@ -272,6 +277,7 @@ fun LuwakDrawerContent(
         // 0.2.74: TENTANG dobel dihapus dari drawer;
         // Panduan/Kritik/Telegram/Cek Update/Lisensi
         // satu pintu di Pengaturan.
+    }
     }
 }
 
