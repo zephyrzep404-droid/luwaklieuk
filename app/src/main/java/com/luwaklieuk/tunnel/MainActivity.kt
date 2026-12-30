@@ -206,6 +206,17 @@ class MainActivity : ComponentActivity() {
      * dihapus). Diisi sekali di onCreate. */
     private var pendingCrashReport: String? = null
 
+    /**
+     * v0.3.43 startup dipersingkat: inisialisasi berat
+     * (dekripsi daftar server, pembersihan file sesi,
+     * baca laporan crash) jalan di thread latar selama
+     * splash tampil, bukan sebelum frame pertama.
+     * Gerbang splash menunggu ini selesai (batas paksa
+     * 4 detik) supaya ConfigViewModel tidak membaca
+     * daftar kosong sebelum init selesai.
+     */
+    private val heavyInitDone = mutableStateOf(false)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -239,29 +250,41 @@ class MainActivity : ComponentActivity() {
         // Aplikasi dibuka dari ketukan file config: antrekan
         // URI-nya; komposisi memprosesnya begitu ViewModel siap.
         pendingImportUri.value = ImportIntent.uriFrom(intent)
-        // Daftar server (multi-config): muat daftar tersimpan
-        // (SharedPreferences) sebelum UI pertama tampil.
-        runCatching { ServerListStore.init(applicationContext) }
-        // Point 9 audit v0.2.44: sisa YAML sesi berkredensial
-        // dari crash/kill sebelumnya dibersihkan saat app
-        // dibuka. Bila tunnel sedang CONNECTED, file sesi
-        // yang hidup tidak disentuh.
-        if (TunnelLogBus.connectionState.value ==
-            com.luwaklieuk.tunnel.core.mode.ConnectionState.DISCONNECTED
-        ) {
+        // v0.3.43: inisialisasi berat ditunda ke thread
+        // latar selama splash tampil, supaya frame splash
+        // hidup muncul secepat mungkin dan latar statis
+        // rumus sesingkat mungkin (keluhan conk latar
+        // buram terasa ~1 detik). Isinya sama persis
+        // dengan yang dulu jalan sebelum setContent:
+        // daftar server (dekripsi AES-GCM Keystore),
+        // pembersihan sisa YAML sesi berkredensial
+        // (point 9 audit v0.2.44; file sesi hidup tidak
+        // disentuh bila tunnel CONNECTED), dan laporan
+        // crash pembukaan sebelumnya untuk LOG Home.
+        // Gerbang splash di setContent menunggu
+        // heavyInitDone (batas paksa 4 detik) sebelum
+        // komposisi menu + ViewModel dibuat, jadi
+        // ConfigViewModel tetap membaca daftar yang
+        // sudah termuat, bukan daftar kosong.
+        Thread {
             runCatching {
-                SessionSecretFiles.cleanupStale(applicationContext)
+                ServerListStore.init(applicationContext)
             }
-        }
-        // Crash pembukaan sebelumnya (CrashLog 0.1.34):
-        // 0.1.67 diarahkan ke LOG Home lewat
-        // HomeViewModel.onPreviousCrash (halaman Notifikasi
-        // dihapus) — terlihat + bisa disalin user, sekali
-        // saja, tidak hilang diam-diam.
-        runCatching {
-            pendingCrashReport =
+            if (TunnelLogBus.connectionState.value ==
+                com.luwaklieuk.tunnel.core.mode.ConnectionState.DISCONNECTED
+            ) {
+                runCatching {
+                    SessionSecretFiles.cleanupStale(applicationContext)
+                }
+            }
+            val crashReport = runCatching {
                 CrashLog.consume(applicationContext)?.take(4000)
-        }
+            }.getOrNull()
+            runOnUiThread {
+                pendingCrashReport = crashReport
+                heavyInitDone.value = true
+            }
+        }.start()
         // 0.1.39: V2RayCore.init TIDAK lagi di onCreate.
         // Init itu memuat native lib Go (libgojni) — crash
         // native di sana membunuh proses sebelum splash dan
@@ -270,6 +293,40 @@ class MainActivity : ComponentActivity() {
         // jadi CONNECT tidak kehilangan apa pun.
         setContent {
             LuwaklieukTheme {
+                // v0.3.43 gerbang splash versi Bodhi di
+                // AWAL komposisi: frame pertama hanya
+                // splash hidup (logo + ring + rumus +
+                // judul membesar), komposisi menu dan
+                // pembuatan ViewModel ditunda sampai
+                // splash selesai. Dulu semua state,
+                // launcher, dan ViewModel dibuat dulu
+                // sebelum cabang splash digambar, jadi
+                // latar statis rumus terasa ~1 detik.
+                // Menu masuk sesudah timer 2,4 detik DAN
+                // inisialisasi latar selesai; batas paksa
+                // 4 detik supaya splash tidak menggantung
+                // bila init macet (perilaku lama bila init
+                // gagal: daftar kosong + peringatan jujur).
+                var splashTimerDone by remember {
+                    mutableStateOf(false)
+                }
+                var splashForceDone by remember {
+                    mutableStateOf(false)
+                }
+                LaunchedEffect(Unit) {
+                    delay(2400)
+                    splashTimerDone = true
+                }
+                LaunchedEffect(Unit) {
+                    delay(4000)
+                    splashForceDone = true
+                }
+                val heavyInitReady by heavyInitDone
+                if (!splashForceDone &&
+                    !(splashTimerDone && heavyInitReady)
+                ) {
+                    SplashScreen()
+                } else {
                 // rememberSaveable: rotasi tidak melempar user
                 // balik ke Home. Disimpan sebagai NAMA String
                 // (0.1.34), bukan enum Serializable: saved
@@ -1696,21 +1753,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Splash screen neon luwak (mock disetujui):
-                // cincin gradien cyan-pink + LUWAKLIEUK + VPN
-                // TUNNELING + 2026 © aconk&bhod team, 1,4 detik.
-                // Satu-satunya splash (0.1.30): splash sistem
-                // Android 12 + windowBackground hitam polos
-                // tanpa logo, jadi tidak ada lagi logo kotak
-                // sebelum splash neon (splash dobel 0.1.29).
-                var showSplash by rememberSaveable { mutableStateOf(true) }
-                LaunchedEffect(Unit) {
-                    delay(2400)
-                    showSplash = false
-                }
-                if (showSplash) {
-                    SplashScreen()
-                } else {
+                // v0.3.43: gerbang splash pindah ke awal
+                // komposisi setContent (sebelum ViewModel
+                // dibuat) supaya frame splash hidup muncul
+                // secepat mungkin. Blok menu di bawah ini
+                // hanya dikomposisi sesudah splash selesai.
+                run {
                 NebulaBackground {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
@@ -2312,6 +2360,7 @@ class MainActivity : ComponentActivity() {
                             draftResetKey = draftResetSignal
                         )
                     }
+                }
                 }
                 }
                 }

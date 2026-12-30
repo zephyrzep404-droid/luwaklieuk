@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -483,102 +484,140 @@ fun HtmlBannerFrame(
 }
 
 /**
- * v0.3.38 (mock banner profesor v4 disetujui conk):
- * 36 rumus putih tegak, semuanya unik, 9 di tiap sisi
- * atas/bawah/kiri/kanan di luar lingkaran logo (tidak
- * kena logo), muncul membesar lalu mengecil perlahan
- * dan hilang bergantian, siklus lambat 16-22 detik.
+ * v0.3.43 (mock banner acak lambat banyak rumus
+ * disetujui conk 2026-12-30): 12 posisi rumus
+ * acak-acakan di mana saja di dalam banner (tidak
+ * rapih beruntun, tidak masuk logo tengah, tidak
+ * keluar banner; posisi sisi tengah hanya rumus
+ * pendek), bergantian dari 48 rumus unik semuanya
+ * berbeda, tidak ada teks yang sama tampil
+ * bersamaan. Tiap rumus muncul membesar perlahan,
+ * bertahan, lalu hilang memudar lambat siklus
+ * 22-32 detik, sesudah hilang diganti rumus lain.
+ * Logo diam, ring berputar (di pemanggil).
  */
 @Composable
 private fun ProfessorBannerFormulas(animate: Boolean) {
-    val top = listOf(
-        "E = mc\u00B2", "\u03C0 \u2248 3,14159", "\u222B f(x) dx",
-        "a\u00B2 + b\u00B2 = c\u00B2", "sin\u00B2\u03B8 + cos\u00B2\u03B8 = 1",
-        "e^(i\u03C0) + 1 = 0", "\u0394x \u00B7 \u0394p \u2265 \u0127/2",
-        "\u03A3 n = n(n+1)/2", "x = (\u2212b \u00B1 \u221A\u0394) / 2a"
+    // 48 rumus unik (mock): semua teks berbeda.
+    val pool = listOf(
+        "E = mc\u00B2", "\u03C0 \u2248 3,14159",
+        "a\u00B2 + b\u00B2 = c\u00B2", "F = m\u00B7a",
+        "\u03BB = c/f", "\u0394 = b\u00B2\u22124ac",
+        "\u221A2 \u2248 1,414", "PV = nRT",
+        "log\u2082 8 = 3", "e^(i\u03C0) + 1 = 0",
+        "\u03A3 n = n(n+1)/2", "sin\u00B2\u03B8 + cos\u00B2\u03B8 = 1",
+        "v = s/t", "P = F/A", "Q = m\u00B7c\u00B7\u0394T",
+        "x = \u2212b/2a", "\u222B f(x) dx", "d/dx x\u00B2 = 2x",
+        "lim x\u2192\u221E 1/x = 0", "\u03C6 \u2248 1,618",
+        "W = F\u00B7s", "\u03C1 = m/V", "\u03A9 = V/I",
+        "V = I\u00B7R", "p = m\u00B7v", "a = \u0394v/\u0394t",
+        "T = 2\u03C0\u221A(L/g)", "E = h\u00B7f", "c = \u03BB\u00B7f",
+        "A = \u03C0r\u00B2", "K = \u00BDmv\u00B2", "U = m\u00B7g\u00B7h",
+        "\u03C4 = r\u00B7F", "n = c/v", "\u03B8 = s/r",
+        "\u03C9 = 2\u03C0f", "\u03B1 = \u0394\u03C9/\u0394t",
+        "\u03BC = F/N", "\u03C3 = F/A", "\u03B5 = \u0394L/L",
+        "\u03B7 = W/Q", "\u03C7 = x\u0304 \u00B1 s", "P(A) = n/N",
+        "C(n,r) = n!/r!(n\u2212r)!", "y = mx + c", "f(x) = x\u00B2",
+        "g(x) = \u221Ax", "h(x) = 1/x"
     )
-    val bottom = listOf(
-        "\u2207 \u00B7 E = \u03C1 / \u03B5\u2080", "lim x\u2192\u221E 1/x = 0",
-        "s = v\u2080t + \u00BDat\u00B2", "tan \u03B8 = sin \u03B8 / cos \u03B8",
-        "Q = m \u00B7 c \u00B7 \u0394T", "\u2202y/\u2202x",
-        "\u221A(x\u00B2 + y\u00B2)", "\u03B1 \u03B2 \u03B3 \u03B8 \u03C6 \u03A9",
-        "\u03C6 = (1 + \u221A5) / 2"
+    // 12 posisi acak (pusat teks, fraksi lebar/tinggi
+    // banner, ukuran font sp) sama seperti mock.
+    val slots = listOf(
+        Triple(0.18f, 0.09f, 12f), Triple(0.55f, 0.06f, 11f),
+        Triple(0.83f, 0.13f, 12.5f), Triple(0.15f, 0.27f, 11f),
+        Triple(0.86f, 0.24f, 11.5f), Triple(0.15f, 0.46f, 11f),
+        Triple(0.86f, 0.50f, 11f), Triple(0.15f, 0.66f, 11.5f),
+        Triple(0.86f, 0.63f, 11f), Triple(0.22f, 0.85f, 12f),
+        Triple(0.50f, 0.93f, 11f), Triple(0.80f, 0.80f, 12.5f)
     )
-    val left = listOf(
-        "F = m\u00B7a", "\u03BB = c/f", "PV = nRT", "P = V\u00B7I",
-        "f = 1/T", "W = F\u00B7s", "A = \u03C0r\u00B2", "E = h\u00B7f", "v = s/t"
+    // Indeks awal tiap posisi: semua beda sisa bagi 12,
+    // jadi pergantian +12 tiap siklus tidak pernah
+    // menampilkan teks yang sama bersamaan. Posisi
+    // sisi tengah (3,4,5,6,7,8) mulai dari rumus pendek.
+    val startIndex = listOf(0, 10, 2, 3, 4, 13, 23, 5, 7, 20, 9, 6)
+    // Durasi siklus lambat 22-32 detik + jeda acak
+    // tetap per posisi (tidak serempak, mock).
+    val durations = listOf(
+        24f, 29f, 22f, 31f, 26f, 32f,
+        23f, 28f, 30f, 25f, 27f, 22.5f
     )
-    val right = listOf(
-        "\u221A2 \u2248 1,414", "\u0394 = b\u00B2\u22124ac", "log\u2082 8 = 3",
-        "g \u2248 9,8 m/s\u00B2", "\u03C1 = m/V", "\u03C9 = 2\u03C0f",
-        "K = \u00BDmv\u00B2", "p = m\u00B7v", "\u03C4 = r\u00B7F"
+    val offsets = listOf(
+        3f, 17f, 8f, 21f, 12f, 26f,
+        5f, 19f, 14f, 9f, 23f, 1f
     )
     val phaseState: State<Float> = if (animate) {
-        val transition = rememberInfiniteTransition(label = "bannerProfesor")
+        val transition = rememberInfiniteTransition(
+            label = "bannerProfesorAcak"
+        )
         transition.animateFloat(
-            initialValue = 0f, targetValue = 22f,
+            initialValue = 0f, targetValue = 960f,
             animationSpec = infiniteRepeatable(
-                animation = tween(22000, easing = LinearEasing),
+                animation = tween(960000, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
-            ), label = "bannerProfesorPhase"
+            ), label = "bannerProfesorAcakPhase"
         )
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 406.dp)) {
-        val w = maxWidth
-        val cx = w / 2
-        // strip atas/bawah: 3 baris x 3 kolom di luar ring
-        top.forEachIndexed { i, text ->
-            FormulaText(text, i, animate, phaseState,
-                x = (w * (0.02f + (i % 3) * 0.34f)),
-                y = (2 + (i / 3) * 19).dp, size = 11f)
-        }
-        bottom.forEachIndexed { i, text ->
-            FormulaText(text, i + 9, animate, phaseState,
-                x = (w * (0.02f + (i % 3) * 0.34f)),
-                y = (352 + (i / 3) * 19).dp, size = 11f)
-        }
-        left.forEachIndexed { i, text ->
-            FormulaText(text, i + 18, animate, phaseState,
-                x = 2.dp, y = (70 + i * 30).dp, size = 10.5f)
-        }
-        right.forEachIndexed { i, text ->
-            FormulaText(text, i + 27, animate, phaseState,
-                x = (w - 74.dp), y = (70 + i * 30).dp, size = 10.5f)
+    Box(Modifier.fillMaxWidth().heightIn(min = 406.dp)) {
+        slots.forEachIndexed { i, (fx, fy, size) ->
+            // Siklus dibaca lewat derivedStateOf: teks
+            // hanya recompose saat siklus berganti,
+            // fase per frame dibaca di graphicsLayer.
+            val cycleState = remember(i) {
+                derivedStateOf {
+                    ((phaseState.value + offsets[i]) /
+                        durations[i]).toInt()
+                }
+            }
+            val text = pool[
+                (startIndex[i] + cycleState.value * 12) % pool.size
+            ]
+            Box(
+                modifier = Modifier.matchParentSize()
+                    .padding(horizontal = 4.dp),
+                contentAlignment = androidx.compose.ui.BiasAlignment(
+                    fx * 2f - 1f, fy * 2f - 1f
+                )
+            ) {
+                androidx.compose.material3.Text(
+                    text = text, color = Color.White,
+                    fontSize = size.sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1, softWrap = false,
+                    modifier = Modifier.graphicsLayer {
+                        if (!animate) {
+                            alpha = 0.85f
+                            return@graphicsLayer
+                        }
+                        val elapsed = phaseState.value + offsets[i]
+                        val t = (elapsed / durations[i]) -
+                            (elapsed / durations[i]).toInt()
+                        // Muncul membesar perlahan 0-24%
+                        // siklus, bertahan, hilang memudar
+                        // 68-100% (mock lambat).
+                        alpha = when {
+                            t < 0.24f -> t / 0.24f
+                            t < 0.68f -> 1f - (t - 0.24f) * 0.23f
+                            t < 0.88f ->
+                                0.9f - (t - 0.68f) * 3.6f
+                            else ->
+                                (0.18f - (t - 0.88f) * 1.5f)
+                                    .coerceAtLeast(0f)
+                        }
+                        val scale = when {
+                            t < 0.24f -> 0.78f + t * 1.25f
+                            t < 0.42f ->
+                                1.08f - (t - 0.24f) * 0.44f
+                            t < 0.68f ->
+                                1f - (t - 0.42f) * 0.08f
+                            else -> 0.98f - (t - 0.68f) * 0.63f
+                        }
+                        scaleX = scale; scaleY = scale
+                    }
+                )
+            }
         }
     }
-}
-
-@Composable
-private fun FormulaText(
-    text: String, index: Int, animate: Boolean,
-    phaseState: State<Float>,
-    x: androidx.compose.ui.unit.Dp,
-    y: androidx.compose.ui.unit.Dp, size: Float
-) {
-    androidx.compose.material3.Text(
-        text = text, color = Color.White, fontSize = size.sp,
-        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
-        maxLines = 1, softWrap = false,
-        modifier = Modifier.offset(x = x, y = y).graphicsLayer {
-            if (!animate) { alpha = 0.85f; return@graphicsLayer }
-            val duration = 16f + (index % 7)
-            val t = ((phaseState.value / duration) +
-                index * 0.618f) % 1f
-            alpha = when {
-                t < 0.30f -> t / 0.30f
-                t < 0.55f -> 1f - (t - 0.30f) * 0.32f
-                t < 0.80f -> 0.92f - (t - 0.55f) * 1.88f
-                else -> (0.45f - (t - 0.80f) * 2.25f).coerceAtLeast(0f)
-            }
-            val scale = when {
-                t < 0.30f -> 0.55f + t * 2f
-                t < 0.55f -> 1.15f - (t - 0.30f) * 0.6f
-                t < 0.80f -> 1f - (t - 0.55f) * 0.6f
-                else -> 0.85f - (t - 0.80f) * 1.25f
-            }
-            scaleX = scale; scaleY = scale
-        }
-    )
 }
