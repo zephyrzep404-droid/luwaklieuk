@@ -344,7 +344,7 @@ subtitle = null,
             )
             if (previewExpanded) {
                 Text(
-                    "Teng-tong + suara cowok, 15 & 10 menit",
+                    "Teng-tong + suara cewek/cowok bergantian, 15 & 10 menit",
                     color = LuwakTokens.Cyan,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(

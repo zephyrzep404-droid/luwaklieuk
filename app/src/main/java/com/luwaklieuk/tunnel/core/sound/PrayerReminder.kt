@@ -19,29 +19,47 @@ import kotlin.math.*
 
 /** Pengingat shalat offline 0.3.27. Jadwal dihitung di HP
  * metode Indonesia (Kemenag: Subuh 20°, Isya 18°,
- * Asar bayangan 1x, ihtiyath +2 menit), koordinat
+ * Ashar bayangan 1x, ihtiyath +2 menit), koordinat
  * Jakarta, zona waktu mengikuti HP. Tanpa internet dan
  * tanpa izin lokasi. */
 enum class Prayer(
-    val label: String, val rawRes: Int,
-    val rawRes10: Int, val closingRes: Int
+    val label: String, val firstRes: Int,
+    val secondOpeningRes: Int,
+    val secondClosingPool: List<Int>
 ) {
-    SUBUH("Subuh", R.raw.shalat_subuh,
-        R.raw.shalat10_subuh, R.raw.shalat_penutup_1),
-    ZUHUR("Zuhur", R.raw.shalat_zuhur,
-        R.raw.shalat10_zuhur, R.raw.shalat_penutup_2),
-    ASAR("Asar", R.raw.shalat_asar,
-        R.raw.shalat10_asar, R.raw.shalat_penutup_3),
+    // Urutan gender perintah conk 2026-12-30:
+    // Subuh cewek15 cowok10, Dzuhur cowok15 cewek10,
+    // Ashar cewek15 cowok10, Magrib cowok15 cewek10,
+    // Isya cewek15 cowok10.
+    SUBUH("Subuh", R.raw.shalat_cewek15_subuh,
+        R.raw.shalat10_subuh, MALE_CLOSINGS),
+    DZUHUR("Dzuhur", R.raw.shalat_zuhur,
+        R.raw.shalat_cewek10_dzuhur, FEMALE_CLOSINGS),
+    ASHAR("Ashar", R.raw.shalat_cewek15_ashar,
+        R.raw.shalat10_asar, MALE_CLOSINGS),
     MAGRIB("Magrib", R.raw.shalat_magrib,
-        R.raw.shalat10_magrib, R.raw.shalat_penutup_4),
-    ISYA("Isya", R.raw.shalat_isya,
-        R.raw.shalat10_isya, R.raw.shalat_penutup_5);
+        R.raw.shalat_cewek10_magrib, FEMALE_CLOSINGS),
+    ISYA("Isya", R.raw.shalat_cewek15_isya,
+        R.raw.shalat10_isya, MALE_CLOSINGS);
 
-    /** Kalimat penutup acak untuk pengingat kedua,
-     * beda dari kalimat pengingat pertama waktu ini. */
-    fun randomClosingRes(): Int =
-        entries.filter { it != this }.random().closingRes
+    /** Kalimat penutup acak pengingat kedua. Kolamnya
+     * gender lawan bunyi pertama, jadi kalimatnya
+     * selalu beda dari bunyi pertama waktu ini. */
+    fun randomClosingRes(): Int = secondClosingPool.random()
 }
+
+private val MALE_CLOSINGS = listOf(
+    R.raw.shalat_penutup_1, R.raw.shalat_penutup_2,
+    R.raw.shalat_penutup_3, R.raw.shalat_penutup_4,
+    R.raw.shalat_penutup_5
+)
+private val FEMALE_CLOSINGS = listOf(
+    R.raw.shalat_cewek_penutup_1,
+    R.raw.shalat_cewek_penutup_2,
+    R.raw.shalat_cewek_penutup_3,
+    R.raw.shalat_cewek_penutup_4,
+    R.raw.shalat_cewek_penutup_5
+)
 
 object PrayerTimes {
     private const val LAT = -6.2088
@@ -73,8 +91,8 @@ object PrayerTimes {
         fun min(hour: Double) = ((fixHour(hour) * 60.0) + 2.0).roundToInt()
         return mapOf(
             Prayer.SUBUH to min(noon - hourAngle(20.0)),
-            Prayer.ZUHUR to min(noon),
-            Prayer.ASAR to min(noon + hourAngle(asrAngle)),
+            Prayer.DZUHUR to min(noon),
+            Prayer.ASHAR to min(noon + hourAngle(asrAngle)),
             Prayer.MAGRIB to min(noon + hourAngle(0.833)),
             Prayer.ISYA to min(noon + hourAngle(18.0))
         )
@@ -246,11 +264,11 @@ class PrayerReceiver : BroadcastReceiver() {
                     }
                     if (before == 10) {
                         NotificationSound.playPrayerSequence(
-                            context, prayer.rawRes10,
+                            context, prayer.secondOpeningRes,
                             prayer.randomClosingRes(), done)
                     } else {
                         NotificationSound.playPrayer(
-                            context, prayer.rawRes, done)
+                            context, prayer.firstRes, done)
                     }
                 }
             }

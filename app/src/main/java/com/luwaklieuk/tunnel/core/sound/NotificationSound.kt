@@ -81,11 +81,11 @@ object NotificationSound {
     ) {
         val gen = ++generation
         onPhase(15)
-        play(context, prayer.rawRes, prayer = true,
+        play(context, prayer.firstRes, prayer = true,
             force = true, gen = gen, onDone = {
                 if (gen != generation) return@play
                 onPhase(10)
-                play(context, prayer.rawRes10, prayer = true,
+                play(context, prayer.secondOpeningRes, prayer = true,
                     nextRes = prayer.randomClosingRes(),
                     force = true, gen = gen, onDone = {
                         if (gen == generation) onDone()

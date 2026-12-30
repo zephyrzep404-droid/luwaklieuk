@@ -263,8 +263,10 @@ private val GUIDE_ENTRIES = listOf(
             "Suara koneksi memilih suara Cewek atau " +
             "Cowok. Sakelar Pengingat shalat " +
             "menghidupkan pengingat suara dua kali, 15 lalu 10 menit " +
-            "sebelum Subuh, Zuhur, Asar, Magrib, dan " +
-            "Isya. Jadwal dihitung offline di HP " +
+            "sebelum Subuh, Dzuhur, Ashar, Magrib, dan " +
+            "Isya, suara cewek dan cowok bergantian " +
+            "tiap waktu, kalimat penutup bunyi kedua " +
+            "acak. Jadwal dihitung offline di HP " +
             "metode Indonesia dengan koordinat " +
             "Jakarta, zona waktu mengikuti HP; di " +
             "luar Jakarta jadwalnya bisa meleset. " +
