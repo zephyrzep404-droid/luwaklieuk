@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v0.3.38: latar jendela awal tema merah gelap profesor,
-     langsung tampil sejak ikon diketuk (bukan hitam polos lama). -->
+<!-- v0.3.40: logo langsung tampil sejak ikon diketuk.
+     Latar jendela awal tema merah gelap profesor + logo
+     statis 219dp di tengah (ukuran sama logo splash
+     Compose), digeser naik lewat inset bawah 75dp supaya
+     pusatnya sama dengan logo splash hidup (kolom splash
+     ada judul di bawah logo) dan tidak loncat saat splash
+     Compose mengambil alih. Sebelumnya cuma gradasi,
+     jadi layar kosong beberapa detik sebelum logo. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
@@ -9,5 +15,14 @@
                 android:centerColor="#1C050B"
                 android:endColor="#14060A" />
         </shape>
+    </item>
+    <item
+        android:width="219dp"
+        android:height="219dp"
+        android:gravity="center"
+        android:bottom="75dp">
+        <bitmap
+            android:src="@drawable/luwak_logo"
+            android:gravity="fill" />
     </item>
 </layer-list>
