@@ -15,8 +15,8 @@ class PrayerTimesTest {
         // Kisaran jadwal Jakarta akhir Desember, bukan
         // klaim detik persis sama semua masjid.
         assertTrue(m.getValue(Prayer.SUBUH) in 245..265)
-        assertTrue(m.getValue(Prayer.ZUHUR) in 705..725)
-        assertTrue(m.getValue(Prayer.ASAR) in 910..935)
+        assertTrue(m.getValue(Prayer.DZUHUR) in 705..725)
+        assertTrue(m.getValue(Prayer.ASHAR) in 910..935)
         assertTrue(m.getValue(Prayer.MAGRIB) in 1080..1100)
         assertTrue(m.getValue(Prayer.ISYA) in 1155..1180)
     }
