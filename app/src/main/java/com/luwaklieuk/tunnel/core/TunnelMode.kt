@@ -34,8 +34,8 @@ enum class TunnelMode(
     // DNSTT), field itu hanya info akun/kompatibilitas.
     SLOW_DNS("SlowDNS", "SlowDNS", 53, false),
     // OpenVPN: engine native OpenVPN3 MPL-2.0 (0.1.20),
-    // jalur tersambung penuh di kode; belum terverifikasi
-    // connect ke server asli di perangkat user.
+    // terbukti CONNECTED manteng + Chrome/YouTube +
+    // DISCONNECT bersih + reconnect di HP v0.3.22.
     OPEN_VPN("OpenVPN", "OpenVPN", 1194, false),
     SHADOWSOCKS("Shadowsocks", "Shadowsocks", 8388, false),
     WIREGUARD("WireGuard", "WireGuard", 51820, false),

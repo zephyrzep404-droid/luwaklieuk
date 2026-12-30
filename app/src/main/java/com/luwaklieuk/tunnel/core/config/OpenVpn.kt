@@ -28,11 +28,12 @@ object OpenVpn {
     /** Catatan impor/editor: engine native + batas jujurnya. */
     const val ENGINE_NOTE: String =
         "Engine OpenVPN native (OpenVPN3 3.11.8, lisensi " +
-            "MPL-2.0, JNI sendiri) sudah terpasang sejak " +
-            "0.1.20 — CONNECT memakai profil .ovpn ini apa " +
-            "adanya. Belum terverifikasi di perangkat/server " +
-            "asli; profil comp-lzo, cipher BF-CBC, dev tap, " +
-            "atau cert/key file eksternal akan ditolak jujur."
+            "MPL-2.0, JNI sendiri) — CONNECT memakai profil " +
+            ".ovpn ini apa adanya. Terbukti di HP v0.3.22: " +
+            "CONNECTED manteng, Chrome/YouTube jalan, " +
+            "DISCONNECT bersih, reconnect jalan. Profil " +
+            "comp-lzo, cipher BF-CBC, dev tap, atau cert/key " +
+            "file eksternal tetap ditolak jujur."
 
     /**
      * Pesan gagal generik bila engine native tidak bisa

@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 344
-        versionName = "0.3.44" // banner dominan tegak + diet ID3/metadata
+        versionCode = 345
+        versionName = "0.3.45" // Beranda kosong profesor + teks basi + diet
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -306,7 +306,12 @@ android {
             // META-INF/LICENSE* tetap dipertahankan.
             excludes += listOf(
                 "META-INF/versions/**",
-                "META-INF/*.version"
+                "META-INF/*.version",
+                // Diet v0.3.45 aman: DebugProbes hanya
+                // untuk debugging coroutine (system
+                // property), tidak dibaca runtime
+                // normal; hemat 782 byte terkompresi.
+                "DebugProbesKt.bin"
             )
         }
         jniLibs {

@@ -47,9 +47,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * onConnectFinished yang berjalan di thread connect itu
  * sendiri).
  *
- * JUJUR: jalur ini tersambung penuh di kode dan native-nya
- * ter-compile kedua ABI, tapi BELUM terverifikasi connect
- * ke server OpenVPN asli di perangkat user.
+ * Terbukti di HP v0.3.22 (backend OpenSSL): CONNECTED
+ * sekali manteng tanpa reconnect cycle, Chrome/YouTube
+ * jalan, DISCONNECT bersih, reconnect CONNECTED.
  */
 class OpenVpnEngine : BaseTunnelEngine() {
 

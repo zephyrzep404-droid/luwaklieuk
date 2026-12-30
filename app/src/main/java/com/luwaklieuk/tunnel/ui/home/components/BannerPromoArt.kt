@@ -510,10 +510,9 @@ private data class FormulaSlot(
     val startIndex: Int
 )
 
-@Composable
-private fun ProfessorBannerFormulas(animate: Boolean) {
-    // 48 rumus unik (mock): semua teks berbeda.
-    val pool = listOf(
+// 48 rumus unik (mock): semua teks berbeda, dipakai
+// banner promosi dan Beranda kartu disembunyikan.
+private val PROFESSOR_FORMULA_POOL = listOf(
         "E = mc\u00B2", "\u03C0 \u2248 3,14159",
         "a\u00B2 + b\u00B2 = c\u00B2", "F = m\u00B7a",
         "\u03BB = c/f", "\u0394 = b\u00B2\u22124ac",
@@ -534,14 +533,47 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
         "C(n,r) = n!/r!(n\u2212r)!", "y = mx + c", "f(x) = x\u00B2",
         "g(x) = \u221Ax", "h(x) = 1/x"
     )
-    // 26 posisi tegak + 4 miring (pusat teks fraksi
+@Composable
+private fun ProfessorBannerFormulas(animate: Boolean) {
+    ProfessorFormulasOverlay(
+        slots = BANNER_FORMULA_SLOTS,
+        pool = PROFESSOR_FORMULA_POOL,
+        animate = animate,
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(min = 406.dp)
+    )
+}
+
+/**
+ * v0.3.45 (mock conk): Beranda semua kartu
+ * disembunyikan — area kosong diisi rumus profesor
+ * acak, 20 posisi tegak dominan + 3 miring jarang
+ * menimpa tegak, bergantian dari 45 rumus unik.
+ * Animasi hanya saat terlihat + animasi sistem hidup.
+ */
+@Composable
+fun ProfessorHomeEmptyFormulas(
+    modifier: Modifier = Modifier
+) {
+    val animationsOn = animationsEnabled()
+    val (visibleModifier, visible) =
+        rememberVisibleModifier()
+    ProfessorFormulasOverlay(
+        slots = HOME_EMPTY_FORMULA_SLOTS,
+        pool = PROFESSOR_FORMULA_POOL.take(45),
+        animate = animationsOn && visible,
+        modifier = modifier.then(visibleModifier)
+    )
+}
+
+// 26 posisi tegak + 4 miring banner (pusat teks fraksi
     // lebar/tinggi banner, font sp, batas panjang,
     // rotasi, durasi+offset detik, indeks awal).
     // Posisi mock disesuaikan geometri banner APK
     // (panggung 282dp, ring luar diameter 262dp di
     // tengah kotak 406dp): sisi tengah digeser ke
     // tepi supaya teks tidak masuk logo/ring.
-    val slots = listOf(
+private val BANNER_FORMULA_SLOTS = listOf(
         // tegak mendekati garis luar logo
         FormulaSlot(0.24f, 0.14f, 11.5f, 10, 0f, 24f, 3f, 5),
         FormulaSlot(0.42f, 0.07f, 14f, 15, 0f, 29f, 17f, 18),
@@ -576,6 +608,44 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
         FormulaSlot(0.70f, 0.95f, 11f, 9, -7f, 52f, 30f, 30),
         FormulaSlot(0.065f, 0.58f, 10f, 6, 10f, 68f, 50f, 38)
     )
+
+// 20 posisi tegak acak + 3 miring jarang Beranda
+// kosong (mock): tersebar di seluruh area kosong,
+// miring menimpa tegak di dekatnya.
+private val HOME_EMPTY_FORMULA_SLOTS = listOf(
+        FormulaSlot(0.18f, 0.06f, 12f, 10, 0f, 24f, 2f, 0),
+        FormulaSlot(0.55f, 0.04f, 13f, 15, 0f, 29f, 13f, 11),
+        FormulaSlot(0.86f, 0.09f, 11.5f, 11, 0f, 22f, 7f, 1),
+        FormulaSlot(0.08f, 0.20f, 11f, 8, 0f, 27f, 18f, 7),
+        FormulaSlot(0.38f, 0.16f, 12.5f, 12, 0f, 31f, 5f, 2),
+        FormulaSlot(0.72f, 0.22f, 11f, 10, 0f, 25f, 21f, 5),
+        FormulaSlot(0.93f, 0.34f, 10.5f, 8, 0f, 30f, 10f, 8),
+        FormulaSlot(0.16f, 0.38f, 13f, 12, 0f, 23f, 16f, 6),
+        FormulaSlot(0.47f, 0.33f, 11.5f, 14, 0f, 28f, 3f, 9),
+        FormulaSlot(0.80f, 0.47f, 12f, 10, 0f, 26f, 24f, 3),
+        FormulaSlot(0.07f, 0.55f, 11f, 9, 0f, 32f, 8f, 16),
+        FormulaSlot(0.33f, 0.52f, 12.5f, 12, 0f, 24.5f, 19f, 10),
+        FormulaSlot(0.62f, 0.60f, 11f, 11, 0f, 29.5f, 6f, 17),
+        FormulaSlot(0.90f, 0.68f, 12f, 9, 0f, 23.5f, 14f, 13),
+        FormulaSlot(0.20f, 0.72f, 11.5f, 12, 0f, 27.5f, 22f, 20),
+        FormulaSlot(0.52f, 0.78f, 13f, 14, 0f, 30.5f, 11f, 12),
+        FormulaSlot(0.84f, 0.86f, 11f, 10, 0f, 25.5f, 4f, 14),
+        FormulaSlot(0.12f, 0.90f, 12f, 11, 0f, 28.5f, 17f, 21),
+        FormulaSlot(0.42f, 0.94f, 11.5f, 12, 0f, 22.5f, 9f, 18),
+        FormulaSlot(0.70f, 0.96f, 10.5f, 10, 0f, 31.5f, 26f, 15),
+        // miring: sedikit, jarang, menimpa tegak
+        FormulaSlot(0.44f, 0.20f, 11.5f, 12, -8f, 58f, 25f, 4),
+        FormulaSlot(0.76f, 0.52f, 11f, 9, 9f, 64f, 45f, 23),
+        FormulaSlot(0.26f, 0.80f, 11f, 10, -6f, 52f, 35f, 19)
+    )
+
+@Composable
+private fun ProfessorFormulasOverlay(
+    slots: List<FormulaSlot>,
+    pool: List<String>,
+    animate: Boolean,
+    modifier: Modifier = Modifier
+) {
     // Indeks yang sedang tampil tiap posisi; awalnya
     // semua beda, pergantian menghindari yang tampil.
     val indices = remember {
@@ -597,7 +667,7 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-    Box(Modifier.fillMaxWidth().heightIn(min = 406.dp)) {
+    Box(modifier) {
         slots.forEachIndexed { i, slot ->
             val tilted = slot.rotation != 0f
             // Siklus dibaca lewat derivedStateOf: teks

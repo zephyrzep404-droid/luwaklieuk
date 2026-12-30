@@ -3187,9 +3187,10 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
      * - Host domain: config efektif serverHost = IPv4 pertama
      *   hasil resolusi, sni = SNI config atau domain aslinya,
      *   SEMUA IPv4 hasil resolusi dikecualikan dari route.
-     * - Hanya IPv6: TUN kita IPv4 saja (tidak ada route IPv6),
-     *   jadi trafik IPv6 memang tidak masuk TUN; config apa
-     *   adanya, tanpa pengecualian, dan itu di-log jujur.
+     * - Hanya IPv6: TUN dual-stack (route ::/0 masuk TUN,
+     *   diteruskan Hysteria2); koneksi server sendiri
+     *   di-protect di luar TUN, config apa adanya tanpa
+     *   pengecualian route IPv4, dan itu di-log jujur.
      */
     private fun resolveHysteriaServer(
         config: LuwakConfig
@@ -3206,8 +3207,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         if (host.contains(":")) {
             TunnelLogBus.emit(
                 LogLine(
-                    "Hysteria2: host IPv6 literal — TUN hanya IPv4, " +
-                        "trafik IPv6 tidak masuk TUN (tidak perlu pengecualian route)",
+                    "Hysteria2: host IPv6 literal — TUN dual-stack, " +
+                        "koneksi server di-protect di luar TUN (tanpa pengecualian route IPv4)",
                     LogKind.NORMAL
                 )
             )
@@ -3231,8 +3232,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         if (ipv4.isEmpty()) {
             TunnelLogBus.emit(
                 LogLine(
-                    "Hysteria2: $host hanya punya alamat IPv6 — TUN hanya IPv4, " +
-                        "trafik IPv6 tidak masuk TUN (tidak perlu pengecualian route)",
+                    "Hysteria2: $host hanya punya alamat IPv6 — TUN dual-stack, " +
+                        "koneksi server di-protect di luar TUN (tanpa pengecualian route IPv4)",
                     LogKind.NORMAL
                 )
             )
