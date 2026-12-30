@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 338
-        versionName = "0.3.38" // banner+splash profesor
+        versionCode = 339
+        versionName = "0.3.39" // diet aman ikon+audio koneksi
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -614,6 +614,12 @@ val decodeLogoResources by tasks.registering {
             // Diet v0.3.23: launcher mdpi/hdpi/xhdpi
             // dilewati; Android menskala xxhdpi/xxxhdpi
             // ke bawah, tampilan sama, hemat terukur.
+            // Diet v0.3.39: ikon launcher xxhdpi/xxxhdpi
+            // WebP lossless -> WebP kualitas 80 (hemat
+            // 55.386 byte mentah, zoom nyaris identik) +
+            // audio Connected/Disconnected cewek/cowok
+            // 70-77 kbps -> 48 kbps mono (hemat 12.851
+            // byte, durasi sama). Logo tidak disentuh.
             .filter {
                 !(it.parentFile.name in setOf(
                     "mipmap-mdpi", "mipmap-hdpi",
