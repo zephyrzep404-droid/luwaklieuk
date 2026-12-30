@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.os.PowerManager
 import com.luwaklieuk.tunnel.R
 import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
 
@@ -17,6 +18,9 @@ import com.luwaklieuk.tunnel.core.settings.AppSettingsStore
  * Hormati toggle, mode senyap/getar, dan DND.
  */
 object NotificationSound {
+    // Referensi kuat: player lokal bisa ter-GC saat receiver
+    // selesai, suara kepotong di tengah (bukti HP 0.3.34).
+    @Volatile private var activePlayer: MediaPlayer? = null
 
     /** Keputusan murni untuk unit test. */
     fun shouldPlay(
@@ -51,18 +55,23 @@ object NotificationSound {
 
     /** Suara pengingat shalat: sakelarnya sendiri, tetap
      * hormati mode senyap/getar dan DND. */
-    fun playPrayer(context: Context, resId: Int) =
-        play(context, resId, prayer = true)
+    fun playPrayer(
+        context: Context, resId: Int,
+        onDone: () -> Unit = {}
+    ) = play(context, resId, prayer = true, onDone = onDone)
 
     /** Pengingat kedua: pembuka "10 menit lagi..." lalu
      * kalimat penutup acak, diputar berurutan. */
     fun playPrayerSequence(
-        context: Context, firstRes: Int, secondRes: Int
-    ) = play(context, firstRes, prayer = true, nextRes = secondRes)
+        context: Context, firstRes: Int, secondRes: Int,
+        onDone: () -> Unit = {}
+    ) = play(
+        context, firstRes, prayer = true,
+        nextRes = secondRes, onDone = onDone)
 
     private fun play(
         context: Context, resId: Int, prayer: Boolean = false,
-        nextRes: Int = 0
+        nextRes: Int = 0, onDone: () -> Unit = {}
     ) {
         runCatching {
             val audio = context.getSystemService(
@@ -80,7 +89,7 @@ object NotificationSound {
                         ?: AudioManager.RINGER_MODE_NORMAL,
                     filter
                 )
-            ) return
+            ) { onDone(); return }
             val player = MediaPlayer.create(
                 context, resId,
                 AudioAttributes.Builder()
@@ -92,17 +101,34 @@ object NotificationSound {
                     )
                     .build(),
                 audio?.generateAudioSessionId() ?: 0
-            ) ?: return
+            )
+            if (player == null) { onDone(); return }
+            activePlayer?.runCatching { release() }
+            activePlayer = player
+            // CPU tetap bangun selama suara pengingat jalan.
+            runCatching {
+                player.setWakeMode(
+                    context.applicationContext,
+                    PowerManager.PARTIAL_WAKE_LOCK)
+            }
             player.setOnCompletionListener {
                 it.release()
+                if (activePlayer === it) activePlayer = null
                 if (nextRes != 0) {
-                    play(context, nextRes, prayer = prayer)
-                }
+                    play(context, nextRes, prayer = prayer,
+                        onDone = onDone)
+                } else onDone()
             }
             player.setOnErrorListener { mp, _, _ ->
-                mp.release(); true
+                mp.release()
+                if (activePlayer === mp) activePlayer = null
+                if (nextRes != 0) {
+                    play(context, nextRes, prayer = prayer,
+                        onDone = onDone)
+                } else onDone()
+                true
             }
             player.start()
-        }
+        }.onFailure { onDone() }
     }
 }

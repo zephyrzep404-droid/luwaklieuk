@@ -16,6 +16,8 @@
          Android 12+ user bisa mencabutnya; tanpa izin ini
          alarm dipasang tidak tepat dan Pengaturan menyebutnya. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Pengingat shalat: CPU bangun sampai suara selesai. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Pendaftaran asisten digital (0.2.66, Ganti IP):
          Android mensyaratkan izin ini di manifest untuk
          app asisten. Luwaklieuk TIDAK pernah memintanya

@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.luwaklieuk.tunnel.MainActivity
 import com.luwaklieuk.tunnel.R
@@ -215,19 +216,43 @@ class PrayerReceiver : BroadcastReceiver() {
                         intent?.getStringExtra("prayer") ?: "")
                 }.getOrNull()
                 val before = intent?.getIntExtra("before", 15) ?: 15
+                PrayerReminder.schedule(context)
                 if (prayer != null &&
                     AppSettingsStore.readPrayerReminderEnabled(context)) {
                     PrayerReminder.notify(context, prayer, before)
+                    // goAsync + wake lock: tanpa ini proses bisa
+                    // dibunuh sistem sesudah onReceive kembali,
+                    // teng-tong bunyi tapi suara cowok kepotong
+                    // dan bunyi kedua hilang (bukti HP 0.3.34).
+                    val pending = goAsync()
+                    val wake = runCatching {
+                        (context.getSystemService(
+                            Context.POWER_SERVICE) as PowerManager)
+                            .newWakeLock(
+                                PowerManager.PARTIAL_WAKE_LOCK,
+                                "luwaklieuk:pengingat-shalat")
+                            .apply {
+                                setReferenceCounted(false)
+                                acquire(40_000L)
+                            }
+                    }.getOrNull()
+                    var finished = false
+                    val done = {
+                        if (!finished) {
+                            finished = true
+                            runCatching { wake?.release() }
+                            runCatching { pending.finish() }
+                        }
+                    }
                     if (before == 10) {
                         NotificationSound.playPrayerSequence(
                             context, prayer.rawRes10,
-                            prayer.randomClosingRes())
+                            prayer.randomClosingRes(), done)
                     } else {
                         NotificationSound.playPrayer(
-                            context, prayer.rawRes)
+                            context, prayer.rawRes, done)
                     }
                 }
-                PrayerReminder.schedule(context)
             }
         }
     }
