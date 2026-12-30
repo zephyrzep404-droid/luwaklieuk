@@ -703,8 +703,8 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         }
     }
 
-    private fun establishKillSwitch(firstConnect: Boolean = false) {
-        if (killSwitchFd != null) return
+    private fun establishKillSwitch(firstConnect: Boolean = false): Boolean {
+        if (killSwitchFd != null) return true
         killSwitchFirstConnectOnly = firstConnect
         try {
             val builder = Builder()
@@ -750,6 +750,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         NotifStatus.RED
                     }
                 )
+                return true
             } else {
                 TunnelLogBus.emit(
                     LogLine(
@@ -760,6 +761,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                         LogKind.PINK
                     )
                 )
+                return false
             }
         } catch (e: Exception) {
             TunnelLogBus.emit(
@@ -769,6 +771,7 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     LogKind.PINK
                 )
             )
+            return false
         }
     }
 
@@ -1045,7 +1048,19 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // diam: trafik aplikasi masih jaringan biasa sampai
         // tunnel siap.
         if (AppSettingsStore.readConnectionSettings(this).killSwitch) {
-            establishKillSwitch(firstConnect = true)
+            if (!establishKillSwitch(firstConnect = true)) {
+                // Fail-closed (audit v0.3.40): kill switch ON
+                // tapi TUN pemblokir gagal = connect
+                // digagalkan sebelum engine jalan, bukan
+                // lanjut dengan internet terbuka.
+                failConnect(
+                    generation, startId, config.mode,
+                    "Connection failed: kill switch gagal " +
+                        "dinaikkan — connect dibatalkan " +
+                        "supaya internet tidak bocor tanpa VPN"
+                )
+                return Service.START_NOT_STICKY
+            }
         } else {
             TunnelLogBus.emit(
                 LogLine(
@@ -1314,7 +1329,18 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         ) {
             return false
         }
-        if (settings.killSwitch) establishKillSwitch()
+        if (settings.killSwitch && !establishKillSwitch()) {
+            // Fail-closed: pemblokir gagal naik, jangan
+            // sambung ulang dengan internet terbuka.
+            TunnelLogBus.emit(
+                LogLine(
+                    "Sambung ulang otomatis dibatalkan: " +
+                        "kill switch gagal dinaikkan",
+                    LogKind.PINK
+                )
+            )
+            return false
+        }
         if (!settings.autoReconnect || !allowReconnect) {
             if (!allowReconnect) {
                 TunnelLogBus.emit(
@@ -1962,6 +1988,40 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                     )
                 )
                 updateNotification("Menghubungkan ulang…")
+                // Reconnect internal core (audit v0.3.40):
+                // TUN lama bisa ditutup core (tunPersist
+                // false) — naikkan pemblokir kill switch
+                // bila ON, dan batasi reconnect 90 detik.
+                if (AppSettingsStore
+                        .readConnectionSettings(this).killSwitch
+                ) {
+                    establishKillSwitch()
+                }
+                val gen = currentGeneration
+                val sid = currentStartId
+                Thread {
+                    try {
+                        Thread.sleep(90_000)
+                    } catch (_: InterruptedException) {
+                        return@Thread
+                    }
+                    if (running && currentMode ==
+                        TunnelMode.OPEN_VPN &&
+                        connectGeneration.get() == gen &&
+                        TunnelLogBus.connectionState.value ==
+                        ConnectionState.CONNECTING
+                    ) {
+                        failConnect(
+                            gen, sid, TunnelMode.OPEN_VPN,
+                            "Connection failed: OpenVPN " +
+                                "reconnect timeout 90 detik " +
+                                "menunggu CONNECTED"
+                        )
+                    }
+                }.apply {
+                    isDaemon = true
+                    name = "luwak-openvpn-reconnect-watchdog"
+                }.start()
             }
         }
     }
@@ -2573,6 +2633,16 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 closeKillSwitchFd()
                 val pfd = builder.establish()
                 if (pfd == null) {
+                    // Fail-closed: TUN baru gagal sesudah
+                    // pemblokir ditutup — naikkan lagi
+                    // pemblokir bila kill switch ON.
+                    if (AppSettingsStore
+                            .readConnectionSettings(
+                                this@LuwakVpnService
+                            ).killSwitch
+                    ) {
+                        establishKillSwitch()
+                    }
                     onLog(
                         LogLine(
                             "OpenVPN: TUN tidak bisa dibuka " +
@@ -2606,6 +2676,13 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
                 )
                 fd
             } catch (e: Exception) {
+                if (AppSettingsStore
+                        .readConnectionSettings(
+                            this@LuwakVpnService
+                        ).killSwitch
+                ) {
+                    establishKillSwitch()
+                }
                 onLog(
                     LogLine(
                         "OpenVPN: TUN error " +
@@ -4664,9 +4741,21 @@ class LuwakVpnService : VpnService(), OpenVpnHostProvider {
         // Kill switch menutup celah bocor selama sambung
         // ulang (TUN asli menggantikannya saat establish).
         if (AppSettingsStore.readConnectionSettings(this)
-                .killSwitch
+                .killSwitch && !establishKillSwitch()
         ) {
-            establishKillSwitch()
+            TunnelLogBus.emit(
+                LogLine(
+                    "Auto Ping: sambung ulang dibatalkan — " +
+                        "kill switch gagal dinaikkan",
+                    LogKind.PINK
+                )
+            )
+            synchronized(stateLock) {
+                if (connectGeneration.get() == generationAfter) {
+                    setState(ConnectionState.DISCONNECTED)
+                }
+            }
+            return null
         }
         // Engine singleton per mode: connect baru tidak boleh
         // jalan selagi engine lama masih membersihkan diri.

@@ -35,6 +35,20 @@ class ReconnectPolicyTest {
     }
 
     @Test
+    fun `auth dan host key ssh final tidak di reconnect`() {
+        assertFalse(
+            ReconnectPolicy.allowAutoReconnect(
+                "Auth gagal \u2014 username/password ditolak server (Auth fail)"
+            )
+        )
+        assertFalse(
+            ReconnectPolicy.allowAutoReconnect(
+                "Host key SSH BERUBAH untuk server \u2014 connect DIBATALKAN"
+            )
+        )
+    }
+
+    @Test
     fun `putus jaringan biasa boleh reconnect`() {
         assertTrue(
             ReconnectPolicy.allowAutoReconnect(
