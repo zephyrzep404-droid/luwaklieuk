@@ -644,27 +644,27 @@ private fun ProfessorBannerFormulas(
                     }
                     c < 0.18f -> {
                         val e = smooth(c / 0.18f)
-                        e to if (mode == 0) {
+                        e to (if (mode == 0) {
                             0.62f + 0.48f * e
                         } else {
                             1.24f - 0.16f * e
-                        }
+                        })
                     }
                     c < 0.78f -> {
                         val k = (c - 0.18f) / 0.60f
-                        1f to if (mode == 0) {
+                        1f to (if (mode == 0) {
                             1.10f - 0.04f * k
                         } else {
                             1.08f - 0.06f * k
-                        }
+                        })
                     }
                     c < 0.96f -> {
                         val e = smooth((c - 0.78f) / 0.18f)
-                        (1f - e) to if (mode == 0) {
+                        (1f - e) to (if (mode == 0) {
                             1.06f - 0.28f * e
                         } else {
                             1.02f - 0.30f * e
-                        }
+                        })
                     }
                     else -> 0f to 0.72f
                 }
