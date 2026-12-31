@@ -37,8 +37,8 @@ android {
         // 0.2.0 (versionCode 200): lompatan versi atas
         // minta conk, install-over aman dari 0.1.114.
         // (coba build lagi: CI merah layanan cache)
-        versionCode = 347
-        versionName = "0.3.47" // banner stay timbul + hacker shalat terlihat + diet
+        versionCode = 348
+        versionName = "0.3.48" // banner stay anti-kedip + diet aman
 
         // Hanya ABI ARM yang dipaketkan ke APK. Alasannya:
         // libv2ray.aar membawa .so Go untuk 4 ABI (~140MB total);
@@ -311,7 +311,11 @@ android {
                 // untuk debugging coroutine (system
                 // property), tidak dibaca runtime
                 // normal; hemat 782 byte terkompresi.
-                "DebugProbesKt.bin"
+                "DebugProbesKt.bin",
+                // Diet v0.3.48 aman: metadata AGP
+                // untuk tooling, tidak dibaca runtime.
+                "META-INF/com/android/build/gradle/" +
+                    "app-metadata.properties"
             )
         }
         jniLibs {
