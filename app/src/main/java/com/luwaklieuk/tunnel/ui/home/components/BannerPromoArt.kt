@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawText
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -45,6 +44,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -542,6 +543,7 @@ private val SLOT_PHASE = floatArrayOf(0.375f, 0.292f, 0.167f, 0.625f, 0.917f, 0.
 private val SLOT_MAXLEN = intArrayOf(10, 11, 10, 10, 10, 13, 10, 12, 15, 10, 13, 10, 10, 10, 10, 23, 17, 11, 12, 10, 12, 13, 14, 15, 10, 10, 10, 10)
 private val SLOT_START = intArrayOf(37, 39, 24, 20, 3, 14, 29, 36, 26, 40, 41, 38, 4, 35, 13, 43, 9, 30, 15, 0, 31, 44, 1, 2, 22, 34, 27, 21)
 
+@OptIn(ExperimentalTextApi::class)
 @Composable
 private fun ProfessorBannerFormulas(
     animate: Boolean,
