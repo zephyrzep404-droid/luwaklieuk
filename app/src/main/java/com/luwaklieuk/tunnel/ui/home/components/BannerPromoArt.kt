@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +37,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,6 +48,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -200,7 +202,11 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
                 variant = RingLogoVariant.C,
                 animate = animate
             )
-            ProfessorBannerFormulas(animate = animate)
+            ProfessorBannerFormulas(
+                animate = animate,
+                cardWidth = maxWidth + 22.dp,
+                cardHeight = stageSize + 142.dp
+            )
         }
     }
 }
@@ -486,21 +492,21 @@ fun HtmlBannerFrame(
 }
 
 /**
- * v0.3.48 (mock banner stay anti-kedip disetujui
- * conk 2026-12-31): rumus STAY tidak pernah kosong,
- * 27 tegak dominan + 8 miring acak mengisi kolom
- * kosong, mepet garis kolom sampai dekat logo.
- * Siklus tiap rumus 56,1-74,9 dtk sangat lambat:
- * masuk sangat halus 18% (bergantian kecil
- * membesar / besar mengecil), stay penuh 60%,
- * pudar sangat halus 18% (smoothstep), jeda
- * hilang cuma 4% sambil diganti rumus lain dari
- * 48 unik tanpa teks sama bersamaan. Yang hilang
- * berkedip jauh berkurang lawan v0.3.47. Posisi
- * mock disesuaikan geometri banner APK lebih
- * sempit: font diperkecil, teks di luar logo/ring.
- * Logo diam, ring berputar (pemanggil). Animasi
- * mati/di luar layar: semua tampil diam.
+ * v0.3.49 (mock banner mepet kolom v2 disetujui
+ * conk 2026-12-31): geometri kartu penuh di HP
+ * conk 387x424dp (layar 411dp - padding Beranda
+ * 24dp; tinggi isi 406dp + padding kartu 18dp).
+ * Overlay rumus diperluas ke kartu penuh melewati
+ * padding kartu 11dp/9dp (layout 0 ukuran, tidak
+ * mengubah tinggi kartu) supaya rumus mepet/
+ * nyentuh garis kolom, tidak masuk ring logo.
+ * 24 slot utama renggang anti-kedip siklus
+ * 57,4-74,9 dtk + hanya 2 rumus jarang di tiap
+ * kolom kosong kanan/kiri tengah (slot 24-27,
+ * siklus 108,9-124,4 dtk, tampil 42% siklus).
+ * 48 rumus unik tanpa teks sama bersamaan.
+ * Logo diam, ring berputar. Animasi mati/di luar
+ * layar: semua tampil diam.
  */
 private val PROFESSOR_FORMULA_POOL = listOf(
     "E = mc\u00B2", "\u03C0 \u2248 3,14159",
@@ -524,19 +530,23 @@ private val PROFESSOR_FORMULA_POOL = listOf(
     "g(x) = \u221Ax", "h(x) = 1/x"
 )
 
-// 27 tegak + 8 miring (array sejajar: hemat dex
-// lawan 35 panggilan konstruktor = diet aman).
-private val SLOT_FX = floatArrayOf(0.6305f, 0.6973f, 0.1211f, 0.269f, 0.114f, 0.8526f, 0.3274f, 0.1083f, 0.2306f, 0.834f, 0.5663f, 0.9054f, 0.1028f, 0.101f, 0.4403f, 0.8941f, 0.8601f, 0.8911f, 0.8828f, 0.1179f, 0.1735f, 0.8534f, 0.5088f, 0.1592f, 0.375f, 0.2089f, 0.8579f, 0.6783f, 0.8997f, 0.1866f, 0.817f, 0.89f, 0.1013f, 0.1747f, 0.8257f)
-private val SLOT_FY = floatArrayOf(0.0581f, 0.932f, 0.1421f, 0.9401f, 0.6708f, 0.8274f, 0.0576f, 0.5223f, 0.8398f, 0.1748f, 0.8281f, 0.6595f, 0.3709f, 0.2363f, 0.9192f, 0.2899f, 0.486f, 0.3743f, 0.0581f, 0.7519f, 0.4457f, 0.5698f, 0.1474f, 0.9349f, 0.1943f, 0.054f, 0.7375f, 0.1845f, 0.9231f, 0.6111f, 0.3798f, 0.1626f, 0.8352f, 0.3006f, 0.6653f)
-private val SLOT_SIZE = floatArrayOf(10.0f, 10.4f, 9.4f, 10.1f, 9.1f, 11.2f, 9.3f, 8.5f, 9.7f, 10.1f, 11.3f, 8.8f, 9.4f, 9.4f, 10.2f, 8.6f, 9.4f, 9.4f, 7.8f, 9.4f, 9.4f, 8.7f, 9.6f, 7.6f, 8.3f, 7.6f, 7.6f, 9.1f, 7.6f, 8.6f, 8.9f, 7.9f, 9.3f, 10.1f, 9.9f)
-private val SLOT_ROT = floatArrayOf(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 13.0f, -13.0f, 10.0f, 13.0f, -13.0f, 7.0f, 7.0f, 7.0f)
-private val SLOT_DUR = floatArrayOf(73.5f, 56.4f, 73.1f, 60.0f, 69.3f, 61.7f, 71.5f, 64.3f, 70.5f, 74.4f, 70.0f, 60.1f, 57.9f, 58.5f, 57.2f, 72.8f, 57.0f, 56.1f, 72.0f, 64.0f, 64.1f, 63.3f, 74.0f, 74.9f, 57.8f, 73.8f, 56.9f, 67.4f, 73.3f, 64.9f, 68.6f, 64.7f, 57.8f, 70.4f, 63.3f)
-private val SLOT_PHASE = floatArrayOf(0.0f, 0.514f, 0.286f, 0.029f, 0.314f, 0.343f, 0.057f, 0.771f, 0.171f, 0.743f, 0.371f, 0.686f, 0.943f, 0.2f, 0.629f, 0.886f, 0.4f, 0.114f, 0.971f, 0.8f, 0.486f, 0.714f, 0.543f, 0.914f, 0.571f, 0.229f, 0.086f, 0.657f, 0.457f, 0.6f, 0.429f, 0.257f, 0.857f, 0.829f, 0.143f)
-private val SLOT_MAXLEN = intArrayOf(9, 10, 7, 7, 7, 9, 9, 7, 10, 9, 10, 7, 7, 7, 8, 7, 8, 7, 10, 7, 7, 10, 12, 14, 17, 20, 12, 7, 7, 7, 7, 7, 7, 7, 7)
-private val SLOT_START = intArrayOf(31, 6, 40, 35, 3, 16, 36, 20, 14, 19, 44, 4, 27, 12, 7, 33, 30, 32, 41, 23, 0, 5, 2, 10, 11, 43, 17, 28, 24, 13, 22, 38, 34, 29, 37)
+// 24 utama + 4 jarang kanan/kiri (array sejajar:
+// hemat dex lawan konstruktor per slot = diet).
+private val SLOT_FX = floatArrayOf(0.8456f, 0.4173f, 0.9146f, 0.0862f, 0.0890f, 0.5068f, 0.6647f, 0.1512f, 0.4123f, 0.2811f, 0.7340f, 0.9163f, 0.9230f, 0.8898f, 0.0837f, 0.5640f, 0.8623f, 0.1253f, 0.8942f, 0.8882f, 0.1065f, 0.8969f, 0.1092f, 0.1184f, 0.0744f, 0.0728f, 0.9272f, 0.9203f)
+private val SLOT_FY = floatArrayOf(0.9689f, 0.9719f, 0.8193f, 0.8865f, 0.0888f, 0.0281f, 0.9606f, 0.9727f, 0.9194f, 0.0448f, 0.0296f, 0.2633f, 0.4153f, 0.9233f, 0.7866f, 0.0756f, 0.0765f, 0.9255f, 0.7473f, 0.0451f, 0.2460f, 0.1345f, 0.0323f, 0.1531f, 0.3847f, 0.6329f, 0.3622f, 0.6345f)
+private val SLOT_SIZE = floatArrayOf(10.9f, 9.7f, 9.7f, 9.7f, 9.7f, 8.5f, 10.8f, 8.8f, 10.2f, 11.2f, 9.4f, 9.7f, 9.7f, 10.8f, 9.7f, 7.8f, 8.4f, 11.2f, 9.7f, 10.2f, 9.7f, 8.7f, 8.4f, 9.7f, 8.4f, 9.1f, 8.5f, 8.4f)
+private val SLOT_ROT = floatArrayOf(0.0f, 0.0f, 0.0f, 0.0f, -8.0f, 0.0f, 8.0f, 0.0f, 0.0f, 8.0f, 0.0f, 0.0f, 0.0f, 11.0f, 0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 11.0f, 0.0f, 0.0f, 0.0f, 0.0f, -7.0f, 0.0f, 0.0f, 7.0f)
+private val SLOT_DUR = floatArrayOf(67.6f, 62.0f, 67.8f, 60.8f, 74.9f, 68.3f, 73.1f, 67.5f, 68.9f, 74.3f, 67.7f, 64.4f, 57.4f, 62.7f, 63.2f, 62.2f, 58.4f, 61.8f, 73.6f, 59.8f, 62.3f, 73.4f, 70.6f, 60.6f, 124.4f, 108.9f, 118.7f, 112.7f)
+private val SLOT_PHASE = floatArrayOf(0.375f, 0.292f, 0.167f, 0.625f, 0.917f, 0.458f, 0.583f, 0.500f, 0.208f, 0.542f, 0.792f, 0.833f, 0.750f, 0.042f, 0.333f, 0.708f, 0.958f, 0.000f, 0.417f, 0.875f, 0.250f, 0.667f, 0.125f, 0.083f, 0.020f, 0.520f, 0.270f, 0.770f)
+private val SLOT_MAXLEN = intArrayOf(10, 11, 10, 10, 10, 13, 10, 12, 15, 10, 13, 10, 10, 10, 10, 23, 17, 11, 12, 10, 12, 13, 14, 15, 10, 10, 10, 10)
+private val SLOT_START = intArrayOf(37, 39, 24, 20, 3, 14, 29, 36, 26, 40, 41, 38, 4, 35, 13, 43, 9, 30, 15, 0, 31, 44, 1, 2, 22, 34, 27, 21)
 
 @Composable
-private fun ProfessorBannerFormulas(animate: Boolean) {
+private fun ProfessorBannerFormulas(
+    animate: Boolean,
+    cardWidth: Dp,
+    cardHeight: Dp
+) {
     val phaseState: State<Float> = if (animate) {
         val transition = rememberInfiniteTransition(
             label = "bannerAntiKedip"
@@ -569,7 +579,8 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
             for (i in SLOT_FX.indices) {
                 val c = ((t / SLOT_DUR[i]) +
                     SLOT_PHASE[i]) % 1f
-                if (c >= 0.96f && !swapped[i]) {
+                val swapAt = if (i >= 24) 0.42f else 0.96f
+                if (c >= swapAt && !swapped[i]) {
                     swapped[i] = true
                     val used = indices.toSet()
                     var pick = indices[i]
@@ -587,25 +598,56 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
                     }
                     indices[i] = pick
                 }
-                if (c < 0.5f) swapped[i] = false
+                if (c < if (i >= 24) 0.05f else 0.5f) {
+                    swapped[i] = false
+                }
             }
             delay(500)
         }
     }
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 406.dp)
+        Modifier.layout { measurable, _ ->
+            val w = cardWidth.roundToPx()
+            val h = cardHeight.roundToPx()
+            val placeable = measurable.measure(
+                Constraints.fixed(w, h)
+            )
+            layout(0, 0) {
+                placeable.place(-w / 2, -h / 2)
+            }
+        }
     ) {
         for (i in SLOT_FX.indices) {
             val tilted = SLOT_ROT[i] != 0f
+            // Titik tengah teks persis fraksi kartu mock
+            // (BiasAlignment menggeser dari titik mock,
+            // itu sebab rumus lama tidak mepet garis).
             Box(
                 modifier = Modifier.matchParentSize()
-                    .padding(horizontal = 4.dp)
-                    .zIndex(if (tilted) 1f else 0f),
-                contentAlignment =
-                    androidx.compose.ui.BiasAlignment(
-                        SLOT_FX[i] * 2f - 1f,
-                        SLOT_FY[i] * 2f - 1f
-                    )
+                    .zIndex(if (tilted) 1f else 0f)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(
+                            Constraints(
+                                maxWidth = constraints.maxWidth,
+                                maxHeight = constraints.maxHeight
+                            )
+                        )
+                        layout(
+                            constraints.maxWidth,
+                            constraints.maxHeight
+                        ) {
+                            placeable.place(
+                                (SLOT_FX[i] *
+                                    constraints.maxWidth -
+                                    placeable.width / 2f)
+                                    .toInt(),
+                                (SLOT_FY[i] *
+                                    constraints.maxHeight -
+                                    placeable.height / 2f)
+                                    .toInt()
+                            )
+                        }
+                    }
             ) {
                 androidx.compose.material3.Text(
                     text = PROFESSOR_FORMULA_POOL[indices[i]],
@@ -633,6 +675,31 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
                         }
                         val a: Float
                         val scale: Float
+                        if (i >= 24) {
+                            when {
+                                c < 0.10f -> {
+                                    val e = smooth(c / 0.10f)
+                                    a = e
+                                    scale = 0.72f + 0.30f * e
+                                }
+                                c < 0.32f -> {
+                                    a = 1f; scale = 1.02f
+                                }
+                                c < 0.42f -> {
+                                    val e = smooth(
+                                        (c - 0.32f) / 0.10f
+                                    )
+                                    a = 1f - e
+                                    scale = 1.02f - 0.26f * e
+                                }
+                                else -> {
+                                    a = 0f; scale = 0.72f
+                                }
+                            }
+                            alpha = a
+                            scaleX = scale; scaleY = scale
+                            return@graphicsLayer
+                        }
                         when {
                             c < 0.18f -> {
                                 val e = smooth(c / 0.18f)
