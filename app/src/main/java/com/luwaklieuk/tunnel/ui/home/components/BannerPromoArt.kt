@@ -598,7 +598,7 @@ private fun ProfessorBannerFormulas(
                     }
                     indices[i] = pick
                 }
-                if (c < if (i >= 24) 0.05f else 0.5f) {
+                if (c < (if (i >= 24) 0.05f else 0.5f)) {
                     swapped[i] = false
                 }
             }
