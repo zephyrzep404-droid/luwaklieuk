@@ -187,7 +187,8 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
             .clearAndSetSemantics { contentDescription = "Logo Luwaklieuk" },
         contentAlignment = Alignment.Center
     ) {
-        val stageSize = if (maxWidth < 282.dp) maxWidth else 282.dp
+        val bannerWidth = maxWidth
+        val stageSize = if (bannerWidth < 282.dp) bannerWidth else 282.dp
         val logoSize = stageSize * 0.82f
         Box(
             modifier = Modifier.fillMaxWidth()
@@ -206,7 +207,7 @@ fun DefaultBannerLogoArt(modifier: Modifier = Modifier) {
             )
             ProfessorBannerFormulas(
                 animate = animate,
-                cardWidth = maxWidth + 22.dp,
+                cardWidth = bannerWidth + 22.dp,
                 cardHeight = stageSize + 142.dp
             )
         }
