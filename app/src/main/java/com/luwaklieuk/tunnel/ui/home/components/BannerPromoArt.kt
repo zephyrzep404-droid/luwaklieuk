@@ -627,9 +627,8 @@ private fun ProfessorBannerFormulas(
                     .zIndex(if (tilted) 1f else 0f)
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(
-                            Constraints(
-                                maxWidth = constraints.maxWidth,
-                                maxHeight = constraints.maxHeight
+                            constraints.copy(
+                                minWidth = 0, minHeight = 0
                             )
                         )
                         layout(
