@@ -35,7 +35,7 @@ import com.luwaklieuk.tunnel.ui.theme.ResolvedTheme
  * drawer, dan splash.
  */
 @Composable
-fun ProfessorBackdrop(modifier: Modifier = Modifier) {
+fun ProfessorBackdrop(modifier: Modifier = Modifier, showLogo: Boolean = true) {
     val dark = LuwakTokens.resolved == ResolvedTheme.DARK
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val logoSize = maxWidth * 0.78f
@@ -49,7 +49,9 @@ fun ProfessorBackdrop(modifier: Modifier = Modifier) {
                 .background(Brush.radialGradient(listOf(LuwakTokens.NebulaCyan, Color.Transparent)))
         )
         // Logo background full pas, tidak kepotong sisi.
-        Image(
+        // v0.3.50: splash memakai showLogo=false supaya
+        // tidak ada logo bayangan di belakang ring.
+        if (showLogo) Image(
             painter = painterResource(R.drawable.luwak_logo),
             contentDescription = null,
             contentScale = ContentScale.Crop,

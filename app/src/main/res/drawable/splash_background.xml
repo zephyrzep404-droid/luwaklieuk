@@ -1,16 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v0.3.43: latar awal 0 detik teks profesor halus
-     samar buram + logo samar nomor 2 (61% lebar,
-     alpha 11%, mock logo samar pilihan,
-     perintah conk 2026-12-30). Android menggambar
-     windowBackground seketika saat ikon diketuk;
-     bitmap ini gradasi merah gelap + 14 rumus halus
-     samar buram di tepi atas/bawah + logo halus
-     samar di tengah seukuran splash hidup. -->
+<!-- v0.3.50: latar awal logo polos di tengah +
+     8 rumus profesor samar sedikit (mock sama
+     v0.3.38 nomor 1, perintah conk 2026-12-31).
+     Android menggambar windowBackground seketika
+     saat ikon diketuk, lalu splash bergerak
+     nomor 2 mengambil alih secepat frame pertama
+     siap. Logo memakai drawable yang sudah ada di
+     APK (tanpa bitmap logo baru = diet). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <bitmap
             android:src="@drawable/splash_latar_profesor"
+            android:gravity="fill" />
+    </item>
+    <item
+        android:width="170dp"
+        android:height="170dp"
+        android:gravity="center">
+        <bitmap
+            android:src="@drawable/luwak_logo"
             android:gravity="fill" />
     </item>
 </layer-list>

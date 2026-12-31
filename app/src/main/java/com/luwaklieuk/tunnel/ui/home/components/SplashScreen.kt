@@ -101,7 +101,7 @@ fun SplashScreen(modifier: Modifier = Modifier) {
             .background(Color(0xFF14060A)),
         contentAlignment = Alignment.Center
     ) {
-        ProfessorBackdrop()
+        ProfessorBackdrop(showLogo = false)
         // Samar merah kiri atas, biru cyan kanan atas,
         // emas bawah — menyeimbangi warna logo.
         Box(
