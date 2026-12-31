@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -494,26 +493,28 @@ fun HtmlBannerFrame(
 }
 
 /**
- * v0.3.46 (mock gelombang Bodhi kanan disetujui
- * conk 2026-12-31): 23 rumus tegak dominan acak-
- * acakan + 5 miring (2 di ruang kosong kanan,
- * tampil sebentar gelombang bergantian menimpa
- * tegak). Gelombang 21,5 detik: muncul satu-satu
- * makin banyak 0-8 dtk, penuh 8-10,5 dtk, hilang
- * satu-satu 10,5-18,5 dtk, kosong total jeda
- * tepat 3 dtk, ulang rumus/urutan acak berbeda
- * dari 48 rumus unik, tidak ada teks sama tampil
- * bersamaan. Posisi mock disesuaikan geometri
- * banner APK (lebih sempit dari panel mock):
- * sisi didorong ke tepi, font diperkecil, supaya
- * teks di luar logo/ring. Logo diam, ring
- * berputar (di pemanggil). Animasi mati/di luar
- * layar: tegak tampil diam, miring disembunyikan.
+ * v0.3.47 (mock banner stay timbul disetujui conk
+ * 2026-12-31): rumus STAY, tidak gelombang sekali
+ * tampil dan tidak pernah kosong total. 24 tegak
+ * dominan acak keluar-masuk (kiri 7) + 8 miring
+ * mepet kolom banner atas/bawah/kiri/kanan/sudut.
+ * Tiap rumus siklus sendiri 9,5-13,5 dtk, fase
+ * digeser rata: timbul kecil samar membesar
+ * (skala 0,55 ke 1,15), penuh stay (1,15 ke 1,05),
+ * mengecil hilang memudar (1,05 ke 0,68), jeda
+ * per slot sambil diganti rumus lain dari 48 unik
+ * (tanpa teks sama bersamaan, batas panjang
+ * dijaga), timbul lagi. Posisi mock disesuaikan
+ * geometri banner APK yang lebih sempit: sisi
+ * didorong ke tepi, font diperkecil, teks di luar
+ * logo/ring. Logo diam, ring berputar (pemanggil).
+ * Animasi mati/di luar layar: semua tampil diam.
  */
-private data class WaveSlot(
+private data class StaySlot(
     val fx: Float, val fy: Float, val size: Float,
     val maxLen: Int, val rotation: Float,
-    val startIndex: Int
+    val startIndex: Int, val duration: Float,
+    val phase: Float
 )
 
 private val PROFESSOR_FORMULA_POOL = listOf(
@@ -538,114 +539,104 @@ private val PROFESSOR_FORMULA_POOL = listOf(
     "g(x) = \u221Ax", "h(x) = 1/x"
 )
 
-// 23 tegak + 5 miring (pusat fraksi, font sp,
-// batas panjang, rotasi, indeks awal mock).
-private val BANNER_WAVE_SLOTS = listOf(
-    WaveSlot(0.515f, 0.061f, 8.6f, 9, 0f, 36),
-    WaveSlot(0.070f, 0.465f, 10.2f, 7, 0f, 38),
-    WaveSlot(0.110f, 0.876f, 12.3f, 7, 0f, 33),
-    WaveSlot(0.896f, 0.753f, 8.2f, 20, 0f, 43),
-    WaveSlot(0.737f, 0.062f, 9.4f, 12, 0f, 2),
-    WaveSlot(0.717f, 0.857f, 9.3f, 7, 0f, 22),
-    WaveSlot(0.908f, 0.235f, 7.7f, 17, 0f, 11),
-    WaveSlot(0.102f, 0.775f, 9.9f, 7, 0f, 40),
-    WaveSlot(0.088f, 0.149f, 11.6f, 8, 0f, 30),
-    WaveSlot(0.533f, 0.817f, 12.6f, 7, 0f, 20),
-    WaveSlot(0.549f, 0.915f, 10.4f, 14, 0f, 9),
-    WaveSlot(0.361f, 0.118f, 8.6f, 15, 0f, 18),
-    WaveSlot(0.090f, 0.394f, 10.2f, 8, 0f, 39),
-    WaveSlot(0.120f, 0.947f, 10.5f, 10, 0f, 14),
-    WaveSlot(0.070f, 0.304f, 9.6f, 9, 0f, 25),
-    WaveSlot(0.131f, 0.058f, 9.9f, 10, 0f, 6),
-    WaveSlot(0.781f, 0.170f, 8.6f, 10, 0f, 5),
-    WaveSlot(0.070f, 0.536f, 10.2f, 7, 0f, 13),
-    WaveSlot(0.893f, 0.943f, 11.8f, 7, 0f, 35),
-    WaveSlot(0.930f, 0.056f, 9.9f, 9, 0f, 46),
-    WaveSlot(0.905f, 0.316f, 10.2f, 7, 0f, 21),
-    WaveSlot(0.930f, 0.878f, 11.7f, 7, 0f, 24),
-    WaveSlot(0.898f, 0.600f, 10.2f, 9, 0f, 31),
-    // miring: 3 menimpa tegak + 2 ruang kosong kanan
-    WaveSlot(0.096f, 0.266f, 10.5f, 11, -10f, 1),
-    WaveSlot(0.158f, 0.741f, 8.4f, 7, 14f, 4),
-    WaveSlot(0.930f, 0.797f, 9.4f, 7, 8f, 27),
-    WaveSlot(0.930f, 0.429f, 10.2f, 10, -12f, 41),
-    WaveSlot(0.930f, 0.151f, 10.2f, 7, 10f, 34)
+// 24 tegak + 8 miring mepet kolom (pusat fraksi,
+// font sp, batas panjang, rotasi, indeks awal,
+// durasi siklus dtk, fase awal).
+private val BANNER_STAY_SLOTS = listOf(
+    StaySlot(0.089f, 0.264f, 9.0f, 7, 0f, 37, 13.35f, 0.0047f), // kiri
+    StaySlot(0.292f, 0.925f, 8.9f, 14, 0f, 9, 12.78f, 0.0401f), // bawah
+    StaySlot(0.237f, 0.853f, 9.8f, 8, 0f, 7, 9.8f, 0.0506f), // bawah
+    StaySlot(0.819f, 0.128f, 11.8f, 9, 0f, 19, 13.34f, 0.0947f), // atas
+    StaySlot(0.104f, 0.782f, 10.3f, 7, 0f, 20, 12.1f, 0.1185f), // kiri
+    StaySlot(0.122f, 0.507f, 9.0f, 7, 0f, 35, 9.69f, 0.1649f), // kiri
+    StaySlot(0.452f, 0.196f, 10.7f, 12, 0f, 2, 12.74f, 0.179f), // atas
+    StaySlot(0.266f, 0.065f, 11.2f, 7, 0f, 40, 10.1f, 0.2105f), // atas
+    StaySlot(0.083f, 0.191f, 9.0f, 7, 0f, 27, 13.01f, 0.2456f), // kiri
+    StaySlot(0.902f, 0.322f, 9.8f, 9, 0f, 46, 10.56f, 0.2919f), // kanan
+    StaySlot(0.581f, 0.925f, 10.8f, 10, 0f, 14, 11.34f, 0.3049f), // bawah
+    StaySlot(0.542f, 0.803f, 10.6f, 7, 0f, 0, 11.06f, 0.3493f), // bawah
+    StaySlot(0.779f, 0.820f, 10.1f, 10, 0f, 47, 10.68f, 0.3804f), // bawah
+    StaySlot(0.894f, 0.212f, 11.3f, 7, 0f, 24, 9.78f, 0.4104f), // kanan
+    StaySlot(0.102f, 0.400f, 10.5f, 7, 0f, 38, 9.75f, 0.4318f), // kiri
+    StaySlot(0.887f, 0.660f, 11.8f, 7, 0f, 29, 12.22f, 0.4735f), // kanan
+    StaySlot(0.113f, 0.621f, 9.0f, 8, 0f, 30, 10.15f, 0.5065f), // kiri
+    StaySlot(0.857f, 0.920f, 9.2f, 10, 0f, 6, 11.2f, 0.5223f), // bawah
+    StaySlot(0.894f, 0.469f, 10.0f, 10, 0f, 44, 11.61f, 0.5651f), // kanan
+    StaySlot(0.892f, 0.544f, 10.4f, 9, 0f, 36, 12.05f, 0.5822f), // kanan
+    StaySlot(0.511f, 0.065f, 8.5f, 14, 0f, 10, 13.16f, 0.6181f), // atas
+    StaySlot(0.088f, 0.706f, 8.9f, 9, 0f, 16, 10.54f, 0.6579f), // kiri
+    StaySlot(0.224f, 0.152f, 11.2f, 12, 0f, 26, 11.98f, 0.6892f), // atas
+    StaySlot(0.811f, 0.063f, 11.2f, 12, 0f, 17, 11.93f, 0.7147f), // atas
+    StaySlot(0.119f, 0.078f, 10.4f, 7, 11f, 3, 11.78f, 0.7396f), // atas
+    StaySlot(0.099f, 0.923f, 8.5f, 7, -14f, 4, 11.21f, 0.7701f), // bawah
+    StaySlot(0.086f, 0.519f, 10.4f, 7, -14f, 12, 12.94f, 0.8183f), // kiri
+    StaySlot(0.912f, 0.750f, 10.1f, 7, 11f, 13, 12.01f, 0.8504f), // kanan
+    StaySlot(0.565f, 0.082f, 9.8f, 7, -11f, 21, 12.85f, 0.8727f), // atas
+    StaySlot(0.815f, 0.919f, 9.5f, 7, -11f, 22, 10.8f, 0.8971f), // bawah
+    StaySlot(0.088f, 0.350f, 10.1f, 7, 14f, 23, 12.11f, 0.9485f), // kiri
+    StaySlot(0.921f, 0.411f, 8.5f, 7, 11f, 28, 10.27f, 0.961f), // kanan
 )
 
 @Composable
 private fun ProfessorBannerFormulas(animate: Boolean) {
-    val uprightCount = 23
-    // Fase gelombang dibaca di graphicsLayer;
-    // nomor gelombang menentukan rumus/urutan acak.
     val phaseState: State<Float> = if (animate) {
         val transition = rememberInfiniteTransition(
-            label = "bannerGelombang"
+            label = "bannerStay"
         )
         transition.animateFloat(
-            initialValue = 0f, targetValue = 2150f,
+            initialValue = 0f, targetValue = 100000f,
             animationSpec = infiniteRepeatable(
-                animation = tween(2150000, easing = LinearEasing),
+                animation = tween(
+                    100000000, easing = LinearEasing
+                ),
                 repeatMode = RepeatMode.Restart
-            ), label = "bannerGelombangPhase"
+            ), label = "bannerStayPhase"
         )
     } else {
-        remember { mutableFloatStateOf(10f) }
+        remember { mutableFloatStateOf(0f) }
     }
-    val waveState = remember {
-        derivedStateOf { (phaseState.value / 21.5f).toInt() }
+    // Indeks rumus tiap slot; diganti saat slot masuk
+    // jeda tak terlihat (c >= 0,82), tanpa duplikat.
+    val indices = remember {
+        mutableStateListOf<Int>().apply {
+            addAll(BANNER_STAY_SLOTS.map { it.startIndex })
+        }
     }
-    // Rumus + urutan muncul/hilang per gelombang:
-    // acak deterministik, tanpa teks sama bersamaan,
-    // batas panjang tiap posisi dijaga.
-    val plan = remember(waveState.value) {
-        val wave = waveState.value
-        if (!animate || wave == 0) {
-            Triple(
-                BANNER_WAVE_SLOTS.map { it.startIndex },
-                (0 until uprightCount).toList(),
-                (0 until uprightCount).toList()
-            )
-        } else {
-            val rnd = Random(987654321L + wave * 7919L)
-            val used = mutableSetOf<Int>()
-            val indices = BANNER_WAVE_SLOTS.map { slot ->
-                var pick = slot.startIndex
-                repeat(500) {
-                    val candidate = rnd.nextInt(
-                        PROFESSOR_FORMULA_POOL.size
-                    )
-                    if (candidate !in used &&
-                        PROFESSOR_FORMULA_POOL[candidate].length <=
-                        slot.maxLen
-                    ) {
-                        pick = candidate
-                        return@repeat
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
+        val rnd = Random(987654321L)
+        val swapped = BooleanArray(BANNER_STAY_SLOTS.size)
+        while (true) {
+            val t = phaseState.value
+            BANNER_STAY_SLOTS.forEachIndexed { i, slot ->
+                val c = ((t / slot.duration) + slot.phase) % 1f
+                if (c >= 0.82f && !swapped[i]) {
+                    swapped[i] = true
+                    val used = indices.toSet()
+                    var pick = indices[i]
+                    repeat(500) {
+                        val candidate = rnd.nextInt(
+                            PROFESSOR_FORMULA_POOL.size
+                        )
+                        if (candidate !in used &&
+                            PROFESSOR_FORMULA_POOL[candidate]
+                                .length <= slot.maxLen
+                        ) {
+                            pick = candidate
+                            return@repeat
+                        }
                     }
+                    indices[i] = pick
                 }
-                // Cadangan deterministik bila acak gagal.
-                if (pick in used ||
-                    PROFESSOR_FORMULA_POOL[pick].length > slot.maxLen
-                ) {
-                    pick = PROFESSOR_FORMULA_POOL.indices.first {
-                        it !in used &&
-                            PROFESSOR_FORMULA_POOL[it].length <=
-                            slot.maxLen
-                    }
-                }
-                used += pick
-                pick
+                if (c < 0.5f) swapped[i] = false
             }
-            Triple(
-                indices,
-                (0 until uprightCount).shuffled(rnd),
-                (0 until uprightCount).shuffled(rnd)
-            )
+            delay(200)
         }
     }
     Box(
         Modifier.fillMaxWidth().heightIn(min = 406.dp)
     ) {
-        BANNER_WAVE_SLOTS.forEachIndexed { i, slot ->
+        BANNER_STAY_SLOTS.forEachIndexed { i, slot ->
             val tilted = slot.rotation != 0f
             Box(
                 modifier = Modifier.matchParentSize()
@@ -657,7 +648,7 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
                     )
             ) {
                 androidx.compose.material3.Text(
-                    text = PROFESSOR_FORMULA_POOL[plan.first[i]],
+                    text = PROFESSOR_FORMULA_POOL[indices[i]],
                     color = Color.White,
                     fontSize = slot.size.sp,
                     fontFamily = FontFamily.Serif,
@@ -666,35 +657,37 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
                     modifier = Modifier.graphicsLayer {
                         rotationZ = slot.rotation
                         if (!animate) {
-                            alpha = if (tilted) 0f else 0.85f
+                            alpha = 0.85f
                             return@graphicsLayer
                         }
-                        val wave = waveState.value
-                        val t = phaseState.value - wave * 21.5f
-                        val appear: Float
-                        val disappear: Float
-                        if (tilted) {
-                            if (wave % 2 != 0) {
-                                alpha = 0f
-                                return@graphicsLayer
+                        val c = ((phaseState.value /
+                            slot.duration) + slot.phase) % 1f
+                        val a: Float
+                        val scale: Float
+                        when {
+                            c < 0.18f -> {
+                                val k = c / 0.18f
+                                val e = 1f - (1f - k) * (1f - k)
+                                a = e
+                                scale = 0.55f + 0.60f * e
                             }
-                            val k = i - uprightCount
-                            appear = 6.2f + k * 0.7f
-                            disappear = 10.8f + k * 0.7f
-                        } else {
-                            appear = plan.second.indexOf(i) *
-                                (8f / uprightCount)
-                            disappear = 10.5f +
-                                plan.third.indexOf(i) *
-                                (8f / uprightCount)
+                            c < 0.55f -> {
+                                val k = (c - 0.18f) / 0.37f
+                                a = 1f
+                                scale = 1.15f - 0.10f * k
+                            }
+                            c < 0.82f -> {
+                                val k = (c - 0.55f) / 0.27f
+                                val e = k * k
+                                a = 1f - e
+                                scale = 1.05f - 0.37f * e
+                            }
+                            else -> {
+                                a = 0f
+                                scale = 0.55f
+                            }
                         }
-                        val a = minOf(
-                            ((t - appear) / 0.8f).coerceIn(0f, 1f),
-                            ((disappear - t) / 0.8f)
-                                .coerceIn(0f, 1f)
-                        )
                         alpha = a
-                        val scale = 0.82f + 0.22f * a
                         scaleX = scale; scaleY = scale
                     }
                 )
@@ -704,8 +697,8 @@ private fun ProfessorBannerFormulas(animate: Boolean) {
 }
 
 /**
- * v0.3.46 (mock hacker penjelasan v4 disetujui
- * conk): semua kartu Beranda disembunyikan — teks
+ * v0.3.47 (mock hacker penjelasan v4 + revisi
+ * shalat terlihat disetujui conk): semua kartu Beranda disembunyikan — teks
  * hijau hacker mengetik penjelasan Luwaklieuk
  * netral (10 mode tanpa status) dari kiri atas,
  * baris penuh ke kanan turun ke bawah, ritme
@@ -732,20 +725,20 @@ private val HACKER_LINES = listOf(
     "> Hysteria2",
     "> SlowDNS",
     "> Shadowsocks",
-    "> pilih mode sesuai akun/server",
-    "> atur server, port, dan akun",
-    "> tekan CONNECT untuk mulai",
+    "fitur: pengingat shalat 5 waktu",
+    "  Subuh Dzuhur Ashar Magrib Isya",
+    "  bunyi 15 + 10 menit sebelum",
+    "  suara cewek / cowok bergantian",
     "fitur: impor tempel / QR / file",
     "fitur: ekspor .lwk terkunci sandi",
     "fitur: kill switch anti bocor",
     "fitur: log mini ringkas jelas",
-    "fitur: pengingat shalat 15+10 mnt",
-    "fitur: suara cewek / cowok",
     "fitur: tema + banner profesor",
     "fitur: kartu Beranda bisa diatur",
+    "> pilih mode sesuai akun/server",
+    "> atur server, port, dan akun",
+    "> tekan CONNECT untuk mulai",
     "> Android 7 ke atas, ARM 32/64-bit",
-    "> status koneksi tampil di layar",
-    "> trafik dan ping tampil ringkas",
     "2026 \u00A9 aconk&bhod team",
     "> siap: pilih mode, tekan CONNECT",
     "\$ _"
@@ -806,12 +799,13 @@ fun HackerHomeEmptyText(
     val text = buildAnnotatedString {
         for (i in 0 until shownDone) {
             val dim = i < shownDone - 6
+            val shalat = i in 13..16
             withStyle(
                 SpanStyle(
-                    color = if (dim) {
-                        green.copy(alpha = 0.55f)
-                    } else {
-                        green
+                    color = when {
+                        shalat -> Color(0xFFA8FFC0)
+                        dim -> green.copy(alpha = 0.55f)
+                        else -> green
                     }
                 )
             ) { append(HACKER_LINES[i]) }
