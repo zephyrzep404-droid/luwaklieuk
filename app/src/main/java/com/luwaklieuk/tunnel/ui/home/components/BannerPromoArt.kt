@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,24 +36,23 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
@@ -549,7 +549,7 @@ private fun ProfessorBannerFormulas(
 ) {
     val phaseState: State<Float> = if (animate) {
         val transition = rememberInfiniteTransition(
-            label = "bannerAntiKedip"
+            label = "bannerMepetKolom"
         )
         transition.animateFloat(
             initialValue = 0f, targetValue = 100000f,
@@ -558,13 +558,14 @@ private fun ProfessorBannerFormulas(
                     100000000, easing = LinearEasing
                 ),
                 repeatMode = RepeatMode.Restart
-            ), label = "bannerAntiKedipPhase"
+            ), label = "bannerMepetKolomPhase"
         )
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-    // Indeks rumus tiap slot; diganti saat slot masuk
-    // jeda tak terlihat 4% (c >= 0,96), tanpa duplikat.
+    // Indeks rumus tiap slot; diganti saat slot tak
+    // terlihat (utama c>=0,96, jarang c>=0,42),
+    // tanpa teks sama tampil bersamaan.
     val indices = remember {
         mutableStateListOf<Int>().apply {
             addAll(SLOT_START.toList())
@@ -605,139 +606,105 @@ private fun ProfessorBannerFormulas(
             delay(500)
         }
     }
+    val textMeasurer = rememberTextMeasurer()
+    // Kotak 0dp di tengah isi kartu; Canvas ukuran
+    // kartu penuh (387x424dp di HP conk) meluber
+    // melewati padding kartu 11dp/9dp sampai mepet
+    // garis kolom, tanpa mengubah tinggi kartu.
+    // Titik tengah teks persis fraksi mock.
     Box(
-        Modifier.layout { measurable, _ ->
-            val w = cardWidth.roundToPx()
-            val h = cardHeight.roundToPx()
-            val placeable = measurable.measure(
-                Constraints.fixed(w, h)
-            )
-            layout(0, 0) {
-                placeable.place(-w / 2, -h / 2)
-            }
-        }
+        modifier = Modifier.size(0.dp),
+        contentAlignment = Alignment.Center
     ) {
-        for (i in SLOT_FX.indices) {
-            val tilted = SLOT_ROT[i] != 0f
-            // Titik tengah teks persis fraksi kartu mock
-            // (BiasAlignment menggeser dari titik mock,
-            // itu sebab rumus lama tidak mepet garis).
-            Box(
-                modifier = Modifier.matchParentSize()
-                    .zIndex(if (tilted) 1f else 0f)
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(
-                            constraints.copy(
-                                minWidth = 0, minHeight = 0
-                            )
-                        )
-                        layout(
-                            constraints.maxWidth,
-                            constraints.maxHeight
-                        ) {
-                            placeable.place(
-                                (SLOT_FX[i] *
-                                    constraints.maxWidth -
-                                    placeable.width / 2f)
-                                    .toInt(),
-                                (SLOT_FY[i] *
-                                    constraints.maxHeight -
-                                    placeable.height / 2f)
-                                    .toInt()
-                            )
+        Canvas(
+            Modifier.requiredSize(cardWidth, cardHeight)
+        ) {
+            fun smooth(k: Float): Float {
+                val t = k.coerceIn(0f, 1f)
+                return t * t * (3f - 2f * t)
+            }
+            for (i in SLOT_FX.indices) {
+                val raw = phaseState.value /
+                    SLOT_DUR[i] + SLOT_PHASE[i]
+                val c = raw % 1f
+                val mode = (raw.toInt() + i) % 2
+                val alphaScale: Pair<Float, Float> = when {
+                    !animate -> 0.85f to 1f
+                    i >= 24 -> when {
+                        c < 0.10f -> {
+                            val e = smooth(c / 0.10f)
+                            e to (0.72f + 0.30f * e)
+                        }
+                        c < 0.32f -> 1f to 1.02f
+                        c < 0.42f -> {
+                            val e = smooth((c - 0.32f) / 0.10f)
+                            (1f - e) to (1.02f - 0.26f * e)
+                        }
+                        else -> 0f to 0.72f
+                    }
+                    c < 0.18f -> {
+                        val e = smooth(c / 0.18f)
+                        e to if (mode == 0) {
+                            0.62f + 0.48f * e
+                        } else {
+                            1.24f - 0.16f * e
                         }
                     }
-            ) {
-                androidx.compose.material3.Text(
-                    text = PROFESSOR_FORMULA_POOL[indices[i]],
-                    color = Color.White,
-                    fontSize = SLOT_SIZE[i].sp,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1, softWrap = false,
-                    modifier = Modifier.graphicsLayer {
-                        rotationZ = SLOT_ROT[i]
-                        if (!animate) {
-                            alpha = 0.85f
-                            return@graphicsLayer
+                    c < 0.78f -> {
+                        val k = (c - 0.18f) / 0.60f
+                        1f to if (mode == 0) {
+                            1.10f - 0.04f * k
+                        } else {
+                            1.08f - 0.06f * k
                         }
-                        val raw = phaseState.value /
-                            SLOT_DUR[i] + SLOT_PHASE[i]
-                        val c = raw % 1f
-                        // Mode bergantian tiap siklus:
-                        // 0 kecil membesar, 1 besar mengecil.
-                        val mode =
-                            (raw.toInt() + i) % 2
-                        fun smooth(k: Float): Float {
-                            val t = k.coerceIn(0f, 1f)
-                            return t * t * (3f - 2f * t)
-                        }
-                        val a: Float
-                        val scale: Float
-                        if (i >= 24) {
-                            when {
-                                c < 0.10f -> {
-                                    val e = smooth(c / 0.10f)
-                                    a = e
-                                    scale = 0.72f + 0.30f * e
-                                }
-                                c < 0.32f -> {
-                                    a = 1f; scale = 1.02f
-                                }
-                                c < 0.42f -> {
-                                    val e = smooth(
-                                        (c - 0.32f) / 0.10f
-                                    )
-                                    a = 1f - e
-                                    scale = 1.02f - 0.26f * e
-                                }
-                                else -> {
-                                    a = 0f; scale = 0.72f
-                                }
-                            }
-                            alpha = a
-                            scaleX = scale; scaleY = scale
-                            return@graphicsLayer
-                        }
-                        when {
-                            c < 0.18f -> {
-                                val e = smooth(c / 0.18f)
-                                a = e
-                                scale = if (mode == 0) {
-                                    0.62f + 0.48f * e
-                                } else {
-                                    1.24f - 0.16f * e
-                                }
-                            }
-                            c < 0.78f -> {
-                                val k = (c - 0.18f) / 0.60f
-                                a = 1f
-                                scale = if (mode == 0) {
-                                    1.10f - 0.04f * k
-                                } else {
-                                    1.08f - 0.06f * k
-                                }
-                            }
-                            c < 0.96f -> {
-                                val e = smooth(
-                                    (c - 0.78f) / 0.18f
-                                )
-                                a = 1f - e
-                                scale = if (mode == 0) {
-                                    1.06f - 0.28f * e
-                                } else {
-                                    1.02f - 0.30f * e
-                                }
-                            }
-                            else -> {
-                                a = 0f
-                                scale = 0.72f
-                            }
-                        }
-                        alpha = a
-                        scaleX = scale; scaleY = scale
                     }
+                    c < 0.96f -> {
+                        val e = smooth((c - 0.78f) / 0.18f)
+                        (1f - e) to if (mode == 0) {
+                            1.06f - 0.28f * e
+                        } else {
+                            1.02f - 0.30f * e
+                        }
+                    }
+                    else -> 0f to 0.72f
+                }
+                val alpha = alphaScale.first
+                if (alpha <= 0.01f) continue
+                val layout = textMeasurer.measure(
+                    text = AnnotatedString(
+                        PROFESSOR_FORMULA_POOL[indices[i]]
+                    ),
+                    style = TextStyle(
+                        fontSize = SLOT_SIZE[i].sp,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1,
+                    softWrap = false
                 )
+                val center = Offset(
+                    SLOT_FX[i] * size.width,
+                    SLOT_FY[i] * size.height
+                )
+                withTransform({
+                    rotate(SLOT_ROT[i], center)
+                    scale(
+                        alphaScale.second,
+                        alphaScale.second,
+                        center
+                    )
+                }) {
+                    drawText(
+                        textLayoutResult = layout,
+                        color = Color.White.copy(
+                            alpha = alpha
+                        ),
+                        topLeft = Offset(
+                            center.x - layout.size.width / 2f,
+                            center.y - layout.size.height / 2f
+                        )
+                    )
+                }
             }
         }
     }
